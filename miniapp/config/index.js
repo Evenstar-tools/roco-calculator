@@ -33,7 +33,22 @@ module.exports = defineConfig(async (merge, { mode }) => {
     sourceRoot: "src",
     outputRoot: "dist",
     framework: "react",
-    compiler: "vite",
+    compiler: {
+      type: "vite",
+      vitePlugins: [{
+        name: "keep-encounter-in-page-package",
+        configResolved(config) {
+          const output = config.build.rollupOptions.output;
+          const original = output.manualChunks;
+          // Taro promotes modules with two importers even within a single page.
+          // Let Rollup follow the encounter page's own dependency graph.
+          output.manualChunks = function (id, context) {
+            if (id.replaceAll("\\", "/").includes("/src/encounter/")) return null;
+            return original.call(this, id, context);
+          };
+        }
+      }]
+    },
     cache: {
       enable: true
     },

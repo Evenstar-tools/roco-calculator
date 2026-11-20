@@ -24,6 +24,7 @@ import { PREVIEW_PET_IMAGES } from "../../data/preview-pet-images.js";
 import { createCloudAdapter } from "../../services/cloud-adapter.js";
 import { createDataService } from "../../services/data-service.js";
 import { createStorageAdapter } from "../../services/storage-adapter.js";
+import { createRuntimeTaro } from "../../services/runtime-taro.js";
 import {
   readClassicCalculatorColors,
   readSeasonTheme,
@@ -75,24 +76,6 @@ function bundledPetImagesFor(snapshot) {
         : [];
     }),
   );
-}
-
-function createRuntimeTaro() {
-  return {
-    cloud: Taro.cloud,
-    getStorageSync(...args) {
-      return Taro.getStorageSync(...args);
-    },
-    setStorageSync(...args) {
-      return Taro.setStorageSync(...args);
-    },
-    removeStorageSync(...args) {
-      return Taro.removeStorageSync(...args);
-    },
-    getFileSystemManager(...args) {
-      return Taro.getFileSystemManager(...args);
-    },
-  };
 }
 
 export function createDefaultServices({

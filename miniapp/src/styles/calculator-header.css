@@ -1,0 +1,10 @@
+/*postcss-pxtransform disable*/
+.calc-heading { flex-wrap: nowrap; }
+.calc-heading .calc-heading__actions { display: flex; align-items: center; gap: 3px; }
+.calc-modes { display: flex; align-items: center; position: relative; }
+.calc-modes::before { content: ""; position: absolute; inset: 6px 0; border-radius: 16px; background: rgba(15,28,47,.78); border: 1px solid rgba(255,255,255,.32); pointer-events: none; }
+.calc-modes .calc-mode { display:flex; position:relative; align-items:center; justify-content:center; height:44px; min-width:46px; padding:0 3px; margin:0; background:transparent; border:0; color:#fff; font-size:13px; font-weight:600; line-height:1; }
+.calc-modes .calc-mode::after { border:0; }
+.calc-mode text, .calc-mode taro-text-core { display:flex; align-items:center; justify-content:center; min-width:40px; height:26px; border-radius:14px; }
+.calc-mode--current text, .calc-mode--current taro-text-core { background:#f5e4b6; color:#31291c; }
+@media(max-width:359px) { .calc-heading {gap:3px;} .calc-heading .app-header__title {font-size:16px;} .calc-heading .calc-heading__actions {gap:0;} }
