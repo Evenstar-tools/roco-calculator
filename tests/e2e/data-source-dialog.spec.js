@@ -4,81 +4,38 @@ import { resetUiuxStorage, selectSpirit, waitForAppReady } from "./helpers/uiux-
 
 const [latestRelease] = USER_RELEASE_NOTES;
 
-for (const keyword of ["龙骑士", "龙棋士"]) {
-test(`CN web plugin ${keyword} opens platform downloads and preserves calculator at 320px`, async ({ page }) => {
+test("CN web plugin stays retired after searching either former keyword", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await resetUiuxStorage(page);
   await page.goto("/cn/");
   await waitForAppReady(page);
+
+  const search = page.getByRole("combobox", { name: "攻击方精灵", exact: true });
+  for (const keyword of ["龙骑士", "龙棋士"]) {
+    await search.fill(keyword);
+    await search.press("Enter");
+    await expect(page.getByText("某处的大门已开启", { exact: true })).toHaveCount(0);
+  }
+
   await selectSpirit(page, "攻击方", "音速犬");
   await selectSpirit(page, "防御方", "水灵");
+  await expect(search).toHaveValue("音速犬");
+  await expect(page.getByRole("combobox", { name: "防御方精灵", exact: true })).toHaveValue("水灵");
+
   await page.getByRole("button", { name: "工具箱", exact: true }).click();
   const menu = page.getByRole("navigation", { name: "工具箱", exact: true });
-  await expect(menu.getByRole("region", { name: "插件工具", exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  const search = page.getByRole("combobox", { name: "攻击方精灵", exact: true });
-  await search.fill(keyword);
-  await expect(page.getByText("某处的大门已开启", { exact: true })).toHaveCount(0);
-  await search.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "某处的大门已开启" })).toBeVisible();
-  await page.getByRole("button", { name: "工具箱", exact: true }).click();
-  const plugin = menu.getByRole("region", { name: "插件工具", exact: true })
-    .getByRole("link", { name: "野生精灵检测器", exact: true });
-  await expect(plugin).toBeInViewport();
-  await expect(plugin).toHaveAttribute("href", "/plugins/wild-spirit-detector/");
-  await expect(plugin).toHaveAttribute("target", "_blank");
-  await expect(plugin).toHaveAttribute("rel", "noopener noreferrer");
-  const [intro] = await Promise.all([page.waitForEvent("popup"), plugin.click()]);
-  await intro.waitForLoadState("domcontentloaded");
-  await expect(intro).toHaveURL(/\/plugins\/wild-spirit-detector\/$/);
-  await expect(intro.getByRole("heading", { name: "野生精灵检测器", exact: true })).toBeVisible();
-  await expect(intro.locator(".actions").getByRole("link")).toHaveCount(2);
-  for (const [name, asset] of [
-    ["PC 下载", "v0.1.16/YeGuaiTanCeQi-v0.1.16-Setup.exe"],
-    ["安卓下载", "android-v0.1.6/YeShengJingLing-Android-v0.1.6-arm64.apk"],
-  ]) {
-    const download = intro.locator(".actions").getByRole("link", { name, exact: true });
-    await expect(download).toBeInViewport();
-    await expect(download).toHaveAttribute("href", `https://github.com/Evenstar-tools/roco-pve-viewer/releases/download/${asset}`);
-    await expect(download).toHaveAttribute("target", "_blank");
-    await expect(download).toHaveAttribute("rel", "noopener noreferrer");
-  }
-  await expect(intro.locator(".availability")).toHaveCount(0);
-  await expect(intro.locator("body")).not.toContainText("源码预览版");
-  await expect(intro.locator("body")).not.toContainText("尚未提供可直接安装的完整程序包");
-  await expect(intro.getByText("无偿分享", { exact: false })).toBeVisible();
-  await expect(intro.getByRole("heading", { name: "免责声明", exact: true })).toBeVisible();
-  await expect(intro.locator(".disclaimer")).toContainText("使用风险由使用者自行承担");
-  await expect(intro.getByRole("link", { name: /返回国服计算器/ })).toHaveAttribute("href", "/cn/");
-  expect(await intro.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const copied = await page.context().newPage();
-  await copied.goto(intro.url());
-  await expect(copied).toHaveURL(/\/cn\/$/);
-  await expect(copied.getByRole("heading", { name: "野生精灵检测器", exact: true })).toHaveCount(0);
-  await copied.close();
-  await expect(menu).not.toBeVisible();
-  await expect(page).toHaveURL(/\/cn\/$/);
-  await expect(page.getByRole("combobox", { name: "攻击方精灵", exact: true })).toHaveValue("音速犬");
-  await expect(page.getByRole("combobox", { name: "防御方精灵", exact: true })).toHaveValue("水灵");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await intro.reload();
-  await expect(intro).toHaveURL(/\/cn\/$/);
-  await intro.close();
-  await page.reload();
-  await waitForAppReady(page);
-  await page.getByRole("button", { name: "工具箱", exact: true }).click();
-  await expect(menu.getByRole("region", { name: "插件工具", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "S5奇遇性格计算", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "野生精灵检测器", exact: true })).toHaveCount(0);
 });
-}
 
-test("CN web plugin rejects independent URLs including index and query variants", async ({ page }) => {
-  for (const suffix of ["", "/", "/index.html", "/?unlocked=1#龙骑士"]) {
-    await page.goto(`/plugins/wild-spirit-detector${suffix}`);
-    // Vite serves the calculator fallback for extensionless paths without a slash.
-    // EdgeOne may normalize the slash first; both must land on the calculator.
-    if (suffix === "") await waitForAppReady(page);
-    else await expect(page).toHaveURL(/\/cn\/$/);
-    await expect(page.getByRole("heading", { name: "野生精灵检测器", exact: true })).toHaveCount(0);
+test("CN web plugin download URLs stay retired with an old entry cookie", async ({ request }) => {
+  for (const suffix of ["", "/", "/index.html", "/?unlocked=1"]) {
+    const response = await request.get(`/plugins/wild-spirit-detector${suffix}`, {
+      headers: { cookie: "roco-cn-plugin-entry=1" },
+    });
+    const html = await response.text();
+    expect(html).not.toContain("<h1>野生精灵检测器</h1>");
+    expect(html).not.toContain("github.com/Evenstar-tools/roco-pve-viewer");
   }
 });
 
