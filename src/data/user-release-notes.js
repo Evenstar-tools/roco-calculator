@@ -238,12 +238,13 @@ export const S5_FEATURE_INTRO = Object.freeze({
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.11.23",
+    date: "2026.11.30",
     seasonId: "S5",
     title: "S5 配招拖动换位",
     whatsNew: S5_FEATURE_INTRO,
     features: ["队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。"],
     fixes: [
+      "国服网页下线搜索彩蛋和野生精灵检测器下载入口。",
       "更新阿布、超能阿布、地绡银龙、龙嵴金脉、影子剪纸、烈焰狂战士的常用预设。",
       "奇异血脉阵容可导出并重新导入，保留血脉和已装备的奇异技能。",
       "国服色散对混血的加成与放晴相加；常用配置下，迪迪一次普通放晴后打混血绒光优优为218。",
