@@ -131,14 +131,15 @@ export async function startTool({ serviceWorker = globalThis.navigator?.serviceW
         stylesheet.removeAttribute('data-tool-style');
       }));
       const stylesReady = Promise.race([Promise.all(styles), new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Tool stylesheet timed out')), 5000);
+        timer = setTimeout(() => reject(new Error('Tool stylesheet timed out')), 30000);
       })]);
       // The worker gate has passed. Fetch code/data alongside CSS, but reveal
       // the form only once both its styles and initialization have completed.
       [result] = await Promise.race([
         Promise.all([loadUI(), stylesReady]),
         new Promise((_, reject) => {
-          loadTimer = setTimeout(() => reject(new Error('加载超时，请重新加载。')), 15000);
+          // The UI module awaits the full calculation data after its own download.
+          loadTimer = setTimeout(() => reject(new Error('加载超时，请重新加载。')), 90000);
         }),
       ]);
     } finally {

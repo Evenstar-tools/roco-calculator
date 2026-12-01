@@ -40,7 +40,8 @@ export async function readToolJson(url, {
 // Start independent requests together. Only calculation data blocks the tool;
 // popular online presets arrive in the background without changing user inputs.
 export async function loadToolData(fetchResource = globalThis.fetch, { signal } = {}) {
-  const read = (url, message, timeoutMs) => readToolJson(url, { fetchResource, signal, message, timeoutMs });
+  // A full skill catalog transfer can take over 30 seconds on a slow mobile connection.
+  const read = (url, message, timeoutMs = 60000) => readToolJson(url, { fetchResource, signal, message, timeoutMs });
   const required = Promise.all([
     read('./data/catalog.json', '技能数据加载失败，请刷新页面重试。'),
     read('./data/field-samples.json', '形态与实测数据加载失败，请刷新页面重试。'),

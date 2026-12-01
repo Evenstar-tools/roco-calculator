@@ -11,17 +11,20 @@ const payload = url => {
 };
 afterEach(() => vi.useRealTimers());
 
-test('a slow catalog does not delay independent data requests', async () => {
+test('a slow catalog body completes without delaying independent data requests', async () => {
+  vi.useFakeTimers();
   let releaseCatalog;
   const catalog = new Promise(resolve => { releaseCatalog = resolve; });
-  const fetch = vi.fn(url => url.endsWith('/catalog.json') ? catalog : Promise.resolve(response(payload(url))));
-  const ready = loadToolData(fetch);
+  const fetch = vi.fn(async url => url.endsWith('/catalog.json')
+    ? { ok: true, json: () => catalog } : response(payload(url)));
+  const ready = loadToolData(fetch).catch(error => error.message);
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([
     './data/catalog.json', './data/field-samples.json', './data/dice.json',
     './data/traits.json', '/data/presets/pvp-popular-configs.json',
   ]);
-  releaseCatalog(response(payload('./data/catalog.json')));
-  expect((await ready).catalog.spirits[0].id).toBe('whale');
+  await vi.advanceTimersByTimeAsync(35000);
+  releaseCatalog(payload('./data/catalog.json'));
+  await expect(ready).resolves.toMatchObject({ catalog: { spirits: [{ id: 'whale' }] } });
 });
 
 test('missing online presets keep the local tool usable', async () => {
@@ -53,7 +56,9 @@ test.each(['fetch', 'body'])('a stalled required %s times out and aborts the req
   });
   const ready = loadToolData(fetch);
   const rejected = expect(ready).rejects.toThrow('技能数据加载超时，请刷新页面重试');
-  await vi.advanceTimersByTimeAsync(12000);
+  await vi.advanceTimersByTimeAsync(59999);
+  expect(requestSignal?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
   await rejected;
   expect(requestSignal?.aborted).toBe(true);
   expect(vi.getTimerCount()).toBe(0);

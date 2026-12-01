@@ -440,7 +440,7 @@
       // Also cover a stalled bootstrap import, before startTool can run.
       const deadline = setTimeout(() => showLoadFailure(new Error('加载超时，请重新加载。')), 15000);
       try {
-        const { startTool } = await import('./web-startup.mjs?sw-policy=4');
+        const { startTool } = await import('./web-startup.mjs?sw-policy=5');
         clearTimeout(deadline);
         await startTool();
       } catch (error) {

@@ -53,7 +53,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 test('S5 HTML defers all tool CSS and the UI module until the worker gate finishes', () => {
   const html = readFileSync('public/tools/s5-nature/index.html', 'utf8');
   expect(html).not.toMatch(/<script[^>]+src=["']\.\/ui\.mjs/);
-  expect(html).toContain("await import('./web-startup.mjs?sw-policy=4')");
+  expect(html).toContain("await import('./web-startup.mjs?sw-policy=5')");
   expect(html).toContain('await startTool()');
   expect(html.match(/data-tool-style=/g)).toHaveLength(5);
   expect(html).not.toMatch(/<link\b[^>]*rel="stylesheet"[^>]*\shref=/);
@@ -235,17 +235,24 @@ test.each(['https://calculator.test/tools/', 'https://calculator.test/other-sw.j
     expect(h.serviceWorker.register).not.toHaveBeenCalled();
   });
 
-test('UI initialization runs alongside styles while the form stays hidden until both finish', async () => {
+test('slow styles and initialization can complete before the form is revealed', async () => {
+  vi.useFakeTimers();
   const h = harness();
-  h.stylesheet.setAttribute.mockImplementation(() => undefined);
-  const started = startTool({ ...h, serviceWorker: null, location });
-  await vi.waitFor(() => expect(h.stylesheet.setAttribute).toHaveBeenCalledOnce());
+  h.stylesheet.setAttribute.mockImplementation(() => setTimeout(() => h.stylesheet.emit('load'), 7500));
+  const initialized = deferred();
+  h.loadUI.mockReturnValue(initialized.promise);
+  const started = startTool({ ...h, serviceWorker: null, location }).catch(error => error.message);
+  await vi.advanceTimersByTimeAsync(7500);
+  expect(h.stylesheet.setAttribute).toHaveBeenCalledOnce();
   expect(h.loadUI).toHaveBeenCalledOnce();
   expect(h.document.body.style.removeProperty).not.toHaveBeenCalled();
-  h.stylesheet.emit('load');
+  await vi.advanceTimersByTimeAsync(37500);
+  expect(h.document.body.style.removeProperty).not.toHaveBeenCalled();
+  initialized.resolve('started');
   await expect(started).resolves.toBe('started');
   expect(h.document.body.style.removeProperty).toHaveBeenCalledOnce();
   expectClean(h.stylesheet);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test.each(['stylesheet', 'UI module'])('%s failure shows a retry message without exposing the uninitialized form', async failure => {
@@ -264,7 +271,9 @@ test('a stalled stylesheet becomes a visible failure and removes load listeners'
   const h = harness();
   h.stylesheet.setAttribute.mockImplementation(() => undefined);
   const failed = expect(startTool({ ...h, serviceWorker: null, location })).rejects.toThrow('stylesheet timed out');
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(29999);
+  expect(h.status.textContent).toBe('正在加载工具…');
+  await vi.advanceTimersByTimeAsync(1);
   await failed;
   expect(h.status.textContent).toBe('加载失败，请刷新重试。');
   expect(h.loadUI).toHaveBeenCalledOnce();
@@ -279,7 +288,9 @@ test('a pending UI import stops loading and exposes retry even after CSS has loa
   h.document.getElementById.mockImplementation(id => id === 'tool-startup-retry' ? retry : h.status);
   h.loadUI.mockReturnValue(new Promise(() => {}));
   const failed = expect(startTool({ ...h, serviceWorker: null, location })).rejects.toThrow('加载超时');
-  await vi.advanceTimersByTimeAsync(15000);
+  await vi.advanceTimersByTimeAsync(89999);
+  expect(retry.hidden).toBe(true);
+  await vi.advanceTimersByTimeAsync(1);
   await failed;
   expect(h.status.textContent).toContain('加载超时');
   expect(retry.hidden).toBe(false);
