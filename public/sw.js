@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261130-retire-detector-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261201-s5-weak-network-r1";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
@@ -166,7 +166,8 @@ self.addEventListener("message", (event) => {
 const IMMUTABLE_ASSET_RE = /^\/(?:global-assets\/)?assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/;
 const S5_IMMUTABLE_ASSET_RE = /^\/tools\/s5-nature\/(?:ui-[A-Za-z0-9_-]{8,}\.js|assets\/ui-[A-Za-z0-9_-]{8,}\.css)$/;
 const S5_CACHED_NETWORK_TIMEOUT_MS = 4000;
-const S5_UNCACHED_NETWORK_TIMEOUT_MS = 12000;
+// Give the tool's own 60s data deadline time to report a specific failure.
+const S5_UNCACHED_NETWORK_TIMEOUT_MS = 65000;
 const RELEASE_ASSETS = new Set(["/app-icon-192.png", "/app-icon-512.png"]);
 const STATIC_DATA_PATHS = new Set([
   "/data/runtime.json",

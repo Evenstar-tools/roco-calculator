@@ -370,7 +370,7 @@ describe("service worker cache policy", () => {
 
   test.each([
     ["cached", true, 4000],
-    ["uncached", false, 12000],
+    ["uncached", false, 65000],
   ])("a truly pending %s S5 request reaches its deadline and never caches a late response", async (_, hasCached, deadline) => {
     vi.useFakeTimers();
     try {
@@ -420,6 +420,32 @@ describe("service worker cache policy", () => {
       await networkResponse.arrayBuffer();
       await vi.advanceTimersByTimeAsync(0);
       expect(harness.cacheApi.put).not.toHaveBeenCalled();
+    } finally {
+      body?.close();
+      vi.useRealTimers();
+    }
+  });
+
+  test("an uncached S5 catalog can finish a slow body transfer and be served offline", async () => {
+    vi.useFakeTimers();
+    let body;
+    try {
+      const path = "/tools/s5-nature/data/catalog.json";
+      const response = new Response(new ReadableStream({ start(controller) { body = controller; } }));
+      const fetchImpl = vi.fn(async () => response);
+      const harness = createHarness({ fetchImpl });
+      const event = dispatchFetch(harness.listeners.fetch, path);
+      await vi.advanceTimersByTimeAsync(35000);
+      expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(false);
+      expect(harness.cacheApi.put).not.toHaveBeenCalled();
+      body.enqueue(new TextEncoder().encode("complete catalog"));
+      body.close();
+      body = null;
+      await expect((await event.responsePromise).text()).resolves.toBe("complete catalog");
+      expect(harness.cacheApi.put).toHaveBeenCalledOnce();
+      fetchImpl.mockRejectedValue(new Error("offline"));
+      const offline = dispatchFetch(harness.listeners.fetch, path);
+      await expect((await offline.responsePromise).text()).resolves.toBe("complete catalog");
     } finally {
       body?.close();
       vi.useRealTimers();
