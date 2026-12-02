@@ -13,6 +13,7 @@ import { withPublicResourceUrls } from "../../src/runtime/public-resource-url.js
 import { createSpiritSearchIndex } from "../../src/data/search-index.js";
 import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
 import { createInitialState } from "../../src/state/defaults.js";
+import { getSkillChoices } from "../../src/domain/skill-loadout.js";
 
 describe("isolated BWIKI S5 runtime", () => {
   let runtime;
@@ -55,6 +56,36 @@ describe("isolated BWIKI S5 runtime", () => {
     expect(bruce.asset.localUrl).toContain("/assets/spirits/s5-preview/");
     expect(runtime.traits.find(trait => bruce.traitIds.includes(trait.id)).previewIdentity.mechanicKey)
       .toBe("boss-ice-bruce");
+  });
+
+  it("serves the announced December stats and marks only the ranked-only spirit and skill pairs", () => {
+    const nature = JSON.parse(readFileSync(new URL("../../public/tools/s5-nature/data/catalog.json", import.meta.url), "utf8"));
+    const restored = withWebPreview(restoreS5RuntimeRelations(packS5RuntimeRelations(runtime)));
+    for (const [name, expected] of [
+      ["阿布", { speed: 90, total: 568 }],
+      ["超能阿布", { speed: 90, total: 568 }],
+      ["阿瓦鲨（柠檬鲨的样子）", { hp: 129, physicalAttack: 126, magicalAttack: 53, total: 611 }],
+      ["阿瓦鲨（虎纹鲨的样子）", { hp: 105, physicalAttack: 146, magicalAttack: 57, total: 611 }],
+    ]) {
+      const spirit = restored.spirits.find(entry => entry.fullName === name);
+      expect(spirit.raceStats).toMatchObject(expected);
+      expect(spirit.changeInfo.patch.id).toBe("s5-2026-12-03");
+      expect(spirit.changeInfo.history.length).toBeGreaterThan(0);
+      expect(nature.spirits.find(entry => entry.id === spirit.id).raceStats).toEqual(spirit.raceStats);
+    }
+    const choicesFor = name => getSkillChoices(restored, restored.spirits.find(entry => entry.fullName === name).id);
+    for (const [names, expected] of [
+      [["阿布", "超能阿布"], ["火焰切割", "花火"]],
+      [["水蓝蓝", "波波拉", "水灵", "圣水守护"], ["润泽"]],
+      [["烈钻鸟", "长尾火鸟", "火羽"], ["幽灵爆发"]],
+    ]) for (const name of names) {
+      const banned = choicesFor(name).filter(skill => skill.rankedBanned);
+      expect(banned.map(skill => skill.name).sort()).toEqual([...expected].sort());
+      expect(banned.every(skill => skill.learnable)).toBe(true);
+    }
+    expect(choicesFor("烈钻鸟").find(skill => skill.name === "火焰切割").rankedBanned).toBeUndefined();
+    expect(choicesFor("迪莫").find(skill => skill.name === "润泽")).toMatchObject({ learnable: true });
+    expect(choicesFor("迪莫").some(skill => skill.rankedBanned)).toBe(false);
   });
 
   it.each(["/", "/pre/"])("%s production transport equals the full hidden overlay including evidence and blocked calculations", base => {

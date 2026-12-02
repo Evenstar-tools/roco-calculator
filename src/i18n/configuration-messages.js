@@ -41,6 +41,7 @@ export const configurationMessages = Object.fromEntries([
   ["参数待确认", "Parameters unverified", "パラメータ未検証"], ["威力/能耗待确认", "Power/cost unverified", "威力・コスト未検証"],
   ["威 {value}", "Power {value}", "威力 {value}"], ["耗 {value}", "Cost {value}", "コスト {value}"],
   ["动态", "Dynamic", "変動"], ["不可学习", "Not learnable", "習得不可"], ["可学习", "Learnable", "習得可能"],
+  ["排位禁用", "Banned in ranked", "ランク戦で使用禁止"],
   ["没有匹配技能", "No matching skills", "該当するスキルがありません"],
   ["{label}技能{index}", "{label} skill {index}", "{label}のスキル {index}"],
   ["{label}技能{index}，当前选中", "{label} skill {index}, selected", "{label}のスキル {index}、選択中"],

@@ -25,7 +25,7 @@ test.each([["en", "Common"], ["ja", "ノーマル"]])("%s bloodline choices use 
   expect(bloodline.selectedOptions[0].textContent).toBe(common);
   for (const { label, value } of TEAM_BLOODLINE_OPTIONS) {
     expect(bloodline.querySelector(`option[value="${value}"]`).textContent)
-      .toBe(value === "boss" ? translateUi(locale, "首领") : localizeType(label, locale));
+      .toBe(["boss", "exotic"].includes(value) ? translateUi(locale, label) : localizeType(label, locale));
   }
   fireEvent.change(bloodline, { target: { value: "boss" } });
   expect(onChange).toHaveBeenCalledWith({ ...member, bloodlineType: "boss" });

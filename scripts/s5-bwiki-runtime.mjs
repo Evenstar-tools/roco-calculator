@@ -6,6 +6,7 @@ import { createServer } from "vite";
 import { buildRuntimeSnapshot } from "./runtime-snapshot.mjs";
 import { packS5RuntimeRelations } from "../src/data/s5-runtime-relations.js";
 import { buildS5NatureUi } from "./build-s5-nature-ui.mjs";
+import { applyS5DecemberBalance } from "./bwiki/apply-s5-december-balance.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const readJson = async file => JSON.parse(await readFile(file, "utf8"));
@@ -25,7 +26,7 @@ export async function buildS5BwikiSnapshot({ root = ROOT, previewLoader, binding
     const { applyS5Bwiki } = await loader.ssrLoadModule(path.join(root, "scripts/bwiki/apply-s5-bwiki.mjs"));
     const { applyS5Candymo } = await loader.ssrLoadModule(path.join(root, "scripts/bwiki/apply-s5-candymo.mjs"));
     const supplement = await readJson(path.join(root, "data/reviewed/candymo-s5-20261101.json"));
-    const snapshot = applyS5Candymo(withWebPreview(applyS5Bwiki(withWebPreview(base), evidence)), supplement);
+    const snapshot = applyS5DecemberBalance(applyS5Candymo(withWebPreview(applyS5Bwiki(withWebPreview(base), evidence)), supplement));
     const bindingsPath = path.join(root, "data/reviewed/s5-bwiki-assets-20261101.json");
     const assets = bindings ?? (existsSync(bindingsPath) ? await readJson(bindingsPath) : null);
     if (assets) {
@@ -96,6 +97,7 @@ export function s5BwikiRuntimePlugin() {
     const nextStamp = ["data/snapshots/current.json", "data/reviewed/nrc-s5-20261101.json",
       "data/reviewed/s5-bwiki-assets-20261101.json", "scripts/bwiki/apply-s5-bwiki.mjs",
       "data/reviewed/candymo-s5-20261101.json", "scripts/bwiki/apply-s5-candymo.mjs",
+      "scripts/bwiki/apply-s5-december-balance.mjs",
       "data/candidates/candymo-hidden-spirits-20261101.json",
       "src/features/s5-preview/with-web-preview.js", "src/features/s5-preview/catalog.js",
       "data/reviewed/s5-official-video-20261031.json", "data/presets/s5-popular-configs.json"].map(file => {

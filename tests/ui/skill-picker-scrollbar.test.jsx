@@ -77,3 +77,23 @@ test('search keeps ordinary learnable skills before bloodline-only and unlearnab
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onSelect).toHaveBeenCalledExactlyOnceWith('blood-one');
 });
+
+test('marks a ranked-only ban in search and the equipped slot without blocking theory selection', () => {
+  const onSelect = vi.fn();
+  const skill = { ...skills[0], learnable: true };
+  const ranked = { ...skill, rankedBanned: true };
+  const { rerender } = render(<SkillPicker ariaLabel="技能" skills={[ranked]} onSelect={onSelect} />);
+  const input = screen.getByRole('combobox');
+  fireEvent.change(input, { target: { value: skill.name } });
+  const option = screen.getByRole('option');
+  expect(option).toHaveTextContent('排位禁用');
+  expect(option).not.toHaveTextContent('可学习');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(skill.id);
+
+  // Equipped entries can come from the original catalog, not the per-spirit picker choices.
+  rerender(<SkillPicker ariaLabel="技能" selected={skill} skills={[ranked]} onSelect={onSelect} />);
+  expect(input).toHaveAccessibleDescription('排位禁用');
+  rerender(<SkillPicker ariaLabel="技能" selected={skill} skills={[skill]} onSelect={onSelect} />);
+  expect(screen.queryByText('排位禁用')).not.toBeInTheDocument();
+});

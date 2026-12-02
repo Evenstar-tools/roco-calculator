@@ -35747,8 +35747,8 @@
         "physicalDefense": 122,
         "magicalAttack": 45,
         "magicalDefense": 80,
-        "speed": 100,
-        "total": 578
+        "speed": 90,
+        "total": 568
       },
       "stage": "一阶",
       "aliases": [],
@@ -36856,8 +36856,8 @@
         "physicalDefense": 122,
         "magicalAttack": 45,
         "magicalDefense": 80,
-        "speed": 100,
-        "total": 578
+        "speed": 90,
+        "total": 568
       },
       "stage": "首领",
       "aliases": [],
@@ -37314,13 +37314,13 @@
         "水"
       ],
       "raceStats": {
-        "hp": 123,
-        "physicalAttack": 117,
-        "magicalAttack": 46,
+        "hp": 129,
+        "physicalAttack": 126,
+        "magicalAttack": 53,
         "physicalDefense": 120,
         "magicalDefense": 88,
         "speed": 95,
-        "total": 589
+        "total": 611
       },
       "stage": "二阶",
       "aliases": [],
@@ -37371,13 +37371,13 @@
         "水"
       ],
       "raceStats": {
-        "hp": 90,
+        "hp": 105,
         "physicalAttack": 146,
         "magicalAttack": 57,
         "physicalDefense": 120,
         "magicalDefense": 88,
         "speed": 95,
-        "total": 596
+        "total": 611
       },
       "stage": "二阶",
       "aliases": [],

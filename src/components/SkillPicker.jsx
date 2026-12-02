@@ -97,6 +97,8 @@ export function SkillPicker({
   const listboxRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(selected?.name ?? "");
+  const selectedRankedBanned = !placeholder && selected && query === selected.name &&
+    (selected.rankedBanned || skills.some((skill) => skill.id === selected.id && skill.rankedBanned));
   const [activeIndex, setActiveIndex] = useState(0);
   const [menuLayout, setMenuLayout] = useState({
     maxHeight: OPTION_VIEWPORT_HEIGHT,
@@ -310,6 +312,7 @@ export function SkillPicker({
         }
         aria-expanded={open}
         aria-label={ariaLabel}
+        aria-describedby={selectedRankedBanned ? `${listboxId}-ranked-ban` : undefined}
         onChange={(event) => {
           setQuery(event.target.value);
           setActiveIndex(0);
@@ -326,6 +329,11 @@ export function SkillPicker({
         role="combobox"
         value={query}
       />
+      {selectedRankedBanned ? (
+        <span className="skill-picker__option-meta" onClick={(event) => event.stopPropagation()}>
+          <small className="is-unlearnable" id={`${listboxId}-ranked-ban`}>{t("排位禁用")}</small>
+        </span>
+      ) : null}
       {!placeholder && selected?.changeInfo ? (
         <EntityChangeHint
           changeInfo={selected.changeInfo}
@@ -424,12 +432,12 @@ export function SkillPicker({
                       )}
                       <small
                         className={
-                          skill.learnable === false
+                          skill.rankedBanned || skill.learnable === false
                             ? "is-unlearnable"
                             : skill.bloodlineSkill ? "is-bloodline" : "is-learnable"
                         }
                       >
-                        {t(skill.learnable === false ? "不可学习" : skill.bloodlineSkill ? "血脉技能" : "可学习")}
+                        {t(skill.rankedBanned ? "排位禁用" : skill.learnable === false ? "不可学习" : skill.bloodlineSkill ? "血脉技能" : "可学习")}
                       </small>
                     </span>}
                   </li>
