@@ -24,19 +24,25 @@ export function getSkillChoices(snapshot, spiritId) {
 
   const skillIds = learnset.skillIds ?? [];
   const legalSet = new Set(skillIds);
+  const rankedBanned = new Set(spirit?.rankedBannedSkillIds);
   const skillsById = new Map(
     (snapshot?.skills ?? []).map((skill) => [skill.id, skill]),
   );
   const legal = [...new Set(skillIds)]
     .map((skillId) => skillsById.get(skillId))
     .filter(Boolean)
-    .map((skill) => ({ ...skill, learnable: true }));
+    .map((skill) => ({
+      ...skill,
+      learnable: true,
+      ...(rankedBanned.has(skill.id) ? { rankedBanned: true } : {}),
+    }));
   const searchable = (snapshot?.skills ?? [])
     .filter((skill) => !legalSet.has(skill.id))
     .map((skill) => ({
       ...skill,
       learnable: false,
       pickerVisibility: "search-only",
+      ...(rankedBanned.has(skill.id) ? { rankedBanned: true } : {}),
     }));
   const choices = [...legal, ...searchable];
   choicesBySpirit.set(spiritId, choices);

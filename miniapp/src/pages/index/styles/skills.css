@@ -280,6 +280,14 @@
   -webkit-line-clamp: 2;
 }
 
+.skill-picker__ranked-ban {
+  flex: none;
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .skill-picker__meta {
   display: flex;
   min-width: 0;

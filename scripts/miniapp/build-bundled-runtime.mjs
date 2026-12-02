@@ -72,6 +72,7 @@ const spirits = runtime.spirits.map((spirit) => {
     ...(spirit.formRole ? { formRole: spirit.formRole } : {}),
     ...(spirit.formRoleEvidence ? { formRoleEvidence: spirit.formRoleEvidence } : {}),
     ...(spirit.evolutionFamilyId ? { evolutionFamilyId: spirit.evolutionFamilyId } : {}),
+    ...(spirit.rankedBannedSkillIds ? { rankedBannedSkillIds: spirit.rankedBannedSkillIds } : {}),
     ...(spirit.catalogAvailable === false ? { catalogAvailable: false } : {}),
     ...(spirit.provenance?.nrc?.id ? { provenance: { nrc: { id: spirit.provenance.nrc.id } } } : {}),
     searchText: spirit.searchText,

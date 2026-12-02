@@ -1,5 +1,5 @@
-export const MINIAPP_VERSION = "1.3.0";
-export const MINIAPP_UPDATE_DATE = "2026-11-20";
+export const MINIAPP_VERSION = "1.3.1";
+export const MINIAPP_UPDATE_DATE = "2026-12-02";
 export const WEB_CORE_VERSION = "2.2.8";
 export const WEB_CORE_REVISION = "a7c9f951b0560cd1fe5bc7dcd2695c2051076c3f";
 export const MINIAPP_RELEASE_LABEL =

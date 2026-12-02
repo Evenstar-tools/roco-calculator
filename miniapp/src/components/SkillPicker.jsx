@@ -195,6 +195,9 @@ export default function SkillPicker({
             <Text className="skill-picker__name">
               {displayed?.name ?? "请选择技能"}
             </Text>
+            {displayed?.rankedBanned ? (
+              <Text className="skill-picker__ranked-ban">排位禁用</Text>
+            ) : null}
             <EntityChangeHint changeInfo={displayed?.changeInfo} />
           </View>
           {displayed ? (
@@ -326,7 +329,7 @@ export default function SkillPicker({
                   const isSelected = skill.id === selectedId;
                   return (
                     <Button
-                      aria-label={`${skill.name} ${skillSummary(skill)}`}
+                      aria-label={`${skill.name} ${skill.rankedBanned ? "排位禁用 " : ""}${skillSummary(skill)}`}
                       aria-pressed={isSelected}
                       className={
                         isSelected
@@ -351,6 +354,9 @@ export default function SkillPicker({
                           <Text className="skill-picker__option-name">
                             {skill.name}
                           </Text>
+                          {skill.rankedBanned ? (
+                            <Text className="skill-picker__ranked-ban">排位禁用</Text>
+                          ) : null}
                           <EntityChangeHint changeInfo={skill.changeInfo} />
                         </View>
                         <SkillMeta skill={skill} />

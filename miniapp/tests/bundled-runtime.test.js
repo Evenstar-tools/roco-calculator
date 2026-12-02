@@ -5,6 +5,8 @@ import { getReleaseData, releaseSource } from "./release-source.js";
 import { getMiniappRuntimeBindingErrors } from "../../scripts/miniapp/verify-runtime-bindings.mjs";
 import { expandBundledRuntime } from "../src/data/expand-bundled-runtime.js";
 import decodedBundledRuntime from "../src/data/bundled-runtime.js";
+import { loadEncounterData } from "../src/encounter/model.js";
+import { getSkillChoices } from "../src/view-models/skills.js";
 import { createDurabilityRanking } from "../src/shared/features/team-ability/domain/durability-ranking.js";
 import { createSpeedRanking } from "../src/shared/features/team-ability/domain/ranking-tools.js";
 
@@ -130,6 +132,27 @@ describe("bundled miniapp runtime", () => {
     );
 
     expect(decodedBundledRuntime).toEqual(bundled);
+  });
+
+  test("12 月平衡调整同时进入 PVP 和奇遇，排位禁用仍保留学习关系", () => {
+    const encounter = loadEncounterData();
+    const stats = [
+      ["spirit_preview_s5_abu", { speed: 90 }],
+      ["spirit_preview_s5_super-abu", { speed: 90 }],
+      ["spirit_preview_s5_awa-shark-lemon", { hp: 129, physicalAttack: 126, magicalAttack: 53 }],
+      ["spirit_preview_s5_awa-shark-tiger", { hp: 105 }],
+    ];
+    for (const [id, expected] of stats) {
+      expect(decodedBundledRuntime.spirits.find(spirit => spirit.id === id)?.raceStats).toMatchObject(expected);
+      expect(encounter.spirits.get(id)?.raceStats).toMatchObject(expected);
+    }
+
+    const flower = "skill_24768a0ae5101d57";
+    const abu = getSkillChoices(decodedBundledRuntime, "spirit_preview_s5_abu");
+    const dimoId = decodedBundledRuntime.spirits.find(spirit => spirit.fullName === "迪莫").id;
+    const dimo = getSkillChoices(decodedBundledRuntime, dimoId);
+    expect(abu.find(skill => skill.id === flower)).toMatchObject({ rankedBanned: true, learnable: true });
+    expect(dimo.find(skill => skill.id === flower)?.rankedBanned).toBeUndefined();
   });
 
   test("小程序仅省略未显示的历史时间线，保留每个精灵和技能当前改动全文", () => {
