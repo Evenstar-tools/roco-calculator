@@ -238,12 +238,13 @@ export const S5_FEATURE_INTRO = Object.freeze({
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.12.02",
+    date: "2026.12.04",
     seasonId: "S5",
     title: "S5 季中平衡调整",
     whatsNew: S5_FEATURE_INTRO,
     features: ["队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。"],
     fixes: [
+      "同步 S5 奇遇乐乐鲨本体的生命 103、物攻 101、魔攻 42，血量和来伤随之更新。",
       "同步12月3日公告的阿布、超能阿布和两种阿瓦鲨形态的种族值调整。",
       "闪耀大赛指定精灵的禁用技能显示「排位禁用」，保留原配招。",
       "修复奇遇页在手机弱网下过早报技能数据加载超时。",
