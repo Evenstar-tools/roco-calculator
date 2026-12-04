@@ -27,16 +27,17 @@ test('S5 shiny scope includes the Lily of the Valley family and keeps its initia
   }
 });
 
-test('Lele Shark works without a branch and uses its own 94/37 race stats at stage2', () => {
+test('Lele Shark uses its December HP and attack races at stage 2 without choosing a branch', () => {
   const target = species('乐乐鲨');
   expect(target.wildStatForms).toBeUndefined();
   const view = previewMatchup({ ...inputFor(target), level: 'all' }, catalog);
   expect(view.targetLevels).toEqual([41, 42, 43]);
+  expect(view.targetHpByLevel.map(row => row.neutral)).toEqual([418, 424, 430]);
   for (const entry of [...view.outgoing, ...view.incomingList]) expect(entry.status).toBe('estimated');
   const neutral = catalog.natures.find(row => row.upStat === 'hp' && row.downStat === 'speed');
   const attackStats = view.incomingList.map(entry => entry.predictions
     .filter(row => row.natureId === neutral.id).map(row => row.attackerStat));
-  expect(attackStats).toEqual([[257, 257, 259], [132, 132, 132]]);
+  expect(attackStats).toEqual([[271, 274, 276], [142, 144, 144]]);
   expect(view.incomingList.every(entry => entry.predictions.length === 90)).toBe(true);
 });
 

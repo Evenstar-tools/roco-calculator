@@ -12,6 +12,18 @@ const attack = read('public/tools/s5-nature/data/wild-attack-races.json');
 const defense = read('public/tools/s5-nature/data/wild-defense-races.json');
 const audit = read('data/reviewed/s5-strength-stage-audit-20261107.json');
 const named = name => catalog.spirits.find(row => row.name === name);
+// Replay the November audit with its original races for the five December changes.
+for (const [name, previous] of [
+  ['阿布', { speed: 100 }],
+  ['超能阿布', { speed: 100 }],
+  ['乐乐鲨', { hp: 98, physicalAttack: 94, magicalAttack: 37 }],
+  ['阿瓦鲨（柠檬鲨的样子）', { hp: 123, physicalAttack: 117, magicalAttack: 46 }],
+  ['阿瓦鲨（虎纹鲨的样子）', { hp: 90 }],
+]) {
+  const spirit = named(name);
+  const { total: _total, ...raceStats } = { ...spirit.raceStats, ...previous };
+  spirit.raceStats = { ...raceStats, total: Object.values(raceStats).reduce((sum, value) => sum + value, 0) };
+}
 const entry = name => audit.entries.find(row => row.name === name);
 const regenerate = (c = catalog, a = attack, d = defense, rows = audit.packageRecords) =>
   auditS5StrengthStages(c, a, d, rows, audit.source);
