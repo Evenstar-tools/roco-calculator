@@ -36467,13 +36467,13 @@
         "水"
       ],
       "raceStats": {
-        "hp": 98,
-        "physicalAttack": 94,
-        "magicalAttack": 37,
+        "hp": 103,
+        "physicalAttack": 101,
+        "magicalAttack": 42,
         "physicalDefense": 96,
         "magicalDefense": 70,
         "speed": 76,
-        "total": 471
+        "total": 488
       },
       "stage": "一阶",
       "aliases": [],
@@ -36496,8 +36496,8 @@
         "sourcePetbaseId": 3805,
         "attackPetbaseId": 3805,
         "attackFormName": "乐乐鲨",
-        "physicalAttack": 94,
-        "magicalAttack": 37,
+        "physicalAttack": 101,
+        "magicalAttack": 42,
         "resolution": "selected-form"
       },
       "wildDefenseRaceStats": {

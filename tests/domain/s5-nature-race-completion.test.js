@@ -8,6 +8,15 @@ const catalog = read('public/tools/s5-nature/data/catalog.json');
 const attack = read('public/tools/s5-nature/data/wild-attack-races.json');
 const defense = read('public/tools/s5-nature/data/wild-defense-races.json');
 const evidence = read('data/reviewed/s5-wild-race-completion-20261107.json');
+// Apply the decoded December package values to the archived fixture in memory.
+const decemberRaces = {
+  3805: { hp: 103, physicalAttack: 101, magicalAttack: 42 },
+  3806: { hp: 129, physicalAttack: 126, magicalAttack: 53 },
+  3807: { hp: 105 },
+};
+for (const row of [...evidence.packageRecords, ...evidence.branches.flatMap(branch => [branch.source, ...branch.forms])]) {
+  Object.assign(row.raceStats, decemberRaces[row.id]);
+}
 const byId = new Map(catalog.spirits.map(spirit => [spirit.id, spirit]));
 const byName = name => catalog.spirits.find(spirit => spirit.name === name);
 const statFields = { hp: 'hp_max_race', physicalAttack: 'phy_attack_race', magicalAttack: 'spe_attack_race',
@@ -76,7 +85,9 @@ test('legacy branch IDs preserve provenance while both attacks and defenses use 
 test('Lele Shark and anemone use source-form attack without requiring equal-defense branches', () => {
   const shark = byName('乐乐鲨');
   assert.equal(shark.wildStatForms, undefined);
-  assert.deepEqual([shark.wildAttackRaceStats.physicalAttack, shark.wildAttackRaceStats.magicalAttack], [94, 37]);
+  assert.deepEqual(shark.raceStats, { hp: 103, physicalAttack: 101, magicalAttack: 42,
+    physicalDefense: 96, magicalDefense: 70, speed: 76, total: 488 });
+  assert.deepEqual([shark.wildAttackRaceStats.physicalAttack, shark.wildAttackRaceStats.magicalAttack], [101, 42]);
   assert.equal(shark.wildAttackRaceStats.attackPetbaseId, 3805);
   assert.equal(shark.wildStrengthStage, 2);
   assert.deepEqual(shark.wildDefenseRaceStats, defense.bySpiritId[shark.id]);

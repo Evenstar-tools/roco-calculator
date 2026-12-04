@@ -318,7 +318,7 @@ test('catalog preserves package strength stage separately from displayed evoluti
     if (row.wildDefenseRaceStats === null) assert(mapping.missing[row.id] || mapping.candidatesBySpiritId?.[row.id], row.name);
   }
   // Attack provenance remains separate; defense now uses the selected form.
-  assert.equal(species('乐乐鲨').wildAttackRaceStats.physicalAttack, 94);
+  assert.equal(species('乐乐鲨').wildAttackRaceStats.physicalAttack, 101);
   assert.equal(species('乐乐鲨').wildDefenseRaceStats.physicalDefense, species('乐乐鲨').raceStats.physicalDefense);
 });
 
