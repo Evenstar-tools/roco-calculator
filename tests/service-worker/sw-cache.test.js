@@ -26,6 +26,10 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     return response;
   };
   const cacheApi = {
+    keys: vi.fn(async (request) => {
+      const key = requestKey(request);
+      return cached[key] ? [{ url: key, headers: new Headers(cachedRequestHeaders[key]) }] : [];
+    }),
     add: vi.fn(),
     addAll: vi.fn(async () => undefined),
     delete: vi.fn(async (request) => delete cached[requestKey(request)]),
@@ -550,6 +554,24 @@ describe("service worker cache policy", () => {
 
 
 describe("repeat requests and cache failures", () => {
+  test.each(["/assets/main-Ab12_cd9.js", "/data/runtime.json"])(
+    "EdgeOne's public GET and preflight Vary set permits only same-origin GET variants for %s", async path => {
+      const key = `https://calculator.test${path}`;
+      const entry = new Response("public bytes", { headers: {
+        vary: "Origin, Access-Control-Request-Headers, Access-Control-Request-Method", etag: '"v1"',
+      } });
+      const headers = { origin: "https://calculator.test" };
+      for (const saved of [{}, { origin: "https://other.test" }, { "access-control-request-method": "POST" }]) {
+        const harness = createHarness({ cached: { [key]: entry }, cachedRequestHeaders: { [key]: saved },
+          fetchImpl: vi.fn(async () => { throw new Error("offline"); }) });
+        const event = dispatchFetch(harness.listeners.fetch, path, { headers });
+        const result = await event.responsePromise;
+        if (Object.keys(saved).length) expect(result).toBeFalsy();
+        else expect(result).toBe(entry);
+        await Promise.all(event.background);
+      }
+    });
+
   test.each(["/data/runtime.json", "/data/global-runtime.json", "/data/user-release-notes.json",
     "/global-assets/data/global-runtime.json", "/global-assets/data/user-release-notes.json"])(
     "fixed static JSON %s reuses either Origin variant offline and still refreshes online", async (path) => {
