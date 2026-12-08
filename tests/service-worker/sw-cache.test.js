@@ -61,6 +61,7 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     setTimeout,
     clearTimeout,
     Request,
+    Headers,
     Response,
     caches,
     fetch: fetchImpl ?? vi.fn(),
@@ -307,6 +308,21 @@ describe("service worker cache policy", () => {
       expect.anything(),
     );
   });
+
+  test.each(["/data/runtime.json", "/tools/s5-nature/data/catalog.json?v=reviewed"])(
+    "validates the Cache Storage copy of %s even after the HTTP cache is gone", async path => {
+      const cached = new Response("current dataset", { headers: { etag: '"v1"' } });
+      const fetchImpl = vi.fn(async (_request, options) => {
+        expect(options.headers.get("if-none-match")).toBe('"v1"');
+        return new Response(null, { status: 304 });
+      });
+      const harness = createHarness({ cached: { [`https://calculator.test${path}`]: cached }, fetchImpl });
+      const event = dispatchFetch(harness.listeners.fetch, path);
+      expect(await event.responsePromise).toBe(cached);
+      await Promise.all(event.background);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(harness.cacheApi.put).not.toHaveBeenCalled();
+    });
 
   test("navigation prefers the latest page and only falls back to the cached shell offline", async () => {
     const cachedResponse = new Response("old-page");

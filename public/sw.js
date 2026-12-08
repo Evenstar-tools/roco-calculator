@@ -269,6 +269,16 @@ async function refreshCache(cache, request, fetchOptions) {
   }
 }
 
+// Cache Storage can outlive the browser's HTTP cache. Validate our own copy
+// with the edge so an unchanged public dataset needs no response body.
+function dataValidationOptions(request, cached, options) {
+  const etag = cached?.ok && cached.headers.get("etag");
+  if (!etag || ["authorization", "range", "if-none-match", "if-modified-since"].some(name => request.headers.has(name))) return options;
+  const headers = new Headers(request.headers);
+  headers.set("If-None-Match", etag);
+  return { ...options, headers, cache: "no-store" };
+}
+
 async function s5ToolResponse(request) {
   let cache;
   let cached;
@@ -293,7 +303,11 @@ async function s5ToolResponse(request) {
   try {
     const transfer = (async () => {
       try {
-        const response = await fetch(request, { cache: "no-cache", signal: controller.signal });
+        const options = { cache: "no-cache", signal: controller.signal };
+        const validation = new URL(request.url).pathname === "/tools/s5-nature/data/catalog.json"
+          ? dataValidationOptions(request, cached, options) : options;
+        const response = await fetch(request, validation);
+        if (validation !== options && response.status === 304) return cached;
         // S5 JSON/模块须完整下载；仅收到响应头但正文挂起也必须按时回退。
         // 克隆保留原 Response 的 URL/响应头，不改变模块相对路径解析。
         if (response.ok) await response.clone().arrayBuffer();
@@ -307,7 +321,7 @@ async function s5ToolResponse(request) {
     if (!response) return cached ?? Response.error();
     // 只有截止前完整取得的成功内容才能写缓存，迟到的网络回调没有写权限。
     // 404 等 HTTP 错误直接透传，不以旧内容掩盖缺失资源。
-    if (response.ok && cache) {
+    if (response !== cached && response.ok && cache) {
       try { await cache.put(request, response.clone()); }
       catch { /* 存储失败不影响已完整取得的在线内容。 */ }
     }
@@ -331,7 +345,9 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
     const variant = await cache.match(request, { ignoreVary: true });
     if (variant?.headers.get("vary")?.trim().toLowerCase() === "origin") cached = variant;
   }
-  const refresh = refreshCache(cache, request);
+  const options = !url.search && STATIC_DATA_PATHS.has(url.pathname)
+    ? dataValidationOptions(request, cached) : undefined;
+  const refresh = refreshCache(cache, request, options);
   if (cached) {
     event.waitUntil(refresh);
     return cached;
