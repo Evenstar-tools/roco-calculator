@@ -177,16 +177,36 @@ const STATIC_DATA_PATHS = new Set([
   "/global-assets/data/user-release-notes.json",
 ]);
 
+const PREFLIGHT_HEADERS = ["access-control-request-method", "access-control-request-headers"];
+const CORS_VARY_HEADERS = new Set(["origin", ...PREFLIGHT_HEADERS]);
+
+function isPublicGetVariant(request) {
+  const origin = request.headers.get("origin");
+  return (!origin || origin === self.location.origin) && !request.headers.has("authorization")
+    && !request.headers.has("range") && !PREFLIGHT_HEADERS.some(name => request.headers.has(name));
+}
+
+// EdgeOne may add preflight Vary fields to ordinary public GETs. The only
+// interchangeable variants are the originless and same-origin keys for this URL.
+async function publicCorsVariant(cache, request) {
+  if (!isPublicGetVariant(request)) return;
+  const keys = await cache.keys(request, { ignoreVary: true });
+  for (const key of keys) {
+    if (!isPublicGetVariant(key)) continue;
+    const entry = await cache.match(key);
+    const vary = entry?.headers.get("vary")?.toLowerCase().split(",").map(name => name.trim());
+    if (entry?.ok && vary?.includes("origin") && vary.every(name => CORS_VARY_HEADERS.has(name))) return entry;
+  }
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
   if (cached) return cached;
-  // cache.add(URL) 预缓存时没有 Origin；浏览器的同源模块请求会带 Origin。
-  // 带指纹的构建文件内容不随 CORS 响应头变化，只复用仅按 Origin 区分的预缓存。
-  if (IMMUTABLE_ASSET_RE.test(new URL(request.url).pathname)
-    && request.headers.get("origin") === self.location.origin) {
-    const precached = await cache.match(request.url);
-    if (precached?.headers.get("vary")?.trim().toLowerCase() === "origin") return precached;
+  const url = new URL(request.url);
+  if (!url.search && IMMUTABLE_ASSET_RE.test(url.pathname)) {
+    const precached = await publicCorsVariant(cache, request);
+    if (precached) return precached;
   }
   return refreshCache(cache, request);
 }
@@ -336,14 +356,9 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
   const cache = await caches.open(CACHE_NAME);
   let cached = await cache.match(fallbackRequest);
   const url = new URL(request.url);
-  const origin = request.headers.get("origin");
-  // 固定静态 JSON 的内容不随 Origin 改变；只兼容单一 Origin 变体，
-  // 保留精确 URL/地区隔离，查询参数、授权请求及其他 Vary 均不放宽。
   if (!cached && fallbackRequest === request && url.origin === self.location.origin &&
-      !url.search && STATIC_DATA_PATHS.has(url.pathname) && !request.headers.has("authorization") &&
-      (origin === null || origin === self.location.origin)) {
-    const variant = await cache.match(request, { ignoreVary: true });
-    if (variant?.headers.get("vary")?.trim().toLowerCase() === "origin") cached = variant;
+      !url.search && STATIC_DATA_PATHS.has(url.pathname)) {
+    cached = await publicCorsVariant(cache, request);
   }
   const options = !url.search && STATIC_DATA_PATHS.has(url.pathname)
     ? dataValidationOptions(request, cached) : undefined;
