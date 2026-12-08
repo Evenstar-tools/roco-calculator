@@ -77,7 +77,9 @@ test("robots和sitemap是可随构建复制的真实文件，包含当前三个�
   expect(robots).toMatch(/^User-agent:\s*\*\s*$/m);
   expect(robots).toMatch(/^Allow:\s*\/\s*$/m);
   expect(robots).toMatch(/^Sitemap:\s*https:\/\/rococalc\.top\/sitemap\.xml\s*$/m);
-  expect(robots).not.toMatch(/^Disallow:\s*\/\s*$/m);
+  const groups = robots.trim().split(/\r?\n\s*\r?\n/);
+  expect(groups).toContainEqual(expect.stringMatching(/^User-agent: GPTBot\r?\nDisallow: \/$/));
+  expect(groups).toContainEqual(expect.stringMatching(/^User-agent: \*\r?\nAllow: \/$/));
   expect(robots).not.toMatch(/<html|<!doctype/i);
   const sitemap = new JSDOM(source("public/sitemap.xml"), { contentType: "text/xml" });
   try {
