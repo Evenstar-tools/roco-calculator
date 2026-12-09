@@ -1,6 +1,6 @@
 import { assertCalculationEnvironment, getServerRelease } from "../domain/server-environment.js";
 import { createGlobalPlaceholderCatalog } from "./global-placeholder-catalog.js";
-import { publicResourceUrl, withPublicResourceUrls } from "./public-resource-url.js";
+import { preferredSnapshotUrl, publicResourceUrl, withPublicResourceUrls } from "./public-resource-url.js";
 import { restoreS5RuntimeRelations } from "../data/s5-runtime-relations.js";
 
 const loadedSnapshots = new WeakMap();
@@ -31,10 +31,22 @@ export async function loadServerSnapshot(serverId = "cn", { signal, fetcher = gl
   const cached = loadedSnapshots.get(fetcher);
   if (cached?.has(key)) return cached.get(key);
   // Each caller retains its own cancellation. Only completed requests are reused.
-  const response = await fetcher(url, { signal });
-  throwIfAborted(signal);
-  if (!response.ok) throw new Error(`数据加载失败：${response.status}`);
-  const snapshot = await response.json();
+  async function readSnapshot(path) {
+    const response = await fetcher(path, { signal });
+    throwIfAborted(signal);
+    if (!response.ok) throw new Error(`数据加载失败：${response.status}`);
+    return response.json();
+  }
+  const preferred = preferredSnapshotUrl(url);
+  let snapshot;
+  try {
+    snapshot = await readSnapshot(preferred);
+  } catch (error) {
+    throwIfAborted(signal);
+    if (url === preferred) throw error;
+    // A static mirror or an older proxy may not serve the Brotli response headers.
+    snapshot = await readSnapshot(url);
+  }
   throwIfAborted(signal);
   assertCalculationEnvironment(snapshot, { serverId });
   const loaded = freezeSnapshot(withPublicResourceUrls(restoreS5RuntimeRelations(snapshot)));

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { preloadServerSnapshot } from "../../src/runtime/preload-snapshot.js";
+import { loadServerSnapshot } from "../../src/runtime/load-snapshot.js";
 
 afterEach(() => {
+  document.querySelector('meta[name="roco-runtime-br"]')?.remove();
   document.head.querySelectorAll('link[rel="preload"]').forEach((link) => link.remove());
   vi.unstubAllEnvs();
 });
@@ -24,4 +26,17 @@ test.each([
 
 test("non-document callers can skip the optional hint", () => {
   expect(() => preloadServerSnapshot("cn", { document: null })).not.toThrow();
+});
+
+test("the formal CN preload and calculator use the same representation, with JSON fallback", async () => {
+  const meta = document.createElement("meta");
+  meta.name = "roco-runtime-br";
+  document.head.append(meta);
+  preloadServerSnapshot("cn");
+  expect(document.querySelector('link[rel="preload"]').getAttribute("href")).toBe("/data/runtime.br");
+  const valid = { meta: { id: "s4-2026-09-10", rulesVersion: "s4-2026-09-10" }, spirits: [] };
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response("invalid"))
+    .mockResolvedValueOnce(Response.json(valid));
+  expect(await loadServerSnapshot("cn", { fetcher })).toEqual(valid);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/data/runtime.br", "/data/runtime.json"]);
 });

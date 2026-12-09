@@ -8,6 +8,12 @@ export function publicResourceUrl(value, base = import.meta.env?.BASE_URL ?? "/"
 }
 
 const RESOURCE_FIELDS = new Set(["assetUrl", "iconUrl", "imageUrl", "localUrl", "publicPath", "path"]);
+// Only the assembled CN website advertises the precompressed representation.
+export function preferredSnapshotUrl(url, document = globalThis.document) {
+  return url === "/data/runtime.json" && document?.querySelector?.('meta[name="roco-runtime-br"]')
+    ? "/data/runtime.br" : url;
+}
+
 const EVIDENCE_FIELDS = new Set(["previewIdentity", "provenance", "changeInfo"]);
 
 /** Project display URLs only; IDs, versions and source/evidence records stay untouched. */
