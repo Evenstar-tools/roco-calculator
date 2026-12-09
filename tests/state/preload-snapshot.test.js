@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { preloadServerSnapshot } from "../../src/runtime/preload-snapshot.js";
 import { loadServerSnapshot } from "../../src/runtime/load-snapshot.js";
+import { preferredSnapshotUrl } from "../../src/runtime/public-resource-url.js";
 
 afterEach(() => {
   document.querySelector('meta[name="roco-runtime-br"]')?.remove();
@@ -39,4 +40,7 @@ test("the formal CN preload and calculator use the same representation, with JSO
     .mockResolvedValueOnce(Response.json(valid));
   expect(await loadServerSnapshot("cn", { fetcher })).toEqual(valid);
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/data/runtime.br", "/data/runtime.json"]);
+  expect(preferredSnapshotUrl("/data/runtime.json", {
+    location: { protocol: "app:" }, querySelector: () => meta,
+  })).toBe("/data/runtime.json");
 });
