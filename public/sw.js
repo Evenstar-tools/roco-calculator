@@ -57,6 +57,7 @@ async function cacheBuildAssets(cache, path) {
       .map((match) => new URL(match[1], self.location.origin).pathname)
       .filter((path, index, list) => list.indexOf(path) === index);
     await Promise.allSettled(assets.map((asset) => cache.add(asset)));
+    return html.includes('name="roco-runtime-br"');
   } catch {
     // 构建资源发现失败不阻塞基础离线缓存。
   }
@@ -69,14 +70,15 @@ self.addEventListener("install", (event) => {
       .then(async (cache) => {
         await cache.addAll(APP_SHELL);
         const paths = await openedShells();
-        await Promise.all(paths.map((path) => cacheBuildAssets(cache, path)));
+        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path)));
         // 初次加载发生在 SW 接管前；仅国服窗口补缓存已有国服数据。
         if (paths.some(isGlobalShell)) {
           await Promise.allSettled([cache.add("/global-assets/data/global-runtime.json")]);
         }
         if (paths.some((path) => !isGlobalShell(path))) {
           await Promise.allSettled([
-            cache.add("/data/runtime.json"),
+            compressedShells.some(Boolean)
+              ? cacheCnRuntime(cache) : cache.add("/data/runtime.json"),
             cache.add("/data/user-release-notes.json"),
           ]);
         }
@@ -84,6 +86,17 @@ self.addEventListener("install", (event) => {
       .then(() => self.skipWaiting()),
   );
 });
+
+async function cacheCnRuntime(cache) {
+  try {
+    const response = await fetch("/data/runtime.br");
+    if (response.ok && response.headers.get("content-encoding")?.toLowerCase() === "br") {
+      await cache.put("/data/runtime.br", response);
+      return;
+    }
+  } catch { /* An unconfigured static host can still cache the original JSON offline. */ }
+  await cache.add("/data/runtime.json");
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -170,6 +183,7 @@ const S5_CACHED_NETWORK_TIMEOUT_MS = 4000;
 const S5_UNCACHED_NETWORK_TIMEOUT_MS = 65000;
 const RELEASE_ASSETS = new Set(["/app-icon-192.png", "/app-icon-512.png"]);
 const STATIC_DATA_PATHS = new Set([
+  "/data/runtime.br",
   "/data/runtime.json",
   "/data/global-runtime.json",
   "/data/user-release-notes.json",
@@ -367,7 +381,13 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
     event.waitUntil(refresh);
     return cached;
   }
-  return (await refresh) ?? cache.match(fallbackRequest);
+  const response = (await refresh) ?? (await cache.match(fallbackRequest));
+  if (!response && fallbackRequest === request && url.pathname === "/data/runtime.json"
+      && !url.search && isPublicGetVariant(request)) {
+    // Old consumers can still open the identical decoded data when offline.
+    return cache.match("/data/runtime.br");
+  }
+  return response;
 }
 
 async function networkFirst(request, fallbackRequests, fetchOptions) {

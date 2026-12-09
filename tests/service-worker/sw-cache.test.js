@@ -224,6 +224,22 @@ describe("service worker cache policy", () => {
     expect(harness.cacheApi.add).toHaveBeenCalledWith("/data/runtime.json");
   });
 
+  test.each(["br", null])("the CN shell precaches one usable runtime with encoding %s", async (encoding) => {
+    const fetchImpl = vi.fn(async (url) => url === "/data/runtime.br"
+      ? new Response("{}", { headers: encoding ? { "Content-Encoding": encoding } : {} })
+      : new Response('<meta name="roco-runtime-br" content="/data/runtime.br">'));
+    const harness = createHarness({ clientPaths: ["/cn/"], fetchImpl });
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    if (encoding) {
+      expect(harness.cacheApi.put).toHaveBeenCalledWith("/data/runtime.br", expect.any(Response));
+      expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
+    } else {
+      expect(harness.cacheApi.add).toHaveBeenCalledWith("/data/runtime.json");
+    }
+  });
+
   test("activation removes only obsolete caches owned by this application", async () => {
     const harness = createHarness();
     const current = /const CACHE_NAME = "([^"]+)"/.exec(serviceWorkerSource)[1];

@@ -24,7 +24,7 @@ for (const [width, theme] of [[1424, "light"], [390, "light"], [390, "dark"]]) {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.setViewportSize({ width, height: 900 });
-    await page.route("**/data/runtime.json", route => route.fulfill({ json: fixture }));
+    await page.route(/\/data\/runtime\.(?:json|br)$/, route => route.fulfill({ json: fixture }));
     await page.addInitScript(({ member }) => {
       localStorage.setItem("rock-calculator.first-run-guide.v1", "1");
       localStorage.setItem("rock-calculator.teams.v1", JSON.stringify({
