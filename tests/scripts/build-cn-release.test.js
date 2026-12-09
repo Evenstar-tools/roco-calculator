@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
+import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
 import { buildCnRelease, copyCnRelease } from "../../scripts/build-cn-release.mjs";
 import { buildPreviewRelease, requireInside } from "../../scripts/build-preview-release.mjs";
@@ -15,7 +16,7 @@ const put = (root, name, content = "") => {
 };
 function artifact(source, base = "/", label = "S5") {
   for (const entry of ["index.html", "dianlu/index.html"]) {
-    put(source, "dist/client/" + entry, `<script src="${base}assets/app.js"></script>`);
+    put(source, "dist/client/" + entry, `<head><script src="${base}assets/app.js"></script></head>`);
   }
   put(source, "dist/client/assets/app.js", label);
   put(source, "dist/client/data/runtime.json", label);
@@ -59,6 +60,8 @@ describe("pinned CN root release assembly", () => {
     put(root, "public/plugins/wild-spirit-detector/style.css", "CN Web plugin styles");
     expect(copyCnRelease(root, source)).toBe(path.join(root, "dist/client"));
     expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("S5");
+    expect(brotliDecompressSync(readFileSync(path.join(root, "dist/client/data/runtime.br"))).toString()).toBe("S5");
+    expect(readFileSync(path.join(root, "dist/client/index.html"), "utf8")).toContain('name="roco-runtime-br"');
     expect(readFileSync(path.join(root, "dist/client/sw.js"), "utf8")).toBe("current release SW");
     expect(readFileSync(path.join(source, "dist/client/sw.js"), "utf8")).toBe("old source SW");
     expect(readFileSync(path.join(root, "dist/client/sitemap.xml"), "utf8")).toBe("current CN and Global sitemap");

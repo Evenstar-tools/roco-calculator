@@ -1,6 +1,7 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { brotliCompressSync, constants } from "node:zlib";
 import { buildPreviewSource, requireInside, requirePlainTree } from "./build-preview-release.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -82,6 +83,16 @@ export function copyCnRelease(root, sourceDirectory) {
   }
   mkdirSync(path.dirname(target), { recursive: true });
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
+  const runtime = readFileSync(path.join(target, "data/runtime.json"));
+  writeFileSync(path.join(target, "data/runtime.br"), brotliCompressSync(runtime, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+  }));
+  for (const entry of ["index.html", "cn/index.html", "dianlu/index.html"]) {
+    const filename = path.join(target, entry);
+    if (!existsSync(filename)) continue;
+    const html = readFileSync(filename, "utf8");
+    writeFileSync(filename, html.replace("</head>", '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
+  }
   cpSync(serviceWorker, path.join(target, "sw.js"));
   cpSync(sitemap, path.join(target, "sitemap.xml"));
   if (hasPlugins) {
