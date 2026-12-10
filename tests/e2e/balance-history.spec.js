@@ -18,6 +18,7 @@ async function openBalanceHistory(page) {
 test("balance history update overview keeps member changes separate", async ({ page }) => {
   const panel = await openBalanceHistory(page);
   await panel.getByRole("tab", { name: "按更新浏览", exact: true }).click();
+  await panel.getByRole("button", { name: /^2026\.11\.05.*S5/ }).click();
   {
     const search = panel.getByRole("textbox", { name: "在本次更新中查找精灵或技能", exact: true });
     const overview = panel.locator(".bh-overview");
@@ -26,7 +27,7 @@ test("balance history update overview keeps member changes separate", async ({ p
     await expect(categories.getByRole("button")).toHaveText([
       "种族值40 只↑26 ↓14", "技能本身10 项↑5 ↓3", "特性8 只", "学习面205 只", "其他7 只",
     ]);
-    // The default overview must say who changed alongside the numbers, without a search.
+    // The update overview must say who changed alongside the numbers, without a search.
     const stats = overview.getByRole("region", { name: "种族值", exact: true });
     const seedling = stats.locator(".bh-stat-row").filter({ has: page.getByText("森豆丁", { exact: true }) });
     await expect(seedling).toBeVisible();

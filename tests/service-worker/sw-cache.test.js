@@ -26,6 +26,10 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     return response;
   };
   const cacheApi = {
+    keys: vi.fn(async (request) => {
+      const key = requestKey(request);
+      return cached[key] ? [{ url: key, headers: new Headers(cachedRequestHeaders[key]) }] : [];
+    }),
     add: vi.fn(),
     addAll: vi.fn(async () => undefined),
     delete: vi.fn(async (request) => delete cached[requestKey(request)]),
@@ -61,6 +65,7 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     setTimeout,
     clearTimeout,
     Request,
+    Headers,
     Response,
     caches,
     fetch: fetchImpl ?? vi.fn(),
@@ -219,6 +224,53 @@ describe("service worker cache policy", () => {
     expect(harness.cacheApi.add).toHaveBeenCalledWith("/data/runtime.json");
   });
 
+  test.each(["br", null])("the CN shell precaches one usable runtime with encoding %s", async (encoding) => {
+    const fetchImpl = vi.fn(async (url) => url === "/data/runtime.br"
+      ? new Response("{}", { headers: encoding ? { "Content-Encoding": encoding } : {} })
+      : new Response('<meta name="roco-runtime-br" content="/data/runtime.br">'));
+    const harness = createHarness({ clientPaths: ["/cn/"], fetchImpl });
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    if (encoding) {
+      expect(harness.cacheApi.put).toHaveBeenCalledWith("/data/runtime.br", expect.any(Response));
+      expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
+    } else {
+      expect(harness.cacheApi.add).toHaveBeenCalledWith("/data/runtime.json");
+    }
+  });
+
+  test.each([200, 304])("a worker update reuses unchanged chunks and validates the runtime and icons (%i)", async status => {
+    const existing = "/assets/calculator-core-Ab12_cd9.js";
+    const added = "/assets/main-12345678.js";
+    const runtime = "/data/runtime.br";
+    const icon = "/app-icon-512.png";
+    const fetchImpl = vi.fn(async (path, options) => {
+      if (path === runtime || path === icon) {
+        expect(options.headers.get("If-None-Match")).toBe('"previous"');
+        return new Response(status === 200 ? "updated" : null, { status, headers: { "content-encoding": "br" } });
+      }
+      return new Response(`<meta name="roco-runtime-br"><script src="${existing}"></script><script src="${added}"></script>`);
+    });
+    const absolute = path => `https://calculator.test${path}`;
+    const harness = createHarness({ clientPaths: ["/", "/cn/"], fetchImpl, cached: {
+      [absolute(existing)]: new Response("unchanged script"),
+      [absolute(runtime)]: new Response("previous data", { headers: { etag: '"previous"', "content-encoding": "br" } }),
+      [absolute(icon)]: new Response("previous icon", { headers: { etag: '"previous"' } }),
+    } });
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    expect(harness.self.skipWaiting).toHaveBeenCalledOnce();
+    expect(harness.cacheApi.add).not.toHaveBeenCalledWith(existing);
+    expect(harness.cacheApi.add.mock.calls.filter(([path]) => path === added)).toHaveLength(1);
+    expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
+    for (const path of [runtime, icon]) {
+      expect(fetchImpl.mock.calls.filter(([target]) => target === path)).toHaveLength(1);
+      expect(harness.cacheApi.put.mock.calls.filter(([target]) => target === path)).toHaveLength(status === 200 ? 1 : 0);
+    }
+  });
+
   test("activation removes only obsolete caches owned by this application", async () => {
     const harness = createHarness();
     const current = /const CACHE_NAME = "([^"]+)"/.exec(serviceWorkerSource)[1];
@@ -307,6 +359,21 @@ describe("service worker cache policy", () => {
       expect.anything(),
     );
   });
+
+  test.each(["/data/runtime.json", "/tools/s5-nature/data/catalog.json?v=reviewed"])(
+    "validates the Cache Storage copy of %s even after the HTTP cache is gone", async path => {
+      const cached = new Response("current dataset", { headers: { etag: '"v1"' } });
+      const fetchImpl = vi.fn(async (_request, options) => {
+        expect(options.headers.get("if-none-match")).toBe('"v1"');
+        return new Response(null, { status: 304 });
+      });
+      const harness = createHarness({ cached: { [`https://calculator.test${path}`]: cached }, fetchImpl });
+      const event = dispatchFetch(harness.listeners.fetch, path);
+      expect(await event.responsePromise).toBe(cached);
+      await Promise.all(event.background);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(harness.cacheApi.put).not.toHaveBeenCalled();
+    });
 
   test("navigation prefers the latest page and only falls back to the cached shell offline", async () => {
     const cachedResponse = new Response("old-page");
@@ -534,6 +601,24 @@ describe("service worker cache policy", () => {
 
 
 describe("repeat requests and cache failures", () => {
+  test.each(["/assets/main-Ab12_cd9.js", "/data/runtime.json"])(
+    "EdgeOne's public GET and preflight Vary set permits only same-origin GET variants for %s", async path => {
+      const key = `https://calculator.test${path}`;
+      const entry = new Response("public bytes", { headers: {
+        vary: "Origin, Access-Control-Request-Headers, Access-Control-Request-Method", etag: '"v1"',
+      } });
+      const headers = { origin: "https://calculator.test" };
+      for (const saved of [{}, { origin: "https://other.test" }, { "access-control-request-method": "POST" }]) {
+        const harness = createHarness({ cached: { [key]: entry }, cachedRequestHeaders: { [key]: saved },
+          fetchImpl: vi.fn(async () => { throw new Error("offline"); }) });
+        const event = dispatchFetch(harness.listeners.fetch, path, { headers });
+        const result = await event.responsePromise;
+        if (Object.keys(saved).length) expect(result).toBeFalsy();
+        else expect(result).toBe(entry);
+        await Promise.all(event.background);
+      }
+    });
+
   test.each(["/data/runtime.json", "/data/global-runtime.json", "/data/user-release-notes.json",
     "/global-assets/data/global-runtime.json", "/global-assets/data/user-release-notes.json"])(
     "fixed static JSON %s reuses either Origin variant offline and still refreshes online", async (path) => {

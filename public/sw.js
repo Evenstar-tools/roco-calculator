@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261202-s5-midseason-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261210-s5-damage-r1";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
@@ -14,8 +14,6 @@ const APP_SHELL = [
   "/manifest-global-en.webmanifest",
   "/manifest-global-zh-CN.webmanifest",
   "/manifest-global-ja.webmanifest",
-  "/app-icon-192.png",
-  "/app-icon-512.png",
   "/assets/elements/manifest.json",
 ];
 const BUILD_ASSET_RE = /(?:src|href)="([^"]*\/assets\/[^"]+\.(?:js|css))"/g;
@@ -46,7 +44,15 @@ async function openedShells() {
   return [...new Set(clients.length ? paths : ["/"])];
 }
 
-async function cacheBuildAssets(cache, path) {
+async function cacheBuildAsset(cache, path) {
+  if (IMMUTABLE_ASSET_RE.test(path)) {
+    const request = new Request(new URL(path, self.location.origin));
+    if ((await cache.match(request))?.ok || await publicCorsVariant(cache, request)) return;
+  }
+  await cache.add(path);
+}
+
+async function cacheBuildAssets(cache, path, preparedAssets) {
   if (typeof fetch !== "function") return;
   try {
     const response = await fetch(path, { cache: "reload" });
@@ -54,9 +60,12 @@ async function cacheBuildAssets(cache, path) {
     const html = await response.clone().text();
     await cache.put(path, response);
     const assets = [...html.matchAll(BUILD_ASSET_RE)]
-      .map((match) => new URL(match[1], self.location.origin).pathname)
-      .filter((path, index, list) => list.indexOf(path) === index);
-    await Promise.allSettled(assets.map((asset) => cache.add(asset)));
+      .map((match) => new URL(match[1], self.location.origin).pathname);
+    await Promise.allSettled(assets.map(asset => {
+      if (!preparedAssets.has(asset)) preparedAssets.set(asset, cacheBuildAsset(cache, asset));
+      return preparedAssets.get(asset);
+    }));
+    return html.includes('name="roco-runtime-br"');
   } catch {
     // 构建资源发现失败不阻塞基础离线缓存。
   }
@@ -67,23 +76,41 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(APP_SHELL);
+        await Promise.all([cache.addAll(APP_SHELL), ...Array.from(RELEASE_ASSETS, path => precachePublicFile(cache, path))]);
         const paths = await openedShells();
-        await Promise.all(paths.map((path) => cacheBuildAssets(cache, path)));
+        const preparedAssets = new Map();
+        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path, preparedAssets)));
         // 初次加载发生在 SW 接管前；仅国服窗口补缓存已有国服数据。
         if (paths.some(isGlobalShell)) {
-          await Promise.allSettled([cache.add("/global-assets/data/global-runtime.json")]);
+          await Promise.allSettled([precachePublicFile(cache, "/global-assets/data/global-runtime.json")]);
         }
         if (paths.some((path) => !isGlobalShell(path))) {
           await Promise.allSettled([
-            cache.add("/data/runtime.json"),
-            cache.add("/data/user-release-notes.json"),
+            compressedShells.some(Boolean)
+              ? precachePublicFile(cache, "/data/runtime.br").catch(() => precachePublicFile(cache, "/data/runtime.json"))
+              : precachePublicFile(cache, "/data/runtime.json"),
+            precachePublicFile(cache, "/data/user-release-notes.json"),
           ]);
         }
       })
       .then(() => self.skipWaiting()),
   );
 });
+
+async function precachePublicFile(cache, path) {
+  const request = new Request(new URL(path, self.location.origin));
+  const cached = await cache.match(request);
+  const packed = path === "/data/runtime.br";
+  const options = !packed || cached?.headers.get("content-encoding")?.toLowerCase() === "br"
+    ? dataValidationOptions(request, cached) : undefined;
+  if (!options && !packed) return cache.add(path);
+  const response = await fetch(path, options);
+  if (options && response.status === 304) return;
+  if (!response.ok || (packed && response.headers.get("content-encoding")?.toLowerCase() !== "br")) {
+    throw new Error(`Offline resource unavailable: ${path}`);
+  }
+  await cache.put(path, response);
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -170,6 +197,7 @@ const S5_CACHED_NETWORK_TIMEOUT_MS = 4000;
 const S5_UNCACHED_NETWORK_TIMEOUT_MS = 65000;
 const RELEASE_ASSETS = new Set(["/app-icon-192.png", "/app-icon-512.png"]);
 const STATIC_DATA_PATHS = new Set([
+  "/data/runtime.br",
   "/data/runtime.json",
   "/data/global-runtime.json",
   "/data/user-release-notes.json",
@@ -177,16 +205,36 @@ const STATIC_DATA_PATHS = new Set([
   "/global-assets/data/user-release-notes.json",
 ]);
 
+const PREFLIGHT_HEADERS = ["access-control-request-method", "access-control-request-headers"];
+const CORS_VARY_HEADERS = new Set(["origin", ...PREFLIGHT_HEADERS]);
+
+function isPublicGetVariant(request) {
+  const origin = request.headers.get("origin");
+  return (!origin || origin === self.location.origin) && !request.headers.has("authorization")
+    && !request.headers.has("range") && !PREFLIGHT_HEADERS.some(name => request.headers.has(name));
+}
+
+// EdgeOne may add preflight Vary fields to ordinary public GETs. The only
+// interchangeable variants are the originless and same-origin keys for this URL.
+async function publicCorsVariant(cache, request) {
+  if (!isPublicGetVariant(request)) return;
+  const keys = await cache.keys(request, { ignoreVary: true });
+  for (const key of keys) {
+    if (!isPublicGetVariant(key)) continue;
+    const entry = await cache.match(key);
+    const vary = entry?.headers.get("vary")?.toLowerCase().split(",").map(name => name.trim());
+    if (entry?.ok && vary?.includes("origin") && vary.every(name => CORS_VARY_HEADERS.has(name))) return entry;
+  }
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
   if (cached) return cached;
-  // cache.add(URL) 预缓存时没有 Origin；浏览器的同源模块请求会带 Origin。
-  // 带指纹的构建文件内容不随 CORS 响应头变化，只复用仅按 Origin 区分的预缓存。
-  if (IMMUTABLE_ASSET_RE.test(new URL(request.url).pathname)
-    && request.headers.get("origin") === self.location.origin) {
-    const precached = await cache.match(request.url);
-    if (precached?.headers.get("vary")?.trim().toLowerCase() === "origin") return precached;
+  const url = new URL(request.url);
+  if (!url.search && IMMUTABLE_ASSET_RE.test(url.pathname)) {
+    const precached = await publicCorsVariant(cache, request);
+    if (precached) return precached;
   }
   return refreshCache(cache, request);
 }
@@ -269,6 +317,16 @@ async function refreshCache(cache, request, fetchOptions) {
   }
 }
 
+// Cache Storage can outlive the browser's HTTP cache. Validate our own copy
+// with the edge so an unchanged public dataset needs no response body.
+function dataValidationOptions(request, cached, options) {
+  const etag = cached?.ok && cached.headers.get("etag");
+  if (!etag || ["authorization", "range", "if-none-match", "if-modified-since"].some(name => request.headers.has(name))) return options;
+  const headers = new Headers(request.headers);
+  headers.set("If-None-Match", etag);
+  return { ...options, headers, cache: "no-store" };
+}
+
 async function s5ToolResponse(request) {
   let cache;
   let cached;
@@ -293,7 +351,11 @@ async function s5ToolResponse(request) {
   try {
     const transfer = (async () => {
       try {
-        const response = await fetch(request, { cache: "no-cache", signal: controller.signal });
+        const options = { cache: "no-cache", signal: controller.signal };
+        const validation = new URL(request.url).pathname === "/tools/s5-nature/data/catalog.json"
+          ? dataValidationOptions(request, cached, options) : options;
+        const response = await fetch(request, validation);
+        if (validation !== options && response.status === 304) return cached;
         // S5 JSON/模块须完整下载；仅收到响应头但正文挂起也必须按时回退。
         // 克隆保留原 Response 的 URL/响应头，不改变模块相对路径解析。
         if (response.ok) await response.clone().arrayBuffer();
@@ -307,7 +369,7 @@ async function s5ToolResponse(request) {
     if (!response) return cached ?? Response.error();
     // 只有截止前完整取得的成功内容才能写缓存，迟到的网络回调没有写权限。
     // 404 等 HTTP 错误直接透传，不以旧内容掩盖缺失资源。
-    if (response.ok && cache) {
+    if (response !== cached && response.ok && cache) {
       try { await cache.put(request, response.clone()); }
       catch { /* 存储失败不影响已完整取得的在线内容。 */ }
     }
@@ -322,21 +384,24 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
   const cache = await caches.open(CACHE_NAME);
   let cached = await cache.match(fallbackRequest);
   const url = new URL(request.url);
-  const origin = request.headers.get("origin");
-  // 固定静态 JSON 的内容不随 Origin 改变；只兼容单一 Origin 变体，
-  // 保留精确 URL/地区隔离，查询参数、授权请求及其他 Vary 均不放宽。
   if (!cached && fallbackRequest === request && url.origin === self.location.origin &&
-      !url.search && STATIC_DATA_PATHS.has(url.pathname) && !request.headers.has("authorization") &&
-      (origin === null || origin === self.location.origin)) {
-    const variant = await cache.match(request, { ignoreVary: true });
-    if (variant?.headers.get("vary")?.trim().toLowerCase() === "origin") cached = variant;
+      !url.search && STATIC_DATA_PATHS.has(url.pathname)) {
+    cached = await publicCorsVariant(cache, request);
   }
-  const refresh = refreshCache(cache, request);
+  const options = !url.search && STATIC_DATA_PATHS.has(url.pathname)
+    ? dataValidationOptions(request, cached) : undefined;
+  const refresh = refreshCache(cache, request, options);
   if (cached) {
     event.waitUntil(refresh);
     return cached;
   }
-  return (await refresh) ?? cache.match(fallbackRequest);
+  const response = (await refresh) ?? (await cache.match(fallbackRequest));
+  if (!response && fallbackRequest === request && url.pathname === "/data/runtime.json"
+      && !url.search && isPublicGetVariant(request)) {
+    // Old consumers can still open the identical decoded data when offline.
+    return cache.match("/data/runtime.br");
+  }
+  return response;
 }
 
 async function networkFirst(request, fallbackRequests, fetchOptions) {

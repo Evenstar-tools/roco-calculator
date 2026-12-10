@@ -62,10 +62,15 @@ export default defineConfig({
     name: "preview-edgeone-redirects",
     configurePreviewServer(server) {
       // Match the deployment's exact, same-origin redirects before Vite's SPA fallback.
-      const { redirects } = JSON.parse(readFileSync(new URL("../edgeone.json", import.meta.url), "utf8"));
+      const { redirects, headers } = JSON.parse(readFileSync(new URL("../edgeone.json", import.meta.url), "utf8"));
       server.middlewares.use((request, response, next) => {
         if (!["GET", "HEAD"].includes(request.method)) return next();
         const url = new URL(request.url, "http://preview.local");
+        if (url.pathname === "/data/runtime.br") {
+          const packed = headers.find(({ source }) => source === url.pathname);
+          for (const { key, value } of packed.headers) response.setHeader(key, value);
+          return next();
+        }
         const rule = redirects.find(({ source, destination }) => source === url.pathname && destination.startsWith("/") && !destination.startsWith("//"));
         if (!rule) return next();
         const destination = new URL(rule.destination, url);
