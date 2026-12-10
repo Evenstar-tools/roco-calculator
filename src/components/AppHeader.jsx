@@ -65,6 +65,7 @@ export function AppHeader({
           alt=""
           className={`app-header__season-character${season.id === "s4" ? " app-header__season-wolf" : ""}`}
           decoding="async"
+          loading="lazy"
           draggable="false"
           height={season.character.height}
           src={season.character.src}

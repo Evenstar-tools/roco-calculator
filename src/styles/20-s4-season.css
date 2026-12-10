@@ -563,6 +563,8 @@ html[data-theme="dark"] :is(button, input, select):focus-visible {
 }
 
 @media (max-width: 800px) {
+  html[data-season="s5"] body { --season-scene-image: var(--season-compact-scene-image); }
+
   html[data-theme="dark"] body::before {
     background-image:
       var(--season-page-wash-mobile),

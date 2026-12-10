@@ -30,6 +30,7 @@ export const SEASON_THEMES = Object.freeze({
   }),
   s5: freezeTheme({
     id: "s5", sourceName: "圣龙宝藏", scene: "/assets/season/s5-dragon-treasure.webp",
+    compactScene: "/assets/season/s5-dragon-treasure-1200.webp",
     character: { src: "/assets/season/s5-abu-mascot.webp", width: 768, height: 768 },
   }),
 });
@@ -69,6 +70,7 @@ export function getSeasonThemeVariables(id) {
   const theme = getSeasonTheme(id);
   return {
     "--season-scene-image": theme.scene ? `url("${theme.scene}")` : "none",
+    "--season-compact-scene-image": theme.compactScene ? `url("${publicResourceUrl(theme.compactScene)}")` : "none",
     "--season-character-image": theme.character ? `url("${theme.character.src}")` : "none",
   };
 }
