@@ -14,8 +14,6 @@ const APP_SHELL = [
   "/manifest-global-en.webmanifest",
   "/manifest-global-zh-CN.webmanifest",
   "/manifest-global-ja.webmanifest",
-  "/app-icon-192.png",
-  "/app-icon-512.png",
   "/assets/elements/manifest.json",
 ];
 const BUILD_ASSET_RE = /(?:src|href)="([^"]*\/assets\/[^"]+\.(?:js|css))"/g;
@@ -46,7 +44,15 @@ async function openedShells() {
   return [...new Set(clients.length ? paths : ["/"])];
 }
 
-async function cacheBuildAssets(cache, path) {
+async function cacheBuildAsset(cache, path) {
+  if (IMMUTABLE_ASSET_RE.test(path)) {
+    const request = new Request(new URL(path, self.location.origin));
+    if ((await cache.match(request))?.ok || await publicCorsVariant(cache, request)) return;
+  }
+  await cache.add(path);
+}
+
+async function cacheBuildAssets(cache, path, preparedAssets) {
   if (typeof fetch !== "function") return;
   try {
     const response = await fetch(path, { cache: "reload" });
@@ -54,9 +60,11 @@ async function cacheBuildAssets(cache, path) {
     const html = await response.clone().text();
     await cache.put(path, response);
     const assets = [...html.matchAll(BUILD_ASSET_RE)]
-      .map((match) => new URL(match[1], self.location.origin).pathname)
-      .filter((path, index, list) => list.indexOf(path) === index);
-    await Promise.allSettled(assets.map((asset) => cache.add(asset)));
+      .map((match) => new URL(match[1], self.location.origin).pathname);
+    await Promise.allSettled(assets.map(asset => {
+      if (!preparedAssets.has(asset)) preparedAssets.set(asset, cacheBuildAsset(cache, asset));
+      return preparedAssets.get(asset);
+    }));
     return html.includes('name="roco-runtime-br"');
   } catch {
     // 构建资源发现失败不阻塞基础离线缓存。
@@ -68,18 +76,20 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(APP_SHELL);
+        await Promise.all([cache.addAll(APP_SHELL), ...Array.from(RELEASE_ASSETS, path => precachePublicFile(cache, path))]);
         const paths = await openedShells();
-        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path)));
+        const preparedAssets = new Map();
+        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path, preparedAssets)));
         // 初次加载发生在 SW 接管前；仅国服窗口补缓存已有国服数据。
         if (paths.some(isGlobalShell)) {
-          await Promise.allSettled([cache.add("/global-assets/data/global-runtime.json")]);
+          await Promise.allSettled([precachePublicFile(cache, "/global-assets/data/global-runtime.json")]);
         }
         if (paths.some((path) => !isGlobalShell(path))) {
           await Promise.allSettled([
             compressedShells.some(Boolean)
-              ? cacheCnRuntime(cache) : cache.add("/data/runtime.json"),
-            cache.add("/data/user-release-notes.json"),
+              ? precachePublicFile(cache, "/data/runtime.br").catch(() => precachePublicFile(cache, "/data/runtime.json"))
+              : precachePublicFile(cache, "/data/runtime.json"),
+            precachePublicFile(cache, "/data/user-release-notes.json"),
           ]);
         }
       })
@@ -87,15 +97,19 @@ self.addEventListener("install", (event) => {
   );
 });
 
-async function cacheCnRuntime(cache) {
-  try {
-    const response = await fetch("/data/runtime.br");
-    if (response.ok && response.headers.get("content-encoding")?.toLowerCase() === "br") {
-      await cache.put("/data/runtime.br", response);
-      return;
-    }
-  } catch { /* An unconfigured static host can still cache the original JSON offline. */ }
-  await cache.add("/data/runtime.json");
+async function precachePublicFile(cache, path) {
+  const request = new Request(new URL(path, self.location.origin));
+  const cached = await cache.match(request);
+  const packed = path === "/data/runtime.br";
+  const options = !packed || cached?.headers.get("content-encoding")?.toLowerCase() === "br"
+    ? dataValidationOptions(request, cached) : undefined;
+  if (!options && !packed) return cache.add(path);
+  const response = await fetch(path, options);
+  if (options && response.status === 304) return;
+  if (!response.ok || (packed && response.headers.get("content-encoding")?.toLowerCase() !== "br")) {
+    throw new Error(`Offline resource unavailable: ${path}`);
+  }
+  await cache.put(path, response);
 }
 
 self.addEventListener("activate", (event) => {
