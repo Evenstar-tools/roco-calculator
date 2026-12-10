@@ -1,6 +1,7 @@
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { previewMatchup } from '../../public/tools/s5-nature/matchup-preview.mjs';
+import { traitPanelPercents } from '../../public/tools/s5-nature/own-trait.mjs';
 import { calculateDamage } from '../../src/domain/damage.js';
 
 const read = name => JSON.parse(readFileSync(`public/tools/s5-nature/data/${name}.json`, 'utf8'));
@@ -18,6 +19,19 @@ const inputFor = (own, moves, level = 43) => ({
 });
 const preview = input => previewMatchup(input, catalog, dice, traits);
 const neutral = entry => entry.predictions.find(row => row.upStat === 'hp' && row.downStat === 'speed');
+
+test.each(['草头鸭', '卷毛鸭'])('active Insatiable grants both attacks in encounter previews for %s', name => {
+  const input = inputFor('迪莫', ['水刃', '水弹枪']);
+  input.profile.spiritId = spirit(name).id;
+  const inactive = preview(input);
+  input.ownTrait.active = true;
+  const active = preview(input);
+  expect(traitPanelPercents(active.ownTrait, input.ownTrait)).toMatchObject({ physicalAttack: 100, magicalAttack: 100 });
+  for (const [index, entry] of active.outgoing.entries()) {
+    expect(entry.status).toBe('estimated');
+    expect(entry.displayedPower).toBe(inactive.outgoing[index].displayedPower * 2);
+  }
+});
 
 test('43 Tita defense +25% enters battle power once without changing the defense formula', () => {
   // +25% defense is the selected 1.25 ability multiplier. Empirical replay

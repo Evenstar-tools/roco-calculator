@@ -8,16 +8,17 @@ const shark = { spirit:"彩蝶鲨", nature:"胆小", ivs:fastSpecialIvs, skill:"
 // 旧四场对局保留原配招；新截图只用于锁定六项能力，不能混换对局条件。
 const didi = { spirit:"霹雳迪迪", nature:"胆小", ivs:fastSpecialIvs, skills:["落雷","色散","镜像反射","放晴"] };
 const bluce = { spirit:"冰钻布鲁斯", nature:"固执", ivs:fastPhysicalIvs, skills:["暴风雪","力量增效","火焰冲锋","先发制人"] };
+// 用显式威力加成回放十月实录的修复前特性。沉溺同时计入当时雨天的75%威力。
 const cases = [
-  ["雨天藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
-    forward:{context:{rainWeather:true,weatherRainTurns:8}} }, 207, 201, 175],
+  ["旧版雨天藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
+    forward:{overrides:{skillPowerPercentAdds:[1]}} }, 207, 201, 175],
   // 云卷大泽 BV1mCpy6cEnA：无雨双力增 310，雨天单力增 414；不使用旧特性覆盖字段。
   ["补档无雨双力增藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
     forward:{context:{rainWeather:false,weatherRainTurns:0},overrides:{attackLevelStage:20}} }, 310, 603, 175],
-  ["补档雨天单力增藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
-    forward:{context:{rainWeather:true,weatherRainTurns:8},overrides:{attackLevelStage:10}} }, 414, 402, 175],
-  ["原片雨天沉溺", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"沉溺"}, defender:shark,
-    forward:{context:{rainWeather:true,weatherRainTurns:8}} }, 313, 201, 175],
+  ["补档旧版雨天单力增藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
+    forward:{overrides:{skillPowerPercentAdds:[1],attackLevelStage:10}} }, 414, 402, 175],
+  ["原片旧版雨天沉溺", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"沉溺"}, defender:shark,
+    forward:{overrides:{skillPowerPercentAdds:[1.75]}} }, 313, 201, 175],
   ["力量增效后冰爪", { mode:"single", attacker:{spirit:"卡瓦重（火山附近的样子）",nature:"开朗",ivs:fastPhysicalIvs,skill:"冰爪"},defender:shark,
     forward:{overrides:{attackLevelStage:10}} },310,376,175],
   ["迪迪先发制人", {mode:"four",attacker:bluce,defender:didi,forward:{skill:4}},159,235,132],

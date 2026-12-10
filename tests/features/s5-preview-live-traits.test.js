@@ -229,7 +229,7 @@ test("骰子未投掷中性可算，实际点数无映射时拦截，已有待�
   expect(view(state).calculation.forward.selectedResult).toMatchObject({ status: "unsupported", totalDamage: null });
   expect(view(state).calculation.forward.selectedResult.reason).toContain("映射");
   state = fixture("lele-shark");
-  state.sides.attacker.skills.four[0] = skill("焚毁").id;
+  state.sides.attacker.skills.four[0] = skill("破防").id;
   const guarded = view(state);
   expect(guarded.skillResultsByDirection.forward[0]).toMatchObject({ status: "unsupported", totalDamage: null });
   expect(guarded.skillResultsByDirection.forward[1].status).toBe("exact");

@@ -6,9 +6,9 @@
     "identitySource": "scripts/s5-bwiki-runtime.mjs#buildS5BwikiSnapshot",
     "scope": "己方特性；野怪特性只展示不计伤害",
     "counts": {
-      "applied": 58,
+      "applied": 59,
       "none": 142,
-      "unsupported": 66
+      "unsupported": 65
     }
   },
   "traits": {
@@ -1059,7 +1059,16 @@
       "sourcePreviewIdentities": []
     },
     "得寸进尺": {
-      "damage": "unsupported",
+      "damage": "applied",
+      "attacker": {
+        "kind": "attack_percent",
+        "effect": 100,
+        "effectLabel": "双攻加成",
+        "condition": {
+          "label": "特性已触发"
+        }
+      },
+      "defender": null,
       "sourceTraitIds": [
         "trait_43bd62cc6f0c44ea"
       ],

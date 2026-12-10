@@ -53,7 +53,7 @@ export function getAppliedWeatherLabel(weather, result) {
   const hasGain = (group, name) => result.gainSources?.[group]?.some(
     (source) => source.name === name && Number.isFinite(source.amount) && source.amount !== 0,
   );
-  if (weather === "rain") return hasGain("powerPercent", "雨天") || hasGain("powerPercent", "得寸进尺") ? "雨天" : null;
+  if (weather === "rain") return hasGain("powerPercent", "雨天") || hasGain("attack", "得寸进尺") ? "雨天" : null;
   if (weather === "blizzard") return hasGain("powerPercent", "冰雪魂魄") || hasGain("condition", "雪原狩猎") ? "暴风雪" : null;
   if (weather === "sandstorm") return result.sandstormCostReduction > 0 || result.traitContributions?.some(
     ({ source, values }) => source.name === "流沙统治者" &&

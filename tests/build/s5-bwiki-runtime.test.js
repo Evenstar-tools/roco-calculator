@@ -12,8 +12,10 @@ import { withCalculatorExtras } from "../../src/data/snapshot-extras.js";
 import { withPublicResourceUrls } from "../../src/runtime/public-resource-url.js";
 import { createSpiritSearchIndex } from "../../src/data/search-index.js";
 import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
+import { damageComparisonIssue } from "../../src/domain/skill-damage-ranking.js";
 import { createInitialState } from "../../src/state/defaults.js";
 import { getSkillChoices } from "../../src/domain/skill-loadout.js";
+import { resolveSkillStatusActivation } from "../../src/domain/skill-status-effects.js";
 
 describe("isolated BWIKI S5 runtime", () => {
   let runtime;
@@ -56,6 +58,36 @@ describe("isolated BWIKI S5 runtime", () => {
     expect(bruce.asset.localUrl).toContain("/assets/spirits/s5-preview/");
     expect(runtime.traits.find(trait => bruce.traitIds.includes(trait.id)).previewIdentity.mechanicKey)
       .toBe("boss-ice-bruce");
+  });
+
+  it.each([
+    ["间歇泉", "沙咔蟹", "水", "physical", 4, 115],
+    ["冷冻", "刨雪鹅", "冰", "physical", 4, 100],
+    ["蓝移", "圆环鲸羽", "幻", "magical", 4, 110],
+    ["焚毁", "炽心勇狮", "火", "magical", 2, 40],
+  ])("calculates the direct hit of %s in the released S5 runtime", (name, ownerName, type, category, cost, basePower) => {
+    const snapshot = withWebPreview(restoreS5RuntimeRelations(packS5RuntimeRelations(runtime)));
+    const skill = snapshot.skills.find(entry => entry.name === name);
+    const owner = snapshot.spirits.find(entry => entry.fullName === ownerName);
+    expect(skill).toMatchObject({ type, category, cost, basePower });
+    expect(getSkillChoices(snapshot, owner.id).find(entry => entry.id === skill.id)?.learnable).toBe(true);
+    const state = createInitialState(snapshot);
+    state.mode = "single";
+    state.sides.attacker.spiritId = owner.id;
+    state.sides.attacker.skills.single = skill.id;
+    const calculate = () => buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result.selectedResult;
+    const selectedResult = calculate();
+    expect(selectedResult).toMatchObject({ skillId: skill.id, status: "exact" });
+    expect(selectedResult.totalDamage).toBeGreaterThan(0);
+    expect(damageComparisonIssue(snapshot, state)).toBeNull();
+    if (name === "焚毁") {
+      state.directions.forward.context.dispelledMarkStacks = 3;
+      expect(calculate().totalDamage).toBe(selectedResult.totalDamage);
+      expect(resolveSkillStatusActivation(skill, state.directions.forward.context)).toMatchObject({
+        deltas: { ownAttack: 0 },
+        operations: { ownMagicalAttackStageAdd: 6 },
+      });
+    }
   });
 
   it("serves the announced December stats and marks only the ranked-only spirit and skill pairs", () => {

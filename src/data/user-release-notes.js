@@ -238,12 +238,14 @@ export const S5_FEATURE_INTRO = Object.freeze({
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.12.04",
+    date: "2026.12.10",
     seasonId: "S5",
-    title: "S5 季中平衡调整",
+    title: "S5 伤害计算修复",
     whatsNew: S5_FEATURE_INTRO,
     features: ["队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。"],
     fixes: [
+      "修正草头鸭和卷毛鸭的得寸进尺，触发后物攻、魔攻各提升 100%。",
+      "间歇泉、焚毁、蓝移和冷冻恢复直接伤害计算。S5 奇遇补齐固定威力单击的实测判定。",
       "同步 S5 奇遇乐乐鲨本体的生命 103、物攻 101、魔攻 42，血量和来伤随之更新。",
       "同步12月3日公告的阿布、超能阿布和两种阿瓦鲨形态的种族值调整。",
       "闪耀大赛指定精灵的禁用技能显示「排位禁用」，保留原配招。",

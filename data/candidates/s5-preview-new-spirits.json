@@ -1993,8 +1993,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 84.238093,
             "frame": "_work/s5-official-video-20261031/damage-replay/dense/frame-0168.png"
-          },
-          "s5StatusEffectPending": "追加星陨的历史前置尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [
@@ -2168,8 +2167,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 120.660604,
             "frame": "_work/s5-official-video-20261031/damage-replay/dense/frame-0241.png"
-          },
-          "s5StatusEffectPending": "冻结触发次数与敌方能耗变化尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [
@@ -3067,8 +3065,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 72.869513,
             "frame": "_work/s5-official-video-20261031/browser-frames/extra-072.png"
-          },
-          "s5StatusEffectPending": "自身减益层数对能耗的影响尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [
@@ -4075,8 +4072,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 120.660604,
             "frame": "_work/s5-official-video-20261031/damage-replay/dense/frame-0241.png"
-          },
-          "s5StatusEffectPending": "冻结触发次数与敌方能耗变化尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [
@@ -4264,8 +4260,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 84.238093,
             "frame": "_work/s5-official-video-20261031/damage-replay/dense/frame-0168.png"
-          },
-          "s5StatusEffectPending": "追加星陨的历史前置尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [
@@ -4454,8 +4449,7 @@
             "url": "https://www.bilibili.com/video/BV1SNxq6REfb/",
             "seconds": 72.869513,
             "frame": "_work/s5-official-video-20261031/browser-frames/extra-072.png"
-          },
-          "s5StatusEffectPending": "自身减益层数对能耗的影响尚未接入。"
+          }
         }
       ],
       "officialSkillRefs": [

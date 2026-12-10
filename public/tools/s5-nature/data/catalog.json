@@ -39182,8 +39182,7 @@
       "iconUrl": null,
       "basePower": 135,
       "description": "造成物伤，回合结束时，本技能能耗永久-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_15580f0fc4ab4918",
@@ -39292,8 +39291,7 @@
       "iconUrl": null,
       "basePower": 75,
       "description": "造成魔伤，应对状态：额外打断被应对技能。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_d1ddc8fa8ff66f71",
@@ -39314,8 +39312,7 @@
       "iconUrl": null,
       "basePower": 140,
       "description": "造成物伤，每次使用后，本技能能耗永久+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_5e251bc583c39f6c",
@@ -39369,8 +39366,7 @@
       "iconUrl": null,
       "basePower": 150,
       "description": "造成物伤，若使用本技能击败敌方，回复6能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_d4dddfc511487134",
@@ -39380,8 +39376,7 @@
       "iconUrl": null,
       "basePower": 120,
       "description": "造成魔伤，每使用1次其他普通系技能，本技能能耗永久-2。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_4375736cdfafd6a1",
@@ -39743,8 +39738,7 @@
       "iconUrl": null,
       "basePower": 55,
       "description": "造成物理伤害，先手+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_6099c491f526105a",
@@ -39798,8 +39792,7 @@
       "iconUrl": null,
       "basePower": 155,
       "description": "造成物理伤害，先手-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_839c477ec1f9b98a",
@@ -40029,8 +40022,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成物伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_b68a704c5f54dffb",
@@ -40073,8 +40065,7 @@
       "iconUrl": null,
       "basePower": 80,
       "description": "造成物伤，自己回复5能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_f6c934ae470d8c87",
@@ -40370,8 +40361,7 @@
       "iconUrl": null,
       "basePower": 75,
       "description": "造成魔伤，为场下所有精灵回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_ace0e654a89c35ab",
@@ -40425,8 +40415,7 @@
       "iconUrl": null,
       "basePower": 80,
       "description": "造成物伤，若敌方本回合更换精灵，自己回复7点能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_7baea78afd23774b",
@@ -40458,8 +40447,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成物伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_d4f1da4e7ba6e68c",
@@ -40535,8 +40523,7 @@
       "iconUrl": null,
       "basePower": 40,
       "description": "造成魔伤，自己脱离。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_e29a5eda4a8b816e",
@@ -40777,8 +40764,7 @@
       "iconUrl": null,
       "basePower": 40,
       "description": "造成魔伤，驱散敌方所有印记，每驱散1层，获得魔攻+20%。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_5741f4f365ff20a1",
@@ -40920,8 +40906,7 @@
       "iconUrl": "/assets/skills/skill_d0d442331827d39c.png",
       "basePower": 115,
       "description": "造成物伤，应对状态：本技能能耗永久-3。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_4a7f9580ca75eae2",
@@ -41177,8 +41162,7 @@
       "iconUrl": null,
       "basePower": 110,
       "description": "造成物伤，天气为雨天时，本技能能耗-2。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_7f1da655cd017fea",
@@ -41540,8 +41524,7 @@
       "iconUrl": null,
       "basePower": 130,
       "description": "造成物伤，本技能位于1号或3号位时能耗-2，传动1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_c3f1e4864822c732",
@@ -41551,8 +41534,7 @@
       "iconUrl": null,
       "basePower": 75,
       "description": "造成物伤，此技能位置不会改变。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_abc3b01b7002c62e",
@@ -41606,8 +41588,7 @@
       "iconUrl": null,
       "basePower": 75,
       "description": "造成魔伤，此技能位置不会改变。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_373ec31edf013da6",
@@ -41683,8 +41664,7 @@
       "iconUrl": null,
       "basePower": 115,
       "description": "造成物伤，每受到1次抵抗的技能攻击（不含连击），本技能能耗永久-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_fb7a382355deaebc",
@@ -41716,8 +41696,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成物伤，应对状态：额外打断被应对技能。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_830dccb2fc36a47d",
@@ -41727,8 +41706,7 @@
       "iconUrl": null,
       "basePower": 140,
       "description": "造成物伤，每被攻击1次。本技能能耗永久-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_d2858245ecbdd89d",
@@ -41738,8 +41716,7 @@
       "iconUrl": null,
       "basePower": 50,
       "description": "造成物伤，敌方获得3回合禁足。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_bb40473fa454804c",
@@ -41760,8 +41737,7 @@
       "iconUrl": null,
       "basePower": 140,
       "description": "造成物伤，回合结束时，本技能能耗永久-5。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_8cad7fcbcc830e02",
@@ -41936,8 +41912,7 @@
       "iconUrl": null,
       "basePower": 120,
       "description": "造成物伤，本技能能耗固定为4。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_b34cd06c7a762b86",
@@ -42013,8 +41988,7 @@
       "iconUrl": "/assets/skills/skill_086497800410e7cd.png",
       "basePower": 80,
       "description": "造成魔伤，天气为沙暴时，先手+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_03aa590081c6c1a2",
@@ -42046,8 +42020,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成魔伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_d1d973cc929fbdf0",
@@ -42068,8 +42041,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成物伤，敌方获得全技能能耗+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_318b4ef58316547b",
@@ -42079,8 +42051,7 @@
       "iconUrl": null,
       "basePower": 105,
       "description": "造成物伤，应对状态：额外使敌方获得全技能能耗+3。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_00b66800c9286b4f",
@@ -42101,8 +42072,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成魔伤，敌方获得全技能能耗+2。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_b67ed3c744455dd1",
@@ -42233,8 +42203,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成物伤，敌方获得速度-30。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_05ee9bba2ec41b89",
@@ -42365,8 +42334,7 @@
       "iconUrl": null,
       "basePower": 95,
       "description": "造成物伤，敌方每有1层冻结，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_c70fa0fa086c89dc",
@@ -42453,8 +42421,7 @@
       "iconUrl": null,
       "basePower": 200,
       "description": "蓄力，对敌方造成魔法伤害。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_4e7ea56f297e105f",
@@ -42508,8 +42475,7 @@
       "iconUrl": null,
       "basePower": 55,
       "description": "造成魔伤，应对状态：下次技能无需蓄力。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_73b5f31fbe72092d",
@@ -42640,8 +42606,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成魔伤，迸发：本技能能耗-2。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_8a015a65a7766c20",
@@ -42794,8 +42759,7 @@
       "iconUrl": null,
       "basePower": 70,
       "description": "造成魔伤，自己获得速度+30。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_893b3130476f83e9",
@@ -42849,8 +42813,7 @@
       "iconUrl": null,
       "basePower": 90,
       "description": "造成魔伤，应对状态：回合结束时使敌方精灵返场。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_1cdada4815405d00",
@@ -43223,8 +43186,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成魔伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_7023738b1f109dc1",
@@ -43454,8 +43416,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成物伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_c0df0e7e60dc9250",
@@ -43498,8 +43459,7 @@
       "iconUrl": null,
       "basePower": 70,
       "description": "造成物伤，应对状态：额外打断被应对技能。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_59a43615100e03f2",
@@ -43531,8 +43491,7 @@
       "iconUrl": null,
       "basePower": 85,
       "description": "造成物伤，应对状态：造成打断，回复被打断技能能耗的能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_355dbb9f12ce5907",
@@ -43773,8 +43732,7 @@
       "iconUrl": null,
       "basePower": 50,
       "description": "造成魔伤，迅捷。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_f8f49246c39a2b4d",
@@ -43850,8 +43808,7 @@
       "iconUrl": null,
       "basePower": 100,
       "description": "造成物伤，无法主动使用，在使用3次翼系技能后会自动使用此技能。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_8a4510053403d1c5",
@@ -43883,8 +43840,7 @@
       "iconUrl": null,
       "basePower": 75,
       "description": "造成物伤，应对状态：回合结束使敌方紧急脱离。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_5e7e0f2ae7020f3a",
@@ -44037,8 +43993,7 @@
       "iconUrl": null,
       "basePower": 105,
       "description": "造成物伤，先手+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_5aee3fead1bb3e70",
@@ -44323,8 +44278,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成魔伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_4c796437e8ad8a64",
@@ -44334,8 +44288,7 @@
       "iconUrl": null,
       "basePower": 80,
       "description": "造成物伤，应对状态：使敌方失去6能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_f12b40019d070e62",
@@ -44554,8 +44507,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成物伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_a30b13352947fd8f",
@@ -44642,8 +44594,7 @@
       "iconUrl": null,
       "basePower": 150,
       "description": "造成物伤，自己每失去10%生命，本技能能耗-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_573f869efb22f1f1",
@@ -44862,8 +44813,7 @@
       "iconUrl": null,
       "basePower": 140,
       "description": "造成魔伤，敌方每有1只力竭精灵，本次技能能耗-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_e78a7b6aa04a955f",
@@ -44972,8 +44922,7 @@
       "iconUrl": null,
       "basePower": 110,
       "description": "造成魔伤，敌方每有1层印记，本技能能耗-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_bed361f87c3910ac",
@@ -44983,8 +44932,7 @@
       "iconUrl": null,
       "basePower": 30,
       "description": "造成物伤，自己回复1能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_225351c5447336e4",
@@ -45291,8 +45239,7 @@
       "iconUrl": "/assets/skills/skill_b53c20641170804b.png",
       "basePower": 80,
       "description": "造成魔伤，若敌方本回合更换精灵，敌方失去4能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_1652bda550a6b2dc",
@@ -45357,8 +45304,7 @@
       "iconUrl": "/assets/skills/skill_be1a16f6da08c932.png",
       "basePower": 40,
       "description": "造成物伤，自己脱离。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_382a8db9ab4e7a48",
@@ -45456,8 +45402,7 @@
       "iconUrl": "/assets/skills/skill_a1fec53e8fb5a90d.png",
       "basePower": 65,
       "description": "造成物伤，若上回合双方有精灵使用火系技能，偷取敌方3能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_f5cf704678e0738c",
@@ -45478,8 +45423,7 @@
       "iconUrl": "/assets/skills/skill_befd3ebf2018d7a8.png",
       "basePower": 130,
       "description": "造成物伤，若敌方生命低于50%，本次技能能耗-3。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_e76ee2ef859cb0dd",
@@ -45489,8 +45433,7 @@
       "iconUrl": "/assets/skills/skill_e76ee2ef859cb0dd.png",
       "basePower": 85,
       "description": "造成物伤，位于1号位时，先手+1。传动1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_a439be4a746f684b",
@@ -45500,8 +45443,7 @@
       "iconUrl": "/assets/skills/skill_a439be4a746f684b.png",
       "basePower": 105,
       "description": "造成物伤，若上回合双方有精灵使用萌系技能，自己回复7能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "calculator_wish_power_normal",
@@ -45742,8 +45684,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_351c2b1adb8231.png",
       "basePower": 115,
       "description": "造成物伤。自己每进入1次蓄力状态，本技能能耗永久-2。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_mineral-exchange",
@@ -45764,8 +45705,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_3aba1f06440a4d.png",
       "basePower": 170,
       "description": "造成魔伤，消耗至少10能量后，本技能能耗永久-5。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_overcharge",
@@ -45808,8 +45748,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_aa622d33f8d935.png",
       "basePower": 110,
       "description": "造成魔伤，使敌方获得至少4层星陨后，每次使用本技能可使敌方获得1层星陨。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_thermal-bridge",
@@ -45830,8 +45769,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_e3ef7437aea793.png",
       "basePower": 100,
       "description": "造成物伤，使敌方获得至少2次冻结后，每次使用本技能可使敌方能耗+1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_fruit-pulp",
@@ -45896,8 +45834,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_6c11e27543c29e.png",
       "basePower": 125,
       "description": "造成物伤，使用至少2次水系技能后，本技能能耗永久-3。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_dream-building",
@@ -45940,8 +45877,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_b4c3d3283f6708.png",
       "basePower": 115,
       "description": "造成物伤，自己每有1层减益，本技能能耗-1。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_spirit-disturbance",
@@ -46006,8 +45942,7 @@
       "iconUrl": "/assets/skills/skill_preview_s5_bwiki_dc5a_e5bab8d07ad41e.png",
       "basePower": 110,
       "description": "造成魔伤，自己累计回复至少40%生命后，每次使用本技能可回复3能量。",
-      "supported": false,
-      "unsupportedReason": "含状态、条件、多段或其他机制，本版仅保存记录，暂不用于筛选。"
+      "supported": true
     },
     {
       "id": "skill_preview_s5_saint-dragon-slash",

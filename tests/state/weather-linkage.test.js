@@ -176,7 +176,7 @@ test("得寸进尺只保留雨天勾选，开关和切换天气同步取消特�
   const rain = updateMirroredTraitContext(initial(), { direction: "forward", key: rainControl.id, value: true }).state;
   expect(rain.directions.reverse.context.weatherRainTurns).toBe(8);
   const input = { attacker: {}, defender: {}, skill: { category: "physical", type: "普通" } };
-  expect(resolveTraitEffectRule(trait, "attacker", { ...input, context: rain.directions.forward.context })).toMatchObject({ powerPercentAdd: 1, attackLevelBonus: 0 });
+  expect(resolveTraitEffectRule(trait, "attacker", { ...input, context: rain.directions.forward.context })).toMatchObject({ powerPercentAdd: 0, attackLevelBonus: 10 });
   const cleared = updateMirroredTraitContext(rain, { direction: "forward", key: rainControl.id, value: false }).state;
   expect(cleared.directions.reverse.context.weatherRainTurns).toBe(0);
   expect(resolveTraitEffectRule(trait, "attacker", { ...input, context: cleared.directions.forward.context })).toMatchObject({ powerPercentAdd: 0, attackLevelBonus: 0 });

@@ -113,7 +113,7 @@ const referenceListenBridgeCase = {
   },
 };
 
-const duckPowerZoneCase = {
+const duckAttackCase = {
   schemaVersion: 1,
   mode: "single",
   level: 60,
@@ -137,22 +137,22 @@ describe("rock-calculator CLI", () => {
 
   test.each([
     ["未触发物理", "藤绞", {}, {}, 82, 80, 201, 80],
-    ["水系环境物理", "藤绞", duckWaterContext, {}, 165, 160, 201, 160],
-    ["水系环境魔法", "贯手", duckWaterContext, {}, 72, 160, 88, 160],
-    ["雨天水系物理", "水刃", duckRainContext, {}, 327, 316, 201, 316],
-    ["雨天水系魔法", "水弹枪", duckRainContext, {}, 99, 220, 88, 220],
-    ["雨天与水环境只触发一次", "水刃", { ...duckRainContext, ...duckWaterContext }, {}, 327, 316, 201, 316],
-    ["保留已有物攻十层", "藤绞", duckWaterContext, { attackLevelStage: 10 }, 331, 320, 402, 160],
-    ["保留已有减攻四层", "藤绞", duckWaterContext, { attackLevelStage: -4 }, 117, 114, 143, 160],
-    ["与其他威力五成相加", "藤绞", duckWaterContext, { skillPowerPercentAdds: [0.5] }, 207, 200, 201, 200],
-    ["与雨天七成五及其他威力五成相加", "水刃", duckRainContext, { skillPowerPercentAdds: [0.5] }, 386, 373, 201, 373],
-    ["低威力半点沿用有效威力向下取整", "疾风刺", duckWaterContext, { skillPowerPercentAdds: [0.5] }, 64, 62, 201, 62],
-    ["手动静态威力仍叠加特性和雨天", "水刃", duckRainContext, { powerOverride: { mode: "static", value: 25 } }, 70, 68, 201, 68],
+    ["水系环境物理", "藤绞", duckWaterContext, {}, 165, 160, 402, 80],
+    ["水系环境魔法", "贯手", duckWaterContext, {}, 72, 160, 176, 80],
+    ["雨天水系物理", "水刃", duckRainContext, {}, 416, 402, 402, 201],
+    ["雨天水系魔法", "水弹枪", duckRainContext, {}, 127, 280, 176, 140],
+    ["雨天与水环境只触发一次", "水刃", { ...duckRainContext, ...duckWaterContext }, {}, 416, 402, 402, 201],
+    ["与已有物攻十层相加", "藤绞", duckWaterContext, { attackLevelStage: 10 }, 248, 240, 603, 80],
+    ["与已有减攻四层相加", "藤绞", duckWaterContext, { attackLevelStage: -4 }, 132, 128, 321, 80],
+    ["双攻与五成威力分开结算", "藤绞", duckWaterContext, { skillPowerPercentAdds: [0.5] }, 248, 240, 402, 120],
+    ["雨天七成五与五成威力相加后按双攻计算", "水刃", duckRainContext, { skillPowerPercentAdds: [0.5] }, 534, 516, 402, 258],
+    ["低威力半点沿用有效威力向下取整", "疾风刺", duckWaterContext, { skillPowerPercentAdds: [0.5] }, 76, 74, 402, 37],
+    ["手动静态威力仍叠加特性和雨天", "水刃", duckRainContext, { powerOverride: { mode: "static", value: 25 } }, 89, 86, 402, 43],
     ["手动显示威力不重复套自动增益", "水刃", duckRainContext, { attackLevelStage: 10, powerOverride: { mode: "panel", value: 160 } }, 165, 160, 201, 160],
-  ])("得寸进尺CLI实链：%s进入威力加成区而非双攻层数", (_label, skill, context, overrides, totalDamage, displayPower, attackerStat, calculationPower) => {
+  ])("得寸进尺按双攻结算：%s", (_label, skill, context, overrides, totalDamage, displayPower, attackerStat, calculationPower) => {
     const result = runCli(["explain", "--input", "-", "--direction", "forward"], {
-      ...duckPowerZoneCase,
-      attacker: { ...duckPowerZoneCase.attacker, skill },
+      ...duckAttackCase,
+      attacker: { ...duckAttackCase.attacker, skill },
       forward: {
         context,
         // 隔离乘区，避免本系或属性克制掩盖攻防层数与威力加成的差异。
@@ -171,22 +171,22 @@ describe("rock-calculator CLI", () => {
     const formula = result.json.result.formulaSteps.find((step) => step.label === "等级系数与攻防比");
     // 防御采用用户补充的实机彩蝶鲨 175；不再沿用旧面板推导出的 176。
     expect(formula.input).toMatchObject({ attackerStat, calculationPower, defenderDefense: 175 });
-    expect(result.json.result.gainSources.attack.some(({ name }) => name === "得寸进尺")).toBe(false);
+    expect(result.json.result.gainSources.powerPercent.some(({ name }) => name === "得寸进尺")).toBe(false);
 
     const panelOverride = overrides.powerOverride?.mode === "panel";
     const triggered = context.rainWeather === true || context.traitActivated === true;
-    const traitPowerSources = result.json.result.gainSources.powerPercent.filter(({ name }) => name === "得寸进尺");
+    const traitAttackSources = result.json.result.gainSources.attack.filter(({ name }) => name === "得寸进尺");
     if (triggered && !panelOverride) {
-      expect(traitPowerSources).toEqual([expect.objectContaining({ kind: "trait", amount: 1 })]);
+      expect(traitAttackSources).toEqual([expect.objectContaining({ kind: "trait", amount: 10 })]);
     } else {
-      expect(traitPowerSources).toEqual([]);
+      expect(traitAttackSources).toEqual([]);
     }
     if (context.weatherRainTurns > 0 && !panelOverride) {
       expect(result.json.result.gainSources.powerPercent).toContainEqual(expect.objectContaining({ name: "雨天", amount: 0.75 }));
     }
     if (panelOverride) {
       expect(result.json.result.gainSources.powerPercent).toEqual([]);
-      expect(result.json.result.combatPanel.attacker.physicalAttack).toBe(402);
+      expect(result.json.result.combatPanel.attacker.physicalAttack).toBe(603);
     }
   });
 

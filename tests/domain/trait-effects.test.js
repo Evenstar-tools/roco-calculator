@@ -25,13 +25,13 @@ describe("trait effect coverage", () => {
     );
   }
 
-  test.each(["physical", "magical", "dual"])("得寸进尺的%s伤害在威力区触发一次，不写入双攻等级", (category) => {
+  test.each(["physical", "magical", "dual"])("得寸进尺触发后为%s伤害提供100%攻击加成", (category) => {
     const trait = snapshot.traits.find(({ name }) => name === "得寸进尺");
     const input = { attacker: { panelStats: { physicalAttack: 201, magicalAttack: 88 } }, defender: {}, skill: { category, type: "水" } };
     for (const conditions of [{ rainWeather: true }]) {
       expect(resolveTraitEffectRule(trait, "attacker", {
         ...input, context: contextFor(trait, "attacker", conditions),
-      })).toMatchObject({ powerPercentAdd: 1, attackLevelBonus: 0, attackMultiplier: 1 });
+      })).toMatchObject({ powerPercentAdd: 0, attackLevelBonus: 10, attackMultiplier: 2 });
     }
     expect(resolveTraitEffectRule(trait, "attacker", {
       ...input, context: contextFor(trait, "attacker", {}),
@@ -50,7 +50,7 @@ describe("trait effect coverage", () => {
     expect(resolveTraitEffectRule(trait, "attacker", { ...input, context: contextFor(trait, "attacker", {}) }))
       .toMatchObject({ powerPercentAdd: 0, attackLevelBonus: 0 });
     expect(resolveTraitEffectRule(trait, "attacker", { ...input, context: contextFor(trait, "attacker", { rainWeather: true }) }))
-      .toMatchObject({ powerPercentAdd: 1, attackLevelBonus: 0 });
+      .toMatchObject({ powerPercentAdd: 0, attackLevelBonus: 10 });
   });
 
   test("电流刺激的迸发默认开启并可手动关闭", () => {

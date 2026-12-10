@@ -127,7 +127,7 @@ describe("S5 placeholder calculation guard", () => {
     const snapshot = applyS5SeasonAnnouncement(current);
     const state = createInitialState(snapshot);
     state.mode = "four";
-    const pending = snapshot.skills.find(({ name }) => name === "焚毁");
+    const pending = snapshot.skills.find(({ name }) => name === "破防");
     state.sides.attacker.spiritId = fire.id;
     state.sides.defender.spiritId = fire.id;
     state.sides.attacker.skills.four = [pending.id, bite.id, null, null];

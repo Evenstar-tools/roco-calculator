@@ -22,6 +22,50 @@ const inputFor = (name, level) => ({ targetId: species(name).id, level,
     panel: { hp: 403, physicalAttack: 312, magicalAttack: 136, physicalDefense: 216, magicalDefense: 163, speed: 143 } },
   skillIds: [skill('火焰切割').id], ownDiceIds: [], targetDiceIds: [] });
 
+test('Geyser computes a fixed hit and supports encounter readings in both directions', () => {
+  const geyser = skill('间歇泉');
+  const input = inputFor('学院呱呱', 42);
+  input.profile.spiritId = input.targetId;
+  input.skillIds = [geyser.id];
+  input.incomingSkillId = geyser.id;
+  const preview = previewMatchup(input, catalog, dice);
+  const nature = natureFor('physicalAttack', 'neutral');
+  for (const [direction, entry] of [['outgoing', preview.outgoing[0]], ['incoming', preview.incoming]]) {
+    assert.equal(entry.status, 'estimated');
+    assert.equal(entry.manualPower, false);
+    const damage = entry.predictions.find(row => row.natureId === nature.id).damage;
+    assert(damage > 0);
+    const prediction = predictObservation({ targetId: input.targetId, level: input.level, profiles: [input.profile] },
+      { id: direction, direction, skillId: geyser.id, profileId: input.profile.id, damage, context: 'clean', reduction: 1 },
+      nature, catalog);
+    assert.equal(prediction.status, 'used', prediction.reason);
+    assert.equal(prediction.damage, damage);
+  }
+});
+
+test.each([
+  ['冷冻', '刨雪鹅', '学院呱呱'],
+  ['蓝移', '圆环鲸羽', '可爱猿'],
+  ['焚毁', '炽心勇狮', '可爱猿'],
+  ['超导', '迪莫', '可爱猿'],
+  ['月蚀', '银月狼王', '伊雷龙'],
+  ['先发制人', '岚鸟', '伊雷龙'],
+])('%s accepts a clean single-hit reading without follow-up inputs', (name, owner, target) => {
+  const move = skill(name);
+  const input = inputFor(target, 42);
+  input.profile.spiritId = species(owner).id;
+  input.skillIds = [move.id];
+  const preview = previewMatchup(input, catalog, dice).outgoing[0];
+  const nature = natureFor('physicalAttack', 'neutral');
+  assert.equal(preview.status, 'estimated', preview.reason);
+  const damage = preview.predictions.find(row => row.natureId === nature.id).damage;
+  const prediction = predictObservation({ targetId: input.targetId, level: input.level, profiles: [input.profile] },
+    { id: 'hit', direction: 'outgoing', skillId: move.id, profileId: input.profile.id, damage, context: 'clean', reduction: 1 },
+    nature, catalog);
+  assert.equal(prediction.status, 'used', prediction.reason);
+  assert.equal(prediction.damage, damage);
+});
+
 test('whale author table replays all 30 readings automatically including conditional damage skills', () => {
   // BV1WE4a6eE8p author table, transcribed in whale-dimo-cli.mjs/.txt.
   // Water cannon/Heavenly Flood only change energy cost after this hit. Spring

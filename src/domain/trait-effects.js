@@ -452,10 +452,10 @@ const RULES = Object.freeze({
     },
   ),
   得寸进尺: trigger(
-    "power_percent",
+    "attack_percent",
     100,
     "雨天或水系环境",
-    "威力加成",
+    "双攻加成",
   ),
   最好的伙伴: stack(
     "attack_defense_percent",
