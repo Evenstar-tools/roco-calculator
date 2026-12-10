@@ -7,6 +7,7 @@ import { expandBundledRuntime } from "../src/data/expand-bundled-runtime.js";
 import decodedBundledRuntime from "../src/data/bundled-runtime.js";
 import { loadEncounterData } from "../src/encounter/model.js";
 import { getSkillChoices } from "../src/view-models/skills.js";
+import { resolveTraitEffectRule } from "../src/shared/domain/trait-effects.js";
 import { createDurabilityRanking } from "../src/shared/features/team-ability/domain/durability-ranking.js";
 import { createSpeedRanking } from "../src/shared/features/team-ability/domain/ranking-tools.js";
 
@@ -153,6 +154,28 @@ describe("bundled miniapp runtime", () => {
     const dimo = getSkillChoices(decodedBundledRuntime, dimoId);
     expect(abu.find(skill => skill.id === flower)).toMatchObject({ rankedBanned: true, learnable: true });
     expect(dimo.find(skill => skill.id === flower)?.rankedBanned).toBeUndefined();
+  });
+
+  test("离线包同步国服的得寸进尺、固定伤害与奇遇乐乐鲨数据", () => {
+    const encounter = loadEncounterData();
+    expect(encounter.spirits.get("spirit_preview_s5_lele-shark")?.raceStats).toMatchObject({
+      hp: 103, physicalAttack: 101, magicalAttack: 42,
+    });
+    for (const [name, basePower] of [["间歇泉", 115], ["焚毁", 40], ["蓝移", 110], ["冷冻", 100]]) {
+      const skill = decodedBundledRuntime.skills.find(row => row.name === name);
+      expect(skill).toMatchObject({ basePower });
+      expect(skill.s5StatusEffectPending).toBeUndefined();
+      expect(encounter.skills.get(skill.id)).toMatchObject({ basePower, supported: true });
+    }
+    const trait = decodedBundledRuntime.traits.find(row => row.name === "得寸进尺");
+    for (const category of ["physical", "magical"]) {
+      expect(resolveTraitEffectRule(trait, "attacker", {
+        attacker: {}, defender: {}, skill: { category, type: "普通" }, context: { rainWeather: true },
+      })).toMatchObject({ attackLevelBonus: 10, powerPercentAdd: 0 });
+    }
+    expect(encounter.traitCatalog.traits["得寸进尺"].attacker).toMatchObject({
+      kind: "attack_percent", effect: 100,
+    });
   });
 
   test("小程序仅省略未显示的历史时间线，保留每个精灵和技能当前改动全文", () => {

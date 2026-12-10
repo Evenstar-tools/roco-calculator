@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   CONTRACT_BALLS,
+  contractShapeSpeed,
   resolveContractShape,
 } from "../src/shared/domain/contract-shape.js";
 
@@ -16,7 +17,7 @@ describe("陨星虫契约的形状", () => {
       .toEqual([
         "普通球｜攻防速 +5%",
         "高级球｜攻防速 +10%",
-        "国王球｜攻防速 +15%",
+        "国王球｜攻防 +15% · 速度 +5%×3",
         "美妙球｜对方双攻 -30% · 威力 +20",
         "调温球｜对方灼烧 ×4 · 冻结 ×1",
         "光合球｜回复 9% · 魔攻 +40%",
@@ -29,6 +30,10 @@ describe("陨星虫契约的形状", () => {
         "捕光球｜无效果",
         "棱镜球｜指定随机球效果 · 数值减半",
       ]);
+    expect(contractShapeSpeed(234, resolveContractShape({
+      ballType: "king",
+      skill: comboSkill,
+    }))).toBe(267);
   });
 
   test("不再错位应用网兜、绝缘、淘沙和变幻球效果", () => {

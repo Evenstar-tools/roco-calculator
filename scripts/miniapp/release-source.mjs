@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { preparePreviewSource } from "../build-preview-release.mjs";
-import { applyS5DecemberBalance } from "../bwiki/apply-s5-december-balance.mjs";
 import { createServer } from "vite";
 
 export const MINIAPP_RELEASE_PIN_PATH = "config/miniapp-release.json";
@@ -30,7 +29,6 @@ export async function loadMiniappReleaseData(options = {}) {
     server: { middlewareMode: true, watch: null, hmr: false, ws: false } });
   try {
     const runtime = withCalculatorExtras(await buildS5BwikiRuntime({ root: release.source, previewLoader: loader }));
-    applyS5DecemberBalance(runtime);
     return { ...release, runtime, presets: buildS5PopularConfigLibrary(runtime) };
   } finally {
     await loader.close();

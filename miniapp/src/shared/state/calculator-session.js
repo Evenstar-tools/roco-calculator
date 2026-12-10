@@ -1,6 +1,7 @@
 import {
   getDefaultHitCount,
   getSkillEffectInputs,
+  readOverchargeCount,
 } from "../domain/skill-effects.js";
 import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
 import { getNegativeStatusInputs } from "../domain/negative-status-rules.js";
@@ -566,6 +567,8 @@ function applyMatchupTraitDefaults(state, snapshot) {
 
 function migrateSkillContext(context, skill) {
   const controls = skillTriggerControls(skill);
+  const overcharge = controls.find(control => control.contextKey === "s5OverchargeChargeCount");
+  if (overcharge) context = { ...context, [overcharge.id]: readOverchargeCount(context) };
   return replaceSlotControls(
     context ?? {},
     controls,
@@ -767,6 +770,23 @@ export function applyConfiguration(
     }
   }
   if (snapshot) {
+    // The unchanged owner's current level belongs to both damage directions.
+    // Its saved single-skill entry restores only the outgoing copy after a
+    // matchup reset, so restore the incoming mirror from the live owner input.
+    const unchangedSide = side === "attacker" ? "defender" : "attacker";
+    if (supportsS5PreviewBattleLevel(snapshot, state.sides[unchangedSide])) {
+      const direction = unchangedSide === "attacker" ? "forward" : "reverse";
+      const owner = getSpirit(snapshot, state.sides[unchangedSide]);
+      const control = getTraitView(snapshot, owner, "attacker")?.inputs
+        .find(input => input.contextKey.endsWith("S5BattleLevel"));
+      if (control) {
+        const values = sanitizeTriggerContext(state.directions[direction].context,
+          [{ ...control, defaultValue: undefined }]);
+        if (Object.hasOwn(values, control.id)) nextState = updateMirroredTraitContext(nextState, {
+          direction, key: control.id, value: values[control.id],
+        }).state;
+      }
+    }
     nextState = applyMatchupTraitDefaults(nextState, snapshot);
   }
 
@@ -879,6 +899,35 @@ export function patchFourSkill(state, { index, patch, side, snapshot }) {
     type: "side/set-four-skill",
     value,
   });
+}
+
+// Choosing the low-HP branch is a calculator input shortcut, not a skill use.
+// Commit the choice and its real owner HP together so undo/share keep one state.
+export function selectBetLowHp(state, { side, skill, index, key, value, snapshot }) {
+  const choice = skill?.name === "下注"
+    ? getSkillEffectInputs(skill).find((input) => input.contextKey === "betMode")
+    : null;
+  if (!choice || ![choice.id, choice.contextKey].includes(key) || value !== "lowHp") return null;
+
+  const direction = side === "attacker" ? "forward" : "reverse";
+  const result = index == null
+    ? rememberSingleSkill(updateMirroredTraitContext(state, { direction, key, value }).state,
+      { direction, side, skillId: skill.id, snapshot })
+    : patchFourSkill(state, { side, index, patch: { context: { [key]: value } }, snapshot });
+  const spirit = getSpirit(snapshot, state.sides[side]);
+  if (!hasCompleteRaceStats(spirit?.raceStats)) return result;
+  const maxHp = calculateAllPanelStats({ raceStats: spirit.raceStats,
+    displayIvs: state.sides[side].displayIvs,
+    natureMultipliers: getNatureMultipliers(state.sides[side].nature),
+    level: resolveS5PreviewBattleLevel(snapshot, state, side) }).hp;
+  const healthDirection = side === "attacker" ? "reverse" : "forward";
+  const health = state.directions[healthDirection];
+  const percent = health.context?.currentHpPercent ?? ((health.currentHp ?? maxHp) / maxHp) * 100;
+  // Existing low HP, including 49.x%, must never be raised by this shortcut.
+  if (percent < 50) return result;
+  result.state = calculatorReducer(result.state, { type: "direction/update", direction: healthDirection,
+    value: { currentHp: Math.round(maxHp * 0.49), context: { currentHpPercent: 49 } } });
+  return result;
 }
 
 export function selectFourSkill(

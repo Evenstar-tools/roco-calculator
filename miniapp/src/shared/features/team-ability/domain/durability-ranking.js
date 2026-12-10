@@ -6,6 +6,7 @@ import { getNatureMultipliers } from "../../../domain/natures.js";
 import { getTraitEffectInputs, resolveTraitEffectRule } from "../../../domain/trait-effects.js";
 import { defenseStatForDamage } from "../../../domain/skill-result/numeric.js";
 import { createRankingLevelVariants, resolveRankingFormRole } from "./ranking-levels.js";
+import { isWheatCosmeticSpirit } from "./ranking-cosmetics.js";
 import { ELEMENT_TYPES, getTypeMultiplier } from "../../../domain/type-chart.js";
 import {
   calculateAllPanelStats,
@@ -177,10 +178,13 @@ function calculateRankingEntry(spirit, template, variant) {
     physicalDefense: panelStats.physicalDefense,
     magicalDefense: panelStats.magicalDefense,
   });
-  // Non-standard levels currently belong only to the verified S5 Minggulong.
-  // Passive configurations are separate rows; ordinary rows remain trait-free.
-  const incomingDamageMultiplier = variant.level === 60 ? 1 :
-    1 + getS5LevelIncomingDamagePercent(variant.level) / 100;
+  // Intrinsic level-based incoming damage applies at 60 too. Other passive
+  // configurations remain separate rows; unrelated spirits stay trait-free.
+  const identity = spirit.previewIdentity;
+  const hasLevelTrait = /^s5(?:[-_:]|$)/iu.test(identity?.catalogId ?? "") &&
+    identity.key === identity.mechanicKey && ["abu", "super-abu", "minggulong"].includes(identity.key);
+  const incomingDamageMultiplier = hasLevelTrait ?
+    1 + getS5LevelIncomingDamagePercent(variant.level, identity.mechanicKey) / 100 : 1;
   const raw = Object.fromEntries(RANKING_METRICS.map(key => [key, panelDurability.raw[key] / incomingDamageMultiplier]));
   return {
     ...variant,
@@ -248,6 +252,10 @@ export function createDurabilityRanking({
       excluded.push(exclusionFor(spirit, form, "HIDDEN_FROM_DISCOVERY"));
       continue;
     }
+    if (isWheatCosmeticSpirit(spirit)) {
+      excluded.push(exclusionFor(spirit, form, "COSMETIC_DUPLICATE"));
+      continue;
+    }
     if (["final", "boss"].includes(form.formRole)) {
       if (attackType && (!spirit.types?.length || spirit.types.some((type) => !knownTypes.includes(type)))) {
         excluded.push(exclusionFor(spirit, form, "UNKNOWN_DEFENSIVE_TYPE"));
@@ -269,7 +277,8 @@ export function createDurabilityRanking({
     }
   }
   const entries = eligible.flatMap((spirit) => [
-    ...createRankingLevelVariants(spirit, { includeLevelVariants }),
+    ...createRankingLevelVariants(spirit, { includeLevelVariants: false }),
+    ...(includeLevelVariants ? createRankingLevelVariants(spirit).filter(variant => variant.level > 60) : []),
     ...(includePassiveVariants ? createPassiveVariants(spirit, traits) : []),
   ].map(variant => {
     const entry = calculateRankingEntry(spirit, template, variant);

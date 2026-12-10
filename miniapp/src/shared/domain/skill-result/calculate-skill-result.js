@@ -4,6 +4,7 @@ import {
 } from "../baron-greed.js";
 import { resolveBloodlineMagicHealing } from "../bloodline-magic.js";
 import { resolveClownTrickDamage } from "../clown-trick.js";
+import { contractShapeSpeed } from "../contract-shape.js";
 import {
   calculateDamage,
   floorEffectiveSkillPower,
@@ -180,11 +181,11 @@ export function calculateSkillResult({
   if (skill.name === "过充电") {
     const trait = attacker.traits.find(item => /^s5(?:[-_:]|$)/iu.test(item.previewIdentity?.catalogId ?? "") &&
       item.previewIdentity?.mechanicKey === "gold-vein-dragon");
-    const control = getSkillEffectInputs(skill).find(input => input.contextKey === "s5OverchargeActivated");
+    const control = getSkillEffectInputs(skill).find(input => input.contextKey === "s5OverchargeChargeCount");
     const evaluation = trait && getS5PreviewTraitEvaluation(trait, "attacker", rawContext);
     if (control && evaluation?.calcStatus === "ready") {
-      rawContext[control.id] = evaluation.totalCount >= 1;
-      rawContext[control.contextKey] = evaluation.totalCount >= 1;
+      rawContext[control.id] = evaluation.totalCount;
+      rawContext[control.contextKey] = evaluation.totalCount;
     }
   }
   const positionControl = getSkillEffectInputs(skill).find(
@@ -238,18 +239,16 @@ export function calculateSkillResult({
     skill,
   });
   const attackerSpeed =
-    Number(attacker.panelStats.speed) * attackerContract.ownerSpeedMultiplier +
+    contractShapeSpeed(attacker.panelStats.speed, attackerContract) +
     (finiteNumber(directionOverrides.attackerSpeedFlat) ?? 0) +
     attackerBloodline.ownerSpeedFlat +
     defenderBloodline.targetSpeedFlat +
-    attackerContract.ownerSpeedFlat +
     defenderContract.targetSpeedFlat;
   const defenderSpeed =
-    Number(defender.panelStats.speed) * defenderContract.ownerSpeedMultiplier +
+    contractShapeSpeed(defender.panelStats.speed, defenderContract) +
     (finiteNumber(directionOverrides.defenderSpeedFlat) ?? 0) +
     defenderBloodline.ownerSpeedFlat +
     attackerBloodline.targetSpeedFlat +
-    defenderContract.ownerSpeedFlat +
     attackerContract.targetSpeedFlat;
   const markedAttackerSpeed =
     attackerSpeed -
@@ -270,7 +269,7 @@ export function calculateSkillResult({
     defenderSpeed,
     attackerPhysicalDefense: attacker.panelStats.physicalDefense,
     defenderPhysicalDefense: defender.panelStats.physicalDefense,
-    enemyTotalSkillCost: defender.totalSkillCost,
+    enemyTotalSkillCost: defender.confirmedTotalSkillCost === null ? undefined : defender.totalSkillCost,
     skillPosition,
     ...rawContext,
     automaticEnemyTotalSkillCost: defender.totalSkillCost,
@@ -430,9 +429,10 @@ export function calculateSkillResult({
   const traitCostReduction = crabCostReduction + diceModifiers.costReduction;
   const totalCostReduction = refractionEnergyReduction(directionOverrides) + traitCostReduction;
   const sandstormCostApplies = context.weatherSandstorm === true && skill.type === "地";
-  const hasCostReduction = totalCostReduction > 0 || sandstormCostApplies;
+  const costIncrease = attacker.skillCostIncrease ?? 0;
+  const hasCostAdjustment = totalCostReduction > 0 || sandstormCostApplies || costIncrease > 0;
   const fixedReducedCost = (cost) => {
-    const reduced = reducedSkillCost(cost, directionOverrides);
+    const reduced = reducedSkillCost(cost, directionOverrides, costIncrease);
     return reduced === undefined ? undefined : Math.max(0, reduced - traitCostReduction);
   };
   // Resolve a skill's own dynamic cost and fixed reductions first. Sandstorm
@@ -444,13 +444,14 @@ export function calculateSkillResult({
   const sandstormReduction = (cost) => sandstormCostApplies && fixedReducedCost(cost) !== undefined
     ? fixedReducedCost(cost) - reducedCost(cost) : 0;
   const costFormulaSteps = (cost, manualCost) => {
-    if (!hasCostReduction || reducedCost(cost) === undefined) return [];
     if (manualCost !== undefined) return [formulaStep("实际能耗（手动）", { reduction: 0 }, cost, manualCost, "manual-cost")];
+    if (!hasCostAdjustment || reducedCost(cost) === undefined) return [];
     return [
+      ...(costIncrease > 0 ? [formulaStep("冰封·能耗+1", { increase: costIncrease }, cost, cost + costIncrease, "trait:ice-seal")] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
         `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
           crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
-        { reduction: totalCostReduction }, cost, fixedReducedCost(cost),
+        { reduction: totalCostReduction }, cost + costIncrease, fixedReducedCost(cost),
         traitCostReduction > 0 ? "s5-trait-cost" : "refraction-energy",
       )] : []),
       ...(sandstormCostApplies ? [formulaStep("沙暴·地系能耗减半", { multiplier: 0.5, method: "floor" },
@@ -538,7 +539,7 @@ export function calculateSkillResult({
   const costInput = getSkillEffectInputs(skill).find((input) => input.contextKey === "actualSkillCost");
   const manualCostInput = costInput ? finiteNumber(rawContext[costInput.id], rawContext.actualSkillCost) : undefined;
   let effectiveCostInput;
-  if (costInput && hasCostReduction) {
+  if (costInput && (hasCostAdjustment || manualCostInput !== undefined)) {
     effectiveCostInput = manualCostInput === undefined ? reducedCost(skill.cost)
       : Math.min(costInput.max ?? Infinity, Math.max(0, manualCostInput));
     context.actualSkillCost = effectiveCostInput;
@@ -676,11 +677,13 @@ export function calculateSkillResult({
   const skillPercentageAdds = asMultiplierList(
     powerResolution.powerPercentAdds,
   );
+  const typeStatusPercent = finiteNumber(directionOverrides.skillPowerPercentAddsByType?.[skill.type]) ?? 0;
   const statusPercentageAdds = [
     ...asMultiplierList(direction.skillPowerPercentAdds),
     ...asMultiplierList(directionOverrides.skillPowerPercentAdds),
     ...asMultiplierList(details.skillPowerPercentAdds),
     ...asMultiplierList(slotOverrides.skillPowerPercentAdds),
+    ...(typeStatusPercent === 0 ? [] : [typeStatusPercent]),
     ...asMultiplierList(
       directionOverrides.skillPowerPercentAddsBySlot?.[skillPosition],
     ),
@@ -1644,9 +1647,10 @@ export function calculateSkillResult({
   const scopedPercent = asMultiplierList(directionOverrides.skillPowerPercentAddsBySlot?.[skillPosition]).reduce((sum, value) => sum + Number(value || 0), 0);
   const staticPercentSources = [
     ...stateGains(`skillPowerPercentAddsBySlot.${skillPosition}`, scopedPercent),
+    ...stateGains(`skillPowerPercentAddsByType.${skill.type}`, typeStatusPercent),
     ...namedGain(skill.name, skillPercentageAdds.reduce((sum, value) => sum + value, 0), "skill"),
   ];
-  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent;
+  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent - typeStatusPercent;
   staticPercentSources.push(...namedGain("未记录", extraStatusPercent, "unknown"));
   const gainSources = {
     fixed: panelPowerOverride || staticPowerOverride ? [] : [

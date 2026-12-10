@@ -49,15 +49,17 @@ export function getSkillChoices(snapshot, spiritId) {
 
   const legalIds = getLegalSkillIds(snapshot, spiritId);
   const legalSet = new Set(legalIds);
-  const byId = getSnapshotIndexes(snapshot).skills;
-  const bloodlineIds = new Set(getBloodlineSkillIds(getSnapshotIndexes(snapshot).learnsets[spiritId]));
+  const { skills: byId, spirits, learnsets } = getSnapshotIndexes(snapshot);
+  const bloodlineIds = new Set(getBloodlineSkillIds(learnsets[spiritId]));
+  const rankedBans = new Set(spirits[spiritId]?.rankedBannedSkillIds);
   const legal = legalIds
     .map((id) => byId[id])
     .filter(Boolean)
-    .map((skill) => ({ ...skill, learnable: true, ...(bloodlineIds.has(skill.id) ? { bloodlineSkill: true } : {}) }));
+    .map((skill) => ({ ...skill, learnable: true, ...(bloodlineIds.has(skill.id) ? { bloodlineSkill: true } : {}),
+      ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const other = Object.values(byId)
     .filter((skill) => !legalSet.has(skill.id))
-    .map((skill) => ({ ...skill, learnable: false }));
+    .map((skill) => ({ ...skill, learnable: false, ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const choices = [...legal, ...other];
   choicesBySpirit.set(spiritId, choices);
   return choices;

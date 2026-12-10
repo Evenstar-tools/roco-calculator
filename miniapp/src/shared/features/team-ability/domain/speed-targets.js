@@ -7,6 +7,7 @@ import {
 import { createSpeedModifiers } from "./speed-modifiers.js";
 import { resolveSpiritFormRole } from "./spirit-form-role.js";
 import { createRankingLevelVariants, resolveRankingFormRole } from "./ranking-levels.js";
+import { isWheatCosmeticSpirit } from "./ranking-cosmetics.js";
 
 export const SPEED_TARGET_PROFILES = Object.freeze({
   "positive-max": Object.freeze({
@@ -60,6 +61,7 @@ const SPEED_SPECIAL_CASES = Object.freeze([
   ["白金独角兽", "positive-max", "折射"],
   ["迷迷箱怪", "positive-max", "啮合传递"],
   ["陨星虫", "positive-max", "契约的形状"],
+  ["陨星虫", "positive-max", "契约的形状", undefined, { ballType: "king" }],
   ["权杖-V", "positive-max", "啮合传递"],
   ["混乱鱿彩", "positive-max", "啮合传递"],
   ["女王蜂", "positive-max", "虫群突袭", 3],
@@ -80,6 +82,7 @@ const SPEED_SPECIAL_CASES = Object.freeze([
   ["古钟蛇", "positive-max", "示弱", undefined, { allowGrowth: true }],
   ["寒音蛇", "positive-max", "示弱"],
   ["圣冠布鲁斯", "positive-max", "烈冰钻"],
+  ["圣冠布鲁斯", "neutral-max", "烈冰钻"],
 ]);
 
 function speedProfile(profileId) {
@@ -90,9 +93,9 @@ function speedProfile(profileId) {
   throw error;
 }
 
-function specialLabel(sourceName, stack) {
+function specialLabel(sourceName, stack, options) {
   if (sourceName === "啮合传递") return "啮合";
-  if (sourceName === "契约的形状") return "绝缘球";
+  if (sourceName === "契约的形状") return options.ballType === "king" ? "国王球" : "绝缘球";
   if (sourceName === "折射") return "折射·电";
   return `${sourceName}${stack ? `${stack}层` : ""}`;
 }
@@ -106,6 +109,7 @@ function compareSpeedTargets(left, right) {
 
 export function createSpeedTargets({
   profileId = "positive-max",
+  includeLevelVariants = true,
   spiritFilterRevision,
   spirits = [],
 } = {}) {
@@ -113,10 +117,10 @@ export function createSpeedTargets({
 
   return spirits
     .flatMap((spirit) => {
-      if (!canRecommendSpirit(spirit) || !hasCompleteRaceStats(spirit?.raceStats)) return [];
+      if (isWheatCosmeticSpirit(spirit) || !canRecommendSpirit(spirit) || !hasCompleteRaceStats(spirit?.raceStats)) return [];
       const form = resolveRankingFormRole(spirit, { spiritFilterRevision });
       if (form.formRole !== "final" && form.formRole !== "boss") return [];
-      return createRankingLevelVariants(spirit).map(variant => ({
+      return createRankingLevelVariants(spirit, { includeLevelVariants }).map(variant => ({
         ...variant,
         formRole: form.formRole,
         profileId: profile.id,
@@ -147,7 +151,7 @@ export function createSpeedSpecialTargets({ profileId = "positive-max", snapshot
     .filter(([, caseProfileId]) => caseProfileId === profileId)
     .flatMap(([spiritName, , sourceName, stack, options = {}]) => {
       const spirit = spirits.find((entry) => entry.fullName === spiritName);
-      if (!spirit || !canRecommendSpirit(spirit) || !hasCompleteRaceStats(spirit.raceStats)) return [];
+      if (!spirit || isWheatCosmeticSpirit(spirit) || !canRecommendSpirit(spirit) || !hasCompleteRaceStats(spirit.raceStats)) return [];
       const form = resolveSpiritFormRole(spirit, {
         spiritFilterRevision: snapshot?.meta?.revisions?.spiritFilter,
       });
@@ -191,14 +195,15 @@ export function createSpeedSpecialTargets({ profileId = "positive-max", snapshot
             traitStackLimit: Math.max(5, Number(stack) || 0),
           }).find((entry) =>
             entry.label.startsWith(sourceName) &&
+            (sourceName !== "契约的形状" || entry.ballType === (options.ballType ?? "insulation")) &&
             (stack === undefined || entry.stack === stack),
           );
       if (!modifier) return [];
 
-      const label = specialLabel(sourceName, stack);
+      const label = specialLabel(sourceName, stack, options);
       return [{
         formRole: form.formRole,
-        id: `special:${spirit.id}:${profileId}:${sourceName}:${stack ?? ""}`,
+        id: `special:${spirit.id}:${profileId}:${sourceName}:${options.ballType ?? stack ?? ""}`,
         name: spirit.fullName,
         profileId: profile.id,
         profileLabel: profile.label,

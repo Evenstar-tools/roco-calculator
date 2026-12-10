@@ -1,5 +1,5 @@
 import { getSkillEffectRule } from "./skill-effects.js";
-import { getSkillEffectInputs } from "./skill-effects.js";
+import { getSkillEffectInputs, readOverchargeCount } from "./skill-effects.js";
 import { projectTriggerContext } from "./trigger-controls.js";
 
 const DIFFERENCE_POWER_TABLE = Object.freeze([
@@ -691,6 +691,7 @@ function resolveStackScaled(skill, context) {
   const stackCount = triggered
     ? Math.max(0, Math.floor(Number(rawStackCount)))
     : 0;
+  const appliedStackCount = Math.min(stackCount, skill.ruleParams?.maxStacks ?? Number.POSITIVE_INFINITY);
   const perStack = Number(skill.ruleParams?.perStack ?? 0);
   const flatBonusKey = skill.ruleParams?.flatBonusContextKey;
   const flatBonus = flatBonusKey
@@ -698,7 +699,7 @@ function resolveStackScaled(skill, context) {
     : 0;
   const value = Math.max(
     0,
-    Math.round(Number(skill.basePower) + stackCount * perStack + flatBonus),
+    Math.round(Number(skill.basePower) + appliedStackCount * perStack + flatBonus),
   );
   return exact(value, [
     {
@@ -1234,7 +1235,10 @@ export function usesAbsolutePowerRule(skill) {
 }
 
 export function resolveSkillPower(skill, context = {}) {
-  context = projectTriggerContext(context, getSkillEffectInputs(skill));
+  const controls = getSkillEffectInputs(skill);
+  const overcharge = controls.find(control => control.contextKey === "s5OverchargeChargeCount");
+  if (overcharge) context = { ...context, [overcharge.id]: readOverchargeCount(context) };
+  context = projectTriggerContext(context, controls);
   if (!skill || skill.category === "status" || skill.category === "defense") {
     return {
       status: "unsupported",

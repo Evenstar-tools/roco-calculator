@@ -53,7 +53,7 @@ export function getAppliedWeatherLabel(weather, result) {
   const hasGain = (group, name) => result.gainSources?.[group]?.some(
     (source) => source.name === name && Number.isFinite(source.amount) && source.amount !== 0,
   );
-  if (weather === "rain") return hasGain("powerPercent", "雨天") || hasGain("powerPercent", "得寸进尺") ? "雨天" : null;
+  if (weather === "rain") return hasGain("powerPercent", "雨天") || hasGain("attack", "得寸进尺") ? "雨天" : null;
   if (weather === "blizzard") return hasGain("powerPercent", "冰雪魂魄") || hasGain("condition", "雪原狩猎") ? "暴风雪" : null;
   if (weather === "sandstorm") return result.sandstormCostReduction > 0 || result.traitContributions?.some(
     ({ source, values }) => source.name === "流沙统治者" &&
@@ -256,14 +256,15 @@ function previewPanelForSide(snapshot, state, sideKey, panelStats) {
   const outgoing = state.directions[sideKey === "attacker" ? "forward" : "reverse"];
   const incoming = state.directions[sideKey === "attacker" ? "reverse" : "forward"];
   const opponentKey = sideKey === "attacker" ? "defender" : "attacker";
+  const ownTraits = getEffectiveTraits(snapshot, { ...side, spirit: getSpirit(snapshot, side) });
   const opponentCost = carriedSkillTotalCost(state.sides[opponentKey], state.mode,
     getSnapshotIndexes(snapshot).skills, state.directions[opponentKey === "attacker" ? "forward" : "reverse"].overrides,
-    { requireKnown: true });
+    { requireKnown: true, costIncrease: ownTraits.some(trait => trait.name === "冰封") ? 1 : 0,
+      directionContext: state.directions[opponentKey === "attacker" ? "forward" : "reverse"].context });
   let physical = Number(outgoing.overrides.physicalAttackLevelStageAdd ?? 0),
     magical = Number(outgoing.overrides.magicalAttackLevelStageAdd ?? 0),
     physicalDefense = 0, magicalDefense = 0, speedFlat = 0, speedStage = 0;
   let hasPreviewTrait = physical !== 0 || magical !== 0;
-  const ownTraits = getEffectiveTraits(snapshot, { ...side, spirit: getSpirit(snapshot, side) });
   const opponent = state.sides[opponentKey];
   const opponentDiceTraits = getEffectiveTraits(snapshot, { ...opponent, spirit: getSpirit(snapshot, opponent) })
     .filter(trait => trait.previewIdentity?.mechanicKey === "diliutun");
