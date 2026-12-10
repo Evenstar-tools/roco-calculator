@@ -240,6 +240,37 @@ describe("service worker cache policy", () => {
     }
   });
 
+  test.each([200, 304])("a worker update reuses unchanged chunks and validates the runtime and icons (%i)", async status => {
+    const existing = "/assets/calculator-core-Ab12_cd9.js";
+    const added = "/assets/main-12345678.js";
+    const runtime = "/data/runtime.br";
+    const icon = "/app-icon-512.png";
+    const fetchImpl = vi.fn(async (path, options) => {
+      if (path === runtime || path === icon) {
+        expect(options.headers.get("If-None-Match")).toBe('"previous"');
+        return new Response(status === 200 ? "updated" : null, { status, headers: { "content-encoding": "br" } });
+      }
+      return new Response(`<meta name="roco-runtime-br"><script src="${existing}"></script><script src="${added}"></script>`);
+    });
+    const absolute = path => `https://calculator.test${path}`;
+    const harness = createHarness({ clientPaths: ["/", "/cn/"], fetchImpl, cached: {
+      [absolute(existing)]: new Response("unchanged script"),
+      [absolute(runtime)]: new Response("previous data", { headers: { etag: '"previous"', "content-encoding": "br" } }),
+      [absolute(icon)]: new Response("previous icon", { headers: { etag: '"previous"' } }),
+    } });
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    expect(harness.self.skipWaiting).toHaveBeenCalledOnce();
+    expect(harness.cacheApi.add).not.toHaveBeenCalledWith(existing);
+    expect(harness.cacheApi.add.mock.calls.filter(([path]) => path === added)).toHaveLength(1);
+    expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
+    for (const path of [runtime, icon]) {
+      expect(fetchImpl.mock.calls.filter(([target]) => target === path)).toHaveLength(1);
+      expect(harness.cacheApi.put.mock.calls.filter(([target]) => target === path)).toHaveLength(status === 200 ? 1 : 0);
+    }
+  });
+
   test("activation removes only obsolete caches owned by this application", async () => {
     const harness = createHarness();
     const current = /const CACHE_NAME = "([^"]+)"/.exec(serviceWorkerSource)[1];
