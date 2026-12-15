@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { load } from "cheerio";
+import { previewChannel } from "./season-preview.mjs";
 
 export const DEFAULT_WEB_ENTRIES = Object.freeze([
   "index.html", "cn/index.html", "dianlu/index.html", "en/index.html", "jp/index.html",
@@ -109,7 +110,11 @@ export function resolveWebReference(ref, resourcePath) {
   return target.pathname + target.search;
 }
 
-export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_WEB_ENTRIES } = {}) {
+export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_WEB_ENTRIES, preview = false, portraits = PORTRAIT_DATA } = {}) {
+  if (preview) {
+    entries = [...entries, "pre/index.html", "pre/dianlu/index.html"];
+    portraits = [...portraits, { url: "/pre/data/runtime.json", base: "/pre/" }];
+  }
   distRoot = path.resolve(distRoot);
   const files = new Set();
   function inventory(directory, prefix = "") {
@@ -123,7 +128,7 @@ export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_
   }
   inventory(distRoot);
   const queue = entries.map((entry) => ({ url: "/" + entry.replace(/^\//u, ""), kind: "html", from: "formal entry" }));
-  queue.push(...PORTRAIT_DATA.map((data) => ({ ...data, kind: "portrait-data", from: "runtime portrait bindings" })));
+  queue.push(...portraits.map((data) => ({ ...data, kind: "portrait-data", from: "runtime portrait bindings" })));
   const visited = new Set();
   const counts = {};
   for (let cursor = 0; cursor < queue.length; cursor++) {
@@ -148,6 +153,10 @@ export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_
     if (!["html", "js", "css"].includes(resource.kind)) continue;
     const text = readFileSync(path.join(distRoot, pathname.slice(1)), "utf8");
     const refs = extractWebReferences(text, pathname, { kind: resource.kind });
+    if (preview && resource.kind === "html" && pathname.startsWith("/pre/") &&
+        !refs.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/"))) {
+      throw new Error("Preview HTML does not load preview assets: " + pathname);
+    }
     if (resource.kind === "html" && !refs.some((ref) => ref.kind === "js")) throw new Error("Web entry contains no script references: " + pathname);
     for (const ref of refs) {
       const url = resolveWebReference(ref, pathname);
@@ -160,7 +169,7 @@ export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     if (process.argv.length > 2) throw new Error("Usage: node scripts/verify-web-artifact.mjs");
-    const result = verifyWebArtifact();
+    const result = verifyWebArtifact({ preview: Boolean(previewChannel(process.cwd())) });
     console.log("PASS final Web artifact: " + result.entries + " entries, " + result.checked + " referenced resources checked");
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

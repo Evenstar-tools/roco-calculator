@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { previewChannel } from "./season-preview.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REVISION = /^[a-f0-9]{40}$/u;
@@ -42,7 +43,7 @@ export function requirePlainTree(directory) {
   }
 }
 
-export function copyPreviewRelease(root, sourceDirectory) {
+export function copyPreviewRelease(root, sourceDirectory, channel = null) {
   const output = requireInside(root, path.join(root, "output"));
   const source = requireInside(output, sourceDirectory);
   if (!existsSync(source)) throw new Error("Pinned preview source directory is missing");
@@ -66,7 +67,14 @@ export function copyPreviewRelease(root, sourceDirectory) {
     const html = readFileSync(path.join(childDist, filename), "utf8");
     if (!/["']\/pre\/assets\//u.test(html)) throw new Error("Preview HTML does not reference /pre/assets/: " + filename);
   }
+  if (channel) {
+    const runtime = JSON.parse(readFileSync(path.join(childDist, "data/runtime.json"), "utf8"));
+    if (runtime.meta?.seasonId !== channel.seasonId || (runtime.meta.serverId ?? "cn") !== "cn") {
+      throw new Error("Preview runtime does not match CN " + channel.seasonId);
+    }
+  }
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
+  if (channel) return target;
   // Retire only the entry; retain archived assets/data and desktop packaging inputs.
   // An external script also works under the desktop app's script-src 'self' CSP.
   writeFileSync(path.join(target, "redirect.js"), 'location.replace("/" + location.search + location.hash);\n', "utf8");
@@ -130,7 +138,8 @@ export function preparePreviewSource({ root = ROOT, run = execute, mode = "pre",
 
 /** Build only a pinned Git archive; never copy a dirty checkout as preview source. */
 export function buildPreviewSource({ root = ROOT, run = execute, mode = "pre" } = {}) {
-  const { sourceRevision, source } = preparePreviewSource({ root, run, mode });
+  const pinFile = mode === "pre" ? previewChannel(root)?.pinFile : undefined;
+  const { sourceRevision, source } = preparePreviewSource({ root, run, mode, pinFile });
   const vite = path.join(realpathSync(root), "node_modules/vite/bin/vite.js");
   const childOptions = { cwd: source };
   run(process.execPath, [
@@ -145,7 +154,7 @@ export function buildPreviewSource({ root = ROOT, run = execute, mode = "pre" } 
 
 export function buildPreviewRelease({ root = ROOT, run = execute } = {}) {
   const { sourceRevision, source } = buildPreviewSource({ root, run });
-  const target = copyPreviewRelease(root, source);
+  const target = copyPreviewRelease(root, source, previewChannel(root));
   console.log("Preview source " + sourceRevision + " assembled only at " + target);
   return { sourceRevision, source, target };
 }

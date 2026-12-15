@@ -23,7 +23,7 @@ export default defineConfig({
             "tests/service-worker/*.test.js",
             "tests/docs/release-notes.test.js",
             "tests/build/{performance-budget,build-attribution,global-release,cn-production-pruning,stamp-image-cache,web-artifact}.test.js",
-            "tests/scripts/{build-preview-release,build-cn-release,verify-deployed-web}.test.js",
+            "tests/scripts/{build-preview-release,build-cn-release,verify-deployed-web,season-review}.test.js",
             "tests/miniapp/shared-core.test.js",
             "tests/data/portrait-bindings.test.js",
             "tests/cli/{current-release-cli,web-calculator}.test.js",

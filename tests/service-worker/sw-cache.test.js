@@ -9,7 +9,7 @@ function requestKey(request) {
   return typeof request === "string" ? request : request.url;
 }
 
-function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"] } = {}) {
+function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"], activePreview = false } = {}) {
   const listeners = {};
   const stores = new Map();
   const match = async (request, { ignoreVary = false } = {}) => {
@@ -59,7 +59,7 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     location: { origin: "https://calculator.test" },
     skipWaiting: vi.fn(async () => undefined),
   };
-  vm.runInNewContext(serviceWorkerSource, {
+  vm.runInNewContext(activePreview ? serviceWorkerSource.replace("const PREVIEW_ACTIVE = false;", "const PREVIEW_ACTIVE = true;") : serviceWorkerSource, {
     URL,
     AbortController,
     setTimeout,
@@ -117,6 +117,13 @@ describe("service worker cache policy", () => {
     harness.listeners.message({ data: { type: "GET_S5_TOOL_CACHE_POLICY" }, ports: [{ postMessage: reply }], waitUntil });
     expect(reply).toHaveBeenCalledWith({ type: "S5_TOOL_CACHE_POLICY", policy: "network-first-v2", path: "/tools/s5-nature/" });
     expect(waitUntil).not.toHaveBeenCalled();
+    expect(harness.caches.open).not.toHaveBeenCalled();
+  });
+
+  test("active preview navigation bypasses both the retirement redirect and the stable cache", () => {
+    const harness = createHarness({ activePreview: true, fetchImpl: vi.fn() });
+    const event = dispatchFetch(harness.listeners.fetch, "/pre/?theme=s6", { mode: "navigate" });
+    expect(event.responsePromise).toBeUndefined();
     expect(harness.caches.open).not.toHaveBeenCalled();
   });
 

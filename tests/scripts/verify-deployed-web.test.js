@@ -41,6 +41,15 @@ afterEach(async () => {
 });
 
 describe("deployed Web resource verification", () => {
+  test("a main site 200 cannot pass as an active preview", async () => {
+    const entry = { type: "text/html", body: '<script src="/pre/assets/main.js"></script>' };
+    const site = await fixture({ "/pre": { type: "text/html", status: 302, headers: { location: "/" } },
+      "/pre/": entry, "/pre/index.html": entry, "/pre/dianlu/": entry,
+      "/pre/assets/main.js": { type: "application/javascript", body: "export default 1" } });
+    const result = await verifyDeployedWeb({ origin: site.origin, preview: true });
+    expect(result.failures).toHaveLength(1);
+    expect(result.failures[0].reason).toMatch(/preview was redirected/u);
+  });
   test("follows all formal entries, static/dynamic imports, Vite CSS and CSS resources without crawling the portrait catalog", async () => {
     const site = await fixture();
     const result = await verifyDeployedWeb({ origin: site.origin, concurrency: 2 });
