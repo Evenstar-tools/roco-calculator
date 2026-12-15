@@ -9,7 +9,7 @@ function requestKey(request) {
   return typeof request === "string" ? request : request.url;
 }
 
-function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"], activePreview = false } = {}) {
+function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"], compressed = false, activePreview = false } = {}) {
   const listeners = {};
   const stores = new Map();
   const match = async (request, { ignoreVary = false } = {}) => {
@@ -44,6 +44,7 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     keys: vi.fn(async () => [...stores.keys()]),
     match: vi.fn(async (request) => cached[requestKey(request)]),
     open: vi.fn(async (key) => {
+      if (stores.has(key)) return stores.get(key);
       stores.set(key, cacheApi);
       return cacheApi;
     }),
@@ -59,7 +60,8 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     location: { origin: "https://calculator.test" },
     skipWaiting: vi.fn(async () => undefined),
   };
-  vm.runInNewContext(activePreview ? serviceWorkerSource.replace("const PREVIEW_ACTIVE = false;", "const PREVIEW_ACTIVE = true;") : serviceWorkerSource, {
+  const worker = compressed ? serviceWorkerSource.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;") : serviceWorkerSource;
+  vm.runInNewContext(activePreview ? worker.replace("const PREVIEW_ACTIVE = false;", "const PREVIEW_ACTIVE = true;") : worker, {
     URL,
     AbortController,
     setTimeout,
@@ -276,6 +278,51 @@ describe("service worker cache policy", () => {
       expect(fetchImpl.mock.calls.filter(([target]) => target === path)).toHaveLength(1);
       expect(harness.cacheApi.put.mock.calls.filter(([target]) => target === path)).toHaveLength(status === 200 ? 1 : 0);
     }
+  });
+
+  test("upgrading to an empty release cache copies matching chunks and server-validated data from the prior version", async () => {
+    const chunk = "/assets/calculator-core-Ab12_cd9.js";
+    const old = createHarness({ cached: {
+      ["https://calculator.test" + chunk]: new Response("unchanged script"),
+      "https://calculator.test/data/runtime.br": new Response("skill data", { headers: { etag: '"v1"', "content-encoding": "br" } }),
+      "https://calculator.test/app-icon-512.png": new Response("old icon", { headers: { etag: '"v1"' } }),
+    } });
+    const fetchImpl = vi.fn(async (path, options) => {
+      if (path === "/") return new Response(`<meta name="roco-runtime-br"><script src="${chunk}"></script>`);
+      expect(options.headers.get("If-None-Match")).toBe('"v1"');
+      return path === "/data/runtime.br" ? new Response(null, { status: 304 }) : new Response("new icon");
+    });
+    const harness = createHarness({ fetchImpl });
+    harness.stores.set("rock-calculator-webapp-v2.2.5", old.cacheApi);
+    harness.stores.set("another-tool", { match: () => { throw new Error("private"); } });
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    expect(harness.cacheApi.add).not.toHaveBeenCalledWith(chunk);
+    expect(await (await harness.cacheApi.match("https://calculator.test" + chunk)).text()).toBe("unchanged script");
+    expect(await (await harness.cacheApi.match("https://calculator.test/data/runtime.br")).text()).toBe("skill data");
+    expect(await (await harness.cacheApi.match("/app-icon-512.png")).text()).toBe("new icon");
+  });
+
+  test.each(["br", "no-header", "bad-body", "offline"])("S5 catalog %s uses the original cache key and a verified response", async mode => {
+    const path = "/tools/s5-nature/data/catalog.json";
+    const key = "https://calculator.test" + path;
+    const data = JSON.stringify({ skills: ["水弹枪"] });
+    const fetchImpl = vi.fn(async request => {
+      if (String(request).endsWith("/catalog.br")) {
+        if (mode === "offline") throw new Error("offline");
+        return new Response(mode === "bad-body" ? "<html>" : data, { headers: {
+          "content-type": "application/json", "content-encoding": mode === "no-header" ? "identity" : "br",
+        } });
+      }
+      if (mode === "offline") throw new Error("offline");
+      return new Response(data);
+    });
+    const harness = createHarness({ compressed: true, fetchImpl, cached: mode === "offline" ? { [key]: new Response(data) } : {} });
+    const result = await dispatchFetch(harness.listeners.fetch, path).responsePromise;
+    expect(await result.clone().text()).toBe(data);
+    expect(fetchImpl).toHaveBeenCalledTimes(mode === "br" ? 1 : 2);
+    expect(await (await harness.cacheApi.match(key)).text()).toBe(data);
   });
 
   test("activation removes only obsolete caches owned by this application", async () => {

@@ -24,7 +24,7 @@ export function readPreviewReleasePin(root, pinFile = "config/preview-release.js
   return pin;
 }
 
-function execute(command, args, { cwd, allowFailure = false } = {}) {
+export function execute(command, args, { cwd, allowFailure = false } = {}) {
   const result = spawnSync(command, args, { cwd, stdio: "inherit", env: process.env });
   if (result.error) throw result.error;
   if (result.status !== 0 && !allowFailure) throw new Error("Preview build command failed: " + command + " (exit " + result.status + ")");
@@ -140,16 +140,20 @@ export function preparePreviewSource({ root = ROOT, run = execute, mode = "pre",
 export function buildPreviewSource({ root = ROOT, run = execute, mode = "pre" } = {}) {
   const pinFile = mode === "pre" ? previewChannel(root)?.pinFile : undefined;
   const { sourceRevision, source } = preparePreviewSource({ root, run, mode, pinFile });
-  const vite = path.join(realpathSync(root), "node_modules/vite/bin/vite.js");
   const childOptions = { cwd: source };
   run(process.execPath, [
     "scripts/runtime-snapshot.mjs", "data/snapshots/current.json",
     "public/data/runtime.json", "public/assets/spirits/manifest.json",
   ], childOptions);
   run(process.execPath, ["scripts/build-skill-query-data.mjs"], childOptions);
-  const config = mode === "pre" ? "config/vite.preview.config.mjs" : "config/vite.cn.config.mjs";
-  run(process.execPath, [vite, "build", "--config", config, "--mode", mode], childOptions);
+  buildPinnedClient(root, source, mode, run);
   return { sourceRevision, source };
+}
+
+export function buildPinnedClient(root, source, mode, run) {
+  const vite = path.join(realpathSync(root), "node_modules/vite/bin/vite.js");
+  const config = mode === "pre" ? "config/vite.preview.config.mjs" : "config/vite.cn.config.mjs";
+  run(process.execPath, [vite, "build", "--config", config, "--mode", mode], { cwd: source });
 }
 
 export function buildPreviewRelease({ root = ROOT, run = execute } = {}) {

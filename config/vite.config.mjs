@@ -66,7 +66,7 @@ export default defineConfig({
       server.middlewares.use((request, response, next) => {
         if (!["GET", "HEAD"].includes(request.method)) return next();
         const url = new URL(request.url, "http://preview.local");
-        if (url.pathname === "/data/runtime.br") {
+        if (url.pathname === "/data/runtime.br" || url.pathname === "/tools/s5-nature/data/catalog.br") {
           const packed = headers.find(({ source }) => source === url.pathname);
           for (const { key, value } of packed.headers) response.setHeader(key, value);
           return next();
