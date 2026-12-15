@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { extractWebReferences, resolveWebReference } from "./verify-web-artifact.mjs";
+import { previewChannel } from "./season-preview.mjs";
 
 export const DEPLOYED_WEB_ENTRIES = Object.freeze([
   "/", "/cn/", "/dianlu/", "/en/", "/jp/", "/global/zh-CN/", "/global/ja/",
@@ -46,6 +47,7 @@ async function fetchSameOrigin(url, origin, timeoutMs) {
 export async function verifyDeployedWeb({
   origin = "https://rococalc.top",
   entries = DEPLOYED_WEB_ENTRIES,
+  preview = false,
   portraits = DEPLOYED_WEB_PORTRAITS,
   concurrency = 4,
   timeoutMs = 15_000,
@@ -74,6 +76,7 @@ export async function verifyDeployedWeb({
     queue.push(resource);
   };
   for (const path of entries) add(path, "html", "formal entry");
+  if (preview) for (const path of ["/pre", "/pre/", "/pre/index.html", "/pre/dianlu/"]) add(path, "html", "season preview");
   for (const path of portraits) add(path, "image", "portrait regression probe");
   const counts = {};
   async function inspect(resource) {
@@ -90,6 +93,11 @@ export async function verifyDeployedWeb({
       if (resource.problem || !["html", "js", "css"].includes(resource.kind)) return;
       const resourcePath = new URL(response.url).pathname;
       const references = extractWebReferences(new TextDecoder().decode(bytes), resourcePath, { kind: resource.kind });
+      if (preview && resource.kind === "html" && /^\/pre(?:\/|$)/u.test(new URL(resource.url).pathname) &&
+          (!resourcePath.startsWith("/pre/") || !references.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/")))) {
+        resource.problem = "preview was redirected or loaded assets outside its mount";
+        return;
+      }
       if (resource.kind === "html" && !references.some((ref) => ref.kind === "js")) {
         resource.problem = "entry contains no script references";
         return;
@@ -127,7 +135,7 @@ async function main(args) {
     if (args[index] !== "--origin" || !args[index + 1]) throw new Error("Usage: node scripts/verify-deployed-web.mjs [--origin URL]");
     origin = args[++index];
   }
-  const result = await verifyDeployedWeb({ origin });
+  const result = await verifyDeployedWeb({ origin, preview: Boolean(previewChannel(process.cwd())) });
   console.log(`${result.ok ? "PASS" : "FAIL"} deployed Web ${result.origin}: ${result.checked} resources checked`);
   for (const failure of result.failures) {
     console.error(`- ${failure.reason}: ${failure.url}\n  referenced by ${failure.from.slice(0, 2).join(", ")}`);

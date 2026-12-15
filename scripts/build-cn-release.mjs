@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
 import { buildPreviewSource, requireInside, requirePlainTree } from "./build-preview-release.mjs";
+import { previewChannel } from "./season-preview.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REQUIRED = ["index.html", "dianlu/index.html", "assets", "data/runtime.json"];
@@ -93,7 +94,11 @@ export function copyCnRelease(root, sourceDirectory) {
     const html = readFileSync(filename, "utf8");
     writeFileSync(filename, html.replace("</head>", '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
   }
-  cpSync(serviceWorker, path.join(target, "sw.js"));
+  const worker = readFileSync(serviceWorker, "utf8");
+  const flag = "const PREVIEW_ACTIVE = false;";
+  const active = previewChannel(root);
+  if (active && !worker.includes(flag)) throw new Error("Missing preview flag in service worker");
+  writeFileSync(path.join(target, "sw.js"), active ? worker.replace(flag, "const PREVIEW_ACTIVE = true;") : worker, "utf8");
   cpSync(sitemap, path.join(target, "sitemap.xml"));
   if (hasPlugins) {
     cpSync(plugins, requirePlainPath(root, path.join(target, "plugins")), { recursive: true, force: false, errorOnExist: true });

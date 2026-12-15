@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import { configurePreview, previewChannel } from "../../scripts/season-preview.mjs";
 import { buildPreviewRelease, copyPreviewRelease, preparePreviewSource, readPreviewReleasePin, requireInside } from "../../scripts/build-preview-release.mjs";
 
 const pin = "2f968be798e4c25182aa7144e176778ebbe1655a";
@@ -46,6 +47,38 @@ afterEach(() => {
 });
 
 describe("pinned /pre release assembly", () => {
+  test("switches only the preview archive, checks its season, then restores retirement", () => {
+    const root = fixture();
+    const next = "b".repeat(40);
+    put(root, "edgeone.json", JSON.stringify({ redirects: [{ source: "/guide", destination: "/", statusCode: 301 }] }, null, 2));
+    configurePreview(root, "S6", next);
+    const run = (command, args, options) => {
+      if (args.includes("config/vite.preview.config.mjs")) {
+        artifact(options.cwd);
+        put(options.cwd, "dist/client/data/runtime.json", JSON.stringify({ meta: { seasonId: "S6" } }));
+      }
+      return 0;
+    };
+    expect(buildPreviewRelease({ root, run }).sourceRevision).toBe(next);
+    expect(readPreviewReleasePin(root).sourceRevision).toBe(pin);
+    expect(readFileSync(path.join(root, "dist/client/pre/index.html"), "utf8")).toContain("/pre/assets/");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("stable data");
+    const retired = configurePreview(root, "S6", null);
+    expect(retired).toBeNull();
+    const redirects = JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8")).redirects;
+    expect(redirects.map(row => row.source)).toEqual(["/pre", "/pre/", "/pre/index.html", "/guide"]);
+    put(root, "config/season-preview.json", JSON.stringify({ schemaVersion: 1, seasonId: "S6", sourceRevision: next }));
+    expect(() => previewChannel(root)).toThrow("EdgeOne");
+  });
+
+  test("blocks an S5 runtime before copying it under an S6 preview label", () => {
+    const root = fixture();
+    const source = path.join(root, "output/preview-source-fixture");
+    artifact(source);
+    put(source, "dist/client/data/runtime.json", JSON.stringify({ meta: { seasonId: "S5" } }));
+    expect(() => copyPreviewRelease(root, source, { seasonId: "S6" })).toThrow("CN S6");
+    expect(existsSync(path.join(root, "dist/client/pre"))).toBe(false);
+  });
   test("miniapp archives its independent pin without changing or borrowing the Web pin", () => {
     const root = fixture();
     const miniappPin = "b4b2288340dc50b43d3b4dd9fce206512481e23a";

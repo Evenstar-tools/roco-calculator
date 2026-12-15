@@ -1,5 +1,6 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261210-s5-damage-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261215-s5-panel-r1";
 const CACHE_PREFIX = "rock-calculator-webapp-";
+const PREVIEW_ACTIVE = false;
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
 const IMAGE_VERSION = "__IMAGE_DIGEST__";
@@ -420,7 +421,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   // 旧入口直接回到主站，避免离线缓存重新打开已退役的抢先版。
-  if (event.request.mode === "navigate" && ["/pre", "/pre/", "/pre/index.html"].includes(url.pathname)) {
+  if (!PREVIEW_ACTIVE && event.request.mode === "navigate" && ["/pre", "/pre/", "/pre/index.html"].includes(url.pathname)) {
     url.pathname = "/";
     event.respondWith(Response.redirect(url.href, 301));
     return;
