@@ -12,6 +12,13 @@ const bluce = { spirit:"冰钻布鲁斯", nature:"固执", ivs:fastPhysicalIvs, 
 const cases = [
   ["旧版雨天藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
     forward:{overrides:{skillPowerPercentAdds:[1]}} }, 207, 201, 175],
+  ["锤头鹳水弹枪打白棋骑士", {
+    mode: "single",
+    attacker: { spirit: "锤头鹳", nature: "悠闲", skill: "水弹枪",
+      ivs: { hp: 42, physicalAttack: 0, magicalAttack: 60, physicalDefense: 60, magicalDefense: 0, speed: 0 } },
+    defender: { spirit: "棋骑士（白子）", nature: "固执", skill: "气波",
+      ivs: { hp: 60, physicalAttack: 0, magicalAttack: 0, physicalDefense: 0, magicalDefense: 60, speed: 48 } },
+  }, 187, 176, 169, { physicalDefense: 157, magicalDefense: 169, speed: 224 }],
   // 云卷大泽 BV1mCpy6cEnA：无雨双力增 310，雨天单力增 414；不使用旧特性覆盖字段。
   ["补档无雨双力增藤绞", { mode:"single", attacker:{spirit:"卷毛鸭",nature:"开朗",ivs:fastPhysicalIvs,skill:"藤绞"}, defender:shark,
     forward:{context:{rainWeather:false,weatherRainTurns:0},overrides:{attackLevelStage:20}} }, 310, 603, 175],
@@ -27,10 +34,10 @@ const cases = [
   ["迪迪暴风雪", {mode:"four",attacker:bluce,defender:didi,forward:{skill:1}},307,235,132],
 ];
 
-test.each(cases)("真实面板约束下无攻防覆盖复算：%s", (_label, battle, damage, attack, defense) => {
+test.each(cases)("真实面板约束下无攻防覆盖复算：%s", (_label, battle, damage, attack, defense, defenderPanel) => {
   const input = {schemaVersion:1,level:60,...battle};
-  expect(input.forward.overrides?.attackerStat).toBeUndefined();
-  expect(input.forward.overrides?.defenderDefense).toBeUndefined();
+  expect(input.forward?.overrides?.attackerStat).toBeUndefined();
+  expect(input.forward?.overrides?.defenderDefense).toBeUndefined();
   const run = spawnSync(process.execPath,["scripts/cli/rock-calculator.mjs","explain","--input","-","--direction","forward"],{
     cwd:process.cwd(),input:JSON.stringify(input),encoding:"utf8",
   });
@@ -39,7 +46,7 @@ test.each(cases)("真实面板约束下无攻防覆盖复算：%s", (_label, bat
   expect(out.result.totalDamage).toBe(damage);
   const formula=out.result.formulaSteps.find(({label})=>label==="等级系数与攻防比");
   expect(formula.input).toMatchObject({attackerStat:attack,defenderDefense:defense});
-  expect(out.result.combatPanel.defender).toMatchObject({
+  expect(out.result.combatPanel.defender).toMatchObject(defenderPanel ?? {
     physicalDefense:battle.defender.spirit==="彩蝶鲨"?175:132,
     magicalDefense:battle.defender.spirit==="彩蝶鲨"?175:206,
   });

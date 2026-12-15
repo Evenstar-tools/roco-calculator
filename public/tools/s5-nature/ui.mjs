@@ -896,6 +896,14 @@ function validateImport(value) {
       throw new Error("出战配置名称无效。");
     if (profile.label === "") delete profile.label;
     profile.name = spiritMap.get(profile.spiritId).name;
+    if (profile.panelSource === "pvp-five-star" && (profile.level ?? 60) === 60 &&
+        profile.displayIvs && profile.natureId) {
+      try {
+        profile.panel = generatedProfile(profile).panel;
+      } catch {
+        // 部分旧档案缺完整性格、个体或种族数据，保留已有面板供读取。
+      }
+    }
   }
   const profileIds = new Set(incoming.profiles.map((profile) => profile.id));
   if (profileIds.size !== incoming.profiles.length) throw new Error("出战档案重复。");

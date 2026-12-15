@@ -288,6 +288,25 @@ describe("电鹿斩杀线", () => {
     expect(getDeerSpeedComparison({}, "dream").label).toBe("速度待确认");
   });
 
+  test("高级球加成后同为187速时，波普鹿对陨星虫需要拼速", () => {
+    const setup = createDeerSetup(snapshot);
+    const { attacker, defender } = setup.state.sides;
+    attacker.nature = "relaxed";
+    attacker.displayIvs.speed = 8;
+    const spirit = snapshot.spirits.find((entry) => entry.fullName === "陨星虫");
+    defender.spiritId = spirit.id;
+    defender.nature = "neutral";
+    defender.displayIvs.speed = 0;
+    const control = getTraitView(snapshot, spirit, "defender").inputs.find((input) => input.contextKey === "contractBallType");
+    defender.traitValues[canonicalTraitControlKey(control)] = "advanced";
+    expect(evaluate(setup, "arc").speed).toEqual({
+      state: "tie",
+      label: "需要拼速",
+      attacker: 187,
+      defender: 187,
+    });
+  });
+
   test("速度复用双方内核战斗面板，包含特性、开关和减速印记", () => {
     const setup = createDeerSetup(snapshot);
     const spirit = snapshot.spirits.find((entry) => entry.fullName === "圣草迪莫");

@@ -14,7 +14,7 @@ export function statRound(value) {
   return Math.round(value);
 }
 
-// HP/速度沿用既有规则，不凭双防的新证据扩改未确认的半点边界。
+// HP与非60级速度沿用既有规则。
 function roundLegacyScaledStat(value, normalizedIv) {
   const floor = Math.floor(value);
   const isZeroIvHalfTie = normalizedIv === 0 &&
@@ -44,6 +44,16 @@ export function calculatePanelStat({
   }
   const normalizedIv = normalizeDisplayIv(displayIv);
   const isHp = kind === "hp";
+  if (!isHp && numericLevel === 60) {
+    // 60级速度和双攻双防分别缩放种族、个体。锤头鹳魔攻75/60为176，
+    // 彩蝶鲨双防105/0为175，两种配法合并成等效种族105会抹去这个差异。
+    const raceTerm = Math.fround(Math.fround(Number(race) / 100) * 110);
+    const ivTerm = Math.fround(Math.fround((3 * normalizedIv) / 100) * 110);
+    const base = statRound(Math.fround(raceTerm + ivTerm)) + 10;
+    const nature = Number(natureMultiplier);
+    const natureAdjusted = kind === "speed" ? base * nature : Math.fround(base * Math.fround(nature));
+    return statRound(natureAdjusted) + 50;
+  }
   if (isHp || kind === "speed") {
     const scaled = roundLegacyScaledStat(
       ((isHp ? 2 * numericLevel + 50 : numericLevel + 50) / 100) *
@@ -53,8 +63,7 @@ export function calculatePanelStat({
     return statRound((scaled + (isHp ? numericLevel + 10 : 10)) * Number(natureMultiplier)) +
       (isHp ? 100 : 50);
   }
-  // 显式非60级使用S5试算候选，60级保留既有单精度与逐步取整。
-  // 双攻双防的单精度百分比缩放不能折叠成双精度乘法：半点边界会改变。
+  // 非60级双攻双防保持既有S5试算，百分比缩放使用单精度。
   const qualifiedRace = Math.fround(Number(race) + 3 * normalizedIv);
   const racePercent = Math.fround(qualifiedRace / 100);
   const scaled = Math.fround(racePercent * (numericLevel + 50));

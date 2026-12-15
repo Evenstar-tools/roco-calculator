@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { calculatePanelStat as calculateEncounterOwnStat } from "../../public/tools/s5-nature/vendor/stat.mjs";
 import { abilityAdjustedStat, defenseStatForDamage } from "../../src/domain/skill-result/numeric.js";
 import {
   calculateAllPanelStats,
@@ -132,6 +133,10 @@ test("rejects a preview placeholder instead of calculating from missing stats", 
 
 test.each(["physicalAttack", "magicalAttack", "physicalDefense", "magicalDefense"])("%s 的基础面板保持游戏精度与性格计算顺序", (kind) => {
   expect(calculatePanelStat({ kind, race: 105, displayIv: 0 })).toBe(175);
+  // 与 105/0 等效种族相同，分项缩放后却落在半点的另一侧。
+  expect(calculatePanelStat({ kind, race: 75, displayIv: 60 })).toBe(176);
+  expect(calculateEncounterOwnStat({ kind, race: 75, displayIv: 60 })).toBe(176);
+  expect(calculatePanelStat({ kind, race: 75, displayIv: 60, natureMultiplier: 1.2 })).toBe(201);
   expect(calculatePanelStat({ kind, race: 128, displayIv: 60, natureMultiplier: 1.2 })).toBe(271);
   expect(calculatePanelStat({ kind, race: 128, displayIv: 60, natureMultiplier: 0.9 })).toBe(216);
   // 种族110、个体60的缩放值恰为154，不得因浮点乘法被截成153。
@@ -169,6 +174,7 @@ test.each([
 test("60级基础速度同时保留罗隐176和锤头鹳175的半点边界", () => {
   expect(calculatePanelStat({ kind: "speed", race: 75, displayIv: 60 })).toBe(176);
   expect(calculatePanelStat({ kind: "speed", race: 105, displayIv: 0 })).toBe(175);
+  expect(calculateEncounterOwnStat({ kind: "speed", race: 105, displayIv: 0 })).toBe(175);
   expect(calculatePanelStat({ kind: "speed", race: 105, displayIv: 60 })).toBe(209);
   expect(calculatePanelStat({ kind: "speed", race: 105, displayIv: 0, natureMultiplier: 1.2 })).toBe(200);
 });
