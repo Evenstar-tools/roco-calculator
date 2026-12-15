@@ -84,6 +84,16 @@ describe("NRC season tuple decoder", () => {
 });
 
 describe("NRC published seasonal merge", () => {
+  test("selects S6 explicitly and refuses to substitute the S5 manifest", () => {
+    const options = { expectedSeason: "S6", adapterTitle: "模块:精灵图鉴/S6", manifestTitle: "模块:精灵图鉴/S6/配置" };
+    const original = fixture().responses();
+    const pages = JSON.parse(JSON.stringify(original).replaceAll("S5", "S6"));
+    const result = parseNrcSeasonSource(pages, options);
+    expect(result.current.season).toBe("S6");
+    expect(result.modules.SkillSeasons).toEqual({ fresh: "S6", trait: "S6" });
+    expect(() => parseNrcSeasonSource(original, options)).toThrow(/缺少来源模块/);
+    expect(() => parseNrcSeasonSource(pages, { ...options, expectedSeason: "S5" })).toThrow(/来源赛季不符/);
+  });
   test("merges every auxiliary module and preserves the adapter's shallow-vs-nested merge distinction", () => {
     const { base, shard, responses } = fixture();
     const raw = responses(), saved = structuredClone(raw);
