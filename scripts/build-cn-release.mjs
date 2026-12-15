@@ -2,7 +2,9 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, r
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
-import { buildPreviewSource, requireInside, requirePlainTree } from "./build-preview-release.mjs";
+import {
+  buildPinnedClient, buildPreviewRelease, buildPreviewSource, copyPreviewRelease, execute, requireInside, requirePlainTree,
+} from "./build-preview-release.mjs";
 import { previewChannel } from "./season-preview.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,7 +96,18 @@ export function copyCnRelease(root, sourceDirectory) {
     const html = readFileSync(filename, "utf8");
     writeFileSync(filename, html.replace("</head>", '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
   }
-  const worker = readFileSync(serviceWorker, "utf8");
+  let worker = readFileSync(serviceWorker, "utf8");
+  // Keep the original URL for direct visits and old clients. Only the assembled
+  // website can advertise the Brotli variant to controlled S5 tool windows.
+  const catalog = path.join(target, "tools/s5-nature/data/catalog.json");
+  if (existsSync(catalog)) {
+    const compact = JSON.stringify(JSON.parse(readFileSync(catalog, "utf8")));
+    writeFileSync(catalog, compact, "utf8");
+    writeFileSync(path.join(path.dirname(catalog), "catalog.br"), brotliCompressSync(compact, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: 7 },
+    }));
+    worker = worker.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;");
+  }
   const flag = "const PREVIEW_ACTIVE = false;";
   const active = previewChannel(root);
   if (active && !worker.includes(flag)) throw new Error("Missing preview flag in service worker");
@@ -113,8 +126,21 @@ export function buildCnRelease({ root = ROOT, run } = {}) {
   return { sourceRevision, source, target };
 }
 
+export function buildCnWithPreview({ root = ROOT, run = execute } = {}) {
+  const cn = buildCnRelease({ root, run });
+  // Preserve the CN-only budget gate before adding any other channel.
+  run(process.execPath, ["scripts/minify-service-worker.mjs"], { cwd: root });
+  run(process.execPath, ["scripts/verify-performance-budget.mjs"], { cwd: root });
+  if (previewChannel(root)) return buildPreviewRelease({ root, run });
+
+  // The retired preview archives the very same pin. The stable output has
+  // already been copied, so only Vite needs to run again with the /pre/ base.
+  buildPinnedClient(root, cn.source, "pre", run);
+  return { ...cn, target: copyPreviewRelease(root, cn.source) };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  try { buildCnRelease(); }
+  try { process.argv.includes("--with-preview") ? buildCnWithPreview() : buildCnRelease(); }
   catch (error) {
     console.error("CN release failed: " + error.message);
     process.exitCode = 1;

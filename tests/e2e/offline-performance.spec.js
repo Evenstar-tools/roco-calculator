@@ -58,6 +58,28 @@ test("works offline after the service worker caches the production app", async (
   }
 });
 
+test("S5 catalog uses the compact release, refreshes and opens offline at 390px", async ({ page, context }) => {
+  const url = "/tools/s5-nature/data/catalog.json";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const compact = page.waitForResponse(response => response.url().endsWith(url));
+  await page.goto("/tools/s5-nature/index.html");
+  await expect(page.locator("#flow-result")).toBeVisible();
+  const response = await compact;
+  expect(response.fromServiceWorker()).toBe(true);
+  expect(response.headers()["content-encoding"]).toBe("br");
+  const current = await response.json();
+  await context.setOffline(true);
+  try {
+    const restored = await page.evaluate(async path => (await fetch(path)).json(), url);
+    expect(restored).toEqual(current);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("stays within cold warm and skill search budgets", async ({ page }) => {
   const coldStartedAt = Date.now();
   await page.goto("/");

@@ -6,10 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLACEHOLDER = "__IMAGE_DIGEST__";
 const IMAGE_DIRECTORIES = [
-  "assets/spirits", "assets/skills", "assets/skills/wish-power",
-  "global-assets/assets/spirits", "global-assets/assets/skills", "global-assets/assets/skills/wish-power",
+  "assets/season", "assets/spirits", "assets/skills", "assets/skills/wish-power",
+  "global-assets/assets/season", "global-assets/assets/spirits", "global-assets/assets/skills", "global-assets/assets/skills/wish-power",
 ];
-const STABLE_IMAGE = /^(?:global-assets\/)?assets\/(?:spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
+const STABLE_IMAGE = /^(?:global-assets\/)?assets\/(?:season\/s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
 
 /** 图片文件名按 id 固定，内容可能变化；只有图片变了，长期图片缓存才换代。 */
 export function stampImageCache(client = path.join(ROOT, "dist/client")) {

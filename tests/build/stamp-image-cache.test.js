@@ -33,6 +33,8 @@ describe("stampImageCache", () => {
   });
 
   test.each([
+    "assets/season/s5-dragon-treasure.webp",
+    "assets/season/s5-abu-mascot.webp",
     "assets/skills/skill_preview_s5_dream-building.png",
     "global-assets/assets/skills/skill_preview_s5_dream-building.png",
     "assets/skills/wish-power/7700003.png",

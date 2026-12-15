@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import os from "node:os";
 import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
-import { buildCnRelease, copyCnRelease } from "../../scripts/build-cn-release.mjs";
+import { buildCnRelease, buildCnWithPreview, copyCnRelease } from "../../scripts/build-cn-release.mjs";
 import { buildPreviewRelease, requireInside } from "../../scripts/build-preview-release.mjs";
 
 const pin = "2f968be798e4c25182aa7144e176778ebbe1655a";
@@ -54,6 +54,8 @@ describe("pinned CN root release assembly", () => {
     const source = path.join(root, "output/cn-source-fixture");
     artifact(source);
     put(root, "dist/client/pre/stale.html", "old preview");
+    const catalog = { skills: [{ name: "水弹枪", power: 80 }] };
+    put(source, "dist/client/tools/s5-nature/data/catalog.json", JSON.stringify(catalog, null, 2));
     put(root, "dist/client/assets/stale.js", "old asset");
     put(root, "dist/keep.txt", "unrelated output");
     put(root, "public/plugins/wild-spirit-detector/index.html", "CN Web plugin page");
@@ -61,6 +63,10 @@ describe("pinned CN root release assembly", () => {
     expect(copyCnRelease(root, source)).toBe(path.join(root, "dist/client"));
     expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("S5");
     expect(brotliDecompressSync(readFileSync(path.join(root, "dist/client/data/runtime.br"))).toString()).toBe("S5");
+    const files = path.join(root, "dist/client/tools/s5-nature/data");
+    expect(readFileSync(path.join(files, "catalog.json"), "utf8")).toBe(JSON.stringify(catalog));
+    expect(JSON.parse(brotliDecompressSync(readFileSync(path.join(files, "catalog.br"))))).toEqual(catalog);
+    expect(readFileSync(path.join(source, "dist/client/tools/s5-nature/data/catalog.json"), "utf8")).toBe(JSON.stringify(catalog, null, 2));
     expect(readFileSync(path.join(root, "dist/client/index.html"), "utf8")).toContain('name="roco-runtime-br"');
     expect(readFileSync(path.join(root, "dist/client/sw.js"), "utf8")).toBe("current release SW");
     expect(readFileSync(path.join(source, "dist/client/sw.js"), "utf8")).toBe("old source SW");
@@ -178,6 +184,22 @@ describe("pinned CN root release assembly", () => {
     expect(readFileSync(path.join(root, "dist/client/sw.js"), "utf8")).toBe("current release SW");
   });
 
+  test("closed preview reuses the verified archive but rebuilds isolated URLs after the CN budget", () => {
+    const root = fixture();
+    const steps = [];
+    const pre = buildCnWithPreview({ root, run(command, args, options) {
+      steps.push(args[1] === "build" ? args.at(-1) : args[0]);
+      if (args.at(-1) === "cn") artifact(options.cwd, "/", "CN data");
+      if (args.at(-1) === "pre") artifact(options.cwd, "/pre/", "PRE data");
+      return 0;
+    } });
+    expect(steps).toEqual(["cat-file", "archive", "-xf", "scripts/runtime-snapshot.mjs",
+      "scripts/build-skill-query-data.mjs", "cn", "scripts/minify-service-worker.mjs",
+      "scripts/verify-performance-budget.mjs", "pre"]);
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("CN data");
+    expect(readFileSync(path.join(pre.target, "data/runtime.json"), "utf8")).toBe("PRE data");
+  });
+
   test("a child build failure leaves formal root unchanged", () => {
     const root = fixture();
     const run = (_command, args) => {
@@ -192,8 +214,7 @@ describe("pinned CN root release assembly", () => {
     const scripts = JSON.parse(readFileSync(path.resolve("package.json"), "utf8")).scripts;
     expect(scripts.build.split(" && ")).toEqual([
       "npm run acceptance:verify", "npm run data:runtime", "npm run data:verify-bindings -- --web-only",
-      "node scripts/build-cn-release.mjs", "node scripts/minify-service-worker.mjs", "npm run performance:verify",
-      "node scripts/build-preview-release.mjs", "node scripts/build-global-release.mjs", "node scripts/stamp-image-cache.mjs", "npm run web:verify-artifact",
+      "node scripts/build-cn-release.mjs --with-preview", "node scripts/build-global-release.mjs", "node scripts/stamp-image-cache.mjs", "npm run web:verify-artifact",
     ]);
   });
 });

@@ -1,6 +1,7 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261215-s5-panel-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261215-s5-cache-r2";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
+const COMPRESSED_CATALOG = false;
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
 const IMAGE_VERSION = "__IMAGE_DIGEST__";
@@ -9,7 +10,7 @@ const pendingImages = new Map();
 const VISITED_ASSET_CONCURRENCY = 2;
 const visitedAssetQueue = [];
 let activeVisitedAssets = 0;
-const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
+const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:season\/s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/manifest-global-en.webmanifest",
@@ -45,15 +46,24 @@ async function openedShells() {
   return [...new Set(clients.length ? paths : ["/"])];
 }
 
-async function cacheBuildAsset(cache, path) {
+// An installing release has an empty cache. Only reuse this app's active
+// release, and only immutable chunks or public files revalidated by the server.
+async function previousRelease() {
+  const previous = (await caches.keys()).reverse().find(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME);
+  return previous ? caches.open(previous) : null;
+}
+
+async function cacheBuildAsset(cache, path, previous) {
   if (IMMUTABLE_ASSET_RE.test(path)) {
     const request = new Request(new URL(path, self.location.origin));
     if ((await cache.match(request))?.ok || await publicCorsVariant(cache, request)) return;
+    const prior = previous && (await previous.match(request) ?? await publicCorsVariant(previous, request));
+    if (prior?.ok) return cache.put(request, prior);
   }
   await cache.add(path);
 }
 
-async function cacheBuildAssets(cache, path, preparedAssets) {
+async function cacheBuildAssets(cache, path, preparedAssets, previous) {
   if (typeof fetch !== "function") return;
   try {
     const response = await fetch(path, { cache: "reload" });
@@ -63,7 +73,7 @@ async function cacheBuildAssets(cache, path, preparedAssets) {
     const assets = [...html.matchAll(BUILD_ASSET_RE)]
       .map((match) => new URL(match[1], self.location.origin).pathname);
     await Promise.allSettled(assets.map(asset => {
-      if (!preparedAssets.has(asset)) preparedAssets.set(asset, cacheBuildAsset(cache, asset));
+      if (!preparedAssets.has(asset)) preparedAssets.set(asset, cacheBuildAsset(cache, asset, previous));
       return preparedAssets.get(asset);
     }));
     return html.includes('name="roco-runtime-br"');
@@ -77,20 +87,22 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await Promise.all([cache.addAll(APP_SHELL), ...Array.from(RELEASE_ASSETS, path => precachePublicFile(cache, path))]);
+        const previous = await previousRelease().catch(() => null);
+        const prepare = path => precachePublicFile(cache, path, previous);
+        await Promise.all([cache.addAll(APP_SHELL), ...Array.from(RELEASE_ASSETS, prepare)]);
         const paths = await openedShells();
         const preparedAssets = new Map();
-        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path, preparedAssets)));
+        const compressedShells = await Promise.all(paths.map((path) => cacheBuildAssets(cache, path, preparedAssets, previous)));
         // 初次加载发生在 SW 接管前；仅国服窗口补缓存已有国服数据。
         if (paths.some(isGlobalShell)) {
-          await Promise.allSettled([precachePublicFile(cache, "/global-assets/data/global-runtime.json")]);
+          await Promise.allSettled([prepare("/global-assets/data/global-runtime.json")]);
         }
         if (paths.some((path) => !isGlobalShell(path))) {
           await Promise.allSettled([
             compressedShells.some(Boolean)
-              ? precachePublicFile(cache, "/data/runtime.br").catch(() => precachePublicFile(cache, "/data/runtime.json"))
-              : precachePublicFile(cache, "/data/runtime.json"),
-            precachePublicFile(cache, "/data/user-release-notes.json"),
+              ? prepare("/data/runtime.br").catch(() => prepare("/data/runtime.json"))
+              : prepare("/data/runtime.json"),
+            prepare("/data/user-release-notes.json"),
           ]);
         }
       })
@@ -98,15 +110,19 @@ self.addEventListener("install", (event) => {
   );
 });
 
-async function precachePublicFile(cache, path) {
+async function precachePublicFile(cache, path, previous) {
   const request = new Request(new URL(path, self.location.origin));
-  const cached = await cache.match(request);
+  const present = await cache.match(request);
+  const cached = present ?? (previous && (await previous.match(request) ?? await publicCorsVariant(previous, request)));
   const packed = path === "/data/runtime.br";
   const options = !packed || cached?.headers.get("content-encoding")?.toLowerCase() === "br"
     ? dataValidationOptions(request, cached) : undefined;
   if (!options && !packed) return cache.add(path);
   const response = await fetch(path, options);
-  if (options && response.status === 304) return;
+  if (options && response.status === 304) {
+    if (!present) await cache.put(request, cached);
+    return;
+  }
   if (!response.ok || (packed && response.headers.get("content-encoding")?.toLowerCase() !== "br")) {
     throw new Error(`Offline resource unavailable: ${path}`);
   }
@@ -328,6 +344,32 @@ function dataValidationOptions(request, cached, options) {
   return { ...options, headers, cache: "no-store" };
 }
 
+async function fetchCatalog(request, cached, options) {
+  // The CN release includes a smaller representation. Only reuse its own
+  // validator. No query, private request or other release shares this key.
+  if (COMPRESSED_CATALOG && !new URL(request.url).search && isPublicGetVariant(request)) {
+    const url = new URL("/tools/s5-nature/data/catalog.br", request.url);
+    try {
+      const packed = cached?.headers.get("content-encoding") === "br" ? cached : null;
+      const validation = dataValidationOptions(request, packed, options);
+      const response = await fetch(url, validation);
+      if (response.status === 304 && validation !== options) return packed;
+      if (response.status === 200 && response.headers.get("content-encoding") === "br"
+          && response.headers.get("content-type")?.includes("application/json")) {
+        await response.clone().json();
+        return response;
+      }
+    } catch {
+      if (options.signal.aborted) throw new Error("Catalog transfer aborted");
+    }
+  }
+  const validation = dataValidationOptions(request, cached, options);
+  const response = await fetch(request, validation);
+  if (validation !== options && response.status === 304) return cached;
+  if (response.ok) await response.clone().arrayBuffer();
+  return response;
+}
+
 async function s5ToolResponse(request) {
   let cache;
   let cached;
@@ -353,10 +395,10 @@ async function s5ToolResponse(request) {
     const transfer = (async () => {
       try {
         const options = { cache: "no-cache", signal: controller.signal };
-        const validation = new URL(request.url).pathname === "/tools/s5-nature/data/catalog.json"
-          ? dataValidationOptions(request, cached, options) : options;
-        const response = await fetch(request, validation);
-        if (validation !== options && response.status === 304) return cached;
+        if (new URL(request.url).pathname === "/tools/s5-nature/data/catalog.json") {
+          return await fetchCatalog(request, cached, options);
+        }
+        const response = await fetch(request, options);
         // S5 JSON/模块须完整下载；仅收到响应头但正文挂起也必须按时回退。
         // 克隆保留原 Response 的 URL/响应头，不改变模块相对路径解析。
         if (response.ok) await response.clone().arrayBuffer();
