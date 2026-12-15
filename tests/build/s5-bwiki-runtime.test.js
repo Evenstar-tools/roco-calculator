@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildS5BwikiRuntime } from "../../scripts/s5-bwiki-runtime.mjs";
+import { buildS5BwikiRuntime, buildS5BwikiSnapshot, replayS5Import } from "../../scripts/s5-bwiki-runtime.mjs";
 import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { withWebPreview } from "../../src/features/s5-preview/with-web-preview.js";
 import { getS5PreviewTraitEvaluation, getS5PreviewTraitInputs } from "../../src/domain/s5-preview-traits.js";
@@ -14,12 +14,31 @@ import { createSpiritSearchIndex } from "../../src/data/search-index.js";
 import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
 import { damageComparisonIssue } from "../../src/domain/skill-damage-ranking.js";
 import { createInitialState } from "../../src/state/defaults.js";
+import { buildSpiritFamilyIndex } from "../../src/components/spirit-family.js";
 import { getSkillChoices } from "../../src/domain/skill-loadout.js";
 import { resolveSkillStatusActivation } from "../../src/domain/skill-status-effects.js";
 
 describe("isolated BWIKI S5 runtime", () => {
+  it("uses the complete reviewed S5 result exactly once, including ranked bans and December stats", async () => {
+    const frozen = await buildS5BwikiSnapshot();
+    const replayed = await replayS5Import();
+    expect(JSON.stringify(frozen) === JSON.stringify(replayed)).toBe(true);
+    const abu = frozen.spirits.find(row => row.fullName === "阿布");
+    expect(abu.raceStats.speed).toBe(90);
+    expect(new Set(abu.rankedBannedSkillIds).size).toBe(2);
+    expect(abu.rankedBannedSkillIds).toHaveLength(2);
+  }, 30000);
   let runtime;
   beforeAll(async () => { runtime = await buildS5BwikiRuntime(); }, 30000);
+
+  it("keeps the separate boss identity linked to the Bruce family after freezing", () => {
+    const family = buildSpiritFamilyIndex(runtime.spirits);
+    const names = ["布鲁斯", "雪顶布鲁斯", "冰钻布鲁斯", "圣冠布鲁斯"];
+    const members = names.map(name => runtime.spirits.find(row => row.fullName === name));
+    for (const member of members) {
+      expect(family.get(member.id).map(row => row.fullName).sort()).toEqual([...names].sort());
+    }
+  });
 
   it("round-trips all history and learning relations within the runtime payload budget", () => {
     const packed = packS5RuntimeRelations(runtime);

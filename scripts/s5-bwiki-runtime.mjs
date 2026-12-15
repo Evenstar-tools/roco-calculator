@@ -11,8 +11,20 @@ import { applyS5DecemberBalance } from "./bwiki/apply-s5-december-balance.mjs";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const readJson = async file => JSON.parse(await readFile(file, "utf8"));
 
-/** Build the reviewed S5 payload for formal CN and /pre; Global and miniapp keep their data. */
-export async function buildS5BwikiSnapshot({ root = ROOT, previewLoader, bindings } = {}) {
+const FINAL_S5 = "data/snapshots/seasons/s5-2026-12-10.json";
+
+/** S6 starts from the final CN data. Do not reapply old preview or balance patches. */
+export async function buildS5BwikiSnapshot(options = {}) {
+  if (options.bindings) return replayS5Import(options);
+  const snapshot = await readJson(path.join(options.root ?? ROOT, FINAL_S5));
+  if (snapshot.meta.seasonId !== "S5" || !snapshot.meta.s5NrcSync?.complete) {
+    throw new Error("Incomplete frozen S5 baseline");
+  }
+  return snapshot;
+}
+
+/** Historical input replay for audits and explicit asset rebinding only. */
+export async function replayS5Import({ root = ROOT, previewLoader, bindings } = {}) {
   const base = await readJson(path.join(root, "data/snapshots/current.json"));
   const evidence = await readJson(path.join(root, "data/reviewed/nrc-s5-20261101.json"));
   let loader = previewLoader, ownedServer;
@@ -90,30 +102,22 @@ export async function buildS5BwikiRuntime(options = {}) {
 }
 
 export function s5BwikiRuntimePlugin() {
-  let server;
   let runtimePromise;
   let stamp;
   const source = async () => {
-    const nextStamp = ["data/snapshots/current.json", "data/reviewed/nrc-s5-20261101.json",
-      "data/reviewed/s5-bwiki-assets-20261101.json", "scripts/bwiki/apply-s5-bwiki.mjs",
-      "data/reviewed/candymo-s5-20261101.json", "scripts/bwiki/apply-s5-candymo.mjs",
-      "scripts/bwiki/apply-s5-december-balance.mjs",
-      "data/candidates/candymo-hidden-spirits-20261101.json",
-      "src/features/s5-preview/with-web-preview.js", "src/features/s5-preview/catalog.js",
-      "data/reviewed/s5-official-video-20261031.json", "data/presets/s5-popular-configs.json"].map(file => {
+    const nextStamp = [FINAL_S5, "data/snapshots/current.json", "public/assets/spirits/manifest.json"].map(file => {
       const target = path.join(ROOT, file);
       return existsSync(target) ? statSync(target).mtimeMs : 0;
     }).join(":");
     if (stamp !== nextStamp) { runtimePromise = undefined; stamp = nextStamp; }
-    runtimePromise ??= buildS5BwikiRuntime({ previewLoader: server });
+    runtimePromise ??= buildS5BwikiRuntime();
     try { return JSON.stringify(packS5RuntimeRelations(await runtimePromise)); }
     catch (error) { runtimePromise = undefined; throw error; }
   };
   return {
     name: "s5-bwiki-runtime",
     configureServer(viteServer) {
-      server = viteServer;
-      server.middlewares.use((request, response, next) => {
+      viteServer.middlewares.use((request, response, next) => {
         if (!["GET", "HEAD"].includes(request.method) ||
             !["/data/runtime.json", "/pre/data/runtime.json"].includes(request.url?.split("?")[0])) return next();
         source().then(body => {
