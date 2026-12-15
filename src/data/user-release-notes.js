@@ -238,12 +238,14 @@ export const S5_FEATURE_INTRO = Object.freeze({
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.12.10",
+    date: "2026.12.15",
     seasonId: "S5",
     title: "S5 伤害计算修复",
     whatsNew: S5_FEATURE_INTRO,
     features: ["队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。"],
     fixes: [
+      "修正 60 级物攻、魔攻、物防和魔防的取整，解决锤头鹳使用水弹枪时少算 1 点伤害的问题。",
+      "修正高级球加速后双方同速时的先手判断。",
       "修正草头鸭和卷毛鸭的得寸进尺，触发后物攻、魔攻各提升 100%。",
       "间歇泉、焚毁、蓝移和冷冻恢复直接伤害计算。S5 奇遇补齐固定威力单击的实测判定。",
       "同步 S5 奇遇乐乐鲨本体的生命 103、物攻 101、魔攻 42，血量和来伤随之更新。",
