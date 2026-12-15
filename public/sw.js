@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261210-s5-damage-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261215-s5-panel-r1";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
