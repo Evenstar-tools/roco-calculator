@@ -304,6 +304,83 @@ describe("service worker cache policy", () => {
     expect(await (await harness.cacheApi.match("/app-icon-512.png")).text()).toBe("new icon");
   });
 
+  test.each(["/data/runtime.br", "/data/runtime.json", "/global-assets/data/global-runtime.json",
+    "/tools/s5-nature/data/catalog.json"])("fresh public data %s skips the network for five minutes only", async path => {
+    const key = "https://calculator.test" + path;
+    const rules = JSON.parse(readFileSync("edgeone.json", "utf8")).headers;
+    const policy = rules.find(rule => rule.source === path).headers.find(h => h.key === "Cache-Control").value;
+    expect(policy).toContain("max-age=300, s-maxage=300");
+    const fetchImpl = vi.fn(async () => new Response("new"));
+    const cached = { [key]: new Response("fresh", { headers: {
+      date: new Date(Date.now() - 60000).toUTCString(), "cache-control": policy,
+    } }) };
+    const harness = createHarness({ cached, fetchImpl });
+    const fresh = dispatchFetch(harness.listeners.fetch, path);
+    expect(await (await fresh.responsePromise).clone().text()).toBe("fresh");
+    expect(fresh.background).toHaveLength(0);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    cached[key].headers.set("age", "241");
+    const expired = dispatchFetch(harness.listeners.fetch, path);
+    expect(await (await expired.responsePromise).text()).toBe("new");
+    await Promise.all(expired.background);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["/data/runtime.br", "/tools/s5-nature/data/catalog.json"])("a dated 304 on %s starts a new five-minute window once", async path => {
+    const key = "https://calculator.test" + path;
+    const cached = { [key]: new Response("copy", { headers: {
+      "cache-control": "public, max-age=300, must-revalidate",
+      date: new Date(Date.now() - 305000).toUTCString(), etag: '"prior"', age: "500",
+    } }) };
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 304, headers: {
+      date: new Date().toUTCString(), age: "12",
+    } }));
+    const harness = createHarness({ cached, fetchImpl });
+    for (let i = 0; i < 2; i++) {
+      const result = await dispatchFetch(harness.listeners.fetch, path).responsePromise;
+      expect(await result.clone().text()).toBe("copy");
+      expect(result.headers.get("age")).toBe("12");
+    }
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(harness.cacheApi.put).toHaveBeenCalledOnce();
+  });
+
+  test.each(["unchanged", "offline"])("expired public data retains its validated or offline copy (%s)", async mode => {
+    const path = "/data/runtime.br";
+    const old = new Response("copy", { headers: {
+      "cache-control": "public, max-age=300, must-revalidate",
+      date: new Date(Date.now() - 301000).toUTCString(), etag: '"prior"',
+    } });
+    const fetchImpl = vi.fn(async () => {
+      if (mode === "offline") throw new Error("offline");
+      return new Response(null, { status: 304 });
+    });
+    const harness = createHarness({ cached: { ["https://calculator.test" + path]: old }, fetchImpl });
+    expect(await dispatchFetch(harness.listeners.fetch, path).responsePromise).toBe(old);
+    expect(fetchImpl.mock.calls[0][1].headers.get("if-none-match")).toBe('"prior"');
+    expect(harness.cacheApi.put).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [{ age: "302" }, {}],
+    [{ "cache-control": "private, max-age=300" }, {}],
+    [{ "cache-control": "public, no-cache, max-age=300" }, {}],
+    [{}, { cache: "reload" }],
+    [{}, { headers: { "if-none-match": '"force"' } }],
+  ])("a stale edge copy or explicit validation must contact the network (%j, %j)", async (headers, init) => {
+    const path = "/data/runtime.json";
+    const key = "https://calculator.test" + path;
+    const fetchImpl = vi.fn(async () => new Response("new"));
+    const cached = { [key]: new Response("old", { headers: {
+      date: new Date().toUTCString(), "cache-control": "public, max-age=300", ...headers,
+    } }) };
+    const harness = createHarness({ cached, fetchImpl });
+    const event = dispatchFetch(harness.listeners.fetch, path, { request: new Request(key, init) });
+    await event.responsePromise;
+    await Promise.all(event.background);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   test.each(["br", "no-header", "bad-body", "offline"])("S5 catalog %s uses the original cache key and a verified response", async mode => {
     const path = "/tools/s5-nature/data/catalog.json";
     const key = "https://calculator.test" + path;

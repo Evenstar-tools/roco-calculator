@@ -14,7 +14,8 @@ test("works offline after the service worker caches the production app", async (
   context,
   page,
 }) => {
-  await page.goto("/");
+  const home = await page.goto("/");
+  expect(home.headers()["cache-control"]).toContain("max-age=300, s-maxage=300");
 
   const serviceWorkerReady = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return false;
@@ -70,7 +71,17 @@ test("S5 catalog uses the compact release, refreshes and opens offline at 390px"
   const response = await compact;
   expect(response.fromServiceWorker()).toBe(true);
   expect(response.headers()["content-encoding"]).toBe("br");
+  expect(response.headers()["cache-control"]).toContain("max-age=300, s-maxage=300");
   const current = await response.json();
+  const repeated = [];
+  const onRequest = request => {
+    if (request.serviceWorker() && new URL(request.url()).pathname.endsWith("/catalog.br")) repeated.push(request.url());
+  };
+  context.on("request", onRequest);
+  const warm = await page.evaluate(async path => (await fetch(path)).json(), url);
+  context.off("request", onRequest);
+  expect(warm).toEqual(current);
+  expect(repeated).toEqual([]);
   await context.setOffline(true);
   try {
     const restored = await page.evaluate(async path => (await fetch(path)).json(), url);

@@ -58,11 +58,51 @@
   ],
   "headers": [
     {
+      "source": "/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/cn/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/dianlu/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/en/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/jp/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/global/zh-CN/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/global/ja/",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/data/runtime.json",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/global-assets/data/global-runtime.json",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
+      "source": "/tools/s5-nature/data/catalog.json",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }]
+    },
+    {
       "source": "/tools/s5-nature/data/catalog.br",
       "headers": [
         { "key": "Content-Encoding", "value": "br" },
         { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }
       ]
     },
     {
@@ -70,7 +110,7 @@
       "headers": [
         { "key": "Content-Encoding", "value": "br" },
         { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300, must-revalidate" }
       ]
     },
     {
