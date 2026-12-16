@@ -66,11 +66,11 @@ export default defineConfig({
       server.middlewares.use((request, response, next) => {
         if (!["GET", "HEAD"].includes(request.method)) return next();
         const url = new URL(request.url, "http://preview.local");
-        if (url.pathname === "/data/runtime.br" || url.pathname === "/tools/s5-nature/data/catalog.br") {
-          const packed = headers.find(({ source }) => source === url.pathname);
-          for (const { key, value } of packed.headers) response.setHeader(key, value);
-          return next();
-        }
+        const exact = headers.find(({ source }) => source === url.pathname);
+        for (const { key, value } of exact?.headers ?? []) response.setHeader(key, value);
+        // Serve configured directory entries as files. Vite's SPA fallback
+        // would replace their EdgeOne Cache-Control with no-cache.
+        if (exact && url.pathname.endsWith("/")) request.url = url.pathname + "index.html" + url.search;
         const rule = redirects.find(({ source, destination }) => source === url.pathname && destination.startsWith("/") && !destination.startsWith("//"));
         if (!rule) return next();
         const destination = new URL(rule.destination, url);

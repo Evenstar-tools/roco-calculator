@@ -104,7 +104,7 @@ export function copyCnRelease(root, sourceDirectory) {
     const compact = JSON.stringify(JSON.parse(readFileSync(catalog, "utf8")));
     writeFileSync(catalog, compact, "utf8");
     writeFileSync(path.join(path.dirname(catalog), "catalog.br"), brotliCompressSync(compact, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 7 },
+      params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
     }));
     worker = worker.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;");
   }

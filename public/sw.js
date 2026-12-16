@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261215-s5-cache-r2";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261216-cache-5m";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
@@ -209,7 +209,7 @@ self.addEventListener("message", (event) => {
 // 构建指纹随内容变化；图标由当前发布缓存隔离，发布时更新 CACHE_NAME。
 const IMMUTABLE_ASSET_RE = /^\/(?:global-assets\/)?assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/;
 const S5_IMMUTABLE_ASSET_RE = /^\/tools\/s5-nature\/(?:ui-[A-Za-z0-9_-]{8,}\.js|assets\/ui-[A-Za-z0-9_-]{8,}\.css)$/;
-const S5_CACHED_NETWORK_TIMEOUT_MS = 4000;
+const CACHED_NETWORK_TIMEOUT_MS = 4000;
 // Give the tool's own 60s data deadline time to report a specific failure.
 const S5_UNCACHED_NETWORK_TIMEOUT_MS = 65000;
 const RELEASE_ASSETS = new Set(["/app-icon-192.png", "/app-icon-512.png"]);
@@ -334,6 +334,22 @@ async function refreshCache(cache, request, fetchOptions) {
   }
 }
 
+// Cache Storage doesn't implement HTTP freshness. Only reuse public data with
+// an explicit lifetime, without resetting that lifetime on every local hit.
+function freshPublicData(request, cached) {
+  if (cached?.status !== 200 || !isPublicGetVariant(request) || new URL(request.url).search) return false;
+  if (["reload", "no-cache", "no-store"].includes(request.cache) ||
+      ["cache-control", "pragma", "if-none-match", "if-modified-since"].some(name => request.headers.has(name))) return false;
+  const policy = cached.headers.get("cache-control") || "";
+  if (!/\bpublic\b/i.test(policy) || /\b(?:no-cache|no-store|private)\b/i.test(policy)) return false;
+  const lifetime = Number(policy.match(/(?:^|,)\s*max-age=(\d+)\s*(?:,|$)/i)?.[1]);
+  const elapsed = Date.now() - Date.parse(cached.headers.get("date"));
+  const age = Number(cached.headers.get("age") || 0) * 1000;
+  // EdgeOne returns a fresh Date even on a hit. Its Age already spent part
+  // of the five minutes before the response entered this browser's cache.
+  return elapsed >= 0 && age >= 0 && elapsed + age < Math.min(lifetime, 300) * 1000;
+}
+
 // Cache Storage can outlive the browser's HTTP cache. Validate our own copy
 // with the edge so an unchanged public dataset needs no response body.
 function dataValidationOptions(request, cached, options) {
@@ -342,6 +358,20 @@ function dataValidationOptions(request, cached, options) {
   const headers = new Headers(request.headers);
   headers.set("If-None-Match", etag);
   return { ...options, headers, cache: "no-store" };
+}
+
+// Only a successful conditional transfer can renew a copy. Cache Storage
+// doesn't merge 304 metadata like the HTTP cache does.
+function validatedData(cached, response) {
+  const date = response.headers.get("date");
+  if (!date || !/\bpublic\b/i.test(cached.headers.get("cache-control") || "")) return cached;
+  const headers = new Headers(cached.headers);
+  headers.set("date", date);
+  headers.set("age", response.headers.get("age") || "0");
+  for (const name of ["cache-control", "etag", "last-modified", "vary"]) {
+    if (response.headers.has(name)) headers.set(name, response.headers.get(name));
+  }
+  return new Response(cached.body, { headers });
 }
 
 async function fetchCatalog(request, cached, options) {
@@ -353,7 +383,7 @@ async function fetchCatalog(request, cached, options) {
       const packed = cached?.headers.get("content-encoding") === "br" ? cached : null;
       const validation = dataValidationOptions(request, packed, options);
       const response = await fetch(url, validation);
-      if (response.status === 304 && validation !== options) return packed;
+      if (response.status === 304 && validation !== options) return validatedData(packed, response);
       if (response.status === 200 && response.headers.get("content-encoding") === "br"
           && response.headers.get("content-type")?.includes("application/json")) {
         await response.clone().json();
@@ -365,7 +395,7 @@ async function fetchCatalog(request, cached, options) {
   }
   const validation = dataValidationOptions(request, cached, options);
   const response = await fetch(request, validation);
-  if (validation !== options && response.status === 304) return cached;
+  if (validation !== options && response.status === 304) return validatedData(cached, response);
   if (response.ok) await response.clone().arrayBuffer();
   return response;
 }
@@ -379,6 +409,7 @@ async function s5ToolResponse(request) {
     if (response?.ok) cached = response;
   } catch { /* 缓存不可用时仍尝试网络。 */ }
   if (cached && S5_IMMUTABLE_ASSET_RE.test(new URL(request.url).pathname)) return cached;
+  if (new URL(request.url).pathname === "/tools/s5-nature/data/catalog.json" && freshPublicData(request, cached)) return cached;
 
   const controller = new AbortController();
   const abortClient = () => controller.abort();
@@ -389,7 +420,7 @@ async function s5ToolResponse(request) {
     timer = setTimeout(() => {
       controller.abort();
       resolve(null);
-    }, cached ? S5_CACHED_NETWORK_TIMEOUT_MS : S5_UNCACHED_NETWORK_TIMEOUT_MS);
+    }, cached ? CACHED_NETWORK_TIMEOUT_MS : S5_UNCACHED_NETWORK_TIMEOUT_MS);
   });
   try {
     const transfer = (async () => {
@@ -431,8 +462,29 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
       !url.search && STATIC_DATA_PATHS.has(url.pathname)) {
     cached = await publicCorsVariant(cache, request);
   }
+  if (STATIC_DATA_PATHS.has(url.pathname) && freshPublicData(request, cached)) return cached;
   const options = !url.search && STATIC_DATA_PATHS.has(url.pathname)
     ? dataValidationOptions(request, cached) : undefined;
+  // A new release must be visible on the first online read after expiry.
+  // Keep an offline fallback, and leave legacy unversioned entries on SWR.
+  if (cached && !url.search && STATIC_DATA_PATHS.has(url.pathname) && isPublicGetVariant(request)
+      && /\bmust-revalidate\b/i.test(cached.headers.get("cache-control") || "")) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CACHED_NETWORK_TIMEOUT_MS);
+    try {
+      const result = await refreshCache(cache, request, { ...options, signal: controller.signal });
+      if (options && result?.status === 304) {
+        const renewed = validatedData(cached, result);
+        if (renewed !== cached) {
+          try { await cache.put(request, renewed.clone()); } catch { /* Still usable online. */ }
+        }
+        return renewed;
+      }
+      return result ?? cached;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const refresh = refreshCache(cache, request, options);
   if (cached) {
     event.waitUntil(refresh);
