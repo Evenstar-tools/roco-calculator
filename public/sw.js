@@ -6,11 +6,14 @@ const COMPRESSED_CATALOG = false;
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
 const IMAGE_VERSION = "__IMAGE_DIGEST__";
 const IMAGE_CACHE = `${IMAGE_CACHE_PREFIX}${IMAGE_VERSION}`;
+// 图标单独换代，避免更换一张小图就让全部精灵头像失效。
+const ICON_VERSION = "__ICON_DIGEST__";
+const ICON_CACHE = `${IMAGE_CACHE_PREFIX}icons-${ICON_VERSION}`;
 const pendingImages = new Map();
 const VISITED_ASSET_CONCURRENCY = 2;
 const visitedAssetQueue = [];
 let activeVisitedAssets = 0;
-const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:season\/s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
+const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:(?:elements|stats)\/[a-z]+(?:-[a-z]+)*\.png|season\/s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/manifest-global-en.webmanifest",
@@ -136,7 +139,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys.filter((key) => (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-            || (key.startsWith(IMAGE_CACHE_PREFIX) && key !== IMAGE_CACHE)).map((key) => caches.delete(key)),
+            || (key.startsWith(IMAGE_CACHE_PREFIX) && key !== IMAGE_CACHE && key !== ICON_CACHE)).map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -293,15 +296,16 @@ async function loadImage(request, background) {
   const url = stableImageUrl(request.url);
   const key = new Request(url.href, request);
   const retry = new URL(request.url).searchParams.get("image-retry") === "1";
+  const icon = /\/assets\/(?:elements|stats)\//.test(url.pathname);
   let cache;
   try {
-    cache = await caches.open(IMAGE_CACHE);
+    cache = await caches.open(icon ? ICON_CACHE : IMAGE_CACHE);
     const cached = await cache.match(key);
     if (!retry && isImageResponse(cached)) return cached;
     if (cached) await cache.delete(key);
   } catch { /* 缓存不可用时仍直接取图。 */ }
   // 图片 ID 固定：换代必须同时换网络 URL，避免把旧 HTTP/CDN 缓存写回新缓存。
-  url.searchParams.set("image-cache", IMAGE_VERSION);
+  url.searchParams.set("image-cache", icon ? ICON_VERSION : IMAGE_VERSION);
   if (retry) url.searchParams.set("image-retry", "1");
   try {
     // An image can serve several windows. Aborting the first requester must not

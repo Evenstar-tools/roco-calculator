@@ -33,6 +33,8 @@ describe("stampImageCache", () => {
   });
 
   test.each([
+    "assets/stats/physical-attack.png",
+    "global-assets/assets/elements/fire.png",
     "assets/season/s5-dragon-treasure.webp",
     "assets/season/s5-abu-mascot.webp",
     "assets/skills/skill_preview_s5_dream-building.png",
@@ -49,14 +51,19 @@ describe("stampImageCache", () => {
     };
     const first = stampImageCache(withSkill("first"));
     expect(first.count).toBe(2);
-    expect(stampImageCache(withSkill("first")).digest).toBe(first.digest);
-    expect(stampImageCache(withSkill("updated")).digest).not.toBe(first.digest);
+    expect(stampImageCache(withSkill("first"))).toEqual(first);
+    const updated = stampImageCache(withSkill("updated"));
+    const icon = /\/(elements|stats)\//.test(relative);
+    expect(updated[icon ? "iconDigest" : "digest"]).not.toBe(first[icon ? "iconDigest" : "digest"]);
+    expect(updated[icon ? "digest" : "iconDigest"]).toBe(first[icon ? "digest" : "iconDigest"]);
   });
 
   test("does not include arbitrary skill images or unassigned wish-power numbers", () => {
     const root = client();
     for (const relative of [
       "assets/skills/example.png",
+      "assets/stats/manifest.json",
+      "assets/elements/manifest.json",
       "assets/skills/skill_preview_s4_example.png",
       "assets/skills/wish-power/7700006.png",
     ]) {
