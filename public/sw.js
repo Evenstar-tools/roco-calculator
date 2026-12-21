@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261216-cache-5m";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261221-s6-theme";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
@@ -10,7 +10,7 @@ const pendingImages = new Map();
 const VISITED_ASSET_CONCURRENCY = 2;
 const visitedAssetQueue = [];
 let activeVisitedAssets = 0;
-const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:season\/s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
+const STABLE_IMAGE_RE = /^\/(?:global-assets\/)?assets\/(?:season\/(?:s5-(?:abu-mascot|dragon-treasure(?:-1200)?|minggulong)\.webp|s6-(?:wishes(?:-1200)?\.webp|huanjinglongyan\.svg))|spirits\/spirit_[a-f0-9]{16}\.(?:png|webp)|skills\/(?:skill_(?:[a-f0-9]{16}|preview_s5_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)|wish-power\/77000(?:0[1-57-9]|1[0-9])\.png))$/;
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/manifest-global-en.webmanifest",
