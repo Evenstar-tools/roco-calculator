@@ -36,6 +36,8 @@ npm run build
 
 ## Pull Request
 
+推送工作分支后提 PR，已有同一改动的 PR 就继续更新。提交后先等待合批，不直推 `main`，不开自动合并。请注明依赖和拟随批次，便于发布负责人[汇总验收后一次合并](docs/maintenance/release-checklist.md#pr-与合批发布)。
+
 PR 应说明：
 
 1. 修改内容和原因。
