@@ -235,14 +235,24 @@ export const S5_FEATURE_INTRO = Object.freeze({
     ? { ...item, title: "S5 赛季主题", description: "龙与宝藏赛季装扮，支持深浅色切换。" } : item),
 });
 
+const S6_THEME_INTRO = Object.freeze({
+  ...S5_FEATURE_INTRO,
+  title: "功能介绍",
+  items: S5_FEATURE_INTRO.items.map(item => item.id === "theme"
+    ? { ...item, title: "S6 赛季主题", description: "换上创意园与幻晶龙炎，计算仍使用 S5 数据。" } : item),
+});
+
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.12.15",
-    seasonId: "S5",
-    title: "S5 伤害计算修复",
-    whatsNew: S5_FEATURE_INTRO,
-    features: ["队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。"],
+    date: "2026.12.21",
+    seasonId: "S6",
+    title: "S6「共绘祈愿」主题",
+    whatsNew: S6_THEME_INTRO,
+    features: [
+      "国服默认主题换成 S6「共绘祈愿」，保留手选外观。对战与奇遇计算仍使用 S5 数据。",
+      "队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。",
+    ],
     fixes: [
       "修正 60 级物攻、魔攻、物防和魔防的取整，解决锤头鹳使用水弹枪时少算 1 点伤害的问题。",
       "修正高级球加速后双方同速时的先手判断。",

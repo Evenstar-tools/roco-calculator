@@ -33,17 +33,17 @@ function ThemeSettings() {
   </SeasonThemeProvider>;
 }
 
-test("显示设置切换五季装饰，保留季中标题、亮暗状态和已编辑的配置", () => {
+test("显示设置切换六季装饰，保留季中标题、亮暗状态和已编辑的配置", () => {
   localStorage.removeItem(serverStorageKey("cn", SEASON_THEME_STORAGE_KEY));
   document.documentElement.dataset.theme = "dark";
   const view = render(<ThemeSettings />);
   const selector = screen.getByRole("combobox", { name: "赛季主题" });
   expect(selector).toHaveValue("s4");
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "S1 暗夜拾光", "S2 狂欢怪谈", "S3 铅字幻梦", "S4 月涌狂想", "S5 圣龙宝藏",
+    "S1 暗夜拾光", "S2 狂欢怪谈", "S3 铅字幻梦", "S4 月涌狂想", "S5 圣龙宝藏", "S6 共绘祈愿",
   ]);
   fireEvent.change(screen.getByRole("textbox", { name: "当前技能威力" }), { target: { value: "112" } });
-  for (const id of ["s1", "s2", "s3", "s4", "s5"]) {
+  for (const id of ["s1", "s2", "s3", "s4", "s5", "s6"]) {
     fireEvent.change(selector, { target: { value: id } });
     const theme = getSeasonTheme(id);
     expect(document.documentElement).toHaveAttribute("data-season", id);
@@ -160,10 +160,10 @@ test("存储读写均失败时按钮仍能开启、关闭和手动固定主题",
   expect(document.documentElement.dataset.season).toBe("s4");
   const shuffle = screen.getByRole("button", { name: "每次进入随机主题" });
   fireEvent.click(shuffle);
-  expect(document.documentElement.dataset.season).toBe("s5");
+  expect(document.documentElement.dataset.season).toBe("s6");
   fireEvent.click(shuffle);
   expect(shuffle).toHaveAttribute("aria-pressed", "false");
-  expect(document.documentElement.dataset.season).toBe("s5");
+  expect(document.documentElement.dataset.season).toBe("s6");
   fireEvent.change(screen.getByRole("combobox", { name: "赛季主题" }), { target: { value: "s2" } });
   expect(document.documentElement.dataset.season).toBe("s2");
   fireEvent.click(screen.getByRole("checkbox", { name: "计算界面保持经典配色" }));
@@ -224,7 +224,7 @@ test("Global defaults to S3 with optional neutral artwork; CN retains S4", () =>
 
 test("seasonPreview is accepted only on exact loopback hosts and known themes", () => {
   for (const hostname of ["localhost", "127.0.0.1", "[::1]"]) {
-    for (const id of ["s1", "s2", "s3", "s4", "s5"]) {
+    for (const id of ["s1", "s2", "s3", "s4", "s5", "s6"]) {
       expect(resolveSeasonThemeId({ serverId: "global", hostname, search: `?seasonPreview=${id}` })).toBe(id);
     }
   }
@@ -247,7 +247,7 @@ test.each([
   ["zh-CN", "装饰预览"], ["en", "Theme preview"], ["ja", "装飾プレビュー"],
 ])("%s labels local season previews without inventing official translated season names", (locale, label) => {
   const view = render(header({ locale }));
-  for (const id of ["s1", "s2", "s3", "s5"]) {
+  for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
     view.rerender(header({ locale, id, preview: true }));
     expect(screen.getByRole("heading", { name: new RegExp(`${id.toUpperCase()} · ${label}`) })).toBeVisible();
     const character = getSeasonTheme(id).character;

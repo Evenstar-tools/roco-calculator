@@ -1,4 +1,4 @@
-# S1–S3 赛季背景生成记录
+# 赛季背景生成记录
 
 可复用方法见 [design.md](../../design.md)。本文只保存对应赛季的实际提示词，不作为未来赛季场景事实或强制模板。
 
@@ -35,3 +35,9 @@ Use case: stylized-concept. Create ONE very wide 3:1 environment-only decorative
 ```
 
 导出：FFmpeg `scale=2000:667:force_original_aspect_ratio=increase,crop=2000:667`，WebP quality 84、compression_level 6。原稿 2172×724 RGB；已读回 WebP 确认 2000×667、无角色、无伪字或水印。
+
+## S6 共绘祈愿 · 创意园
+
+使用 [魔法快报第一张图](https://www.taptap.cn/moment/882630696634420649) 的大厅局部作参考，见 `output/s6/news-detail.png`。原稿 `output/s6/creative-garden.png`，FFmpeg Lanczos 等比取整导出 2000×667 和 1200×400 WebP，质量分别为 80 和 77。
+
+Create a NEW panoramic background environment painting for a game companion tool, very wide 3:1 landscape, no text anywhere. Use ONLY the tiny environment picture in the upper left of the reference (little pink building blocks, drawing canvas and fluffy clouds, under the ribbon) as inspiration, absolutely ignore all other parts of reference, no characters or dragons, no words. Original immersive whimsical airy pastel sky garden built of toy blocks and art supplies floating among big fluffy dreamy cotton clouds. Polished 3D animated game landscape, airy periwinkle sky fading to lavender and warm rose with painterly rim-lit edges, atmospheric depth. Composition for an extremely narrow crop at the vertical middle (45%-55% height). Around horizontal x=53%-69%, place a charming connected stacked coral-pink and lilac toy town of building blocks with arched windows, a square gold-framed canvas showing a colorful brushstroke rainbow sweeping out of the frame with star-shaped sparks across the very center, a couple of big contrasting colored pencils reaching up beside it, a yellow little balloon drifting on the left of town, small gilded star ornaments. The frame, arc of rainbow, and pink arches should cross the very center horizontal scanline. Town recedes softly into clouds like the inset. Left 38% and last 20% of the whole image should be quiet low-contrast open sky with wisps of cottony cloud in periwinkle, keep soft contrast there. Full bleed, edge to edge. Clean and richly layered like an in-game 3D rendered animation frame with gentle afternoon light. No giant focal points. No creatures, people, faces, characters, readable marks, letters, symbols, titles, digits, logos, labels, watermarks, interface, collage, poster, border or graphics outside the scene itself. Environment only.

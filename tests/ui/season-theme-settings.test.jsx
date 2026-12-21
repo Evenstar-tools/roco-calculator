@@ -22,12 +22,12 @@ test.each([
   const selector = screen.getByRole("combobox", { name: label });
   expect(selector).toHaveValue("s3");
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-    ...(fallback ? [fallback] : []), ...["暗夜拾光", "狂欢怪谈", "铅字幻梦", "月涌狂想", "圣龙宝藏"].map((name, index) => `S${index + 1} ${translateUi(locale, name)}`),
+    ...(fallback ? [fallback] : []), ...["暗夜拾光", "狂欢怪谈", "铅字幻梦", "月涌狂想", "圣龙宝藏", "共绘祈愿"].map((name, index) => `S${index + 1} ${translateUi(locale, name)}`),
   ]);
   fireEvent.change(selector, { target: { value: "s2" } });
   expect(change).toHaveBeenLastCalledWith("s2");
-  fireEvent.change(selector, { target: { value: "s5" } });
-  expect(change).toHaveBeenLastCalledWith("s5");
+  fireEvent.change(selector, { target: { value: "s6" } });
+  expect(change).toHaveBeenLastCalledWith("s6");
   view.rerender(ui(true));
   expect(selector).toHaveValue("preview");
   const preview = screen.getByRole("option", { name: translateUi(locale, "{theme}（预览）", { theme: `S1 ${translateUi(locale, "暗夜拾光")}` }) });

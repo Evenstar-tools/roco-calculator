@@ -47,7 +47,7 @@ html[data-season="neutral"][data-theme="dark"] {
   --selection-hover: #30445f;
 }
 
-html:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"]) {
+html:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"], [data-season="s6"]) {
   --season-layer-content: "";
   --season-header-text: #f4f2e5;
   --season-control-text: #e2e8ee;
@@ -201,6 +201,43 @@ html[data-season="s5"] {
   --season-header-wash: linear-gradient(180deg, #143a40eb, #22494d99 55%, transparent);
 }
 
+/* S6 创意园 · keep the palette separate from the battle colors. */
+html[data-season="s6"] {
+  --accent: #5756a6;
+  --accent-strong: #413b87;
+  --accent-soft: #eeeffe;
+  --selection-bg: #eeeffe;
+  --selection-border: #8284ca;
+  --selection-hover: #f5f6ff;
+  --season-header-bg: #323e75;
+  --season-header-border-top: #dea2c4;
+  --season-header-border-bottom: #747fb2;
+  --season-title: #ffdaaf;
+  --season-control-border: #7584b7;
+  --season-control-bg: #414f88;
+  --season-control-muted: #d7def8;
+  --season-control-selected-bg: #ffdbad;
+  --season-control-selected-text: #323765;
+  --season-control-hover-border: #ccdbff;
+  --season-control-hover-bg: #54639e;
+  --season-focus: #ffdfb6;
+  --season-result-text: #ffdcad;
+  --season-secondary-accent: #8e83cd;
+  /* The eye is near (112, 193) on the 520 × 514 poster crop. */
+  --season-character-width: clamp(260px, 60vw - 220px, 354px);
+  --season-character-top: calc(19px - var(--season-character-width) * .37);
+  --season-character-left: calc(100% - clamp(556px, 50vw + 155px, 620px));
+  --season-page-wash: linear-gradient(180deg, #20295740, #242d5966 64px, #1b2240ed 158px, #101722 240px);
+  --season-page-wash-mobile: linear-gradient(180deg, #252b5055, #1b2240ed 150px, #101722 240px);
+  --season-header-wash: linear-gradient(90deg, #212a55e6, #232a5499 26%, #232a5414 45%, #20295514 66%, #222955cc);
+}
+
+html[data-season="s6"][data-theme="dark"] {
+  --accent: #bcbcff; --accent-strong: #dfdeff; --accent-soft: #373961;
+  --selection-bg: #30355a; --selection-border: #969ae2; --selection-hover: #40456d;
+  --season-page-focus: #afceff;
+}
+
 html[data-season="s1"][data-theme="dark"] {
   --accent: #b7c8ec; --accent-strong: #d8e3fa; --accent-soft: #313b59;
   --selection-bg: #313b50; --selection-border: #8a9fc9; --selection-hover: #3a4863;
@@ -278,7 +315,7 @@ html[data-theme="dark"] .app-header {
 }
 
 /* Fade at the scene's own edges, not the full header's edges on wide screens. */
-html:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s5"]) .app-header__season-scene {
+html:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s5"], [data-season="s6"]) .app-header__season-scene {
   mask-size: 1000px 100%;
   mask-position: 20% 0;
   mask-repeat: no-repeat;
@@ -461,7 +498,7 @@ html[data-theme="dark"] .app-header {
   backdrop-filter: none;
 }
 
-html[data-theme="dark"]:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"]) .app-header {
+html[data-theme="dark"]:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"], [data-season="s6"]) .app-header {
   border-color: transparent;
   background: transparent;
 }
@@ -513,6 +550,27 @@ html[data-theme="dark"] :is(button, input, select):focus-visible {
 }
 
 /* Desktop keeps the character; narrow screens keep only the low-contrast scene. */
+@media (min-width: 801px) {
+  html[data-season="s6"] .app-header__season {
+    --wing-fade: linear-gradient(to left, transparent 436px, #000 470px);
+    mask-image: var(--wing-fade);
+  }
+  html[data-season="s6"] .app-header__season-character {
+    transform-origin: 21.5% 37.5%;
+    transform: rotate(-17deg);
+  }
+  /* Keep the same face crop in both modes, without a second dragon in the page wash. */
+  html[data-season="s6"][data-theme="dark"] body { --season-character-image: none; }
+  html[data-season="s6"][data-theme="dark"] .app-header__season {
+    inset: -3px 0 -15px;
+    opacity: .9;
+    mask-image: var(--wing-fade), linear-gradient(#000 42px, transparent 62px);
+    mask-composite: intersect;
+  }
+  html[data-season="s6"][data-theme="dark"] .app-header__season-character { top: calc(var(--season-character-top) + 3px); }
+  html[data-season="s6"][data-theme="dark"] .app-header__season-scene { display: none; }
+}
+
 @media (min-width: 801px) and (max-width: 1100px) {
   html[data-theme="dark"] body::before {
     /* 补回背景图宽度与顶栏 3px 上边框，和亮色图片的实际坐标一致。 */
@@ -563,6 +621,15 @@ html[data-theme="dark"] :is(button, input, select):focus-visible {
 }
 
 @media (max-width: 800px) {
+  html[data-season="s6"] body { --season-scene-image: url("/assets/season/s6-wishes-1200.webp"); }
+  html[data-season="s6"] .app-header__season-scene {
+    background-position: 66% 49%;
+    background-size: 540px auto;
+    mask-size: 100% 100%;
+    mask-position: center;
+    mask-image: linear-gradient(90deg, transparent 21%, #000 37%, transparent 57%);
+    opacity: .82;
+  }
   html[data-season="s5"] body { --season-scene-image: url("/assets/season/s5-dragon-treasure-1200.webp"); }
 
   html[data-theme="dark"] body::before {
@@ -612,8 +679,9 @@ html[data-theme="dark"] :is(button, input, select):focus-visible {
 
 @media (max-width: 620px) {
   /* 竖屏吸顶栏用实底，滚动中的能力/技能文字不再透进导航。 */
+  html[data-season="s6"][data-theme="dark"] .app-header__season { opacity: .65; }
   html[data-theme="dark"] .app-header,
-  html[data-theme="dark"]:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"]) .app-header {
+  html[data-theme="dark"]:is([data-season="s1"], [data-season="s2"], [data-season="s3"], [data-season="s4"], [data-season="s5"], [data-season="s6"]) .app-header {
     background: var(--season-header-bg);
     border-bottom-color: var(--season-header-border-bottom);
   }

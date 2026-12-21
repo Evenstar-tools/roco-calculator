@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { readThemeSetting } from "../state/display-settings.js";
 import { Toolbox } from "./Toolbox.jsx";
 import { useSeasonTheme } from "../theme/SeasonThemeContext.jsx";
-import { getSeasonTheme, resolveSeasonThemeId } from "../theme/season-themes.js";
+import { CN_WEB_SEASON_LABEL, getSeasonTheme, resolveSeasonThemeId } from "../theme/season-themes.js";
 
 export function AppHeader({
   menuButtonRef,
@@ -35,6 +35,7 @@ export function AppHeader({
   const previewTitle = IS_PREVIEW_BUILD ? "S5 · 抢先体验" : seasonPreview && season.id !== "neutral" && !(serverId === "cn" && season.id === release.seasonId?.toLowerCase())
     ? t("{season} · 装饰预览", { season: season.id.toUpperCase() }) : null;
   const showCnSeasonTitle = serverId === "cn";
+  const cnTitle = import.meta.env.MODE === "cn" ? CN_WEB_SEASON_LABEL : release.seasonLabel;
   const [dark, setDark] = useState(() => readThemeSetting() === "dark");
   const [portrait, setPortrait] = useState(() => window.matchMedia("(max-width: 620px) and (orientation: portrait)").matches);
   useEffect(() => {
@@ -80,11 +81,12 @@ export function AppHeader({
         </h1> : !showCnSeasonTitle ? <h1 aria-label={t("洛克计算器") + " · " + t("国际服")}>
           <span aria-hidden="true" className="app-header__title-long">{t("洛克计算器")} · <span className="app-header__season-title">{t("国际服")}</span></span>
           <span aria-hidden="true" className="app-header__title-short"><span className="app-header__season-title">{t("国际服")}</span></span>
-        </h1> : <h1 aria-label={t("洛克计算器 · ") + t(release.seasonLabel)}>
-          <span aria-hidden="true" className="app-header__title-long">{t("洛克计算器 · ")}<span className="app-header__season-title">{t(release.seasonLabel)}</span>
+        </h1> : <h1 aria-label={t("洛克计算器 · ") + t(cnTitle)}
+          title={cnTitle !== release.seasonLabel ? `当前计算使用 ${release.seasonLabel} 数据` : undefined}>
+          <span aria-hidden="true" className="app-header__title-long">{t("洛克计算器 · ")}<span className="app-header__season-title">{t(cnTitle)}</span>
           </span>
           <span aria-hidden="true" className="app-header__title-short">
-            <span className="app-header__season-title">{t(release.seasonLabel)}</span>
+            <span className="app-header__season-title">{t(cnTitle)}</span>
           </span>
         </h1>}
       </div>

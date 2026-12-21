@@ -99,6 +99,7 @@ export const globalComponentsMessages = Object.fromEntries([
   ["铅字幻梦", "Storybook Dreams", "活字の夢"],
   ["月涌狂想", "Moonlit Rhapsody", "月夜の狂想曲"],
   ["圣龙宝藏", "Sacred Dragon Treasure", "聖竜の秘宝"],
+  ["共绘祈愿", "共绘祈愿", "共绘祈愿"],
   ["选性格和个体", "Choose personality and aptitude", "性格と個体資質を選択"],
   ["成员性格", "Member personality", "メンバーの性格"],
   ["性格配置", "Personality setup", "性格設定"],

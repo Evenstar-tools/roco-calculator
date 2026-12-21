@@ -1,6 +1,6 @@
 import { publicResourceUrl } from "../runtime/public-resource-url.js";
 
-import { IS_S5_CN_BUILD } from "../runtime/preview-channel.js";
+import { IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
 
 const freezeTheme = (theme) => Object.freeze({
   ...theme,
@@ -32,9 +32,16 @@ export const SEASON_THEMES = Object.freeze({
     id: "s5", sourceName: "圣龙宝藏", scene: "/assets/season/s5-dragon-treasure.webp",
     character: { src: "/assets/season/s5-abu-mascot.webp", width: 768, height: 768 },
   }),
+  s6: freezeTheme({
+    id: "s6", sourceName: "共绘祈愿", scene: "/assets/season/s6-wishes.webp",
+    character: { src: "/assets/season/s6-huanjinglongyan.svg", width: 520, height: 514 },
+  }),
 });
 
-const PREVIEW_IDS = new Set(["s1", "s2", "s3", "s4", "s5"]);
+// The formal CN masthead can change ahead of the playable catalog. Never infer it from a saved skin.
+const cnWebTheme = SEASON_THEMES.s6;
+export const CN_WEB_SEASON_LABEL = `${cnWebTheme.id.toUpperCase()}「${cnWebTheme.sourceName}」`;
+const PREVIEW_IDS = new Set(Object.keys(SEASON_THEMES).filter((id) => id !== "neutral"));
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export const SELECTABLE_SEASON_THEMES = Object.freeze([...PREVIEW_IDS].map((id) => SEASON_THEMES[id]));
@@ -58,7 +65,8 @@ export function resolveSeasonThemeId({ serverId = "cn", preference = "default", 
   if (preview) return preview;
   if (preference === "random" && PREVIEW_IDS.has(randomThemeId)) return randomThemeId;
   if (preference === "neutral" || PREVIEW_IDS.has(preference)) return preference;
-  return serverId === "cn" ? (IS_S5_CN_BUILD ? "s5" : "s4") : "s3";
+  if (serverId !== "cn") return "s3";
+  return import.meta.env.MODE === "cn" ? cnWebTheme.id : IS_PREVIEW_BUILD ? "s5" : "s4";
 }
 
 export function getSeasonTheme(id) {

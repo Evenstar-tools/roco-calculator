@@ -31,7 +31,7 @@ test.each([
 });
 
 test.each([
-  ["cn/index.html", "zh-CN", "洛克计算器 · S5「圣龙宝藏」", "/cn/"],
+  ["cn/index.html", "zh-CN", "洛克计算器 · S6「共绘祈愿」", "/cn/"],
   ["en/index.html", "en", "Roco Calculator · Global", "/en/"],
   ["global/zh-CN/index.html", "zh-CN", "洛克计算器 · 国际服", "/global/zh-CN/"],
   ["jp/index.html", "ja", "Roco Calculator · グローバル版", "/jp/"],
