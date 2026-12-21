@@ -35,6 +35,9 @@ describe("stampImageCache", () => {
   test.each([
     "assets/season/s5-dragon-treasure.webp",
     "assets/season/s5-abu-mascot.webp",
+    "assets/season/s6-wishes.webp",
+    "assets/season/s6-wishes-1200.webp",
+    "assets/season/s6-huanjinglongyan.svg",
     "assets/skills/skill_preview_s5_dream-building.png",
     "global-assets/assets/skills/skill_preview_s5_dream-building.png",
     "assets/skills/wish-power/7700003.png",
