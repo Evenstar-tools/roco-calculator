@@ -58,7 +58,7 @@
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",
     "aegis-web-sdk": "1.41.15",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zxing-wasm": "3.1.4"
