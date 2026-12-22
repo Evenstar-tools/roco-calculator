@@ -2,7 +2,7 @@
 
 ## 范围与来源
 
-仅更新国服网页抢先版的 `config/season-preview.json`，沿用配置库导出 PR #34 的预览源码。[本批源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/185d51465e3f2c6ee2c933c0c26b8a32b069b7d2...a0088ab6c886217de328b48687bec4d604434637)。国服正式版保留 S5，国际服、桌面和微信小程序不跟随此批。
+仅更新国服网页抢先版的 `config/season-preview.json`，沿用配置库导出 PR #34 的预览源码。[本批源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/185d51465e3f2c6ee2c933c0c26b8a32b069b7d2...e9240053c87f917c8c8844efb3befc1aa7a4f499)。国服正式版保留 S5，国际服、桌面和微信小程序不跟随此批。
 
 - [首发三组图鉴](https://www.bilibili.com/opus/1284573180786114581) 包含红顶剑龙、削削猬和小皮擦家族。
 - [赛季奇遇八个家族](https://www.bilibili.com/opus/1284583488714965024) 共九张。官方两张毛线虫均为单萌系，针织哼哼为萌、武双系，生命种族值 108。针织哼哼和梭织团团均为二阶终态。
