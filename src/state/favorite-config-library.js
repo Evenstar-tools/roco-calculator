@@ -178,6 +178,7 @@ export function buildFavoriteConfigLibrary({
       versions: cloneJson(versions ?? {}),
       exportedAt: now(),
       entryCount: entries.length,
+      favoriteSpiritIds: manualSpiritIds,
       entries,
     },
   };
@@ -341,9 +342,17 @@ function decodeInput(decoded, snapshot) {
   if (!Array.isArray(decoded.entries)) {
     throw new TypeError("配置库 entries 结构无效");
   }
+  // Earlier v1 files implicitly starred every valid setup. An explicit empty
+  // array means the user has setups but no manual favorites.
+  if (Object.hasOwn(decoded, "favoriteSpiritIds") &&
+      (!Array.isArray(decoded.favoriteSpiritIds) ||
+       decoded.favoriteSpiritIds.length > FAVORITE_CONFIG_LIBRARY_MAX_ENTRIES ||
+       decoded.favoriteSpiritIds.some(id => typeof id !== "string"))) {
+    throw new TypeError("配置库收藏列表无效");
+  }
   return {
     entries: decoded.entries,
-    favoriteSpiritIds: decoded.entries.map((entry) => entry?.spiritId),
+    favoriteSpiritIds: decoded.favoriteSpiritIds,
     format: decoded.format,
     versions: decoded.versions ?? {},
   };
@@ -550,9 +559,7 @@ export function parseFavoriteConfigLibrary(json, {
   const comparison = compareLibraryEntries(entries, existingSpiritConfigs, snapshot, historicalEntries);
   Object.assign(preview, comparison.counts);
   const existingFavoriteIds = new Set(favoriteSpiritIds(existingFavorites));
-  const favoriteCandidates = decoded.format === FAVORITE_CONFIG_LIBRARY_FORMAT
-    ? entries.map((entry) => entry.spiritId)
-    : decoded.favoriteSpiritIds;
+  const favoriteCandidates = decoded.favoriteSpiritIds ?? entries.map((entry) => entry.spiritId);
   const requestedFavorites = [...new Set(favoriteCandidates.filter(
     (spiritId) => knownSpiritIds.has(spiritId),
   ))];
@@ -575,6 +582,7 @@ export function parseFavoriteConfigLibrary(json, {
     changes: comparison.changes,
     historicalEntries,
     favoriteSpiritIds: requestedFavorites,
+    personalBackup: decoded.format === FAVORITE_CONFIG_LIBRARY_FORMAT && decoded.favoriteSpiritIds !== undefined,
     format: decoded.format,
     issueDetails,
     preview,
@@ -626,7 +634,7 @@ export function applyFavoriteConfigLibraryImport({
       skills: { four: cloneJson(entry.skills), single: cloneJson(local?.skills?.single ?? null) },
       spiritId: entry.spiritId,
       traitValues: cloneJson(entry.traitValues),
-      presetBaseline: presetConfigKey(entry, snapshot),
+      ...(parsed.personalBackup ? {} : { presetBaseline: presetConfigKey(entry, snapshot) }),
       updatedAt: new Date().toISOString(),
     };
   }

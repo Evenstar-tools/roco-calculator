@@ -1,9 +1,11 @@
 import { previewChannel } from "../../scripts/season-preview.mjs";
 import { expect, test } from "@playwright/test";
 import { selectSpirit } from "./helpers/uiux-helpers.js";
-import { CURRENT_USER_RELEASE } from "../../src/data/user-release-notes.js";
+import { readFileSync } from "node:fs";
 
-const currentHeading = new RegExp(`洛克计算器 · ${CURRENT_USER_RELEASE.seasonId}`);
+// Preview announcements may already cover the season after the live catalog.
+const { seasonId } = JSON.parse(readFileSync("dist/client/data/runtime.json", "utf8")).meta;
+const currentHeading = new RegExp(`洛克计算器 · ${seasonId}「`);
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

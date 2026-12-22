@@ -62,4 +62,9 @@ export const configurationMessages = Object.fromEntries([
   ["完成引导", "Finish guide", "ガイドを終了"],
   ["可导出 {count} 份配置 · {favorites} 项收藏", "Ready to export · Setups: {count} · Favorites: {favorites}", "エクスポート可能：設定 {count} 件・お気に入り {favorites} 件"],
   ["已导出 {count} 份配置和 {favorites} 项收藏", "Setups exported: {count} · Favorites: {favorites}", "設定 {count} 件とお気に入り {favorites} 件をエクスポートしました"],
+  ["已请求下载配置库，请查看浏览器下载记录。", "Download requested. Check your browser’s downloads.", "ダウンロードを開始しました。ブラウザのダウンロード履歴をご確認ください。"],
+  ["下载受限，请展开下方的 JSON 文本手动保存。", "Download unavailable. Expand the JSON below and save it manually.", "ダウンロードできません。下の JSON を展開して手動で保存してください。"],
+  ["无法下载？复制 JSON", "Can’t download? Copy JSON", "ダウンロードできない場合は JSON をコピー"],
+  ["请将完整内容另存为 .json 文件。", "Save the full text as a .json file.", "全文を .json ファイルとして保存してください。"],
+  ["仅收藏", "Favorites only", "お気に入りのみ"],
 ].map(([source, en, ja]) => [source, { en, ja }]));

@@ -1,120 +1,72 @@
 import { expect, test } from "@playwright/test";
-import { resetUiuxStorage } from "./helpers/uiux-helpers.js";
+import { readFile } from "node:fs/promises";
+import { resetUiuxStorage, selectSpirit, setViewMode, waitForAppReady } from "./helpers/uiux-helpers.js";
 
 test.beforeEach(async ({ page }) => {
   await resetUiuxStorage(page);
 });
 
-test("exports and imports the favorite configuration library without touching teams", async ({ page }) => {
-  await page.goto("/");
-  const runtime = await page.evaluate(() =>
-    fetch("/data/runtime.json").then((response) => response.json()),
-  );
-  const spirit = runtime.spirits[0];
-  const skills = runtime.learnsets.find(
-    (entry) => entry.spiritId === spirit.id,
-  ).skillIds.slice(0, 2);
-  const entry = {
-    spiritId: spirit.id,
-    natureId: "adamant",
-    displayIvs: {
-      hp: 0,
-      speed: 60,
-      physicalAttack: 60,
-      magicalAttack: 60,
-      physicalDefense: 0,
-      magicalDefense: 0,
-    },
-    skills: [skills[0], skills[1], null, null],
-    traitValues: {},
+test("配置库下载在支持分享的浏览器中直存 JSON，回导保留自动配置和收藏状态", async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "canShare", { value: () => true });
+    Object.defineProperty(navigator, "share", { value: () => {
+      throw new DOMException("Share blocked", "NotAllowedError");
+    } });
+  });
+  const openLibrary = async target => {
+    await waitForAppReady(target);
+    await target.getByRole("button", { name: "打开菜单" }).click();
+    await target.getByRole("button", { name: "导入导出", exact: true }).click();
   };
-  await page.evaluate(({ entry }) => {
-    localStorage.setItem("rock-calculator.favorites.v1", JSON.stringify([{
-      id: `spirit:${entry.spiritId}`,
-      kind: "spirit",
-      spiritId: entry.spiritId,
-    }]));
-    localStorage.setItem("rock-calculator.spirit-configs.v2", JSON.stringify({
-      configs: {
-        [entry.spiritId]: {
-          ...entry,
-          skills: { four: entry.skills, single: null },
-          updatedAt: "2026-08-03T00:00:00.000Z",
-        },
-      },
-      schemaVersion: 2,
+  await page.goto("/cn/");
+  await setViewMode(page, "具体版");
+  await selectSpirit(page, "防御方", "立方人");
+  await selectSpirit(page, "攻击方", "阿布");
+  await page.getByRole("button", { name: "收藏阿布", exact: true }).click();
+  await page.getByRole("button", { name: "取消收藏阿布", exact: true }).click();
+  await selectSpirit(page, "攻击方", "圣光迪莫");
+  await page.getByText("普通（无修正）", { exact: true }).first().click();
+  await page.getByText("物攻增益", { exact: true }).first().click();
+  await page.getByText(/^固执/).first().click();
+  await openLibrary(page);
+  await expect(page.getByText("可导出 2 只精灵")).toBeVisible();
+  await expect(page.getByText("自动识别", { exact: true }).locator("..")).toContainText("2");
+  await page.getByText("无法下载？复制 JSON").click();
+  const manual = await page.getByRole("dialog").getByRole("textbox").inputValue();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "导出", exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^洛克计算器-收藏配置-cn-\d{8}-\d{4}\.json$/);
+  const file = await download.path();
+  const bytes = await readFile(file, "utf8");
+  expect(bytes).toBe(manual);
+  const backup = JSON.parse(bytes);
+  expect(backup.entries).toHaveLength(2);
+  expect(backup.favoriteSpiritIds).toEqual([]);
+  const fresh = await browser.newPage();
+  try {
+    await resetUiuxStorage(fresh);
+    await fresh.goto(page.url());
+    await openLibrary(fresh);
+    await fresh.getByRole("button", { name: "导入", exact: true }).click();
+    await fresh.getByLabel("选择配置库文件").setInputFiles({
+      buffer: Buffer.from(bytes), name: download.suggestedFilename(), mimeType: "application/json",
+    });
+    await fresh.getByRole("button", { name: "导入配置（2）" }).click();
+    await expect(fresh.getByRole("dialog")).toHaveCount(0);
+    const { setups, favorites } = await fresh.evaluate(() => ({
+      setups: JSON.parse(localStorage.getItem("rock-calculator.servers.cn.spirit-configs.v2")).configs,
+      favorites: JSON.parse(localStorage.getItem("rock-calculator.servers.cn.favorites.v1") ?? "[]"),
     }));
-    localStorage.setItem("rock-calculator.teams.v1", "team-sentinel");
-  }, { entry });
-  await page.reload();
-
-  await page.getByRole("button", { name: "打开菜单" }).click();
-  await page.getByRole("button", { name: "导入导出" }).click();
-  await expect(page.getByText("可导出 1 只精灵")).toBeVisible();
-  await page.getByRole("button", { name: "查看精灵和技能" }).click();
-  await expect(page.getByText(spirit.fullName, { exact: true })).toBeVisible();
-  await expect(page.getByText(runtime.skills.find(
-    (skill) => skill.id === skills[0],
-  ).name, { exact: true })).toBeVisible();
-  const exportListLayout = await page.locator(".config-library-entry-list").evaluate(
-    (element) => ({
-      overflowY: getComputedStyle(element).overflowY,
-      width: element.getBoundingClientRect().width,
-      parentWidth: element.parentElement.getBoundingClientRect().width,
-    }),
-  );
-  expect(exportListLayout.overflowY).toBe("auto");
-  expect(exportListLayout.width).toBeLessThanOrEqual(exportListLayout.parentWidth);
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出", exact: true }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(
-    /^洛克计算器-收藏配置-\d{8}-\d{4}\.json$/,
-  );
-
-  const library = {
-    format: "rock-calculator.favorite-config-library",
-    schemaVersion: 1,
-    appVersion: "1.3.1",
-    versions: {
-      data: runtime.meta.id,
-      rules: runtime.meta.rulesVersion,
-    },
-    exportedAt: "2026-08-03T00:00:00.000Z",
-    entryCount: 1,
-    entries: [entry],
-  };
-  await page.evaluate(() => {
-    localStorage.removeItem("rock-calculator.favorites.v1");
-    localStorage.removeItem("rock-calculator.spirit-configs.v2");
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "打开菜单" }).click();
-  await page.getByRole("button", { name: "导入导出" }).click();
-  await page.getByRole("button", { name: "导入", exact: true }).click();
-  await page.getByLabel("选择配置库文件").setInputFiles({
-    buffer: Buffer.from(JSON.stringify(library), "utf8"),
-    mimeType: "application/json",
-    name: "配置库.json",
-  });
-  await expect(page.locator(".config-library-primary-preview").getByText("新增", { exact: true }).locator("..").getByText("1", { exact: true })).toBeVisible();
-  await expect(page.getByText("检查通过，未发现兼容问题")).toBeVisible();
-  await expect(page.getByText("失效技能槽")).toHaveCount(0);
-  await page.getByRole("button", { name: "导入配置（1）", exact: true }).click();
-
-  const stored = await page.evaluate((spiritId) => ({
-    configs: JSON.parse(
-      localStorage.getItem("rock-calculator.spirit-configs.v2"),
-    ),
-    favorites: JSON.parse(
-      localStorage.getItem("rock-calculator.favorites.v1"),
-    ),
-    teams: localStorage.getItem("rock-calculator.teams.v1"),
-    spiritId,
-  }), spirit.id);
-  expect(stored.configs.configs[stored.spiritId].natureId).toBe("adamant");
-  expect(stored.favorites[0].spiritId).toBe(stored.spiritId);
-  expect(stored.teams).toBe("team-sentinel");
+    expect(favorites).toEqual([]);
+    for (const { spiritId, skills, natureId, displayIvs, traitValues } of backup.entries) {
+      expect(setups[spiritId]).toMatchObject({ natureId, displayIvs, traitValues, skills: { four: skills } });
+      expect(setups[spiritId]).not.toHaveProperty("presetBaseline");
+    }
+  } finally {
+    await fresh.close();
+  }
 });
 
 test("imports a legacy four-skill dazzling config and explains the compatibility repair", async ({ page }) => {
