@@ -38,9 +38,6 @@ export const SEASON_THEMES = Object.freeze({
   }),
 });
 
-// The formal CN masthead can change ahead of the playable catalog. Never infer it from a saved skin.
-const cnWebTheme = SEASON_THEMES.s6;
-export const CN_WEB_SEASON_LABEL = `${cnWebTheme.id.toUpperCase()}「${cnWebTheme.sourceName}」`;
 const PREVIEW_IDS = new Set(Object.keys(SEASON_THEMES).filter((id) => id !== "neutral"));
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -66,7 +63,7 @@ export function resolveSeasonThemeId({ serverId = "cn", preference = "default", 
   if (preference === "random" && PREVIEW_IDS.has(randomThemeId)) return randomThemeId;
   if (preference === "neutral" || PREVIEW_IDS.has(preference)) return preference;
   if (serverId !== "cn") return "s3";
-  return import.meta.env.MODE === "cn" ? cnWebTheme.id : IS_PREVIEW_BUILD ? "s5" : "s4";
+  return import.meta.env.MODE === "cn" ? "s6" : IS_PREVIEW_BUILD ? "s5" : "s4";
 }
 
 export function getSeasonTheme(id) {

@@ -50,18 +50,18 @@ test("preview build config defaults to its isolated channel without a CLI mode f
 });
 
 
-test("formal CN displays the S6 masthead without opening preview or replacing saved settings", async () => {
+test("formal CN keeps its S5 catalog title when S6 artwork is enabled", async () => {
   vi.stubEnv("MODE", "cn");
   vi.resetModules();
   const { routeFor } = await import("../../src/runtime/routes.js");
-  const { IS_PREVIEW_BUILD, IS_S5_CN_BUILD } = await import("../../src/runtime/preview-channel.js");
-  const { CN_WEB_SEASON_LABEL, resolveSeasonThemeId } = await import("../../src/theme/season-themes.js");
+  const { CN_WEB_SEASON_LABEL, IS_PREVIEW_BUILD, IS_S5_CN_BUILD } = await import("../../src/runtime/preview-channel.js");
+  const { resolveSeasonThemeId } = await import("../../src/theme/season-themes.js");
   const { getServerRelease } = await import("../../src/domain/server-environment.js");
   expect(IS_PREVIEW_BUILD).toBe(false);
   expect(IS_S5_CN_BUILD).toBe(true);
   expect(routeFor("cn")).toBe("/cn/");
   expect(routeFor("global", "ja")).toBe("/jp/");
-  expect(CN_WEB_SEASON_LABEL).toBe("S6「共绘祈愿」");
+  expect(CN_WEB_SEASON_LABEL).toBe("S5「圣龙宝藏」");
   expect(resolveSeasonThemeId({ serverId: "cn" })).toBe("s6");
   expect(resolveSeasonThemeId({ serverId: "cn", preference: "s5" })).toBe("s5");
   expect(resolveSeasonThemeId({ serverId: "cn", preference: "s3" })).toBe("s3");

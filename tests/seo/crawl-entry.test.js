@@ -13,6 +13,7 @@ test.each([
   try {
     const doc = page.window.document;
     expect(doc.title).toBe(metadata.title);
+    if (path === "index.html") expect(doc.querySelector('meta[name="apple-mobile-web-app-title"]').content).toBe(metadata.title);
     for (const [selector, attribute, expected] of [
       ['meta[name="description"]', "content", metadata.description],
       ['link[rel="canonical"]', "href", metadata.canonical],
@@ -31,7 +32,7 @@ test.each([
 });
 
 test.each([
-  ["cn/index.html", "zh-CN", "洛克计算器 · S6「共绘祈愿」", "/cn/"],
+  ["cn/index.html", "zh-CN", HOME_PAGE_METADATA.title, "/cn/"],
   ["en/index.html", "en", "Roco Calculator · Global", "/en/"],
   ["global/zh-CN/index.html", "zh-CN", "洛克计算器 · 国际服", "/global/zh-CN/"],
   ["jp/index.html", "ja", "Roco Calculator · グローバル版", "/jp/"],
@@ -49,7 +50,10 @@ test.each([
     expect(doc.querySelector('link[rel="manifest"]').getAttribute("href")).toBe(manifestPath);
     const manifest = JSON.parse(source(`public${manifestPath}`));
     expect(manifest.lang).toBe(locale);
-    if (canonicalPath !== "/cn/") {
+    if (canonicalPath === "/cn/") {
+      expect(manifest.name).toBe(title);
+      expect(doc.querySelector('meta[name="apple-mobile-web-app-title"]').content).toBe(title);
+    } else {
       expect(manifest.id).toBe("/");
       expect(manifest.start_url).toBe(`${canonicalPath}?source=pwa`);
       expect(manifest.name).not.toContain("S4");

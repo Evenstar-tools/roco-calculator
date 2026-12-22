@@ -1,5 +1,4 @@
-import { IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
-import { CN_WEB_SEASON_LABEL } from "../theme/season-themes.js";
+import { CN_WEB_SEASON_LABEL, IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
 
 export const HOME_PAGE_METADATA = Object.freeze({
   title: `洛克计算器 · ${CN_WEB_SEASON_LABEL}`,
