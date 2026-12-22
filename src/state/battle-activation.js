@@ -369,7 +369,7 @@ export function applyBattleActivation(input) {
   const context = skillMode === "single" ? state.directions[direction].context : skillContext(entry);
   const args = { snapshot, side, skill, skillMode, skillIndex, context };
   const config = state.sides[side];
-  const reason = s6BlockedReason({ ...config, types: config.types ?? getSpirit(snapshot, config).types }, skill)
+  const reason = s6BlockedReason({ ...config, types: config.types ?? getSpirit(snapshot, config).types }, skill, state.sides[oppositeSide(side)])
     ?? s6DefenseIssue(state, args);
   if (reason) return { applied: false, reason, state };
   if (skill.name === "充分燃烧" && !state.calculationOptions?.includeNegativeStatusSettlement) {

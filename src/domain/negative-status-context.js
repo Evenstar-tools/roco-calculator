@@ -33,7 +33,7 @@ export function linkedNegativeStatusContext(state, sourceSide, context = {}) {
 }
 
 export function negativeStatusInputUpdate(state, sourceSide, skill, key, value) {
-  if (state.calculationOptions?.includeNegativeStatusSettlement !== true) return null;
+  if (state.calculationOptions?.includeNegativeStatusSettlement !== true && skill?.name !== "火龙卷") return null;
   const input = [...getSkillEffectInputs(skill), ...getSkillStatusEffectInputs(skill)]
     .find((control) => control.id === key || control.contextKey === key);
   const binding = BINDINGS[input?.contextKey];

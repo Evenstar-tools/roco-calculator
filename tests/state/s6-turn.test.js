@@ -48,6 +48,9 @@ it("致：未来连续两次分开结算，回能跟随换入者，按上限计�
   let state = battle("寄远舟", "恶魔狼", [entry("未竟之念", { s6BaseCost: 2 }, 40)]);
   state = turn(state, "energy", 5, "defender");
   expect(results(state)[0].actualPower).toBe(40);
+  state.sides.attacker.skills.four[1] = entry("墓地鬼火");
+  state.sides.attacker.skills.four[2] = entry("未竟之念");
+  for (const result of results(state).slice(0, 3)) expect(result.linkedMoeConditions.enemyEnergy).toBe(5);
   state = use(state);
   expect(results(state)[0].actualPower).toBe(90);
   expect(state.sides.defender.s6Turn.energy).toBe(4);
@@ -109,6 +112,7 @@ it("巴掌按本次获得萌化减耗，弹溜溜只在受击后清除并离场"
   state = use(state, 1, "defender");
   expect(state.sides.attacker.s6Turn).toMatchObject({ moe: 0, leave: true });
   expect(results(state)[0].reason).toMatch(/离场/);
+  expect(view(state).calculation.reverse.results[1].reason).toContain("对方已离场");
   expect(replace(state, "轮滑豆").sides.attacker.s6Turn?.leave).toBeFalsy();
 });
 it("合劲按上回合应对恢复，测不准原理实际减耗不能减为负数", () => {
@@ -127,4 +131,8 @@ it.each([true, false])("热失控只记一次 20 层并使火龙卷 5 连击，�
   const next = use(state);
   expect(next.negativeStatuses.defender.burn).toBe(20);
   expect(results(next)[1].hitCount).toBe(5);
+  const swapped = selectSpirit(next, { side: "defender", snapshot, spiritId: spirit("轮滑豆"),
+    initialState: createInitialState(snapshot) }).state;
+  expect(swapped.negativeStatuses.defender.burn).toBe(0);
+  expect(results(swapped)[1].hitCount).toBe(2);
 });

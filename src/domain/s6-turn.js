@@ -12,7 +12,8 @@ export function s6GateIssue(user, skill, mode, index, opponentSkill) {
   return null;
 }
 
-export function s6BlockedReason(user, skill) {
+export function s6BlockedReason(user, skill, target) {
+  if (target?.s6Turn?.leave && isDamageSkill(skill)) return "对方已离场，请先更换对方精灵";
   if (user?.s6Turn?.leave) return "已离场，请更换精灵";
   if (user?.s6Turn?.ban && skill?.type && !user.types?.includes(skill.type)) {
     return "画地为牢 · 非本系技能禁用，还剩" + user.s6Turn.ban + "回合";

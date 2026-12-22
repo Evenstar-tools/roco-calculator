@@ -111,7 +111,9 @@ export function carryS6Switch(before, state, snapshot, side) {
   const row = { ...current };
   delete row.s6Turn;
   if (tailwind || future?.length || donations) row.s6Turn = { tailwind, future, donations };
-  return { ...state, sides: { ...state.sides, [side]: row } };
+  return { ...state, sides: { ...state.sides, [side]: row },
+    negativeStatuses: { ...state.negativeStatuses, [side]: normalizeNegativeStatusSide() },
+  };
 }
 
 export function s6ActivationContext(state, side, skill, context) {

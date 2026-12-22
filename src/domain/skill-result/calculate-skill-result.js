@@ -117,10 +117,17 @@ export function calculateSkillResult({
     ...directionOverrides.context,
     ...slotOverrides.context,
   };
-  const blocked = s6BlockedReason(attacker, skill) ??
+  const blocked = s6BlockedReason(attacker, skill, defender) ??
     s6GateIssue(attacker, skill, mode, (skillPosition ?? 1) - 1, defender.selectedAction);
   if (blocked) return unresolvedResult(skill, { status: "unsupported", reason: blocked });
   const skillControls = getSkillEffectInputs(skill);
+  const memory = resolveS6Memory(attacker, defender, rawContext);
+  const linked = s6LinkedConditions(attacker, defender, memory);
+  if (skill.s6CardRule && ["巴掌", "超级糖果", "赤子之心"].includes(skill.name)) delete linked.attackerMoeActive;
+  for (const { id, contextKey } of skillControls) {
+    if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
+  }
+  const linkedInputs = Object.keys(linked).length ? { linkedMoeConditions: linked } : {};
   skill = s6TrackedCost(skill, rawContext, skillControls);
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
@@ -147,10 +154,10 @@ export function calculateSkillResult({
       status: "unsupported",
       reason: "技能参数待确认，暂不可计算",
       source: skill.provenance?.previewStatus ?? skill.provenance,
-    }, skill.cost != null && skill.introducedSeason === "S6" ? {
+    }, { ...linkedInputs, ...(skill.cost != null && skill.introducedSeason === "S6" ? {
       skillCost: Math.max(0, skill.cost - s6CostReduction(attacker, skill,
         rawContext, skillControls)),
-    } : {});
+    } : {}) });
   }
 
   const usesLockedPower = finiteNumber(lockedPower) !== undefined;
@@ -197,12 +204,6 @@ export function calculateSkillResult({
       rawContext[control.id] = evaluation.totalCount;
       rawContext[control.contextKey] = evaluation.totalCount;
     }
-  }
-  const memory = resolveS6Memory(attacker, defender, rawContext);
-  const linked = s6LinkedConditions(attacker, defender, memory);
-  if (skill.s6CardRule && ["巴掌", "超级糖果", "赤子之心"].includes(skill.name)) delete linked.attackerMoeActive;
-  for (const { id, contextKey } of skillControls) {
-    if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
   }
   const positionControl = skillControls.find(
     (input) => input.contextKey === "skillPosition",
@@ -502,7 +503,7 @@ export function calculateSkillResult({
       traitHitCount,
       markAttackLevelBonus,
     });
-    return { ...result, skillCost,
+    return { ...result, ...linkedInputs, skillCost,
       ...(sandstormReduction(skill.cost) > 0 ? { sandstormCostReduction: sandstormReduction(skill.cost) } : {}),
       formulaSteps: [...costFormulaSteps(skill.cost), ...(result.formulaSteps ?? [])],
     };
@@ -1738,7 +1739,7 @@ export function calculateSkillResult({
     traitContributions: traitResolution.contributions ?? [],
     automaticHitCount: fixedHitCount?.hitCount ?? resolveHitCount(powerResolution.hitCount ?? getDefaultHitCount(skill), automaticHitCountAdd),
     ...(positionInputs.length > 0 ? { inputs: positionInputs } : {}),
-    ...(Object.keys(linked).length ? { linkedMoeConditions: linked } : {}),
+    ...linkedInputs,
     gainSummary: summarizeGains(gainSources),
     ...(usageSummary ? { usageSummary } : {}),
     skillId: skill.id,
