@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await resetUiuxStorage(page);
 });
 
-test("配置库下载在支持分享的浏览器中直存 JSON，回导保留自动配置和收藏状态", async ({ page, browser }) => {
+test("配置库下载直存 JSON，导出后可一键复制，回导保留自动配置和收藏状态", async ({ page, browser, context }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "canShare", { value: () => true });
     Object.defineProperty(navigator, "share", { value: () => {
@@ -31,8 +31,10 @@ test("配置库下载在支持分享的浏览器中直存 JSON，回导保留自
   await openLibrary(page);
   await expect(page.getByText("可导出 2 只精灵")).toBeVisible();
   await expect(page.getByText("自动识别", { exact: true }).locator("..")).toContainText("2");
-  await page.getByText("无法下载？复制 JSON").click();
-  const manual = await page.getByRole("dialog").getByRole("textbox").inputValue();
+  const dialog = page.getByRole("dialog");
+  const copy = dialog.getByRole("button", { name: "一键复制", exact: true });
+  await expect(copy).toHaveCount(0);
+  await expect(dialog.locator("textarea")).toHaveCount(0);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "导出", exact: true }).click(),
@@ -40,7 +42,14 @@ test("配置库下载在支持分享的浏览器中直存 JSON，回导保留自
   expect(download.suggestedFilename()).toMatch(/^洛克计算器-收藏配置-cn-\d{8}-\d{4}\.json$/);
   const file = await download.path();
   const bytes = await readFile(file, "utf8");
-  expect(bytes).toBe(manual);
+  await expect(copy).toBeVisible();
+  await expect(dialog.locator("textarea")).toHaveCount(0);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+  await page.bringToFront();
+  await copy.click();
+  await expect(page.getByText("复制成功", { exact: true })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.replaceAll("\r\n", "\n")).toBe(bytes);
   const backup = JSON.parse(bytes);
   expect(backup.entries).toHaveLength(2);
   expect(backup.favoriteSpiritIds).toEqual([]);
