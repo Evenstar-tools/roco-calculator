@@ -1,5 +1,5 @@
 import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
-import { finishDragonTurn, needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
+import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
@@ -794,11 +794,6 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       beginDiscreteAction();
       commitSession({ state: applied.state, persistence: { rememberSide: null } });
       setToast("已变为" + applied.target + "，萌化已解除");
-      return;
-    }
-    if (control?.action === "s6-moe-turn-end") {
-      const next = finishDragonTurn(stateRef.current, snapshot, traitOwnerSide);
-      if (next !== stateRef.current) commitSession({ state: next, persistence: { rememberSide: null } });
       return;
     }
     if (control?.action === "s5-stat-turn-end") {

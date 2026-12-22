@@ -1,5 +1,6 @@
 import { sanitizeGainSources } from "../domain/gain-provenance.js";
 import { sanitizeSkillActivations } from "../domain/skill-gain-summary.js";
+import { memoryGainedKey } from "../domain/s6-card-traits.js";
 import { carryS6Switch, setS6Moe } from "./s6-turn.js";
 import {
   getDefaultHitCount,
@@ -99,9 +100,9 @@ export function projectBattleLevelHealth(state, { snapshot, side, hpInputMode, f
   const hp = implicitFull ? current.currentHp : hpInputMode === "percent" && hasPercent
     ? Math.round(panel.hp * Math.min(100, Math.max(0, percent)) / 100)
     : hasHp ? Math.min(panel.hp, Math.max(0, current.currentHp)) : current.currentHp;
-  // Keep the legacy non-S5 custom ratio semantics. Level-changing owners use the
-  // actual integer HP ratio so HP conditions also survive a refresh unchanged.
-  const hpPercent = variableLevel ? (hp == null ? 100 : hp / panel.hp * 100) : percent;
+  // Only resync a custom percentage when a level or form changes its HP basis.
+  const syncRatio = variableLevel || (force && hasHp && hasPercent);
+  const hpPercent = syncRatio ? (hp == null ? 100 : hp / panel.hp * 100) : percent;
   if (hp === current.currentHp && hpPercent === percent) return state;
   return { ...state, directions: { ...state.directions, [direction]: {
     ...current, currentHp: hp,
@@ -702,9 +703,12 @@ function retainS6Actor(before, next, snapshot, side) {
   const spirit = getSpirit(snapshot, owner);
   if (!spirit) return next;
   const trait = getTraitView(snapshot, spirit, "attacker");
-  const step = trait?.inputs.find(control => control.contextKey === "s6CrossStepActive");
-  if (step && Object.hasOwn(context, step.id)) {
-    next = updateMirroredTraitContext(next, { direction: outgoing, key: step.id, value: context[step.id] }).state;
+  // 龙炎记的是本回合已发生的事件，敌方换人仅清除离场者本身的萌化。
+  for (const control of trait?.inputs ?? []) {
+    if (control.contextKey !== "s6CrossStepActive" && control.id !== memoryGainedKey("attacker")) continue;
+    if (Object.hasOwn(context, control.id)) {
+      next = updateMirroredTraitContext(next, { direction: outgoing, key: control.id, value: context[control.id] }).state;
+    }
   }
 
   for (const direction of ["forward", "reverse"]) {

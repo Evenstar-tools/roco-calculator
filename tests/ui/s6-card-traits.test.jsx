@@ -37,7 +37,7 @@ test.each(["single", "four"])("%s 梦回童年使二阶精灵退至蛋，结算�
   fireEvent.click(screen.getByRole("button", { name: mode === "single" ? "使用技能" : "攻击方技能1使用技能" }));
   expect(screen.getByRole("spinbutton", { name: "敌方萌化层数" })).toHaveValue(2);
   expect(screen.getByRole("checkbox", { name: "防御方变蛋" })).toBeChecked();
-  const end = { name: /回合结束 · 自身萌化/ };
+  const end = { name: "结束回合" };
   fireEvent.click(screen.getByRole("button", end));
   expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
   expect(screen.queryByRole("button", end)).toBeNull();
@@ -103,7 +103,7 @@ test("毛线团四技能应对攻击后触发对面龙炎的回合结束条件",
   fireEvent.click(screen.getByRole("checkbox", { name: /攻击方技能1应对攻击成功/ }));
   fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
   expect(screen.getByRole("spinbutton", { name: "敌方萌化层数" })).toHaveValue(1);
-  fireEvent.click(screen.getByRole("button", { name: /回合结束 · 自身萌化/ }));
+  fireEvent.click(screen.getByRole("button", { name: "结束回合" }));
   expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
 });
 
@@ -117,7 +117,7 @@ test("龙炎对面的毛线虫分支要满两层才能换形，解除层数仍�
   const knit = screen.getByRole("button", { name: "已获2层萌化 · 变为针织哼哼" });
   fireEvent.click(knit);
   expect(knit).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /回合结束 · 自身萌化/ }));
+  fireEvent.click(screen.getByRole("button", { name: "结束回合" }));
   expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
 });
 
@@ -170,6 +170,22 @@ test("全力撞击只在确认使用后累加能耗，乘胜追击独立累加�
   fireEvent.click(screen.getByRole("button", { name: /防御方技能1(使用技能|应用后续变化)/ }));
   expect(hits()).toHaveValue(2);
   expect(cost()).toBe("4");
+});
+
+test("双方共用一次回合结算，龙炎萌化与寄远舟回能同时推进", () => {
+  openBattle("four", "幻晶龙炎", "梦回童年", "寄远舟", "detailed", "午夜噪音");
+  const click = name => fireEvent.click(screen.getByRole("button", { name }));
+  click("攻击方技能1使用技能");
+  click("防御方技能1使用技能");
+  expect(screen.getByText("回合末萌化 +1")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /回合结束|结束回合/ })).toHaveLength(1);
+  click("结束回合");
+  expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
+  expect(screen.getByText(/致：未来 · 1 回合后/)).toBeVisible();
+  expect(screen.queryByText("回合末萌化 +1")).toBeNull();
+  click("结束回合");
+  expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
+  expect(screen.queryByRole("button", { name: "结束回合" })).toBeNull();
 });
 
 test("四技能耗列区分未知和免费，能量不足不扣费，补能后可以使用", () => {

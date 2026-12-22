@@ -36,8 +36,6 @@ function memoryInputs(role) {
     { key: prefix + "MoeLayers", type: "number", label: "自身萌化层数", min: 0, defaultValue: 0 },
     { key: prefix + "EnemyMoeLayers", type: "number", label: "敌方萌化层数", min: 0, defaultValue: 0 },
     { key: prefix + "EnemyMoeGained", type: "boolean", label: "本回合敌方获得萌化" },
-    { key: prefix + "MoeTurnEnd", type: "boolean", label: "回合结束 · 自身萌化 +1", action: "s6-moe-turn-end",
-      visibleWhen: { key: prefix + "EnemyMoeGained", equals: true } },
     { key: prefix + "EggForm", type: "choice", label: "精灵蛋", options: [
       { value: "", label: "无" }, { value: "own", label: "自身" },
       { value: "enemy", label: "敌方" }, { value: "both", label: "双方" },
@@ -48,7 +46,7 @@ function memoryInputs(role) {
 const memoryControls = { attacker: memoryInputs("attacker"), defender: memoryInputs("defender") };
 
 export function getS6CardInputs(trait, role) {
-  if (trait?.name === memory) return memoryControls[role].filter(c => /EnemyMoeGained$|MoeTurnEnd$/u.test(c.contextKey));
+  if (trait?.name === memory) return memoryControls[role].filter(c => c.contextKey.endsWith("EnemyMoeGained"));
   if (trait?.name === pencil) return role === "attacker" ? pencilInputs : [];
   const yarn = getYarnTransformation(trait?.name);
   if (yarn) {

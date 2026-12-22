@@ -84,3 +84,8 @@ html[data-theme="dark"] .s6-turn-panel > button { color: #171a2b; }
   .s6-turn-panel :is(button,input,select), .skill-slot__context[data-s6] .skill-follow-up { min-height: 36px; }
   .skill-slot__cost input.s6-cost { min-width: 26px; }
 }
+@media (max-width: 400px) {
+  .s6-turn-side { column-gap: 8px; }
+  .s6-turn-side label { gap: 4px; }
+  .s6-turn-side input[type="number"] { width: 42px; padding-inline: 3px; }
+}

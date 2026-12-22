@@ -1,5 +1,6 @@
 import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
+import { readS6Memory } from "../domain/s6-card-traits.js";
 import "./s6-turn-panel.css";
 
 function field(value, max) {
@@ -11,17 +12,20 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
     const row = state.sides[key];
     const spirit = getSpirit(snapshot, row);
     const entries = state.mode === "single" ? [row.skills.single] : row.skills.four;
+    const traits = getEffectiveTraits(snapshot, { ...row, spirit }).map(t => t.displayName ?? t.name);
+    const direction = key === "attacker" ? "forward" : "reverse";
+    const pendingMoe = traits.includes("诞生时的记忆") && readS6Memory("attacker", state.directions[direction].context).gained;
     return { key, spirit, turn: row.s6Turn ?? {}, label: key === "attacker" ? "攻击方" : "防御方",
-      traits: getEffectiveTraits(snapshot, { ...row, spirit }).map(t => t.displayName ?? t.name),
+      traits, pendingMoe,
       skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
   });
   const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
-  const timer = rows.some(({ turn }) => turn.future?.length || turn.ban || turn.interrupted);
+  const timer = rows.some(({ turn, pendingMoe }) => pendingMoe || turn.future?.length || turn.ban || turn.interrupted);
   const energy = rows.some(({ traits, skills, turn }) =>
     traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
     skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念"].includes(s)) ||
     turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
-  const content = rows.map(({ key, label, turn, spirit, skills, traits }) => {
+  const content = rows.map(({ key, label, turn, spirit, skills, traits, pendingMoe }) => {
     const pig = traits.includes("弹溜溜");
     const sugar = traits.includes("甜味信息素");
     const burn = traits.includes("膨化");
@@ -33,6 +37,7 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
     const stacks = state.negativeStatuses?.[key]?.burn;
     const showBurn = stacks && rows.some(row => row.traits.includes("膨化") || row.skills.includes("热失控"));
     const flags = [
+      pendingMoe && !turn.egg && "回合末萌化 +1",
       showBurn && "灼烧 ×" + stacks,
       turn.interrupted && "硬门 · 技能被打断",
       turn.web && "结网 · 下次攻击无视抵抗",
@@ -72,6 +77,6 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
   if (!content.some(Boolean)) return null;
   return <div className="s6-turn-panel" role="group" aria-label="回合联动">
     {content}
-    {timer && <button type="button" title="推进双方的禁招、打断和回能倒计时" onClick={() => onAction(null, "end")}>结束回合</button>}
+    {timer && <button type="button" title="结算双方的萌化、禁招、打断和回能倒计时" onClick={() => onAction(null, "end")}>结束回合</button>}
   </div>;
 }

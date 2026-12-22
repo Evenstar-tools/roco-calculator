@@ -192,6 +192,32 @@ it("萌化沿本分支逐阶后退，变蛋只缩放一次，攻击按初阶预�
   expect(active(turn(egg, "egg", false)).fullName).toBe("罗隐");
 });
 
+it("残血退阶、成蛋与破壳保留生命点数，并按新上限同步百分比", () => {
+  const start = battle("幻晶龙炎", "罗隐", [entry("梦回童年")], [entry("水弹枪")]);
+  const hp = Math.round(view(start).result.defenderMaxHp * 0.49);
+  Object.assign(start.directions.forward, { currentHp: hp, context: { currentHpPercent: 49 } });
+  const one = turn(start, "moe", 1, "defender");
+  const egg = turn(one, "egg", true, "defender");
+  const broken = use(egg, 0, "defender");
+  for (const state of [one, egg, broken]) {
+    const result = view(state).result;
+    expect(result.defenderHp).toBe(hp);
+    expect(result.defenderHpPercent).toBeCloseTo(hp * 100 / result.defenderMaxHp, 1);
+  }
+  expect(turn(start, "moe", 0, "defender").directions.forward.context.currentHpPercent).toBe(49);
+});
+
+it("只换对手不丢龙炎本回合已触发的记忆，新对手不继承萌化，结束时只结算一次", () => {
+  const start = battle("罗隐", "幻晶龙炎", [entry("水弹枪")], [entry("梦回童年")]);
+  const hit = use(start, 0, "defender");
+  const switched = replace(hit, "立方人");
+  expect(switched.sides.attacker.s6Turn?.moe).toBeFalsy();
+  const ended = turn(switched, "end");
+  expect(ended.sides.defender.s6Turn.moe).toBe(1);
+  expect(turn(ended, "end").sides.defender.s6Turn.moe).toBe(1);
+  expect(turn(replace(hit, "恶魔狼", "defender"), "end").sides.defender.s6Turn?.moe).toBeFalsy();
+});
+
 it("龙炎换下不影响还在场的七珠猪。低阶未公布时保留编辑并停止预报伤害", () => {
   const start = battle("七珠猪", "幻晶龙炎", [entry("色散")]);
   const one = turn(start, "moe", 1);

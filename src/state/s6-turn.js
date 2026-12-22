@@ -96,7 +96,8 @@ export function setS6Moe(state, snapshot, side, layers, { gained = false, forceE
   const allowEgg = enemyDragon || dragon(state, snapshot, side);
   const depth = moeRoute(snapshot, row).length;
   const count = forceEgg && allowEgg ? depth : Math.max(0, Math.floor(layers || 0));
-  const yarn = !row.ignoreTraits && !forceEgg && getYarnTransformation(getSpirit(snapshot, row)?.traitName);
+  const current = getSpirit(snapshot, row);
+  const yarn = !row.ignoreTraits && !forceEgg && getYarnTransformation(current?.traitName);
   const egg = Boolean(!yarn && depth && count >= depth && allowEgg);
   const maximum = yarn ? 2 : depth - 1 + Number(egg);
   const moe = snapshot.meta?.seasonId === "S6" && depth ? Math.min(count, maximum) : count;
@@ -106,7 +107,10 @@ export function setS6Moe(state, snapshot, side, layers, { gained = false, forceE
       direction: outgoing(enemy), key: memoryGainedKey("attacker"), value: true,
     }).state;
   }
-  return projectBattleLevelHealth(next, { side, snapshot, force: true });
+  const updated = getSpirit(snapshot, next.sides[side]);
+  const hpChanged = current?.raceStats?.hp !== updated?.raceStats?.hp ||
+    Boolean(current?.moeEgg && !current.moePending) !== Boolean(updated?.moeEgg && !updated.moePending);
+  return projectBattleLevelHealth(next, { side, snapshot, force: hpChanged });
 }
 
 export function finishDragonTurn(state, snapshot, side) {
