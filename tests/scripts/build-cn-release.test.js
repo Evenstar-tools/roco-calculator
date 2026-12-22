@@ -14,12 +14,13 @@ const put = (root, name, content = "") => {
   mkdirSync(path.dirname(filename), { recursive: true });
   writeFileSync(filename, content, "utf8");
 };
+const runtimeFor = label => JSON.stringify({ meta: { seasonId: label === "S6" ? "S6" : "S5" }, label });
 function artifact(source, base = "/", label = "S5") {
   for (const entry of ["index.html", "dianlu/index.html"]) {
     put(source, "dist/client/" + entry, `<head><script src="${base}assets/app.js"></script></head>`);
   }
   put(source, "dist/client/assets/app.js", label);
-  put(source, "dist/client/data/runtime.json", label);
+  put(source, "dist/client/data/runtime.json", runtimeFor(label));
   put(source, "dist/client/sw.js", "old source SW");
   put(source, "dist/client/sitemap.xml", "old CN-only sitemap");
 }
@@ -49,6 +50,24 @@ afterEach(() => {
 });
 
 describe("pinned CN root release assembly", () => {
+  test("only a complete retirement notice replaces the tool in the formal worker", () => {
+    const root = fixture();
+    const source = path.join(root, "output/cn-source-fixture");
+    artifact(source, "/", "S6");
+    expect(() => copyCnRelease(root, source)).toThrow("does not match the formal CN season");
+    const tool = "dist/client/tools/s5-nature/";
+    const notice = '<meta name="roco-encounter" content="retired"><h1>奇遇性格计算已下线</h1>';
+    put(root, "public/sw.js", 'const RETIRED_ENCOUNTER_HTML = "";');
+    put(source, tool + "index.html", notice);
+    put(source, tool + "manual.html", notice);
+    put(source, tool + "web-startup.mjs", "old");
+    expect(() => copyCnRelease(root, source)).toThrow("stale tool resources");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
+    unlinkSync(path.join(source, tool + "web-startup.mjs"));
+    const target = copyCnRelease(root, source);
+    expect(readFileSync(path.join(target, "sw.js"), "utf8")).toContain(JSON.stringify(notice));
+  });
+
   test("refreshes only dist/client, removes stale outputs, and keeps the release tree's service worker", () => {
     const root = fixture();
     const source = path.join(root, "output/cn-source-fixture");
@@ -61,8 +80,8 @@ describe("pinned CN root release assembly", () => {
     put(root, "public/plugins/wild-spirit-detector/index.html", "CN Web plugin page");
     put(root, "public/plugins/wild-spirit-detector/style.css", "CN Web plugin styles");
     expect(copyCnRelease(root, source)).toBe(path.join(root, "dist/client"));
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("S5");
-    expect(brotliDecompressSync(readFileSync(path.join(root, "dist/client/data/runtime.br"))).toString()).toBe("S5");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("S5"));
+    expect(brotliDecompressSync(readFileSync(path.join(root, "dist/client/data/runtime.br"))).toString()).toBe(runtimeFor("S5"));
     const files = path.join(root, "dist/client/tools/s5-nature/data");
     expect(readFileSync(path.join(files, "catalog.json"), "utf8")).toBe(JSON.stringify(catalog));
     expect(JSON.parse(brotliDecompressSync(readFileSync(path.join(files, "catalog.br"))))).toEqual(catalog);
@@ -84,7 +103,7 @@ describe("pinned CN root release assembly", () => {
     const root = fixture();
     expect(() => copyCnRelease(root, path.join(root, "dirty-checkout"))).toThrow("escapes");
     expect(() => copyCnRelease(root, path.join(root, "output/missing"))).toThrow("missing");
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("old root");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
   });
 
   test("incomplete artifacts and a missing release SW preserve the previous build", () => {
@@ -98,7 +117,7 @@ describe("pinned CN root release assembly", () => {
     put(root, "public/sw.js", "current release SW");
     unlinkSync(path.join(root, "public/sitemap.xml"));
     expect(() => copyCnRelease(root, source)).toThrow("sitemap is missing");
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("old root");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
   });
 
   test("wrong-base and already assembled artifacts cannot become the formal root", () => {
@@ -109,7 +128,7 @@ describe("pinned CN root release assembly", () => {
     artifact(source);
     put(source, "dist/client/pre/index.html", "nested preview");
     expect(() => copyCnRelease(root, source)).toThrow("assembled preview");
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("old root");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
   });
 
   test.each(["source-parent", "artifact-child", "destination-parent", "destination", "plugins-directory", "plugins-child"])("rejects %s junctions without following or deleting their target", (location) => {
@@ -137,7 +156,7 @@ describe("pinned CN root release assembly", () => {
       symlinkSync(path.join(external, relative), target, linkType);
     }
     expect(() => copyCnRelease(root, source)).toThrow(/link/u);
-    expect(readFileSync(path.join(external, "dist/client/data/runtime.json"), "utf8")).toBe("preserve me");
+    expect(readFileSync(path.join(external, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("preserve me"));
   });
 
   test("refuses an unknown existing destination and supports an initially absent build", () => {
@@ -151,7 +170,7 @@ describe("pinned CN root release assembly", () => {
     const target = requireInside(root, path.join(root, "dist/client"));
     rmSync(target, { recursive: true });
     expect(copyCnRelease(root, source)).toBe(target);
-    expect(readFileSync(path.join(target, "data/runtime.json"), "utf8")).toBe("S5");
+    expect(readFileSync(path.join(target, "data/runtime.json"), "utf8")).toBe(runtimeFor("S5"));
   });
 
   test("CN and /pre export the same pin and build data before their isolated Vite modes", () => {
@@ -196,8 +215,8 @@ describe("pinned CN root release assembly", () => {
     expect(steps).toEqual(["cat-file", "archive", "-xf", "scripts/runtime-snapshot.mjs",
       "scripts/build-skill-query-data.mjs", "cn", "scripts/minify-service-worker.mjs",
       "scripts/verify-performance-budget.mjs", "pre"]);
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("CN data");
-    expect(readFileSync(path.join(pre.target, "data/runtime.json"), "utf8")).toBe("PRE data");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("CN data"));
+    expect(readFileSync(path.join(pre.target, "data/runtime.json"), "utf8")).toBe(runtimeFor("PRE data"));
   });
 
   test("a child build failure leaves formal root unchanged", () => {
@@ -207,7 +226,7 @@ describe("pinned CN root release assembly", () => {
       return 0;
     };
     expect(() => buildCnRelease({ root, run })).toThrow("CN build failed");
-    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("old root");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
   });
 
   test("release gates precede CN build, minification and budget; final asset checks follow /pre and global assembly", () => {

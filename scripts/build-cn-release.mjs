@@ -1,4 +1,4 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
@@ -68,6 +68,25 @@ export function copyCnRelease(root, sourceDirectory) {
   }
   const serviceWorker = requirePlainPath(root, path.join(root, "public/sw.js"));
   if (!lstatSync(serviceWorker, { throwIfNoEntry: false })?.isFile()) throw new Error("Release service worker is missing");
+  let worker = readFileSync(serviceWorker, "utf8");
+  // Only the formal CN artifact controls the root worker. A preview must not retire the live tool.
+  const encounterDir = path.join(childDist, "tools/s5-nature");
+  const encounterIndex = path.join(encounterDir, "index.html");
+  const encounter = existsSync(encounterIndex) ? readFileSync(encounterIndex, "utf8") : "";
+  const runtime = readFileSync(path.join(childDist, "data/runtime.json"));
+  const seasonId = JSON.parse(runtime.toString("utf8")).meta?.seasonId;
+  const retired = encounter.includes('<meta name="roco-encounter" content="retired">');
+  if (!seasonId || retired !== (seasonId !== "S5")) {
+    throw new Error("Encounter artifact does not match the formal CN season");
+  }
+  if (retired) {
+    const flag = 'const RETIRED_ENCOUNTER_HTML = "";';
+    if (!worker.includes(flag) || readdirSync(encounterDir).length !== 2 ||
+        readFileSync(path.join(encounterDir, "manual.html"), "utf8") !== encounter) {
+      throw new Error("Incomplete encounter retirement artifact or stale tool resources");
+    }
+    worker = worker.replace(flag, () => "const RETIRED_ENCOUNTER_HTML = " + JSON.stringify(encounter) + ";");
+  }
   // The sitemap describes the assembled CN + Global site, not the CN source pin.
   const sitemap = requirePlainPath(root, path.join(root, "public/sitemap.xml"));
   if (!lstatSync(sitemap, { throwIfNoEntry: false })?.isFile()) throw new Error("Release sitemap is missing");
@@ -86,7 +105,6 @@ export function copyCnRelease(root, sourceDirectory) {
   }
   mkdirSync(path.dirname(target), { recursive: true });
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
-  const runtime = readFileSync(path.join(target, "data/runtime.json"));
   writeFileSync(path.join(target, "data/runtime.br"), brotliCompressSync(runtime, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
   }));
@@ -96,7 +114,6 @@ export function copyCnRelease(root, sourceDirectory) {
     const html = readFileSync(filename, "utf8");
     writeFileSync(filename, html.replace("</head>", '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
   }
-  let worker = readFileSync(serviceWorker, "utf8");
   // Keep the original URL for direct visits and old clients. Only the assembled
   // website can advertise the Brotli variant to controlled S5 tool windows.
   const catalog = path.join(target, "tools/s5-nature/data/catalog.json");

@@ -9,7 +9,7 @@ function requestKey(request) {
   return typeof request === "string" ? request : request.url;
 }
 
-function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"], compressed = false, activePreview = false } = {}) {
+function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clientPaths = ["/"], compressed = false, activePreview = false, retired = "" } = {}) {
   const listeners = {};
   const stores = new Map();
   const match = async (request, { ignoreVary = false } = {}) => {
@@ -60,7 +60,8 @@ function createHarness({ cached = {}, cachedRequestHeaders = {}, fetchImpl, clie
     location: { origin: "https://calculator.test" },
     skipWaiting: vi.fn(async () => undefined),
   };
-  const worker = compressed ? serviceWorkerSource.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;") : serviceWorkerSource;
+  const source = serviceWorkerSource.replace('const RETIRED_ENCOUNTER_HTML = "";', () => "const RETIRED_ENCOUNTER_HTML = " + JSON.stringify(retired) + ";");
+  const worker = compressed ? source.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;") : source;
   vm.runInNewContext(activePreview ? worker.replace("const PREVIEW_ACTIVE = false;", "const PREVIEW_ACTIVE = true;") : worker, {
     URL,
     AbortController,
@@ -99,6 +100,21 @@ function dispatchFetch(listener, path, { mode = "cors", headers = {}, signal, re
 }
 
 describe("service worker cache policy", () => {
+  test("retirement overrides bookmarked pages, cached bundles and fresh dice data even offline", async () => {
+    const paths = ["", "/", "/index.html?old=1", "/manual.html", "/data/dice.json", "/data/catalog.json", "/ui-Ab12_cd9.js"];
+    const urls = paths.map(suffix => "/tools/s5-nature" + suffix);
+    const fetchImpl = vi.fn().mockRejectedValue(new Error("offline"));
+    const cached = Object.fromEntries(urls.map(url => ["https://calculator.test" + url, new Response("S5")]));
+    const harness = createHarness({ cached, fetchImpl, retired: "奇遇性格计算已下线" });
+    for (const [index, url] of urls.entries()) {
+      const response = await dispatchFetch(harness.listeners.fetch, url).responsePromise;
+      expect(response.status).toBe(index < 4 ? 200 : 404);
+      expect(await response.text()).toBe(index < 4 ? "奇遇性格计算已下线" : "");
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(harness.caches.open).not.toHaveBeenCalled();
+  });
+
   test("a verified S5 startup can activate the installed policy worker", async () => {
     const harness = createHarness();
     let activation;
