@@ -11,13 +11,21 @@ test.describe("SEO season preview entry", () => {
     for (const entry of ["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/"]) {
       test(entry + " serves the selected preview separately from the formal site", async ({ page }) => {
         await page.goto("/cn/");
-        await page.evaluate(() => localStorage.setItem("formal-only", "preserved"));
+        await page.evaluate(() => {
+          localStorage.setItem("formal-only", "preserved");
+          localStorage.setItem("rock-calculator.preview.s5.rock-calculator.first-run-guide.v1", "1");
+        });
         await page.goto(entry + "?source=season-check#test");
         await expect(page.getByRole("heading", { name: new RegExp(channel.seasonId + ".*抢先体验") })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "攻击方精灵", exact: true })).toBeVisible();
         expect(new URL(page.url()).search).toBe("?source=season-check");
         expect(new URL(page.url()).hash).toBe("#test");
         expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBeNull();
+        if (entry === "/preview") {
+          await page.getByRole("button", { name: "打开菜单", exact: true }).click();
+          await page.getByText("关于与来源", { exact: true }).first().click();
+          await expect(page.getByText(new RegExp("数据快照：" + channel.seasonId))).toBeVisible();
+        }
         await page.goto("/cn/");
         expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBe("preserved");
       });
