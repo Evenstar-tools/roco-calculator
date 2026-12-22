@@ -2312,7 +2312,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     configLibrary: configLibraryFlow.overlayProps,
     dataSource: {
       ...overlays.dataSourceProps,
-      dataVersion: serverId === "global" ? "S3 · 2026-08-13" : `${snapshot.meta.s5NrcSync?.complete ? "S5" : release.seasonLabel} · ${snapshot.meta.s5NrcSync?.version ?? snapshot.meta.bwikiRevision ?? snapshot.meta.snapshotVersion}`,
+      previewPatch: snapshot.meta.seasonId === "S6" ? snapshot.meta.balancePatch : null,
+      dataVersion: serverId === "global" ? "S3 · 2026-08-13" : snapshot.meta.seasonId === "S6"
+        ? "S6 抢先体验 · " + snapshot.meta.balancePatch.date + " 公告"
+        : `${snapshot.meta.s5NrcSync?.complete ? "S5" : release.seasonLabel} · ${snapshot.meta.s5NrcSync?.version ?? snapshot.meta.bwikiRevision ?? snapshot.meta.snapshotVersion}`,
     },
     productAccess: overlays.productAccessProps,
     displaySettings: overlays.displaySettingsProps,

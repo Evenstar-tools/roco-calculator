@@ -265,7 +265,7 @@ function AcknowledgementsView({ onBack, onClose }) {
   );
 }
 
-export function DataSourceDialog({ dataVersion, onClose, onCopyFeedback, open, initialView = "" }) {
+export function DataSourceDialog({ dataVersion, previewPatch, onClose, onCopyFeedback, open, initialView = "" }) {
   const { t } = useLocale();
   const { serverId } = useRuntime();
   const dialogRef = useRef(null);
@@ -330,7 +330,7 @@ export function DataSourceDialog({ dataVersion, onClose, onCopyFeedback, open, i
           {dataVersion ? (
             <p
               className="data-source-dialog__data-version"
-              title={serverId === "cn" ? t("数字为 BWIKI 页面修订号") : t("采用 S3 季中数值与规则。")}
+              title={previewPatch ? "按官方公告整理，正式数据待更新" : serverId === "cn" ? t("数字为 BWIKI 页面修订号") : t("采用 S3 季中数值与规则。")}
             >{t("数据快照：")}{dataVersion}
             </p>
           ) : null}
@@ -346,6 +346,10 @@ export function DataSourceDialog({ dataVersion, onClose, onCopyFeedback, open, i
             </div>
             <ReleaseItem current release={FEATURED_RELEASE_SUMMARY} />
           </section>
+          {previewPatch?.sourceUrl && <a href={previewPatch.sourceUrl} rel="noreferrer" target="_blank">
+            <strong>S6「共绘祈愿」官方公告</strong>
+            <span>{previewPatch.date} 公布 · {previewPatch.displayDate} 预计生效</span>
+          </a>}
           <a href={BWIKI_URL} rel="noreferrer" target="_blank">
             <strong>{t("洛克王国：世界 BWIKI")}</strong>
             <span>{t("精灵、技能、属性与美术资料")}</span>

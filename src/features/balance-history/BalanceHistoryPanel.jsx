@@ -28,7 +28,9 @@ const identityOf = entity => entity?.members?.length > 1
 const showSeasonTag = patch => patch?.seasonId && !String(patch.label ?? "").startsWith(patch.seasonId);
 const dateOf = patch => patch?.displayDate ?? patch?.date ?? "日期未提供";
 // "2026.11.05 资料 · 10.31 记录" when the data was published after its record date.
-const dateLine = patch => `${dateOf(patch)}${patch?.date && patch.displayDate && patch.displayDate !== patch.date
+const dateLine = patch => patch?.status === "preview" && patch.displayDate
+  ? patch.date + " 公告 · " + patch.displayDate + " 预计生效"
+  : `${dateOf(patch)}${patch?.date && patch.displayDate && patch.displayDate !== patch.date
   ? ` 资料 · ${patch.date.startsWith(patch.displayDate.slice(0, 5)) ? patch.date.slice(5) : patch.date} 记录` : ""}`;
 const hasType = (record, type) => record.items.some(item => type === "all" || classifyHistoryItem(item) === type);
 const numeric = item => typeof item.before === "number" && typeof item.after === "number";
