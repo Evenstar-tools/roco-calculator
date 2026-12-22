@@ -14,6 +14,18 @@ import {
 import { SkillPicker } from "./SkillPicker.jsx";
 import { getSkillSlotConditions } from "./skill-condition-inputs.js";
 import { useState } from "react";
+
+// 编辑时填原始能耗，失焦后与已知技能一样显示结算值。空白和 0 是两种状态。
+function PreviewCost({ input, base, cost, label, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const adjusted = Number.isFinite(cost) && cost !== base;
+  return <input className="s6-cost" aria-label={label + "基础能耗（选填）"}
+    type="number" inputMode="numeric" min="0" max={input.max} placeholder="—"
+    title={adjusted ? "基础能耗 " + base + "，本次消耗 " + cost : "基础能耗（选填）"}
+    value={editing ? base ?? "" : cost ?? base ?? ""}
+    onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
+    onChange={event => onChange(clampDynamicInput(input, event.target.value))} />;
+}
 import { useMediaQuery } from "../hooks/useMediaQuery.js";
 import { damageTone } from "./damageTone.js";
 import { damagePresentation, DamageSegments } from "./damagePresentation.jsx";
@@ -342,9 +354,13 @@ function SkillSide({
           const result = results?.[index];
           const isSelected =
             active && activeDamageSource !== "trait" && index === activeSkillIndex;
-          const { dynamicInputs, skillDynamicInputs, visibleDynamicInputs, hasBurstSources, hitCountMaximum } = getSkillSlotConditions({
+          const { dynamicInputs, skillDynamicInputs, visibleDynamicInputs: allVisible, hasBurstSources, hitCountMaximum } = getSkillSlotConditions({
             selected, result, selectedSkills, index, trait, defenseTrait, traits, health, opponentHealth, negativeStatusEnabled,
           });
+          const canActivate = canSkillActivate?.(side, index);
+          const actionLabel = (canActivate && skillActivationLabel?.(side, index)) || "使用技能";
+          const costInput = allVisible.find(input => input.contextKey === "s6BaseCost");
+          const visibleDynamicInputs = costInput ? allVisible.filter(input => input !== costInput) : allVisible;
           const refractionHint = buildRefractionHint({
             carriedSkills: selectedSkills,
             selectedSkill: selected,
@@ -402,7 +418,10 @@ function SkillSide({
                     : "—"}
                 </span>
                 <span className="skill-slot__cost">
-                  {tc(result?.skillCost ?? selected?.cost ?? "—")}
+                  {costInput ? <PreviewCost key={selected.id} input={costInput} label={label + "技能" + (index + 1)}
+                    base={dynamicInputValue(costInput, selected.slotContext)} cost={result?.skillCost}
+                    onChange={value => onSkillContextChange?.(side, index, costInput.id, value)} />
+                    : tc(result?.skillCost ?? selected?.cost ?? "—")}
                 </span>
                 <PowerDraftInput
                   key={`${selected?.id}-${powerDisplayMode}`}
@@ -466,9 +485,9 @@ function SkillSide({
               counterReflectionHint ||
               powerResolutionHint ||
               powerSourceHint ||
-              canSkillActivate?.(side, index) ||
+              canActivate ||
               dynamicInputs.length > 0 ? (
-                <div className="skill-slot__context">
+                <div className="skill-slot__context" data-s6={selected?.s6CardRule || undefined}>
                   {selected?.description ? (
                     <p
                       className="skill-slot__description"
@@ -620,12 +639,13 @@ function SkillSide({
                     </div>
                   </div> : null}
                   <SkillUsageSummary result={result} nextHint={refractionHint} />
-                  {canSkillActivate?.(side, index) ? (
+                  {canActivate ? (
                     <div className="skill-slot__actions">
                       <button className="skill-follow-up" type="button"
-                        aria-label={tc("{v0}技能{v1}{v2}", { v0: label, v1: index + 1, v2: skillActivationLabel?.(side, index) ?? "使用技能" })}
+                        data-energy-short={actionLabel.startsWith("差 ") || undefined}
+                        aria-label={tc("{v0}技能{v1}{v2}", { v0: label, v1: index + 1, v2: actionLabel })}
                         onClick={() => onSkillActivate?.(side, index)}>
-                        {tc(skillActivationLabel?.(side, index) ?? "使用技能")}
+                        {tc(actionLabel)}
                       </button>
                     </div>
                   ) : null}

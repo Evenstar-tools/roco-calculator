@@ -1,6 +1,6 @@
 import { applyS6Dispel } from "../domain/s6-dispel.js";
 import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
-import { afterS6Action, needsS6Action, s6ActivationContext } from "./s6-turn.js";
+import { afterS6Action, needsS6Action, s6ActivationContext, s6EnergyShortfall } from "./s6-turn.js";
 import { s6BlockedReason } from "../domain/s6-turn.js";
 import { getBattleFormChoices } from "../domain/battle-form.js";
 import { getYarnTransformation, readS6Memory, s6MemoryUpdates } from "../domain/s6-card-traits.js";
@@ -377,7 +377,10 @@ export function applyBattleActivation(input) {
   }
   const applied = activateSkill({ ...input, allowNoEffectUse: true });
   if (!applied.skillUsed) return applied;
-  const used = afterS6Action(applied.state, { ...args, result: calculation?.[direction]?.results?.[skillIndex],
+  const result = calculation?.[direction]?.results?.[skillIndex];
+  const missing = s6EnergyShortfall(state, side, result);
+  if (missing) return { applied: false, reason: "还差 " + missing + " 点能量，请调整当前能量或留空试算", state };
+  const used = afterS6Action(applied.state, { ...args, result,
     operations: applied.operations });
   let next = applyS6DefenseUse(used.state, args);
   if (used.clearEnemy) {

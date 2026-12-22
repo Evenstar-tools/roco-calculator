@@ -44,15 +44,17 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       turn.deltaEnergy && "能量变化 " + (turn.deltaEnergy > 0 ? "+" : "") + turn.deltaEnergy,
     ].filter(Boolean);
     if (!(energy || moe || sugar || burn || flags.length)) return null;
-    return <div className="s6-turn-side" key={key}>
+    return <div className={"s6-turn-side s6-turn-" + key} key={key}>
       <strong>{label}</strong>
-      {energy && <label>能量<input type="number" aria-label={label + "当前能量"} min="0" max="10" placeholder="—"
+      {energy && <label>能量<input type="number" inputMode="numeric" aria-label={label + "当前能量"} min="0" max="10" placeholder="—"
+        title="填写当前能量后按实际消耗扣除，留空可自由试算"
         value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, 10))} /></label>}
       {restore && <button type="button" onClick={() => onAction(key, "restore")}>回复 1 能量</button>}
       {moe && <label>萌化<input type="number" aria-label={label + "萌化层数"} min="0" max="99"
         value={turn.moe ?? (yarn ? "" : 0)} placeholder="—" onChange={e => onAction(key, "moe", field(e.target.value, 99) ?? 0)} /></label>}
-      {sugar && <button type="button" onClick={() => onAction(key, "spent", 1)}>补记耗能 +1 · {turn.spent ?? 0}/10</button>}
-      {burn && <label>膨化 · 灼烧给<select aria-label="膨化灼烧对象" value={turn.burnTarget ?? "user"}
+      {sugar && <label>已耗 {turn.spent ?? 0}/10<button type="button" aria-label={label + "额外记录1点耗能"}
+        onClick={() => onAction(key, "spent", 1)}>补记 +1</button></label>}
+      {burn && <label>膨化对象<select aria-label="膨化灼烧对象" value={turn.burnTarget ?? "user"}
         onChange={e => onAction(key, "burnTarget", e.target.value)}>
         <option value="user">非本系出招方</option><option value="holder">爆米栗鼠</option>
       </select></label>}
@@ -62,6 +64,6 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
   if (!content.some(Boolean)) return null;
   return <div className="s6-turn-panel" role="group" aria-label="回合联动">
     {content}
-    {timer && <button type="button" onClick={() => onAction(null, "end")}>结束回合</button>}
+    {timer && <button type="button" title="推进双方的禁招、打断和回能倒计时" onClick={() => onAction(null, "end")}>结束回合</button>}
   </div>;
 }

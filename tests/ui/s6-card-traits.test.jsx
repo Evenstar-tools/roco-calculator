@@ -170,3 +170,24 @@ test("全力撞击只在确认使用后累加能耗，乘胜追击独立累加�
   expect(hits()).toHaveValue(2);
   expect(cost()).toBe("4");
 });
+
+test("四技能耗列区分未知和免费，能量不足不扣费，补能后可以使用", () => {
+  openBattle("four", "寄远舟", "未竟之念", "恶魔狼");
+  const cost = screen.getByRole("spinbutton", { name: "攻击方技能1基础能耗（选填）" });
+  const energy = screen.getByRole("spinbutton", { name: "攻击方当前能量" });
+  const fill = (input, value) => fireEvent.change(input, { target: { value } });
+  expect(cost).toHaveValue(null);
+  fill(cost, "0");
+  expect(cost).toHaveValue(0);
+  fill(cost, "");
+  expect(cost).toHaveValue(null);
+  fill(cost, "4");
+  fill(energy, "3");
+  fireEvent.click(screen.getByRole("button", { name: "攻击方技能1差 1 能量" }));
+  expect(energy).toHaveValue(3);
+  expect(screen.queryByRole("button", {name:"结束回合"})).toBeNull();
+  fill(energy, "5");
+  fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
+  expect(energy).toHaveValue(1);
+  expect(screen.getByRole("button", {name:"结束回合"})).toBeVisible();
+});

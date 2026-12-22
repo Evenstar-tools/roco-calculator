@@ -1,5 +1,5 @@
 import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
-import { needsS6Action, s6ActivationContext, s6TurnAction } from "./state/s6-turn.js";
+import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
@@ -1032,7 +1032,11 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       commitSession({ state: next, persistence: { rememberSide: side } });
       setActiveDirection(direction);
     }
-    setToast(!applied.applied ? applied.reason : [skill.name + (applied.skillUsed ? "已使用" : "已解除"), applied.notice].filter(Boolean).join(" · "));
+    const energy = applied.state.sides[side].s6Turn?.energy;
+    const balance = applied.skillUsed && Number.isInteger(energy) ? "剩余 " + energy + " 能量" : "";
+    setToast(!applied.applied ? applied.reason : [
+      skill.name + (applied.skillUsed ? "已使用" : "已解除"), balance, applied.notice,
+    ].filter(Boolean).join(" · "));
   }
 
   function activateFourSkill(side, index) {
@@ -1603,8 +1607,20 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const direction = side === "attacker" ? "forward" : "reverse";
     const entry = mode === "single" ? state.sides[side].skills.single : state.sides[side].skills.four[index];
     const skill = getSkill(snapshot, entry);
+    const result = calculation?.[direction]?.results?.[index];
+    if (state.sides[side].s6Turn || snapshot.meta?.seasonId === "S6") {
+      const pending = state.directions[direction].overrides?.activeDefenseStatus;
+      if (pending && pending.skillId === skill?.id && pending.slotIndex === index &&
+        matchesSkillActivationContext(skill, pending.contextSignature, mode === "single"
+          ? state.directions[direction].context : entry?.context ?? {})) return "解除状态";
+      if (result?.reason?.includes("已离场")) return "请先换人";
+      if (result?.reason?.includes("非本系技能禁用")) return "非本系禁用";
+      if (result?.reason?.includes("该技能被打断")) return "已被打断";
+      const missing = s6EnergyShortfall(state, side, result);
+      if (missing) return "差 " + missing + " 能量";
+    }
     if (!["status", "defense"].includes(skill?.category)) {
-      const args = { snapshot, side, skill, result: calculation?.[direction]?.results?.[index] };
+      const args = { snapshot, side, skill, result };
       return tracksS6(side, skill, index, mode) || prepareS5EnergyUse(state, args) || prepareS5DiscountUse(state, args) ||
         getS5SkillBattleLevelControl(snapshot, state, side, skill) ? "使用技能" : "应用后续变化";
     }

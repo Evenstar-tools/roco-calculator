@@ -28,6 +28,12 @@ export function needsS6Action(state, snapshot, side, skill) {
   });
 }
 
+export function s6EnergyShortfall(state, side, result) {
+  const current = state.sides[side].s6Turn?.energy;
+  return Number.isInteger(current) && Number.isInteger(result?.skillCost)
+    ? Math.max(0, result.skillCost - current) : 0;
+}
+
 function change(state, side, patch) {
   const row = state.sides[side];
   const s6Turn = { ...row.s6Turn, ...patch };

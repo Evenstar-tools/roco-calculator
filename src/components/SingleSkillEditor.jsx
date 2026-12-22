@@ -94,6 +94,7 @@ function dynamicInputContextKey(input) {
 }
 
 export function clampDynamicInput(input, value) {
+  if (input.contextKey === "s6BaseCost") return value === "" ? "" : Math.min(99, Math.max(0, Math.trunc(Number(value) || 0)));
   const numeric = toNumber(value);
   return Math.min(
     input.max ?? Number.POSITIVE_INFINITY,
@@ -603,7 +604,7 @@ export function SingleSkillEditor({
           <p>{selectedSkill.description ? entityDescription("skill", selectedSkill) : tc("无额外效果。")}</p>
         </div>
         <SkillUsageSummary result={result} />
-        {canActivateSkill ? <button type="button" className="skill-follow-up" onClick={onSkillActivate}>
+        {canActivateSkill ? <button type="button" className="skill-follow-up" data-energy-short={skillActivationLabel?.startsWith("差 ") || undefined} onClick={onSkillActivate}>
           {tc(skillActivationLabel)}
         </button> : null}
         {dynamicInputs.length > 0 || hasAttackerHpRule || hasDefenderHpRule ? (
