@@ -43,6 +43,9 @@ const WISH_POWER_ID_BY_TYPE = new Map(
 );
 
 const SPIRIT_COMMUNITY_ALIASES_BY_ID = Object.freeze({
+  spirit_preview_s6_kite: Object.freeze(["风筝"]),
+  "spirit_preview_s6_color-tip": Object.freeze(["铅笔"]),
+  spirit_preview_s6_eraser: Object.freeze(["橡皮"]),
   "spirit_preview_s5_underground-silver-dragon": Object.freeze(["银龙"]),
   "spirit_preview_s5_gold-vein-dragon": Object.freeze(["金龙"]),
   "spirit_preview_s5_winter-bug-summer-melon": Object.freeze(["西瓜"]),

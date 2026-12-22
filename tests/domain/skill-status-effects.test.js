@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import cards from "../../data/candidates/s6-spirit-cards-20261222.json";
 import {
   getStatusSkillTriggerPreview,
   getSkillStatusEffect,
@@ -7,6 +8,61 @@ import {
 } from "../../src/domain/skill-status-effects.js";
 
 const skill = (name, extra = {}) => ({ name, ...extra });
+
+describe("S6 公告技能已知效果", () => {
+  const card = name => ({
+    ...cards.skills.find(row => row.name === name),
+    basePower: null, cost: null, calculationStatus: "pending-skill-data", introducedSeason: "S6",
+  });
+
+  test("合劲只加物攻，摇晃增加全技能固定威力，御风应对防御改为四连击增益", () => {
+    expect(resolveSkillStatusActivation(card("合劲"))).toMatchObject({
+      deltas: { ownAttack: 0 }, operations: { ownPhysicalAttackStageAdd: 8 },
+    });
+    expect(resolveSkillStatusActivation(card("摇晃")).deltas.ownFixedPower).toBe(30);
+    const wind = card("御风");
+    const [counter] = getSkillStatusEffectInputs(wind);
+    expect(resolveSkillStatusActivation(wind).deltas.ownHitCountAdd).toBe(1);
+    expect(resolveSkillStatusActivation(wind, { [counter.id]: true }).deltas.ownHitCountAdd).toBe(4);
+  });
+
+  test("墓地鬼火等待敌方能量，明确为零时加 140% 魔攻，每点能量少加 10%", () => {
+    const fire = card("墓地鬼火");
+    const [energy] = getSkillStatusEffectInputs(fire);
+    expect(resolveSkillStatusActivation(fire)).toMatchObject({ applied: false });
+    for (const count of [0, 3, 10]) {
+      expect(resolveSkillStatusActivation(fire, { [energy.id]: count })).toMatchObject({
+        deltas: { ownAttack: 0 }, operations: { ownMagicalAttackStageAdd: 14 - count },
+      });
+    }
+  });
+
+  test("毛线团和蜷缩始终减伤，只有应对成功才附加双攻或敌方棘刺", () => {
+    const yarn = card("毛线团"), curl = card("蜷缩");
+    const guarded = resolveSkillStatusActivation(yarn);
+    expect(guarded.deltas.ownAttack).toBe(0);
+    expect(guarded.operations).toEqual({ defenseReductionPercent: 80 });
+    expect(resolveSkillStatusActivation(yarn, { defenseCounterSucceeded: true })).toMatchObject({
+      deltas: { ownAttack: 5 }, operations: { defenseReductionPercent: 80, ownMoeLayers: 1 },
+    });
+    for (const entry of [curl, card("结网"), card("玻璃珠")]) {
+      expect(resolveSkillStatusActivation(entry).operations).toEqual({ defenseReductionPercent: 70 });
+    }
+    expect(resolveSkillStatusActivation(curl, { defenseCounterSucceeded: true }).operations).toEqual({
+      defenseReductionPercent: 70,
+      markApplications: [{ id: "thorn", polarity: "negative", stacks: 1, target: "opponent" }],
+    });
+  });
+
+  test("短休仅蓄力完成才回血", () => {
+    const rest = card("短休");
+    const [charged] = getSkillStatusEffectInputs(rest);
+    expect(resolveSkillStatusActivation(rest)).toMatchObject({ applied: false });
+    expect(resolveSkillStatusActivation(rest, { [charged.id]: true })).toMatchObject({
+      applied: true, operations: { healPercent: 70 },
+    });
+  });
+});
 
 describe("skill status effects", () => {
   test.each([

@@ -1,3 +1,4 @@
+import { showPencilChoice } from "../domain/s6-card-traits.js";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { SkillUsageSummary, UsageCountActions } from "./SkillUsageSummary.jsx";
 import { CaretDown, CaretUp, Lightning, Shield, Sword } from "@phosphor-icons/react";
@@ -74,10 +75,11 @@ export function mergeDynamicInputs(...inputGroups) {
   );
 }
 
-export function withoutTraitLinkedSkillInputs(inputs, traits = []) {
+export function withoutTraitLinkedSkillInputs(inputs, traits = [], result) {
   const mechanics = new Set(traits.map(trait => trait?.previewIdentity?.mechanicKey));
   return inputs.filter(input => {
     const key = input.contextKey ?? input.key;
+    if (result?.linkedMoeConditions && Object.hasOwn(result.linkedMoeConditions, key)) return false;
     return !(key === "s5EnergySpentBeforeUse" && mechanics.has("underground-silver-dragon") ||
       key === "s5OverchargeChargeCount" && mechanics.has("gold-vein-dragon"));
   });
@@ -482,7 +484,7 @@ export function SingleSkillEditor({
     }),
     result?.inputs ?? [],
     choiceTraitInput ? [choiceTraitInput] : [],
-  ), attackerTraits);
+  ), attackerTraits, result);
   const editableHitCountInput = dynamicInputs.find(
     (input) => input.drivesHitCount === true,
   );
@@ -802,8 +804,8 @@ export function SingleSkillEditor({
                   context={traitContext}
                   inputs={attackerTraitInputs.filter(
                     (input) =>
-                      dynamicInputContextKey(input) !== "attackerHpPercent" ||
-                      !attackerHealth,
+                      showPencilChoice(input, selectedSkill, defenderTrait) &&
+                      (dynamicInputContextKey(input) !== "attackerHpPercent" || !attackerHealth),
                   )}
                   onChange={onTraitContextChange}
                 />

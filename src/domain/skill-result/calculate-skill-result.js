@@ -1,3 +1,4 @@
+import { resolveS6DamageType, resolveS6Memory } from "../s6-card-traits.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -193,7 +194,15 @@ export function calculateSkillResult({
       rawContext[control.contextKey] = evaluation.totalCount;
     }
   }
-  const positionControl = getSkillEffectInputs(skill).find(
+  const memory = resolveS6Memory(attacker, defender, rawContext);
+  const skillControls = getSkillEffectInputs(skill);
+  if (memory) {
+    for (const { id, contextKey } of skillControls) {
+      if (!Object.hasOwn(memory.linked, contextKey)) continue;
+      rawContext[id] = rawContext[contextKey] = memory.linked[contextKey];
+    }
+  }
+  const positionControl = skillControls.find(
     (input) => input.contextKey === "skillPosition",
   );
   const positionContext = mode === "four"
@@ -494,6 +503,13 @@ export function calculateSkillResult({
       formulaSteps: [...costFormulaSteps(skill.cost), ...(result.formulaSteps ?? [])],
     };
   }
+  if (memory?.egg) return unresolvedResult(skill, {
+    status: "unsupported", reason: "精灵蛋的种族值降幅待确认，暂不计算伤害",
+  });
+  const damageType = resolveS6DamageType(attacker, defender, skill, rawContext);
+  if (damageType.source && !damageType.type) return unresolvedResult(skill, {
+    status: "needs_input", reason: "魔法彩铅：请选择本次随机的伤害系别",
+  }, { typeLabel: "随机" });
   const sourceMarkEffects = resolveSourceMarkEffects({
     actedBeforeEnemy: context.actedBeforeEnemy,
     weatherDream: context.weatherDream === true,
@@ -559,6 +575,9 @@ export function calculateSkillResult({
     ? skill
     : { ...skill, cost: resolvedSkillCost };
 
+  // 童心只忽略对方攻防的能力等级。保留自己的等级、技能威力、系别与伤害修正。
+  const ignoreAttackStages = defender.traits.some(trait => trait.name === "童心");
+  const ignoreDefenseStages = attacker.traits.some(trait => trait.name === "童心");
   const attackLevelStage = finiteNumber(
     slotOverrides.attackLevelStage,
     directionOverrides.attackLevelStage,
@@ -590,6 +609,7 @@ export function calculateSkillResult({
     directionOverrides[`${category}AttackLevelStageAdd`],
   ) ?? 0;
   const attackStageForCategory = (category) => {
+    if (ignoreAttackStages) return 0;
     const categoryResolution = categoryTraitResolutions[category];
     return (
       (attackLevelStage ?? 0) +
@@ -638,13 +658,13 @@ export function calculateSkillResult({
   context.attackerPhysicalDefense = Math.floor(
     abilityAdjustedStat(
       attacker.panelStats.physicalDefense,
-      (finiteNumber(attackerDefenseLevelStage) ?? 0) + categoryTraitResolutions.physical.attackerDefenseLevelBonus,
+      ignoreAttackStages ? 0 : (finiteNumber(attackerDefenseLevelStage) ?? 0) + categoryTraitResolutions.physical.attackerDefenseLevelBonus,
     ),
   );
   context.defenderPhysicalDefense = Math.floor(
     abilityAdjustedStat(
       defender.panelStats.physicalDefense,
-      (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenderDefenseLevelBonus,
+      ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenderDefenseLevelBonus,
     ),
   );
 
@@ -745,7 +765,9 @@ export function calculateSkillResult({
       (sum, value) => sum + (Number(value) || 0),
       0,
     ));
-  const staticPowerOverride = powerOverride.mode === "static";
+  // An unpublished power entered for a preview card supplies the missing base.
+  const staticPowerOverride = powerOverride.mode === "static" &&
+    !(skill.id?.startsWith("skill_preview_s6_") && skill.calculationStatus === "pending-skill-data" && skill.basePower == null);
   const staticPower = normalizedPower(
     staticPowerOverride
       ? powerOverride.value
@@ -800,13 +822,13 @@ export function calculateSkillResult({
       magicalDefense: Math.floor(
         abilityAdjustedStat(
           defender.panelStats.magicalDefense,
-          (defenseLevelStage ?? 0) + categoryTraitResolutions.magical.defenseLevelBonus + magicalDefenseLevelStageAdd,
+          ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.magical.defenseLevelBonus + magicalDefenseLevelStageAdd,
         ),
       ),
       physicalDefense: Math.floor(
         abilityAdjustedStat(
           defender.panelStats.physicalDefense,
-          (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenseLevelBonus,
+          ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenseLevelBonus,
         ),
       ),
       speed: context.defenderSpeed,
@@ -855,7 +877,7 @@ export function calculateSkillResult({
       direction.typeMultiplier,
       direction.typeEffectiveness,
     ) ??
-    getTypeMultiplier(skill.type, defender.types, snapshot.typeChart);
+    getTypeMultiplier(damageType.type, defender.types, snapshot.typeChart);
   const typeMultiplier =
     powerResolution.ignoreResistance && resolvedTypeMultiplier < 1
       ? 1
@@ -888,14 +910,14 @@ export function calculateSkillResult({
     bloodlineDefenseLevelBonus !== 0 ||
     contractAttackLevelBonus !== 0 ||
     contractDefenseLevelBonus !== 0;
-  const totalAttackLevelStage =
+  const totalAttackLevelStage = ignoreAttackStages ? 0 :
     (attackLevelStage ?? 0) +
     categoryAttackLevelStageAdd +
     markAttackLevelBonus +
     traitResolution.attackLevelBonus +
     bloodlineAttackLevelBonus +
     contractAttackLevelBonus;
-  const totalDefenseLevelStage =
+  const totalDefenseLevelStage = ignoreDefenseStages ? 0 :
     (defenseLevelStage ?? 0) +
     categoryDefenseLevelStageAdd +
     traitResolution.defenseLevelBonus +
@@ -1411,6 +1433,8 @@ export function calculateSkillResult({
       mainAttackerStat,
       "panel-stat",
     ),
+    ...(damageType.source ? [formulaStep(damageType.source + "·伤害系别", skill.type,
+      skill.type, damageType.type, "trait")] : []),
     ...powerFormulaSteps,
     ...(manualHitCount !== undefined && !fixedHitCount ? [
       formulaStep("手动连击", manualHitCount, powerResolution.hitCount ?? getDefaultHitCount(skill), baseHitCount, "manual-override"),
@@ -1525,7 +1549,7 @@ export function calculateSkillResult({
   ].filter(Boolean);
 
   const attackStageFor = (category) => attackStageForCategory(category);
-  const defenseStageFor = (category) =>
+  const defenseStageFor = (category) => ignoreDefenseStages ? 0 :
     (defenseLevelStage ?? 0) +
     (category === "magical" ? magicalDefenseLevelStageAdd : 0) +
     (categoryTraitResolutions[category]?.status === "exact"
@@ -1707,6 +1731,7 @@ export function calculateSkillResult({
     traitContributions: traitResolution.contributions ?? [],
     automaticHitCount: fixedHitCount?.hitCount ?? resolveHitCount(powerResolution.hitCount ?? getDefaultHitCount(skill), automaticHitCountAdd),
     ...(positionInputs.length > 0 ? { inputs: positionInputs } : {}),
+    ...(memory ? { linkedMoeConditions: memory.linked } : {}),
     gainSummary: summarizeGains(gainSources),
     ...(usageSummary ? { usageSummary } : {}),
     skillId: skill.id,
@@ -1767,7 +1792,7 @@ export function calculateSkillResult({
     status: "exact",
     formulaSteps,
     sources,
-    typeLabel: skill.type,
+    typeLabel: damageType.type,
     typeMultiplier,
     warnings: traitResolution.warnings,
   };

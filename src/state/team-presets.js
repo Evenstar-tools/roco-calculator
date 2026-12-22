@@ -213,7 +213,8 @@ export function createEmptyTeam(
 }
 
 export function createTeamMember(snapshot, spiritId) {
-  if (!(snapshot.spirits ?? []).some((spirit) => spirit.id === spiritId)) {
+  const spirit = (snapshot.spirits ?? []).find((entry) => entry.id === spiritId);
+  if (!spirit) {
     throw new TypeError("无法为不存在的精灵创建队伍成员");
   }
   if (snapshot?.meta?.serverId === "global" && !snapshot.meta.id) {
@@ -225,9 +226,12 @@ export function createTeamMember(snapshot, spiritId) {
     };
   }
   const four = chooseDefaultSkillIds(snapshot, spiritId);
+  const defaults = (snapshot.meta?.serverId ?? snapshot.serverId ?? "cn") === "cn" &&
+    snapshot.meta?.seasonId === "S6" && spirit.previewIdentity?.catalogId === "s6-announcement"
+    ? spirit.previewDefaults : null;
   return {
-    displayIvs: Object.fromEntries(STAT_KEYS.map((stat) => [stat, 0])),
-    natureId: "neutral",
+    displayIvs: Object.fromEntries(STAT_KEYS.map((stat) => [stat, defaults?.displayIvs?.[stat] ?? 0])),
+    natureId: defaults?.natureId ?? "neutral",
     skills: {
       four,
       single: four.find(Boolean) ?? null,

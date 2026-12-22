@@ -1,3 +1,5 @@
+import { getBattleFormChoices } from "../domain/battle-form.js";
+import { getYarnTransformation, readS6Memory, s6MemoryUpdates } from "../domain/s6-card-traits.js";
 import {
   clampStage,
   getSkill,
@@ -27,7 +29,7 @@ import { addPowerPercentForType, advancePressureValveContext, getSkillStatusEffe
 import { calculateAllPanelStats } from "../domain/stat.js";
 import { getS5SkillBattleLevelChange, getS5SkillBattleLevelControl, resolveS5PreviewBattleLevel } from "../domain/battle-level.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
-import { projectBattleLevelHealth, updateGlobalWeather, updateMirroredTraitContext } from "./calculator-session.js";
+import { projectBattleLevelHealth, switchBattleForm, updateGlobalWeather, updateMirroredTraitContext } from "./calculator-session.js";
 import { getSkillEffectInputs } from "../domain/skill-effects.js";
 import { normalizeTriggerControls, projectTriggerContext } from "../domain/trigger-controls.js";
 
@@ -261,6 +263,83 @@ export function applyBalanceTraitTrigger({ side, state }) {
   );
   setAbilityStagesForSide(next, side, copied);
   return recordGainChanges(state, next, { kind: "trait", id: "balance", name: "衡量" });
+}
+
+// 特性换形只作用于本场。清除旧技能手填的萌化条件，避免覆盖清零后的结果。
+function clearYarnSkillConditions(state, side, layers) {
+  for (const owner of [side, oppositeSide(side)]) {
+    const active = owner === side ? "attackerMoeActive" : "enemyMoeActive";
+    const clear = context => {
+      for (const key of Object.keys(context ?? {})) {
+        const field = key.replace(/^skill\./u, "").split(".")[0];
+        if (field === active) context[key] = false;
+        if (field === "totalMoeStacks") context[key] = Math.max(0, (Number(context[key]) || 0) - layers);
+      }
+    };
+    const direction = state.directions[sideDirection(owner)];
+    const { single, four } = state.sides[owner].skills;
+    for (const entry of [direction, single, ...four]) {
+      clear(entry?.context);
+      clear(entry?.overrides?.context);
+    }
+  }
+}
+
+export function applyYarnTransformation(state, { snapshot, side }) {
+  const current = getSpirit(snapshot, state.sides[side]);
+  const form = getYarnTransformation(current?.traitName);
+  const target = form && getBattleFormChoices(snapshot.spirits, state.sides[side]).find(entry =>
+    entry.fullName === form.target && entry.traitName === form.nextTrait);
+  if (!target) return { state, reason: "当前形态暂无可用的萌化路线" };
+
+  const direction = sideDirection(side);
+  const incoming = oppositeDirection(direction);
+  const opponent = state.sides[oppositeSide(side)];
+  const dragon = getSpirit(snapshot, opponent);
+  const memory = dragon?.traitName === "诞生时的记忆" && !opponent.ignoreTraits
+    ? readS6Memory("defender", state.directions[direction].context) : null;
+  if (memory && memory.enemy < 2) return { state, reason: "请先将龙炎的敌方萌化层数记录到 2 层" };
+  if (["enemy", "both"].includes(memory?.egg)) return { state, reason: "精灵蛋状态下的换形规则待确认" };
+
+  let next = clone(switchBattleForm(state, { side, snapshot, spiritId: target.id }).state);
+  clearYarnSkillConditions(next, side, memory?.enemy ?? 2);
+  if (memory) next = applyS6MemoryChange(next, { direction, role: "defender", clearEnemyMoe: true });
+  if (form.physicalStages) {
+    updateDirection(next, direction, {
+      overrides: applyAttackStageChanges(next.directions[direction].overrides, { physical: form.physicalStages }),
+    });
+    recordGainChanges(state, next, { kind: "trait", id: current.traitName, name: current.traitName });
+  }
+  const health = next.directions[incoming];
+  if (form.healPercent || Number.isFinite(health.currentHp)) {
+    const { hp } = panelStatsForSide(next, snapshot, side);
+    const currentHp = Math.min(hp, Math.round((health.currentHp ?? hp) + hp * (form.healPercent ?? 0) / 100));
+    updateDirection(next, incoming, { currentHp, context: { currentHpPercent: currentHp / hp * 100 } });
+  }
+  return { state: next, target: target.fullName };
+}
+
+export function applyS6MemoryChange(state, { direction, role, ...changes }) {
+  const updates = s6MemoryUpdates(role, state.directions[direction].context, changes);
+  return updates.reduce((next, change) =>
+    updateMirroredTraitContext(next, { direction, ...change }).state, state);
+}
+
+export function applyS6MoeOperations(state, { operations, snapshot, side, effectiveTraits }) {
+  const { targetMoeLayers, ownMoeLayers } = operations;
+  if (!targetMoeLayers && !ownMoeLayers) return state;
+  const direction = sideDirection(side);
+  const target = state.sides[oppositeSide(side)];
+  const targetTraits = getEffectiveTraits(snapshot, { ...target, spirit: getSpirit(snapshot, target) });
+  const hasMemory = trait => trait.name === "诞生时的记忆";
+  let next = state;
+  if (effectiveTraits.some(hasMemory)) next = applyS6MemoryChange(next, {
+    direction, role: "attacker", ownLayersAdded: ownMoeLayers, enemyLayersAdded: targetMoeLayers,
+  });
+  if (targetTraits.some(hasMemory)) next = applyS6MemoryChange(next, {
+    direction, role: "defender", ownLayersAdded: targetMoeLayers, enemyLayersAdded: ownMoeLayers,
+  });
+  return next;
 }
 
 export function applyBattleActivation({
@@ -685,6 +764,7 @@ export function applyBattleActivation({
       : sequence.nextContext,
     skillMode,
   );
+  next = applyS6MoeOperations(next, { operations, snapshot, side, effectiveTraits });
   recordSkillActivation(next, side, skill, context, operations, resolution.triggerCount);
   return {
     applied: true,

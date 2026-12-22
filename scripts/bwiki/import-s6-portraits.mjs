@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+// node scripts/bwiki/import-s6-portraits.mjs <cards-20261222 目录> [形态或技能 key ...]
+// 官号原图 1–3 https://www.bilibili.com/opus/1284573180786114581
+// 官号原图 4–12 https://www.bilibili.com/opus/1284583488714965024
+// 每个形态给出海报序号、裁区 [左, 上, 右, 下) 和相对裁区的取样点。
+// seeds 也要覆盖独立悬浮部件，holes 仅标注被轮廓围住的背景。
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Jimp } from "jimp";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const archive = path.join(root, "output/s6-portraits");
+const publicDir = path.join(root, "public/assets/spirits");
+// 奇遇系列首阶和进化图位置固定，毛线虫和弹珠猪的尾部需要更宽取景。
+const firstStage = [275, 510, 1120, 1300];
+const wideFirstStage = [275, 510, 1315, 1300];
+const evolved = [1350, 120, 2570, 1160];
+const skipNameplate = (_x, y, ink, low, range) => ink && !(y > 950 && low > 174 && range < 25);
+const forms = [
+  { key: "redcrest", page: 1, rect: [320, 665, 845, 1230], seeds: [[288, 251]] },
+  {
+    key: "redwing", page: 1, rect: [1107, 422, 1802, 1094],
+    seeds: [[215, 434], [386, 121], [30, 300], [70, 427], [115, 438], [95, 420]],
+  },
+  {
+    key: "dragon", page: 1, rect: [1903, 345, 2980, 1282],
+    seeds: [[365, 600]], holes: [[290, 467], [491, 401], [392, 491]],
+    adjust(x, y, ink) {
+      // 尾背上方的技能图标；高光打断左翼和触角的描边，只连通蒙版。
+      if (x > 920 && y < Math.min(315, 294 + 0.51 * (x - 920))) return false;
+      if (y > 308 && y < 341 && Math.abs(37 + (y - 320) * 0.3 - x) < 1.3) return true;
+      if (x >= 324 && x <= 344 && y >= 273 && y <= 280) return true;
+      return ink;
+    },
+  },
+  {
+    key: "pencil-hog", page: 2, rect: [370, 563, 1080, 1271],
+    seeds: [[168, 280]], holes: [[266, 524]],
+  },
+  {
+    key: "color-tip", page: 2, rect: [1600, 145, 2430, 1097], header: 47,
+    seeds: [[400, 294]], holes: [[272, 610], [393, 477], [245, 464]],
+  },
+  { key: "little-eraser", page: 3, rect: [479, 533, 1030, 1281], seeds: [[188, 447]] },
+  {
+    key: "eraser", page: 3, rect: [1553, 132, 2468, 1097], header: 61,
+    seeds: [[337, 441]],
+    adjust: (_x, y, ink, low, range) => ink && !(y > 936 && low > 175 && range < 25),
+  },
+  {
+    key: "yarn", page: 4, rect: wideFirstStage, seeds: [[261, 477]],
+    holes: [[430, 204], [572, 178], [524, 232]],
+  },
+  {
+    key: "knit", page: 4, rect: evolved, seeds: [[935, 233]],
+    holes: [[949, 614]], adjust: skipNameplate,
+  },
+  {
+    key: "weave", page: 5, rect: evolved, seeds: [[813, 536]],
+    holes: [[442, 232], [520, 237], [451, 314], [734, 263], [986, 487], [804, 507], [689, 860]],
+  },
+  { key: "bean", page: 6, rect: firstStage, seeds: [[539, 365]] },
+  {
+    key: "skate", page: 6, rect: evolved, seeds: [[737, 530]],
+    holes: [[665, 424]], adjust: skipNameplate,
+  },
+  { key: "foal", page: 7, rect: firstStage, seeds: [[590, 490]], holes: [[554, 609]] },
+  {
+    key: "rocker", page: 7, rect: evolved, seeds: [[416, 616]],
+    holes: [[667, 680], [786, 839], [814, 667]], adjust: skipNameplate,
+  },
+  { key: "swallow", page: 8, rect: firstStage, seeds: [[597, 539]] },
+  {
+    key: "kite", page: 8, rect: evolved, seeds: [[727, 417]],
+    adjust(x, y, ink, low, range, red, blue) {
+      // 纸鸢儿的右侧红翅紧贴蓝色技能图标，尾尖伸入名牌。
+      if (x > 1080 && y < 245 && (blue > red || low > 166)) return false;
+      return skipNameplate(x, y, ink, low, range);
+    },
+  },
+  { key: "letter", page: 9, rect: firstStage, seeds: [[310, 427], [593, 686], [757, 660]] },
+  {
+    key: "boat", page: 9, rect: evolved,
+    seeds: [[796, 356], [1071, 835], [912, 793], [574, 766]],
+  },
+  { key: "rice", page: 10, rect: firstStage, seeds: [[484, 385]], holes: [[453, 589]] },
+  { key: "popcorn", page: 10, rect: evolved, seeds: [[908, 561], [1085, 577]] },
+  { key: "candy", page: 11, rect: firstStage, seeds: [[357, 378]] },
+  { key: "honey", page: 11, rect: evolved, seeds: [[897, 463]] },
+  { key: "marble", page: 12, rect: wideFirstStage, seeds: [[348, 526]] },
+  {
+    key: "prism", page: 12, rect: evolved, header: 68, adjust: skipNameplate,
+    seeds: [[286, 543], [755, 180], [362, 368], [598, 108]],
+  },
+];
+
+// 确认主体用八连通，排除外部背景时用四连通，避免漏过斜向的单像素轮廓。
+function flood(mask, width, points, diagonal) {
+  const seen = new Uint8Array(mask.length);
+  const queue = new Int32Array(mask.length);
+  let end = 0;
+  for (const [x, y] of points) {
+    const i = y * width + x;
+    if (!mask[i]) throw new Error(`取样点 (${x}, ${y}) 未命中，检查海报和裁区`);
+    queue[end++] = i;
+    seen[i] = 1;
+  }
+  for (let start = 0; start < end; start++) {
+    const i = queue[start];
+    for (let dx = -1; dx <= 1; dx++) {
+      const x = i % width + dx;
+      if (x < 0 || x >= width) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        if (!diagonal && dx && dy) continue;
+        const next = i + dx + dy * width;
+        if (!mask[next] || seen[next]) continue;
+        seen[next] = 1;
+        queue[end++] = next;
+      }
+    }
+  }
+  return seen;
+}
+
+function extract(image, { key, seeds, holes = [], header = 0, adjust }) {
+  const { data, width, height } = image.bitmap;
+  const contour = new Uint8Array(width * height);
+  for (let i = 0; i < contour.length; i++) {
+    const y = Math.floor(i / width);
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const low = Math.min(r, g, b);
+    const range = Math.max(r, g, b) - low;
+    // 海报上沿的蓝紫色条和浅色星形底纹不属于主体。
+    if (y < header && ((low >= 176 && g > r - 5 && b > g - 5) || (b > r && g < r - 5 && r > 170))) continue;
+    const ink = low < 210 || range > 24;
+    contour[i] = adjust ? adjust(i % width, y, ink, low, range, r, b) : ink;
+  }
+  const selected = flood(contour, width, seeds, true);
+  const clear = flood(selected.map(v => 1 - v), width, [[0, 0], ...holes], false);
+  let left = width, top = height, right = 0, bottom = 0;
+  for (let i = 0; i < clear.length; i++) {
+    // 仅在紧邻背景的轮廓上内收白边，主体内部 (含高光) 完全不透明。
+    let neighbors = 0;
+    if (!clear[i]) {
+      for (let j = i - width; j <= i + width; j += width) {
+        neighbors += clear[j - 1] + clear[j] + clear[j + 1];
+      }
+    }
+    const alpha = clear[i] ? 0 : Math.max(0, 255 - 69 * neighbors);
+    if (!alpha) {
+      data.fill(0, i * 4, i * 4 + 4);
+      continue;
+    }
+    data[i * 4 + 3] = alpha;
+    const x = i % width, y = Math.floor(i / width);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  if (left < 2 || top < 2 || right > width - 3 || bottom > height - 3 || right <= left || bottom <= top) {
+    throw new Error(`${key} 主体为空或触及裁区边缘`);
+  }
+  return image.crop({ x: left - 1, y: top - 1, w: right - left + 3, h: bottom - top + 3 });
+}
+
+// 分两次沿单轴缩放并转置，用预乘 alpha 的 Lanczos3 采样避免透明区黑边。
+function shrinkAxis(data, width, height, target) {
+  const scale = width / target;
+  const result = new Float32Array(target * height * 4);
+  const sinc = x => x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+  for (let x = 0; x < target; x++) {
+    const center = (x + 0.5) * scale - 0.5;
+    const first = Math.max(0, Math.ceil(center - 3 * scale));
+    const last = Math.min(width - 1, Math.floor(center + 3 * scale));
+    const weights = [];
+    let sum = 0;
+    for (let k = first; k <= last; k++) {
+      const distance = (k - center) / scale;
+      const weight = sinc(distance) * sinc(distance / 3);
+      sum += weight;
+      weights.push(weight);
+    }
+    for (let y = 0; y < height; y++) {
+      const dest = (x * height + y) * 4;
+      for (let k = first; k <= last; k++) {
+        const src = (y * width + k) * 4;
+        const weight = weights[k - first] / sum;
+        for (let c = 0; c < 4; c++) result[dest + c] += data[src + c] * weight;
+      }
+    }
+  }
+  return result;
+}
+
+function thumbnail(image, size) {
+  const { width, height, data } = image.bitmap;
+  const ratio = size / Math.max(width, height);
+  const w = Math.round(width * ratio), h = Math.round(height * ratio);
+  const pixels = new Float32Array(data);
+  for (let i = 0; i < pixels.length; i += 4) {
+    for (let c = 0; c < 3; c++) pixels[i + c] *= pixels[i + 3] / 255;
+  }
+  const reduced = shrinkAxis(shrinkAxis(pixels, width, height, w), height, w, h);
+  const result = new Jimp({ width: w, height: h, color: 0 });
+  const rgba = new Uint8ClampedArray(result.bitmap.data.buffer, result.bitmap.data.byteOffset, reduced.length);
+  for (let i = 0; i < reduced.length; i += 4) {
+    const alpha = reduced[i + 3];
+    if (alpha < 1) continue;
+    rgba[i + 3] = alpha;
+    for (let c = 0; c < 3; c++) rgba[i + c] = reduced[i + c] * 255 / alpha;
+  }
+  return result;
+}
+
+// 独立新技能：以原图像素为单位依次标注中心、回正角度和去除白框后的边长。
+const tiles = [
+  [1, "short_rest", 2576.5, 273.5, 13.4, 110],
+  [1, "dragon_legacy", 2724, 430.5, 15.5, 110],
+  [2, "curl", 2522, 286, 14, 115],
+  [2, "chalk_circle", 2607, 451, 14.3, 115],
+  [3, "uncertainty", 2528, 299.5, 14, 115],
+  [3, "field", 2627.5, 459.5, 14, 115],
+  [4, "gather", 2490, 286, 14, 112],
+  [5, "yarn_ball", 2522, 287, 14, 112],
+  [6, "glycolysis", 2522, 295, 13, 112],
+  [6, "wheel", 2607, 456, 14.5, 112],
+  [7, "rock", 2607, 464, 14.5, 112],
+  // 纸鸢儿的翅膀挡住了左下角，取完整的图内区域。
+  [8, "fish", 2534, 291, 13.5, 86],
+  [8, "wind", 2607, 455, 14.5, 112],
+  [9, "unfinished", 2522, 294, 14, 112],
+  [9, "grave", 2607, 472, 14.5, 112],
+  [10, "tornado", 2522, 305, 13, 112],
+  [10, "runaway", 2621, 461, 14, 112],
+  [11, "scent", 2522, 298, 14, 112],
+  [11, "web", 2607, 455, 14.5, 112],
+  [12, "glass", 2522, 302, 12.5, 112],
+  [12, "slap", 2612, 464, 14, 112],
+].map(([page, key, cx, cy, degrees, side]) => ({ page, key, cx, cy, degrees, side }));
+
+// 一次逆映射完成回正与取样。原图四边略鼓，蒙版按同一弧度向内裁去海报白框。
+function tileIcon(poster, { cx, cy, degrees, side }) {
+  const size = 104, half = size / 2;
+  const radians = degrees * Math.PI / 180;
+  const cos = Math.cos(radians) * side / size, sin = Math.sin(radians) * side / size;
+  const icon = new Jimp({ width: size, height: size, color: 0 });
+  const { width, data } = poster.bitmap;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x + 0.5 - half, dy = y + 0.5 - half;
+      const u = Math.abs(dx) + 3.25 * (dy / half) ** 2;
+      const v = Math.abs(dy) + 3.25 * (dx / half) ** 2;
+      const coverage = Math.min(1, 8.5 - Math.hypot(Math.max(0, u - half + 8), Math.max(0, v - half + 8)));
+      if (coverage <= 0) continue;
+      const px = cx + dx * cos + dy * sin - 0.5;
+      const py = cy - dx * sin + dy * cos - 0.5;
+      const dst = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        let value = 0;
+        for (let j = Math.floor(py); j <= Math.floor(py) + 1; j++) {
+          for (let i = Math.floor(px); i <= Math.floor(px) + 1; i++) {
+            value += data[(j * width + i) * 4 + c] * (1 - Math.abs(i - px)) * (1 - Math.abs(j - py));
+          }
+        }
+        icon.bitmap.data[dst + c] = Math.round(value);
+      }
+      icon.bitmap.data[dst + 3] = Math.round(255 * coverage);
+    }
+  }
+  return icon;
+}
+
+async function saveReview(items, file, columns = items.length) {
+  if (!items.length) return;
+  const rows = Math.ceil(items.length / columns);
+  const review = new Jimp({ width: 152 * columns, height: 408 * rows, color: 0xf8f9fcff });
+  const dark = new Jimp({ width: review.width, height: 204, color: 0x162330ff });
+  for (let row = 0; row < rows; row++) review.composite(dark, 0, 408 * row + 204);
+  for (const [index, { icon, hd }] of items.entries()) {
+    const small = thumbnail(icon, hd ? 48 : 32);
+    const top = Math.floor(index / columns) * 408;
+    for (const offset of [top, top + 204]) {
+      const cx = (index % columns) * 152 + 76;
+      review.composite(icon, cx - Math.floor(icon.width / 2), offset + 76 - Math.floor(icon.height / 2));
+      review.composite(small, cx - Math.floor(small.width / 2), offset + 172 - Math.floor(small.height / 2));
+    }
+  }
+  await review.write(path.join(archive, file));
+}
+
+const [source, ...keys] = process.argv.slice(2);
+const entries = [...forms, ...tiles];
+if (!source || keys.some(key => !entries.some(entry => entry.key === key))) {
+  throw new Error("用法: node scripts/bwiki/import-s6-portraits.mjs <海报目录> [形态或技能 key ...]");
+}
+const batch = entries.filter(({ key }) => !keys.length || keys.includes(key));
+const portraits = [], skills = [];
+for (const page of new Set(batch.map(entry => entry.page))) {
+  const file = path.join(source, `atlas-${page}.jpg`);
+  const poster = await Jimp.read(file);
+  if (poster.width !== 3840 || poster.height !== 2160) throw new Error(`需要 3840×2160 原图 ${file}`);
+  for (const entry of batch.filter(item => item.page === page)) {
+    const { key, rect } = entry;
+    if (!rect) {
+      skills.push({ key, icon: tileIcon(poster, entry) });
+      continue;
+    }
+    const [x, y, right, bottom] = rect;
+    const hd = extract(poster.clone().crop({ x, y, w: right - x, h: bottom - y }), entry);
+    const icon = thumbnail(hd, 128);
+    const png = await icon.getBuffer("image/png");
+    if (png.length > 200 * 1024 || png[25] !== 6) throw new Error(`${key} 头像规格不符`);
+    portraits.push({ key, hd, png, icon });
+  }
+}
+
+const skillDir = path.join(root, "public/assets/skills");
+for (const dir of [publicDir, skillDir, path.join(archive, "hd"), path.join(archive, "silhouette")]) {
+  await mkdir(dir, { recursive: true });
+}
+for (const { key, hd, png } of portraits) {
+  await hd.write(path.join(archive, "hd", `${key}.png`));
+  const data = hd.bitmap.data;
+  for (let i = 0; i < data.length; i += 4) data.fill(0, i, i + 3);
+  await hd.write(path.join(archive, "silhouette", `${key}.png`));
+  await writeFile(path.join(publicDir, `s6-${key}.png`), png);
+}
+for (const { key, icon } of skills) {
+  await icon.write(path.join(skillDir, `skill_preview_s6_${key}.png`));
+}
+await saveReview(portraits, portraits.length === forms.length ? "review.png" : "sample.png", Math.min(8, portraits.length));
+await saveReview(skills, keys.length ? "sample-skills.png" : "skills.png");
+console.log(`S6 原图导入完成，共 ${portraits.length} 个形态，${skills.length} 个技能。深浅底验收图保存在 ${archive}`);

@@ -3,13 +3,14 @@ import { getSkillEffectInputs } from "./skill-effects.js";
 import { getSkillStatusEffectInputs } from "./skill-status-effects.js";
 
 const BINDINGS = {
+  s6EnemyBurning: { status: "burn", boolean: true },
   enemyFreezeStacks: { status: "freeze" },
   enemyFrozen: { status: "freeze", boolean: true },
   enemyPoisonStacks: { status: "poison" },
   poisonStacks: { status: "poison" },
   enemyPoisoned: { status: "poison", boolean: true },
 };
-const SKILLS = ["碎冰冰", "极寒领域", "鸩毒", "过敏原", "以毒攻毒", "腐化", "不可接触"];
+const SKILLS = ["火龙卷", "碎冰冰", "极寒领域", "鸩毒", "过敏原", "以毒攻毒", "腐化", "不可接触"];
 const CONTROLS = SKILLS.flatMap((name) => [
   ...getSkillEffectInputs({ name }), ...getSkillStatusEffectInputs({ name }),
 ]).filter((input) => BINDINGS[input.contextKey]);

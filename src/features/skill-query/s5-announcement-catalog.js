@@ -90,8 +90,9 @@ function withS6AnnouncementCatalog(catalog, snapshot) {
     const acquisitions = { ...pool.acquisitions };
     delete acquisitions[to];
     if (from) acquisitions[from] = methods;
-    pools.set(id, { ...pool, acquisitions, skillIds: pool.skillIds.flatMap(key =>
-      key !== to ? [key] : from ? [from] : []),
+    const restoreId = key => key !== to ? [key] : from ? [from] : [];
+    pools.set(id, { ...pool, acquisitions, skillIds: pool.skillIds.flatMap(restoreId),
+      ...(pool.defaultSkillIds ? { defaultSkillIds: pool.defaultSkillIds.flatMap(restoreId) } : {}),
     });
   }
   previous.learnsets = [...pools.values()];

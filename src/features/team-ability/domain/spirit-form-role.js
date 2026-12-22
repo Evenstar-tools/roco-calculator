@@ -85,6 +85,13 @@ export function resolveSpiritFormRole(spirit, { spiritFilterRevision } = {}) {
       formRoleStatus: curated.formRoleStatus,
     };
   }
+  const card = spirit?.previewIdentity?.cardEvidence;
+  if (spirit?.previewIdentity?.catalogId === "s6-announcement" && card?.kind === "official-image" &&
+      card.familyKey && /^https:\/\/www\.bilibili\.com\/opus\/\d+$/u.test(card.url) &&
+      spirit.previewDefaults && hasCompleteRaceStats(spirit.raceStats)) {
+    // 分支进化的两个终阶都上榜，不按进化链最后一个位置筛选。
+    return { evolutionFamilyId: "s6-" + card.familyKey, formRole: "final", formRoleStatus: "preview" };
+  }
   const recordedS5 = resolveRecordedS5FormRole(spirit);
   if (recordedS5) return recordedS5;
   if (isVerifiedLegacySpirit(spirit, spiritFilterRevision)) {

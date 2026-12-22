@@ -24,6 +24,37 @@ const numberInput = (key, label, min, max, defaultValue) => ({
 });
 
 const STATUS_EFFECTS = Object.freeze({
+  梦回童年: { operations: () => ({ targetMoeLayers: 5 }) },
+  短休: {
+    inputs: [booleanInput("s6ShortRestCharged", "已完成蓄力或免蓄力")],
+    operations: context => context.s6ShortRestCharged ? { healPercent: 70 } : {},
+    pendingReason: "请先确认已完成蓄力或免蓄力",
+  },
+  蜷缩: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    operations: () => ({ markApplications: [
+      { id: "thorn", polarity: "negative", stacks: 1, target: "opponent" },
+    ] }),
+  },
+  合劲: { ownAttack: 8, ownAttackStat: "physical" },
+  毛线团: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    ownAttack: 5,
+    operations: () => ({ ownMoeLayers: 1 }),
+  },
+  御风: {
+    inputs: [booleanInput("counterDefenseSucceeded", "应对防御成功")],
+    resolve: context => ({ ownHitCountAdd: context.counterDefenseSucceeded ? 4 : 1 }),
+  },
+  摇晃: { ownFixedPower: 30 },
+  墓地鬼火: {
+    inputs: [numberInput("enemyEnergy", "敌方能量", 0, 10)],
+    ownAttackStat: "magical",
+    resolve: context => context.enemyEnergy === undefined ? {} : { ownAttack: 14 - context.enemyEnergy },
+    pendingReason: "请填写行动时的敌方能量（0–10）",
+  },
   筑梦: { operations: () => ({ weather: "dream" }) },
   热桥: {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
@@ -599,6 +630,7 @@ function multiplyDeltas(deltas, count) {
 }
 
 const STATUS_DELTA_LABELS = Object.freeze([
+  ["healPercent", "己方生命", "%"],
   ["ownAttack", "己方双攻", "层"],
   ["ownDefense", "己方双防", "层"],
   ["ownFixedPower", "全技能威力", ""],
@@ -962,6 +994,6 @@ export function resolveSkillStatusActivation(skill, context = {}) {
           ? "请填写队伍不同系别数（1–18）"
         : skill?.name === "马步" && context.applyAttackBoost === true
           ? "自身生命需高于80%"
-          : "该技能当前没有可应用的能力或威力变化",
+          : effect.pendingReason ?? "该技能当前没有可应用的能力或威力变化",
   };
 }

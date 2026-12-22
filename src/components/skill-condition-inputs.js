@@ -1,3 +1,4 @@
+import { showPencilChoice } from "../domain/s6-card-traits.js";
 import {
   dynamicInputsForSkill, mergeDynamicInputs, isDynamicInputVisible, withoutTraitLinkedSkillInputs,
 } from "./SingleSkillEditor.jsx";
@@ -34,7 +35,7 @@ export function getSkillSlotConditions({ selected, result, selectedSkills = [], 
     selected
       ? [
           ...(trait?.inputs?.filter(
-            (input) => input.scope === "slot",
+            (input) => input.scope === "slot" && showPencilChoice(input, selected, defenseTrait),
           ) ??
             (trait?.conditionKey
               ? [{
@@ -54,7 +55,7 @@ export function getSkillSlotConditions({ selected, result, selectedSkills = [], 
   const skillDynamicInputs = withoutTraitLinkedSkillInputs(mergeDynamicInputs(
     skillInputs,
     result?.inputs ?? [],
-  ), traits).map((input) =>
+  ), traits, result).map((input) =>
     selected?.name === "雷暴" &&
     (input.contextKey ?? input.key) === "burstTriggered"
       ? { ...input, label: "雷暴迸发" }

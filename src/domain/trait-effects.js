@@ -1,3 +1,4 @@
+import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -100,6 +101,9 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
 });
 
 const RULES = Object.freeze({
+  交叉步法: trigger("speed_flat", 50, "已使用两个不同的本系技能", "速度加成", {
+    roles: ["attacker", "defender"], conditionKey: "s6CrossStepActive",
+  }),
   威慑: trigger(
     "attack_percent",
     30,
@@ -292,6 +296,9 @@ const RULES = Object.freeze({
   }),
   夺目: automatic("power_percent", 25, "威力加成", {
     applies: ({ skill }) => skill.type !== "光",
+  }),
+  魔法彩铅: automatic("power_percent", 20, "普通系技能威力", {
+    applies: ({ skill }) => isPencilAttack(skill),
   }),
   涂鸦: automatic("power_percent", 50, "威力加成", {
     applies: ({ attacker, skill }) =>
@@ -895,6 +902,9 @@ function inferredRule(trait, role) {
 }
 
 export function getTraitEffectRule(trait, role = "attacker") {
+  if (getS6CardInputs(trait, role) !== null) {
+    return trait.name === "魔法彩铅" && role === "attacker" ? RULES.魔法彩铅 : null;
+  }
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return null;
   if (getS5PreviewTraitInputs(trait, role) !== null) return null;
   const named = RULES[trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
@@ -965,6 +975,8 @@ function speedEffectKey(role) {
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
+  const cardInputs = getS6CardInputs(trait, role);
+  if (cardInputs !== null) return cardInputs;
   const previewInputs = getS5PreviewTraitInputs(trait, role);
   if (previewInputs !== null) return previewInputs;
   const hitCountInputs = getTraitHitCountInputs(trait, role);

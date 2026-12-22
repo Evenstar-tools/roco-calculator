@@ -32,6 +32,7 @@ const SKILL_RULES = {
   },
   易燃物质: { resolve: (_context, { effectiveHitCount }) => ({ burn: effectiveHitCount * 2 }) },
   引燃: { stacks: { burn: 10 } },
+  热失控: { stacks: { burn: 20 } },
   充分燃烧: {
     resolve: (_context, { baselineStatuses }) => ({
       burn: Number(baselineStatuses?.burn) || 0,

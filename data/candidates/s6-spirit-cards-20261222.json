@@ -1,0 +1,549 @@
+{
+  "sources": {
+    "atlas": "https://www.bilibili.com/opus/1284573180786114581",
+    "encounters": "https://www.bilibili.com/opus/1284583488714965024"
+  },
+  "families": [
+    {
+      "group": "传说",
+      "source": "atlas",
+      "types": ["萌", "龙"],
+      "forms": [
+        {
+          "name": "红顶剑龙",
+          "key": "redcrest",
+          "stage": "一阶"
+        },
+        {
+          "name": "赤顶翼龙",
+          "key": "redwing",
+          "stage": "二阶"
+        },
+        {
+          "name": "幻晶龙炎",
+          "key": "dragon",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "童心通行证",
+      "source": "atlas",
+      "types": ["普通"],
+      "forms": [
+        {
+          "name": "削削猬",
+          "key": "pencil-hog",
+          "stage": "一阶"
+        },
+        {
+          "name": "彩尖猬",
+          "key": "color-tip",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "童心通行证",
+      "source": "atlas",
+      "types": ["幻"],
+      "forms": [
+        {
+          "name": "小皮擦",
+          "key": "little-eraser",
+          "stage": "一阶"
+        },
+        {
+          "name": "抹抹擦",
+          "key": "eraser",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["萌"],
+      "forms": [
+        {
+          "name": "毛线虫",
+          "key": "yarn",
+          "stage": "一阶"
+        },
+        {
+          "name": "针织哼哼",
+          "key": "knit",
+          "stage": "二阶",
+          "types": ["萌", "武"]
+        },
+        {
+          "name": "梭织团团",
+          "key": "weave",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["草", "普通"],
+      "forms": [
+        {
+          "name": "褓宝豆",
+          "key": "bean",
+          "stage": "一阶"
+        },
+        {
+          "name": "轮滑豆",
+          "key": "skate",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["翼"],
+      "forms": [
+        {
+          "name": "沙燕儿",
+          "key": "swallow",
+          "stage": "一阶"
+        },
+        {
+          "name": "纸鸢儿",
+          "key": "kite",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["普通"],
+      "forms": [
+        {
+          "name": "晃晃驹",
+          "key": "foal",
+          "stage": "一阶"
+        },
+        {
+          "name": "不倒奇驹",
+          "key": "rocker",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["幽"],
+      "forms": [
+        {
+          "name": "风信舟",
+          "key": "letter",
+          "stage": "一阶"
+        },
+        {
+          "name": "寄远舟",
+          "key": "boat",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["火"],
+      "forms": [
+        {
+          "name": "爱米鼠",
+          "key": "rice",
+          "stage": "一阶"
+        },
+        {
+          "name": "爆米栗鼠",
+          "key": "popcorn",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["虫"],
+      "forms": [
+        {
+          "name": "小糖罐",
+          "key": "candy",
+          "stage": "一阶"
+        },
+        {
+          "name": "蜜糖砂翁",
+          "key": "honey",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "奇遇",
+      "source": "encounters",
+      "types": ["光", "萌"],
+      "forms": [
+        {
+          "name": "弹珠猪",
+          "key": "marble",
+          "stage": "一阶"
+        },
+        {
+          "name": "七珠猪",
+          "key": "prism",
+          "stage": "二阶"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "幻晶龙炎",
+      "raceStats": {
+        "hp": 145,
+        "physicalAttack": 40,
+        "magicalAttack": 130,
+        "physicalDefense": 123,
+        "magicalDefense": 125,
+        "speed": 50
+      },
+      "trait": "诞生时的记忆",
+      "description": "在场时，双方的精灵可以被萌化为精灵蛋。若敌方获得萌化，自己回合结束时也获得1层。",
+      "skills": ["短休", "龙之传承", "梦回童年", "破罐破摔"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "彩尖猬",
+      "raceStats": {
+        "hp": 118,
+        "physicalAttack": 118,
+        "magicalAttack": 41,
+        "physicalDefense": 102,
+        "magicalDefense": 77,
+        "speed": 100
+      },
+      "trait": "魔法彩铅",
+      "description": "自己攻击时，使用的普通系技能会造成随机系别的伤害，且威力+20%。",
+      "skills": ["蜷缩", "画地为牢", "先发制人", "见招拆招"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "抹抹擦",
+      "raceStats": {
+        "hp": 115,
+        "physicalAttack": 102,
+        "magicalAttack": 96,
+        "physicalDefense": 113,
+        "magicalDefense": 80,
+        "speed": 105
+      },
+      "trait": "修正擦除",
+      "description": "自己受击时，敌方使用的技能只能造成普通系的伤害。",
+      "skills": ["测不准原理", "挠场", "叠加态", "引力偏转"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "针织哼哼",
+      "raceStats": {
+        "hp": 108,
+        "physicalAttack": 112,
+        "magicalAttack": 43,
+        "physicalDefense": 103,
+        "magicalDefense": 75,
+        "speed": 95
+      },
+      "trait": "理毛线",
+      "description": "获得2层萌化后变为梭织团团，解除萌化，并获得物攻永久+50%。",
+      "skills": ["合劲", "超级糖果", "硬门", "筑梦"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "梭织团团",
+      "raceStats": {
+        "hp": 121,
+        "physicalAttack": 110,
+        "magicalAttack": 45,
+        "physicalDefense": 98,
+        "magicalDefense": 68,
+        "speed": 120
+      },
+      "trait": "团毛球",
+      "description": "获得2层萌化后变为针织哼哼，解除萌化，并回复50%生命。",
+      "skills": ["毛线团", "赤子之心", "超级糖果", "耍赖"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "轮滑豆",
+      "raceStats": {
+        "hp": 127,
+        "physicalAttack": 122,
+        "magicalAttack": 120,
+        "physicalDefense": 115,
+        "magicalDefense": 95,
+        "speed": 90
+      },
+      "trait": "交叉步法",
+      "description": "使用2个不同的本系技能后，获得速度永久+50。",
+      "skills": ["糖酵解", "能量轮", "刺藤", "乘胜追击"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "纸鸢儿",
+      "raceStats": {
+        "hp": 121,
+        "physicalAttack": 109,
+        "magicalAttack": 107,
+        "physicalDefense": 113,
+        "magicalDefense": 87,
+        "speed": 110
+      },
+      "trait": "纸鸢乘风",
+      "description": "离场后，更换入场的精灵下次行动速度+80。",
+      "skills": ["双盘鹰", "御风", "疾风刺", "飞羽"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "不倒奇驹",
+      "raceStats": {
+        "hp": 113,
+        "physicalAttack": 105,
+        "magicalAttack": 105,
+        "physicalDefense": 105,
+        "magicalDefense": 105,
+        "speed": 105
+      },
+      "trait": "童心",
+      "description": "攻击和受到攻击时，无视敌方的攻防属性增益和属性减益。",
+      "skills": ["全力撞击", "摇晃", "践踏", "埋伏"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "寄远舟",
+      "raceStats": {
+        "hp": 109,
+        "physicalAttack": 44,
+        "magicalAttack": 117,
+        "physicalDefense": 98,
+        "magicalDefense": 124,
+        "speed": 105
+      },
+      "trait": "致：未来",
+      "description": "使用本系技能后，敌方失去1能量，且2回合后（含本回合）场上的己方精灵回复3能量。",
+      "skills": ["未竟之念", "墓地鬼火", "离魂术", "午夜噪音"],
+      "natureId": "timid",
+      "maxIvs": ["hp", "magicalAttack", "speed"]
+    },
+    {
+      "name": "爆米栗鼠",
+      "raceStats": {
+        "hp": 109,
+        "physicalAttack": 121,
+        "magicalAttack": 45,
+        "physicalDefense": 127,
+        "magicalDefense": 107,
+        "speed": 115
+      },
+      "trait": "膨化",
+      "description": "若敌方精灵使用非本系技能，获得8层灼烧。",
+      "skills": ["火龙卷", "热失控", "充分燃烧", "焚尽"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "蜜糖砂翁",
+      "raceStats": {
+        "hp": 98,
+        "physicalAttack": 32,
+        "magicalAttack": 102,
+        "physicalDefense": 84,
+        "magicalDefense": 104,
+        "speed": 75
+      },
+      "trait": "甜味信息素",
+      "description": "每累计消耗10能量，己方队伍获得5次随机奉献。",
+      "skills": ["嗅迹", "结网", "虫茧", "信息素"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "magicalDefense"]
+    },
+    {
+      "name": "七珠猪",
+      "raceStats": {
+        "hp": 129,
+        "physicalAttack": 112,
+        "magicalAttack": 116,
+        "physicalDefense": 94,
+        "magicalDefense": 125,
+        "speed": 80
+      },
+      "trait": "弹溜溜",
+      "description": "若自己在有萌化时受到攻击，立即离场并解除萌化。",
+      "skills": ["玻璃珠", "巴掌", "蹦跶", "色散"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    }
+  ],
+  "skills": [
+    {
+      "key": "short_rest",
+      "name": "短休",
+      "type": "龙",
+      "category": "status",
+      "description": "蓄力，自己回复70%生命。"
+    },
+    {
+      "key": "dragon_legacy",
+      "name": "龙之传承",
+      "type": "龙",
+      "category": "magical",
+      "description": "蓄力，造成魔伤，若敌方本回合先手更换精灵，本次技能威力+200。"
+    },
+    {
+      "key": "curl",
+      "name": "蜷缩",
+      "type": "普通",
+      "category": "defense",
+      "description": "减伤70%，应对攻击：敌方获得1层棘刺印记。"
+    },
+    {
+      "key": "chalk_circle",
+      "name": "画地为牢",
+      "type": "普通",
+      "category": "status",
+      "description": "敌方无法使用非本系技能，持续3回合。"
+    },
+    {
+      "key": "uncertainty",
+      "name": "测不准原理",
+      "type": "幻",
+      "category": "status",
+      "description": "自己获得随机3层威力、连击数或能耗增益。"
+    },
+    {
+      "key": "field",
+      "name": "挠场",
+      "type": "幻",
+      "category": "physical",
+      "description": "造成物伤，2连击。"
+    },
+    {
+      "key": "gather",
+      "name": "合劲",
+      "type": "武",
+      "category": "status",
+      "description": "自己获得物攻+80%，若上回合应对成功，额外回复6能量。"
+    },
+    {
+      "key": "yarn_ball",
+      "name": "毛线团",
+      "type": "萌",
+      "category": "defense",
+      "description": "减伤80%，应对攻击：自己获得萌化、双攻永久+50%。"
+    },
+    {
+      "key": "glycolysis",
+      "name": "糖酵解",
+      "type": "草",
+      "category": "physical",
+      "description": "造成物伤，自己每回复1点能量，本技能威力永久+15。"
+    },
+    {
+      "key": "wheel",
+      "name": "能量轮",
+      "type": "普通",
+      "category": "magical",
+      "description": "造成魔伤，先手+1。"
+    },
+    {
+      "key": "fish",
+      "name": "双盘鹰",
+      "type": "翼",
+      "category": "physical",
+      "description": "对敌方精灵造成物理伤害。"
+    },
+    {
+      "key": "wind",
+      "name": "御风",
+      "type": "翼",
+      "category": "status",
+      "description": "自己获得连击数+1，应对防御：改为获得连击数+4。"
+    },
+    {
+      "key": "rock",
+      "name": "摇晃",
+      "type": "普通",
+      "category": "status",
+      "description": "自己获得全技能威力+30。"
+    },
+    {
+      "key": "unfinished",
+      "name": "未竟之念",
+      "type": "幽",
+      "category": "magical",
+      "description": "造成魔伤，行动时若敌方能量低于5，本次技能威力+50。"
+    },
+    {
+      "key": "grave",
+      "name": "墓地鬼火",
+      "type": "幽",
+      "category": "status",
+      "description": "自己获得魔攻+140%，行动时敌方每有1能量，获得的魔攻-10%。"
+    },
+    {
+      "key": "tornado",
+      "name": "火龙卷",
+      "type": "火",
+      "category": "physical",
+      "description": "造成物伤，2连击，若敌方有灼烧，本次技能连击数+3。"
+    },
+    {
+      "key": "runaway",
+      "name": "热失控",
+      "type": "火",
+      "category": "status",
+      "description": "敌方获得20层灼烧。"
+    },
+    {
+      "key": "scent",
+      "name": "嗅迹",
+      "type": "虫",
+      "category": "magical",
+      "description": "造成魔伤，每次使用其他能耗小于等于1的技能后，威力永久+30。"
+    },
+    {
+      "key": "web",
+      "name": "结网",
+      "type": "虫",
+      "category": "defense",
+      "description": "减伤70%，应对攻击：下一次攻击无视系别抵抗。"
+    },
+    {
+      "key": "glass",
+      "name": "玻璃珠",
+      "type": "光",
+      "category": "defense",
+      "description": "减伤70%，应对攻击：被应对技能变为透射，使用透射后变回原技能。"
+    },
+    {
+      "key": "slap",
+      "name": "巴掌",
+      "type": "萌",
+      "category": "physical",
+      "description": "造成物伤，自己获得萌化：本次技能能耗-4。"
+    }
+  ]
+}

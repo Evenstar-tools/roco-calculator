@@ -868,7 +868,7 @@ function resolveThresholdPowerMultiplier(skill, context) {
   );
   const basePower = Number(skill.basePower);
   const value = Math.round(
-    basePower * (triggered ? Number(params.multiplier ?? 1) : 1),
+    triggered ? basePower * Number(params.multiplier ?? 1) + Number(params.add ?? 0) : basePower,
   );
   return exact(value, [
     {
@@ -1249,6 +1249,9 @@ export function resolveSkillPower(skill, context = {}) {
 
   const effectRule = getSkillEffectRule(skill);
   const hasManualPower = isFiniteNumber(context.basePowerOverride);
+  if (skill.calculationStatus === "pending-skill-data" && !hasManualPower && !isFiniteNumber(skill.basePower)) {
+    return needsInput([numberInput("basePowerOverride", "静态威力")], "技能缺少已验证的基础威力");
+  }
   const manualPower = hasManualPower
     ? Math.max(0, Number(context.basePowerOverride))
     : null;

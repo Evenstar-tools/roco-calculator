@@ -12,6 +12,8 @@ export function withWebPreview(snapshot) {
   if ((snapshot?.meta?.serverId ?? snapshot?.serverId ?? "cn") !== "cn") return snapshot;
   snapshot = restoreS5RuntimeRelations(snapshot);
   if (snapshot.meta?.s5NrcSync?.complete === true) {
+    // S6 已包含完整的 S5 隐藏精灵，部分已更新身份；重复投影旧目录会造成 ID 冲突。
+    if (snapshot.meta.seasonId === "S6") return withPublicResourceUrls(withCalculatorExtras(snapshot));
     return withPublicResourceUrls(withS5PreviewCatalog(withCalculatorExtras(snapshot), hiddenCatalog));
   }
   const preview = withS5PreviewCatalog(applyS5SeasonAnnouncement(withCalculatorExtras(snapshot)), catalog, { useTestRaceStats: true });

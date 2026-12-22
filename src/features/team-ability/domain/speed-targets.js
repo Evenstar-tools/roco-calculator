@@ -51,6 +51,8 @@ const SPEED_SPECIAL_CASES = Object.freeze([
   ["梦悠悠（穿旧睡衣的样子）", "neutral-max", "嘲弄"],
   ["梦悠悠（穿星星睡衣的样子）", "positive-max", "嘲弄"],
   ["梦悠悠（穿星星睡衣的样子）", "neutral-max", "嘲弄"],
+  ["轮滑豆", "positive-max", "交叉步法"],
+  ["轮滑豆", "neutral-max", "交叉步法"],
   ["绒光优优", "positive-max", "哨兵"],
   ["绒仙子", "positive-max", "啮合传递"],
   ["朔夜伊芙", "neutral-max", "啮合传递"],

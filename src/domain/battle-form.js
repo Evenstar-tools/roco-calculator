@@ -1,3 +1,4 @@
+import { getYarnTransformation } from "./s6-card-traits.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import { hasCompleteRaceStats } from "./stat.js";
 
@@ -33,6 +34,11 @@ export function resolveBattleSpirit(snapshot, side) {
   if (!source || !side.battleForm) return source;
   if (!isValidBattleForm(snapshot, side)) throw new TypeError("本场形态不属于当前精灵分支");
   const form = spirits[side.battleForm.spiritId];
+  // 毛线虫的两条同阶路线通过特性互变，当前形态决定系别和特性。
+  const yarn = getYarnTransformation(source.traitName);
+  if (yarn && yarn.target === form.fullName && yarn.nextTrait === form.traitName) {
+    return { ...form, battleFormTraitRetained: false };
+  }
   const equivalent = equivalentTrait(source.traitName, form.traitName);
   return {
     ...form,

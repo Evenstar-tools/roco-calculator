@@ -3,6 +3,7 @@ import { mergeEntityChangeInfo } from "../src/data/entity-change-history.js";
 import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mjs";
 
 const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-announcement-20261222.json", import.meta.url), "utf8"));
+const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
   magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
@@ -114,6 +115,7 @@ export function applyS6Announcement(snapshot) {
       (pool.acquisitions ??= {})[row.id] = ["专属技能"];
     }
   }
+  applyCardPresets(snapshot, baseline, skill);
   function add(owner, ability, method = "公告新增，学习途径待确认") {
     const pool = pools.get(owner.id);
     if (!pool || pool.skillIds.includes(ability.id)) throw new Error("S6 学习面异常：" + owner.fullName + ability.name);
@@ -165,21 +167,24 @@ export function applyS6Announcement(snapshot) {
 }
 
 function addCandidates(snapshot, baseline, record) {
-  const { spirits, traits, learnsets } = snapshot;
-  const dragon = ["红顶剑龙", "赤顶翼龙", "幻晶龙炎"];
+  const { spirits, traits, learnsets, skills } = snapshot;
+  const forms = new Map(cards.families.flatMap(family => family.forms.map(form => [form.name, { family, form }])));
+  const candidates = new Map(announcement.spiritCandidates.map(entry => [entry.name, entry]));
+  for (const [name, { family, form }] of forms) {
+    const previous = candidates.get(name);
+    if (previous) expectValue(form.key, previous.key, name);
+    candidates.set(name, { ...previous, ...form, types: form.types ?? family.types, group: family.group });
+  }
   const venom = ["堇楹苞", "蔓羽兽", "厉毒鸩兽"];
-  const legendTraits = {
-    幻晶龙炎: ["诞生时的记忆", "在场时，双方的精灵可以被萌化为精灵蛋。敌方获得萌化时，自己回合结束时也获得1层。"],
-    厉毒鸩兽: ["饮鸩止渴", "在场时，敌方每因中毒效果累计失去100%生命，扣除1点魔力。力竭时，己方获得5层中毒印记。"],
-  };
-  for (const { name, group, types, key } of announcement.spiritCandidates) {
+  for (const { name, group, types, key, stage } of candidates.values()) {
     let row = spirits.find(entry => entry.fullName === name);
-    const chain = dragon.includes(name) ? dragon : venom.includes(name) ? venom : null;
+    const family = forms.get(name)?.family;
+    const chain = family?.forms.map(form => form.name) ?? (venom.includes(name) ? venom : null);
     const boss = group.includes("首领");
     if (!row) {
       const id = "spirit_preview_s6_" + key;
       row = { id, fullName: name, baseName: name.split("（")[0], variantName: name.match(/（(.+)）/u)?.[1] ?? null,
-        dexNo: null, types: types ?? [], stage: boss ? "首领" : chain ? ["一阶", "二阶", "三阶"][chain.indexOf(name)] : null,
+        dexNo: null, types: types ?? [], stage: stage ?? (boss ? "首领" : chain ? ["一阶", "二阶", "三阶"][chain.indexOf(name)] : null),
         raceStats: null, calculationStatus: "pending-race-stats", traitIds: [], traitName: "特性待确认",
         traitDescription: "特性待确认", asset: { localUrl: "/assets/spirits/s5-preview-silhouette.svg" },
         previewIdentity: { catalogId: "s6-announcement", formalIdPending: true, key, kind: boss ? "boss" : "family" },
@@ -189,18 +194,57 @@ function addCandidates(snapshot, baseline, record) {
     } else {
       expectValue(row.calculationStatus, "pending-race-stats", name);
       baseline.spirits[row.id] = { sourceCategory: row.sourceCategory, evolutionChainNames: row.evolutionChainNames ?? null, traitIds: row.traitIds,
-        traitDescription: row.traitDescription, traitName: row.traitName, previewIdentity: row.previewIdentity };
-      row.previewIdentity = { ...row.previewIdentity, catalogId: "s6-announcement" };
+        traitDescription: row.traitDescription, traitName: row.traitName, previewIdentity: row.previewIdentity,
+        ...(family ? { asset: row.asset, raceStats: null, calculationStatus: row.calculationStatus, previewDefaults: null } : {}) };
+      row.previewIdentity = family ? { catalogId: "s6-announcement", formalIdPending: true, key, kind: "family" }
+        : { ...row.previewIdentity, catalogId: "s6-announcement" };
+    }
+    if (family) {
+      row.asset = { localUrl: "/assets/spirits/s6-" + key + ".png" };
+      row.previewIdentity.cardEvidence = {
+        kind: "official-image", url: cards.sources[family.source], familyKey: family.forms[0].key,
+      };
     }
     row.sourceCategory = "S6" + group;
     if (chain) row.evolutionChainNames = chain;
-    if (legendTraits[name]) {
-      const [title, description] = legendTraits[name];
+    const preset = cards.presets.find(entry => entry.name === name);
+    if (preset || name === "厉毒鸩兽") {
+      const title = preset?.trait ?? "饮鸩止渴";
+      const description = preset?.description ?? "在场时，敌方每因中毒效果累计失去100%生命，扣除1点魔力。力竭时，己方获得5层中毒印记。";
       const id = "trait_preview_s6_" + key;
       traits.push({ id, name: title, description, introducedSeason: "S6" });
       Object.assign(row, { traitName: title, traitDescription: description, traitIds: [id] });
     }
-    record(row, [{ kind: "new", label: "S6 公告", after: group }], true);
+    record(row, [{ kind: "new", label: family ? "S6 官方图鉴" : "S6 公告", after: group }], true);
+  }
+  for (const { key, name, type, category, description } of cards.skills) {
+    const id = "skill_preview_s6_" + key;
+    if (skills.some(item => item.name === name || item.id === id)) throw new Error("S6 图鉴技能重复：" + name);
+    const row = { id, name, type, category, description, cost: null, basePower: null, introducedSeason: "S6",
+      calculationStatus: "pending-skill-data", iconUrl: "/assets/skills/" + id + ".png" };
+    skills.push(row);
+    record(row, [{ kind: "new", label: "图鉴新增技能", after: name }], true);
+  }
+}
+
+function applyCardPresets(snapshot, baseline, skill) {
+  const keys = ["hp", "physicalAttack", "magicalAttack", "physicalDefense", "magicalDefense", "speed"];
+  for (const { name, raceStats, natureId, maxIvs, skills } of cards.presets) {
+    const owner = unique(snapshot.spirits, row => row.fullName === name, name);
+    const values = keys.map(key => raceStats[key]);
+    const ids = skills.map(item => skill(item).id);
+    if (ids.length !== 4 || new Set(ids).size !== 4 || values.some(n => !Number.isInteger(n) || n <= 0) ||
+        new Set(maxIvs).size !== 3 || !maxIvs.every(key => keys.includes(key))) throw new Error("S6 图鉴预设异常：" + name);
+    owner.raceStats = { ...raceStats, total: values.reduce((sum, n) => sum + n, 0) };
+    delete owner.calculationStatus;
+    owner.previewDefaults = { natureId, displayIvs: Object.fromEntries(keys.map(key => [key, maxIvs.includes(key) ? 60 : 0])) };
+    const pool = unique(snapshot.learnsets, entry => entry.spiritId === owner.id, name);
+    pool.defaultSkillIds = ids;
+    pool.skillIds = [...new Set([...pool.skillIds, ...ids])];
+    for (const id of ids) {
+      (pool.acquisitions ??= {})[id] ??= ["官方图鉴配招"];
+      if (!owner.introducedSeason) baseline.relations.push([owner.id, id]);
+    }
   }
 }
 

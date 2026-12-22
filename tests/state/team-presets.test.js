@@ -114,6 +114,25 @@ describe("teamPresetsRepository", () => {
     );
   });
 
+  test("国服 S6 公告新建成员按官图顺序带出四招、性格和三维，不修改原始配置", () => {
+    const data = snapshot();
+    data.meta = { seasonId: "S6" };
+    const preset = {
+      natureId: "adamant",
+      displayIvs: { hp: 60, physicalAttack: 60, speed: 60, magicalAttack: 0, physicalDefense: 0, magicalDefense: 0 },
+    };
+    data.spirits[0].previewIdentity = { catalogId: "s6-announcement" };
+    data.spirits[0].previewDefaults = preset;
+    const four = [...data.learnsets[0].skillIds].reverse();
+    data.learnsets[0].defaultSkillIds = four;
+    const member = createTeamMember(data, "spirit-a");
+    expect(member).toMatchObject({ ...preset, skills: { four, single: four[0] } });
+    member.displayIvs.hp = 0;
+    expect(preset.displayIvs.hp).toBe(60);
+    data.meta.seasonId = "S5";
+    expect(createTeamMember(data, "spirit-a")).toMatchObject({ natureId: "neutral", displayIvs: { hp: 0 } });
+  });
+
   test("renames duplicates and deletes without sharing member references", () => {
     const store = repository();
     let state = store.create(store.load(snapshot()), "主队");

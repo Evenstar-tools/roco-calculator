@@ -160,7 +160,8 @@ function SkillSide({
     ) ?? [];
   const defensiveTraitInputs =
     (defensePresentation?.inputs ?? defenseTrait?.inputs)?.filter((input) => input.scope !== "slot" &&
-      input.contextKey !== "defenderTraitS5BattleLevel") ?? [];
+      input.contextKey !== "defenderTraitS5BattleLevel" &&
+      defenseTrait?.name !== "诞生时的记忆" && input.action !== "s6-yarn-transform") ?? [];
   const effectiveTraits = traits.length > 0
     ? traits
     : trait

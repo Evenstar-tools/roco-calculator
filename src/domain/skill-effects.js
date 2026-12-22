@@ -164,7 +164,7 @@ const positionAdd = (positions, add) => ({
 });
 
 const stackAdd = (contextKey, label, perStack, max = 20) => ({
-  inputs: [numberInput(contextKey, label, 0, max, 0)],
+  inputs: [numberInput(contextKey, label, 0, max ?? undefined, 0)],
   ruleId: "stack_scaled",
   ruleParams: { contextKey, defaultValue: 0, label, perStack },
 });
@@ -275,6 +275,12 @@ const thresholdHitCount = (
 });
 
 const REVIEWED_EFFECTS = Object.freeze({
+  糖酵解: stackAdd("s6EnergyRestored", "累计回复能量", 15, null),
+  嗅迹: stackAdd("s6OtherCheapUses", "其他能耗不超过 1 的技能使用次数", 30, null),
+  龙之传承: booleanAdd("enemySwitchedThisTurn", "敌方本回合先手更换精灵", 200),
+  火龙卷: booleanHitCount("s6EnemyBurning", "敌方有灼烧", 2, { add: 3 }),
+  未竟之念: thresholdMultiplier("enemyEnergy", "敌方能量", 5, 1, { operator: "lt", max: 10, add: 50 }),
+  挠场: { inputs: [], ruleId: "hit_count_scaled", ruleParams: { baseHitCount: 2, perStack: 0, defaultValue: 0 } },
   恋恋不舍: booleanAdd("s5LovesickDebuffThresholdReached", "已使敌方获得至少3次减益", 30),
   维管束重构: {
     inputs: [booleanInput("s5VascularHealingThresholdReached", "累计回复生命已达40%")],

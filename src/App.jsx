@@ -1,3 +1,4 @@
+import { showPencilChoice } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
 import { getS5PreviewTraitInputs } from "./domain/s5-preview-traits.js";
 import { canonicalTraitControlKey } from "./domain/trait-runtime.js";
@@ -76,7 +77,7 @@ import { linkedNegativeStatusContext, negativeStatusInputUpdate } from "./domain
 import {
   hasNegativeStatusSkillApplication,
 } from "./domain/negative-status-rules.js";
-import { applyBattleActivation, canApplyBattleActivation, canToggleNegativeStatusActivation, getSkillActivationContextSignature, matchesSkillActivationContext } from "./state/battle-activation.js";
+import { applyBattleActivation, applyS6MemoryChange, applyS6MoeOperations, applyYarnTransformation, canApplyBattleActivation, canToggleNegativeStatusActivation, getSkillActivationContextSignature, matchesSkillActivationContext } from "./state/battle-activation.js";
 import {
   getEditableHitCountInput,
   getSkillEffectInputs,
@@ -784,6 +785,19 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const traitOwner = traitOwnerSide === "attacker" ? attacker : defender;
     const role = key.startsWith("defenderTrait.") ? "defender" : "attacker";
     const control = traitOwner && getTraitView(snapshot, traitOwner, role)?.inputs.find((input) => input.id === key);
+    if (control?.action === "s6-yarn-transform") {
+      const applied = applyYarnTransformation(stateRef.current, { snapshot, side: traitOwnerSide });
+      if (applied.reason) { setToast(applied.reason); return; }
+      beginDiscreteAction();
+      commitSession({ state: applied.state, persistence: { rememberSide: null } });
+      setToast("已变为" + applied.target + "，萌化已解除");
+      return;
+    }
+    if (control?.action === "s6-moe-turn-end") {
+      const next = applyS6MemoryChange(stateRef.current, { direction, role });
+      if (next !== stateRef.current) commitSession({ state: next, persistence: { rememberSide: null } });
+      return;
+    }
     if (control?.action === "s5-stat-turn-end") {
       const applied = applyS5PreviewStatTurnEnd(stateRef.current, { side: traitOwnerSide, snapshot });
       if (applied.applied) commitSession({ state: applied.state, persistence: { rememberSide: traitOwnerSide } });
@@ -1530,6 +1544,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       ? advancePressureValveContext(skill, sequence.nextContext)
       : sequence.nextContext });
     setActiveDirection(selfDirection);
+    const withMoe = applyS6MoeOperations(stateRef.current, { operations, snapshot, side, effectiveTraits });
+    if (withMoe !== stateRef.current) commitSession({ state: withMoe, persistence: { rememberSide: null } });
     if (operations.weather) updateWeather(operations.weather);
     recordAppliedSkill(side, skill, context, operations, resolution.triggerCount);
     recordS5SkillUse();
@@ -1705,7 +1721,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const trait = spirit?.previewIdentity ? getTraitView(snapshot, spirit, "attacker") : null;
     const direction = side === "attacker" ? "forward" : "reverse";
     const context = linkedStarfallTraitContext(side, state.directions[direction].context);
-    const previewEditor = trait?.previewTraitEntity ? (
+    const previewEditor = trait?.previewTraitEntity && trait.name !== "魔法彩铅" ? (
       <div className="four-skill-trait-controls s5-preview-trait-editor">
         <TraitHint name={trait.name} description={trait.description} />
         <TraitInputs inputs={trait.inputs} context={context}
@@ -2099,6 +2115,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       const mirrorKey = (input) => String(input.id ?? input.key).replaceAll("defenderTrait", "attackerTrait");
       const traitInputs = mergeDynamicInputs(trait?.inputs ?? [], ownDefenseTrait?.inputs ?? [])
         .filter((input) => state.mode === "single" || input.scope !== "slot")
+        .filter((input) => showPencilChoice(input, side === activeAttackSideKey ? selectedSingleSkill : null,
+          { name: opponent.traitName }))
         .filter((input, index, inputs) => inputs.findIndex((candidate) => mirrorKey(candidate) === mirrorKey(input)) === index);
       const traitContext = {};
       for (const input of traitInputs) {
@@ -2139,7 +2157,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
         includeNegativeStatusEffects: state.calculationOptions?.includeNegativeStatusSettlement === true,
         includeStatusEffects: true,
       }), resultModel.selectedResult?.inputs ?? [], choiceTraitInput ? [choiceTraitInput] : []),
-        activeAttackSideKey === "attacker" ? attackerTraits : defenderTraits);
+        activeAttackSideKey === "attacker" ? attackerTraits : defenderTraits, resultModel.selectedResult);
       compactSingleConditions = compactConditionModel({
         key: `single:${activeAttackSideKey}:${activeAttackSpirit.id}:${activeDefenseSpirit.id}:${selectedSingleSkill.id}`,
         side: activeAttackSideKey, kind: "skill", title: t("{side} · {name}条件", { side: label, name: entityName("skill", selectedSingleSkill) }), triggerLabel: t("{side}当前技能条件", { side: label }), inputs,
