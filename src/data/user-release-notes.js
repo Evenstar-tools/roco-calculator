@@ -250,7 +250,7 @@ export const USER_RELEASE_NOTES = Object.freeze([
     title: "S6「共绘祈愿」抢先体验",
     whatsNew: S6_THEME_INTRO,
     features: [
-      "S6 抢先体验已开放，独立地址 rococalc.top/preview。国服正式版的对战和奇遇仍使用 S5 数据。",
+      "从工具箱进入 S6 抢先体验，或访问 rococalc.top/preview。国服正式版的对战和奇遇仍使用 S5 数据。",
       "按 12 月 22 日公告更新种族值、特性、技能、学习面与排位禁用。打开平衡调整回顾可查看前后值，技能检索可查看新增技能。",
       "放大幻晶龙炎的页头取景，修正暗色主题下身体透出背景的问题。",
       "队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。",

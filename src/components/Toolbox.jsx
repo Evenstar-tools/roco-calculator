@@ -71,6 +71,9 @@ export function Toolbox({ actions, onOpen, onWarm, activeTool }) {
           </a>}
         </div>
       </section>)}
+      {serverId === "cn" && !IS_PREVIEW_BUILD && document.querySelector('meta[name="roco-season-preview"]') &&
+        <a href="/preview/" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}
+          onClick={() => setOpen(false)}><Lightning size={18} aria-hidden="true" />S6 抢先体验</a>}
       {showReturnEntry && <a href={window.location.protocol === "app:" ? "/" : "/cn/"} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}
         onClick={() => setOpen(false)}><Lightning size={18} aria-hidden="true" />返回正式版</a>}
     </nav>, document.body)}
