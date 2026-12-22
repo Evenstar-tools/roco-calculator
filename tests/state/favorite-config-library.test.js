@@ -138,6 +138,15 @@ describe("buildFavoriteConfigLibrary", () => {
     expect(result.exportedCount).toBe(1);
     expect(result.autoIncludedCount).toBe(1);
     expect(result.manualConfiguredCount).toBe(0);
+    const restore = data => parseFavoriteConfigLibrary(JSON.stringify(data), { snapshot: snapshot() });
+    expect(restore(result.library).favoriteSpiritIds).toEqual([]);
+    const mixed = buildFavoriteConfigLibrary({
+      favorites: [{ kind: "spirit", spiritId: "spirit-b" }],
+      snapshot: snapshot(), spiritConfigs: { configs: { "spirit-a": config() } },
+    });
+    expect(restore(mixed.library).favoriteSpiritIds).toEqual(["spirit-b"]);
+    expect(restore(mixed.library).entries.map(e => e.spiritId)).toEqual(["spirit-a"]);
+    expect(restore(library(result.library.entries)).favoriteSpiritIds).toEqual(["spirit-a"]);
     expect(result.library.entries[0].spiritId).toBe("spirit-a");
   });
 
@@ -174,6 +183,14 @@ describe("buildFavoriteConfigLibrary", () => {
       snapshot: data,
     });
     expect(parsed.entries[0].skills).toEqual(sevenSkills);
+    const sparse = [null, null, null, null, "skill-e", null, "skill-g"];
+    const automatic = buildFavoriteConfigLibrary({
+      snapshot: data, favorites: [],
+      spiritConfigs: { configs: { "rainbow-unicorn": {
+        ...config("rainbow-unicorn"), skills: { four: sparse, single: null },
+      } } },
+    });
+    expect(automatic.library.entries[0].skills).toEqual(sparse);
   });
 });
 

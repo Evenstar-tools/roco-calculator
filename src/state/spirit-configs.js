@@ -128,10 +128,8 @@ export function isCompleteSpiritConfig(config) {
   const positiveIvs = STAT_KEYS.filter(
     (stat) => Number(config.displayIvs?.[stat]) > 0,
   ).length;
-  const configuredSkills = Array.from(
-    { length: 4 },
-    (_, index) => config.skills?.four?.[index] ?? null,
-  ).filter((entry) => Boolean(skillId(entry))).length;
+  const slots = config.skills?.four;
+  const configuredSkills = Array.isArray(slots) ? slots.filter(entry => skillId(entry)).length : 0;
   return natureId !== "neutral" && positiveIvs >= 3 && configuredSkills >= 2;
 }
 

@@ -153,7 +153,7 @@ export function ConfigLibraryDialog({
   const importIssueDetails = parsed?.issueDetails ?? [];
   const updateCount = (parsed?.preview.added ?? 0) + (parsed?.preview.updated ?? 0);
   const importOnly = updateCount > 0 && !(parsed?.preview.updated > 0) && !parsed?.preview.different;
-  const exportedFavoriteCount = serverId === "global" ? (exportSummary?.library?.favorites?.length ?? 0) : 0;
+  const exportedFavoriteCount = exportSummary?.library?.favoriteSpiritIds?.length ?? exportSummary?.library?.favorites?.length ?? 0;
   const canExport = (exportSummary?.exportedCount ?? 0) > 0 || exportedFavoriteCount > 0;
   const canImport = Boolean(parsed) && (updateCount > 0 || parsed.preview.favoritesAdded > 0);
   const importChanges = [...(parsed?.changes ?? [])].sort((left, right) => entryDexNo(left) - entryDexNo(right));
@@ -176,7 +176,7 @@ export function ConfigLibraryDialog({
         {isExport ? (
           <>
             <div className="config-library-summary">
-              <strong>{t(serverId === "global" ? "可导出 {count} 份配置 · {favorites} 项收藏" : "可导出 {count} 只精灵", { count: exportSummary?.exportedCount ?? 0, favorites: exportedFavoriteCount })}</strong>
+              <strong>{t(serverId === "global" || (exportedFavoriteCount && !exportSummary?.exportedCount) ? "可导出 {count} 份配置 · {favorites} 项收藏" : "可导出 {count} 只精灵", { count: exportSummary?.exportedCount ?? 0, favorites: exportedFavoriteCount })}</strong>
               <dl className="config-library-summary-details">
                 {serverId === "global" ? <><div><dt>{t("配置")}</dt><dd>{exportSummary?.exportedCount ?? 0}</dd></div><div><dt>{t("手动收藏")}</dt><dd>{exportedFavoriteCount}</dd></div></> : <>
                 <div>
@@ -188,7 +188,7 @@ export function ConfigLibraryDialog({
                   <dd>{exportSummary?.autoIncludedCount ?? 0}</dd>
                 </div>
                 <div>
-                  <dt>{t("跳过")}</dt>
+                  <dt>{t(exportSummary?.library?.favoriteSpiritIds ? "仅收藏" : "跳过")}</dt>
                   <dd>{exportSummary?.skippedUnconfiguredCount ?? 0}</dd>
                 </div>
                 </>}
@@ -382,6 +382,16 @@ export function ConfigLibraryDialog({
         {error && !/permission denied/i.test(error) ? (
           <p className="config-library-error" role="alert">{error}</p>
         ) : null}
+        {isExport && canExport && exportSummary?.json && (
+          <details className="config-library-backup">
+            <summary style={{ cursor: "pointer" }}>{t("无法下载？复制 JSON")}</summary>
+            <label>
+              {t("请将完整内容另存为 .json 文件。")}
+              <textarea readOnly rows={3} style={{ display: "block", width: "100%", boxSizing: "border-box" }}
+                onFocus={event => event.target.select()} value={exportSummary.json} />
+            </label>
+          </details>
+        )}
         <div className="dialog-actions">
           {isPopular ? (
             <label className="config-library-preset-toggle" title={t("展开精灵列表时浏览预设与手动收藏；输入文字仍搜索全部精灵")}>

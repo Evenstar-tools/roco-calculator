@@ -28,6 +28,14 @@ test.describe("SEO season preview entry", () => {
         }
         await page.goto("/cn/");
         expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBe("preserved");
+        if (entry === "/preview") {
+          const { meta } = await (await page.request.get("/data/runtime.json")).json();
+          const title = await page.title();
+          expect(title).toContain(" · " + meta.seasonId + "「");
+          await expect(page.locator(".app-header h1")).toHaveAttribute("aria-label", title);
+          await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", title);
+          await expect(page).toHaveTitle(title);
+        }
       });
     }
     return;
