@@ -1,8 +1,33 @@
 import { existsSync } from "node:fs";
-import { readFile, readdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { minify } from "terser";
 import { build } from "vite";
+
+const retiredFile = new URL("../src/runtime/encounter-retired.html", import.meta.url);
+const pages = ["index.html", "manual.html"];
+
+export async function serveRetiredEncounter(pathname, response, method) {
+  const page = pathname.split("/").at(-1);
+  const isPage = pathname === "/tools/s5-nature" || pathname === "/tools/s5-nature/" ||
+    (pages.includes(page) && pathname === "/tools/s5-nature/" + page);
+  response.setHeader("Cache-Control", "no-store");
+  response.statusCode = isPage ? 200 : 404;
+  if (isPage) response.setHeader("Content-Type", "text/html; charset=utf-8");
+  response.end(isPage && method === "GET" ? await readFile(retiredFile) : undefined);
+}
+
+// Vite already copied public/. Replace only its generated copy, never the historical source.
+export async function writeRetiredEncounter({ root, outDir }) {
+  const dir = path.join(outDir, "tools/s5-nature");
+  if (await realpath(dir) !== path.join(await realpath(root), "dist/client/tools/s5-nature")) {
+    throw new Error("Unexpected encounter output directory");
+  }
+  const html = await readFile(retiredFile, "utf8");
+  await rm(dir, { recursive: true });
+  await mkdir(dir);
+  for (const page of pages) await writeFile(path.join(dir, page), html, "utf8");
+}
 
 async function minifyCompatibilityModules(toolDir) {
   for (const directory of [toolDir, path.join(toolDir, "vendor")]) {
