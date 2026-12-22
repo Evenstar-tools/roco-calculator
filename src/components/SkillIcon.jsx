@@ -31,6 +31,10 @@ function secureIconUrl(value) {
 export function SkillIcon({ className = "", label = false, loading = "eager", skill, size = 28 }) {
   const { tc, entityName } = useCalculatorLocale();
   const iconUrl = getWishPowerIconUrl(skill) ?? secureIconUrl(skill?.iconUrl);
+  if (!iconUrl && !skill?.type && skill?.introducedSeason === "S6") {
+    return <span className={`skill-icon ${className}`} aria-hidden="true"
+      style={{ width: size, height: size, display: "inline-grid", placeItems: "center", color: "var(--text-muted)", fontWeight: 700 }}>?</span>;
+  }
   // 切换技能时清掉旧图的失败状态、计时器和重试预算，包括 A → B → A。
   return <SkillIconImage key={iconUrl} iconUrl={iconUrl} className={className} label={label}
     alt={label ? tc("{name}图标", { name: entityName("skill", skill) || tc("技能") }) : ""}

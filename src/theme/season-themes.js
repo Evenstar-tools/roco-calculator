@@ -66,7 +66,7 @@ export function resolveSeasonThemeId({ serverId = "cn", preference = "default", 
   if (preference === "random" && PREVIEW_IDS.has(randomThemeId)) return randomThemeId;
   if (preference === "neutral" || PREVIEW_IDS.has(preference)) return preference;
   if (serverId !== "cn") return "s3";
-  return import.meta.env.MODE === "cn" ? cnWebTheme.id : IS_PREVIEW_BUILD ? "s5" : "s4";
+  return import.meta.env.MODE === "cn" || IS_PREVIEW_BUILD ? cnWebTheme.id : "s4";
 }
 
 export function getSeasonTheme(id) {
