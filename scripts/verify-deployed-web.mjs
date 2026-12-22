@@ -76,7 +76,7 @@ export async function verifyDeployedWeb({
     queue.push(resource);
   };
   for (const path of entries) add(path, "html", "formal entry");
-  if (preview) for (const path of ["/pre", "/pre/", "/pre/index.html", "/pre/dianlu/"]) add(path, "html", "season preview");
+  if (preview) for (const path of ["/pre", "/pre/", "/pre/index.html", "/pre/dianlu/", "/preview", "/preview/"]) add(path, "html", "season preview");
   for (const path of portraits) add(path, "image", "portrait regression probe");
   const counts = {};
   async function inspect(resource) {
@@ -93,8 +93,8 @@ export async function verifyDeployedWeb({
       if (resource.problem || !["html", "js", "css"].includes(resource.kind)) return;
       const resourcePath = new URL(response.url).pathname;
       const references = extractWebReferences(new TextDecoder().decode(bytes), resourcePath, { kind: resource.kind });
-      if (preview && resource.kind === "html" && /^\/pre(?:\/|$)/u.test(new URL(resource.url).pathname) &&
-          (!resourcePath.startsWith("/pre/") || !references.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/")))) {
+      if (preview && resource.kind === "html" && /^\/pre(?:view)?(?:\/|$)/u.test(new URL(resource.url).pathname) &&
+          (!/^\/pre(?:view)?\//u.test(resourcePath) || !references.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/")))) {
         resource.problem = "preview was redirected or loaded assets outside its mount";
         return;
       }

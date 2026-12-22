@@ -2,8 +2,28 @@ import { selectSpirit } from "./helpers/uiux-helpers.js";
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-test.describe("SEO retired preview entry", () => {
+import { previewChannel } from "../../scripts/season-preview.mjs";
+
+const channel = previewChannel(process.cwd());
+test.describe("SEO season preview entry", () => {
   test.use({ serviceWorkers: "block" });
+  if (channel) {
+    for (const entry of ["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/"]) {
+      test(entry + " serves the selected preview separately from the formal site", async ({ page }) => {
+        await page.goto("/cn/");
+        await page.evaluate(() => localStorage.setItem("formal-only", "preserved"));
+        await page.goto(entry + "?source=season-check#test");
+        await expect(page.getByRole("heading", { name: new RegExp(channel.seasonId + ".*抢先体验") })).toBeVisible();
+        await expect(page.getByRole("combobox", { name: "攻击方精灵", exact: true })).toBeVisible();
+        expect(new URL(page.url()).search).toBe("?source=season-check");
+        expect(new URL(page.url()).hash).toBe("#test");
+        expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBeNull();
+        await page.goto("/cn/");
+        expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBe("preserved");
+      });
+    }
+    return;
+  }
   for (const entry of ["/pre", "/pre/", "/pre/index.html"]) {
     test(`${entry} returns to the calculator preserving query, hash and saved browser data`, async ({ page }) => {
       await page.goto("/");

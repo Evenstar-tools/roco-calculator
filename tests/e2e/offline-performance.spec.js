@@ -1,3 +1,4 @@
+import { previewChannel } from "../../scripts/season-preview.mjs";
 import { expect, test } from "@playwright/test";
 import { selectSpirit } from "./helpers/uiux-helpers.js";
 import { CURRENT_USER_RELEASE } from "../../src/data/user-release-notes.js";
@@ -50,6 +51,12 @@ test("works offline after the service worker caches the production app", async (
       const cache = await caches.open(cacheName);
       await cache.put("/pre/?source=pwa", new Response("old preview shell"));
     });
+    if (previewChannel(process.cwd())) {
+      // Active preview is network-only. Never let the stable worker serve a stale preview shell.
+      expect(await page.evaluate(() => fetch("/pre/?source=pwa")
+        .then(response => response.ok, () => false))).toBe(false);
+      return;
+    }
     const rootUrl = new URL("/?source=pwa#legacy-preview", page.url()).href;
     await page.goto("/pre/?source=pwa#legacy-preview");
     await expect(page).toHaveURL(rootUrl);

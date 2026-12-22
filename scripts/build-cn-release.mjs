@@ -86,6 +86,8 @@ export function copyCnRelease(root, sourceDirectory) {
   }
   mkdirSync(path.dirname(target), { recursive: true });
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
+  const active = previewChannel(root);
+  const previewMeta = active ? '<meta name="roco-season-preview" content="' + active.seasonId + '">' : '';
   const runtime = readFileSync(path.join(target, "data/runtime.json"));
   writeFileSync(path.join(target, "data/runtime.br"), brotliCompressSync(runtime, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
@@ -94,7 +96,7 @@ export function copyCnRelease(root, sourceDirectory) {
     const filename = path.join(target, entry);
     if (!existsSync(filename)) continue;
     const html = readFileSync(filename, "utf8");
-    writeFileSync(filename, html.replace("</head>", '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
+    writeFileSync(filename, html.replace("</head>", previewMeta + '<meta name="roco-runtime-br" content="/data/runtime.br"></head>'));
   }
   let worker = readFileSync(serviceWorker, "utf8");
   // Keep the original URL for direct visits and old clients. Only the assembled
@@ -109,7 +111,6 @@ export function copyCnRelease(root, sourceDirectory) {
     worker = worker.replace("const COMPRESSED_CATALOG = false;", "const COMPRESSED_CATALOG = true;");
   }
   const flag = "const PREVIEW_ACTIVE = false;";
-  const active = previewChannel(root);
   if (active && !worker.includes(flag)) throw new Error("Missing preview flag in service worker");
   writeFileSync(path.join(target, "sw.js"), active ? worker.replace(flag, "const PREVIEW_ACTIVE = true;") : worker, "utf8");
   cpSync(sitemap, path.join(target, "sitemap.xml"));

@@ -44,7 +44,7 @@ describe("deployed Web resource verification", () => {
   test("a main site 200 cannot pass as an active preview", async () => {
     const entry = { type: "text/html", body: '<script src="/pre/assets/main.js"></script>' };
     const site = await fixture({ "/pre": { type: "text/html", status: 302, headers: { location: "/" } },
-      "/pre/": entry, "/pre/index.html": entry, "/pre/dianlu/": entry,
+      "/preview": { type: "text/html", status: 302, headers: { location: "/preview/" } }, "/preview/": entry, "/pre/": entry, "/pre/index.html": entry, "/pre/dianlu/": entry,
       "/pre/assets/main.js": { type: "application/javascript", body: "export default 1" } });
     const result = await verifyDeployedWeb({ origin: site.origin, preview: true });
     expect(result.failures).toHaveLength(1);

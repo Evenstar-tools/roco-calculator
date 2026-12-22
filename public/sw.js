@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261221-s6-theme";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261222-s6-preview";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
@@ -521,7 +521,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   // 保留历史资源独立加载，不进入正式版的离线缓存。
-  if (url.pathname === "/pre" || url.pathname.startsWith("/pre/")) return;
+  if (/^\/pre(?:view)?(?:\/|$)/u.test(url.pathname)) return;
   // 版本检查必须读到服务器当前 HTML。
   if (url.searchParams.has("build-check")) return;
 
