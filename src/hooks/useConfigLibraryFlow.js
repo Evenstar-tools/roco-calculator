@@ -19,23 +19,22 @@ function configLibraryFileName(serverId, locale, date = new Date()) {
   return `${name}-${serverId}-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
 }
 
-async function saveConfigLibraryFile(library, { serverId, locale, t }) {
-  const content = `${JSON.stringify(library, null, 2)}\n`;
-  const filename = configLibraryFileName(serverId, locale);
-  const file = new File([content], filename, { type: "application/json" });
-  if (
-    globalThis.navigator?.share &&
-    globalThis.navigator?.canShare?.({ files: [file] })
-  ) {
-    await globalThis.navigator.share({ files: [file], title: t("洛克计算器配置库") });
-    return;
-  }
-  const url = URL.createObjectURL(file);
+function saveConfigLibraryFile(json, { serverId, locale }) {
+  // Keep the download in the click event. A Web Share handler may accept JSON
+  // in canShare() but then reject the file or open a system share sheet.
+  const blob = new Blob([json], { type: "application/json" });
   const anchor = document.createElement("a");
-  anchor.download = filename;
-  anchor.href = url;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.download = configLibraryFileName(serverId, locale);
+  const url = URL.createObjectURL(blob);
+  try {
+    anchor.href = url;
+    document.body.append(anchor);
+    anchor.click();
+  } finally {
+    anchor.remove();
+    // Some browsers consume the URL after the click handler returns.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 }
 
 export function useConfigLibraryFlow({
@@ -66,10 +65,11 @@ export function useConfigLibraryFlow({
   function openConfigLibraryExport() {
     setConfigLibraryError("");
     setConfigLibraryParsed(null);
-    setConfigLibrarySummary(storedData.buildFavoriteConfigLibrary({
+    const summary = storedData.buildFavoriteConfigLibrary({
       appVersion: appVersion,
       versions: initialState.versions,
-    }));
+    });
+    setConfigLibrarySummary({ ...summary, json: JSON.stringify(summary.library, null, 2) + "\n" });
     setConfigLibraryMode("export");
   }
 
@@ -147,14 +147,14 @@ export function useConfigLibraryFlow({
       }
     },
     onExport: () => {
-      saveConfigLibraryFile(configLibrarySummary.library, { serverId, locale, t })
-        .then(() => {
-          closeConfigLibrary();
-          onToast(t(serverId === "global" ? "已导出 {count} 份配置和 {favorites} 项收藏" : "已导出 {count} 只精灵", { count: configLibrarySummary.exportedCount, favorites: configLibrarySummary.library.favorites?.length ?? 0 }));
-        })
-        .catch((error) => setConfigLibraryError(
-          describeError(error, "配置库导出失败"),
-        ));
+      try {
+        saveConfigLibraryFile(configLibrarySummary.json, { serverId, locale });
+      } catch {
+        setConfigLibraryError("下载受限，请展开下方的 JSON 文本手动保存。");
+        return;
+      }
+      closeConfigLibrary();
+      onToast(t("已请求下载配置库，请查看浏览器下载记录。"));
     },
     onFile: previewConfigLibraryFile,
     onStartImport: openConfigLibraryImport,

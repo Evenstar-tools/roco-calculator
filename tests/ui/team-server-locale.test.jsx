@@ -89,15 +89,28 @@ test("CN path loads the actual native mapping from an absolute data URL", async 
   expect(fetch).toHaveBeenCalledWith("/data/lineup-code-map.json");
 });
 
-test.each([["en", "roco-calculator-setups-global-", "Setups exported: 0 · Favorites: 1"], ["ja", "ロコ計算機-お気に入り設定-global-", "設定 0 件とお気に入り 1 件をエクスポートしました"]])("Global export file and toast use the selected locale (%s)", async (locale, prefix, message) => {
-  const share = vi.fn().mockResolvedValue(undefined), onToast = vi.fn();
+test.each([["en", "roco-calculator-setups-global-", "Download requested. Check your browser’s downloads."], ["ja", "ロコ計算機-お気に入り設定-global-", "ダウンロードを開始しました。ブラウザのダウンロード履歴をご確認ください。"]])("Global export file and toast use the selected locale (%s)", async (locale, prefix, message) => {
+  const share = vi.fn(), onToast = vi.fn();
+  const create = vi.fn(() => "blob:config-library"), revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL = revoke;
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+    expect(this.isConnected).toBe(true);
+    expect(this.download).toMatch(new RegExp(`^${prefix}`));
+    expect(this.href).toBe("blob:config-library");
+  });
   vi.stubGlobal("navigator", { share, canShare: () => true });
   const storedData = { buildFavoriteConfigLibrary: () => ({ exportedCount: 0, library: { serverId: "global", entries: [], favorites: [{ id: "spirit:cn-placeholder:first", spiritId: "cn-placeholder:first", kind: "spirit" }] } }) };
   const { result } = renderHook(() => useConfigLibraryFlow({ initialState: { versions: { data: null, rules: null } }, snapshot, storedData, onToast }), { wrapper: wrapper(locale) });
   act(() => result.current.openConfigLibraryExport());
   await act(async () => result.current.overlayProps.onExport());
-  await waitFor(() => expect(share).toHaveBeenCalled());
-  expect(share.mock.calls[0][0].files[0].name).toMatch(new RegExp(`^${prefix}`));
+  expect(click).toHaveBeenCalledTimes(1);
+  expect(share).not.toHaveBeenCalled();
+  expect(create.mock.calls[0][0].type).toBe("application/json");
+  expect(revoke).not.toHaveBeenCalled();
+  expect(document.querySelector("a[download]")).toBeNull();
   expect(onToast).toHaveBeenCalledWith(message);
   expect(getMissingUiMessages()).toEqual([]);
 });
