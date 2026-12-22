@@ -36,7 +36,7 @@ export function applyPageMetadata(metadata, targetDocument = globalThis.document
   // Desktop app: URLs retain the desktop title behavior and never gain web canonicals.
   if (!isWebDocument(targetDocument)) return;
   if (IS_PREVIEW_BUILD) {
-    metadata = { ...metadata, title: "洛克计算器 · S5 抢先体验", canonical: "https://rococalc.top/pre/" };
+    metadata = { ...metadata, title: "洛克计算器 · S6 抢先体验", canonical: "https://rococalc.top/pre/" };
   }
   uniqueHeadElement(targetDocument, "title", "title").textContent = metadata.title;
   setMeta(targetDocument, "name", "description", metadata.description);

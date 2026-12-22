@@ -32,7 +32,7 @@ export function AppHeader({
   const { season: storedSeason } = useSeasonTheme();
   const { serverId, release, seasonThemeId, seasonPreview } = useRuntime();
   const season = seasonThemeId ? getSeasonTheme(seasonThemeId) : storedSeason ?? getSeasonTheme(resolveSeasonThemeId({ serverId }));
-  const previewTitle = IS_PREVIEW_BUILD ? "S5 · 抢先体验" : seasonPreview && season.id !== "neutral" && !(serverId === "cn" && season.id === release.seasonId?.toLowerCase())
+  const previewTitle = IS_PREVIEW_BUILD ? "S6 · 抢先体验" : seasonPreview && season.id !== "neutral" && !(serverId === "cn" && season.id === release.seasonId?.toLowerCase())
     ? t("{season} · 装饰预览", { season: season.id.toUpperCase() }) : null;
   const showCnSeasonTitle = serverId === "cn";
   const cnTitle = import.meta.env.MODE === "cn" ? CN_WEB_SEASON_LABEL : release.seasonLabel;

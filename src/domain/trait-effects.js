@@ -898,6 +898,10 @@ export function getTraitEffectRule(trait, role = "attacker") {
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return null;
   if (getS5PreviewTraitInputs(trait, role) !== null) return null;
   const named = RULES[trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
+  if (trait?.s6Adjusted && role === "attacker") {
+    if (trait.name === "冻土") return { ...named, effect: 15 };
+    if (trait.name === "指挥家") return { ...named, effect: 40 };
+  }
   if (
     named &&
     ((named.roles ?? [named.role ?? "attacker"]).includes(role))

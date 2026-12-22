@@ -416,13 +416,14 @@ export function SkillPicker({
                         size={30}
                       />
                       <strong>{skill.name}</strong>
+                      {skill.introducedSeason === "S6" && <small>S6 新增</small>}
                       {!placeholder && <EntityChangeHint changeInfo={skill.changeInfo} />}
                       {!placeholder && <small>
-                        {isPendingPreview ? t("参数待确认") : t(CATEGORY_LABELS[skill.category] ?? skill.category)}
+                        {skill.id === "skill_preview_s6_full_impact" ? "物理 · 系别待确认" : isPendingPreview ? t("参数待确认") : t(CATEGORY_LABELS[skill.category] ?? skill.category)}
                       </small>}
                     </span>
                     {!placeholder && <span className="skill-picker__option-meta">
-                      {isPendingPreview ? (
+                      {isPendingPreview && skill.basePower == null ? (
                         <small>{t("威力/能耗待确认")}</small>
                       ) : (
                         <>

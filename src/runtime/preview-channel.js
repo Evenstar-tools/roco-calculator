@@ -6,5 +6,5 @@ export function previewRoute(path = "/") {
 }
 
 export function unprefixedRoute(path) {
-  return IS_PREVIEW_BUILD && /^\/pre(?:\/|$)/.test(path) ? path.slice(4) || "/" : path;
+  return IS_PREVIEW_BUILD ? path.replace(/^\/pre(?:view)?(?=\/|$)/u, "") || "/" : path;
 }

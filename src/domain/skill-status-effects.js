@@ -288,7 +288,7 @@ const STATUS_EFFECTS = Object.freeze({
       booleanInput("applySpeedBoost", "速度+60"),
       booleanInput("applyAttackBoost", "物攻+90%"),
     ],
-    resolve(context) {
+    resolve(context, speed = 60) {
       let speedMultiplier = context.applySpeedBoost === true ? 1 : 0;
       let attackMultiplier = context.applyAttackBoost === true ? 1 : 0;
       if (context.choiceTrait === "有求必应") {
@@ -302,7 +302,7 @@ const STATUS_EFFECTS = Object.freeze({
       }
       return {
         ownAttack: attackMultiplier * 9,
-        ownSpeedFlat: speedMultiplier * 60,
+        ownSpeedFlat: speedMultiplier * speed,
       };
     },
   },
@@ -752,6 +752,27 @@ function stageDeltas(effect, multiplier, context) {
 export function getSkillStatusEffect(skill) {
   if (usesS3MidseasonRules(skill) && ["筑梦", "热桥", "地缚灵", "画龙点睛", "矿物置换", "分光", "续杯", "咒火"].includes(skill?.name)) return null;
   const effect = STATUS_EFFECTS[skill?.name] ?? null;
+  if (skill?.s6Adjusted) {
+    switch (skill.name) {
+      case "快速移动": return { ...effect, resolve: context => ({
+        ownSpeedFlat: context.counterDefenseSucceeded === true ? 140 : 70,
+      }) };
+      case "示弱": return { ownSpeedFlat: 80 };
+      case "加固": return { ownDefense: 12 };
+      case "鼓劲": return { ownDefense: 14 };
+      case "焚尽": return { ...effect, resolve: context => ({
+        ownAttack: integerInput(context.dispelledMarkStacks, 0, 99) * 3,
+      }) };
+      case "蒸汽进行曲": return { ...effect,
+        inputs: [booleanInput("applySpeedBoost", "速度+90"), effect.inputs[1]],
+        resolve: context => effect.resolve(context, 90),
+      };
+    }
+  }
+  if (skill?.s6Switch && effect?.inputs) return { ...effect,
+    inputs: effect.inputs.map(input => input.key === "enemySwitchedThisTurn"
+      ? { ...input, label: "敌方本回合先手更换精灵" } : input),
+  };
   // 焚毁在国服 S5 改为魔攻，历史/国际服仍为物攻；以该实体的当期明确文案选择。
   if (skill?.name === "焚毁" && /获得魔攻/u.test(skill.description ?? "")) {
     return { ...effect, ownAttackStat: "magical" };

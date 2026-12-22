@@ -1,3 +1,4 @@
+import { ELEMENT_TYPES } from "../type-chart.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -109,6 +110,20 @@ export function calculateSkillResult({
   const details = entryDetails(entry);
   const directionOverrides = direction.overrides ?? {};
   const slotOverrides = details.overrides ?? {};
+  const rawContext = {
+    ...direction.context,
+    ...details.context,
+    ...directionOverrides.context,
+    ...slotOverrides.context,
+  };
+  if (skill.id === "skill_preview_s6_full_impact") {
+    const { s6ImpactType, s6ImpactUses } = projectTriggerContext(rawContext, getSkillEffectInputs(skill));
+    if (!ELEMENT_TYPES.includes(s6ImpactType)) {
+      return unresolvedResult(skill, { status: "unsupported", reason: "系别待公布，选择假设系别后可试算" });
+    }
+    const uses = Math.max(0, Math.trunc(Number(s6ImpactUses) || 0));
+    skill = { ...skill, type: s6ImpactType, cost: skill.cost + 2 * uses };
+  }
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
@@ -143,12 +158,6 @@ export function calculateSkillResult({
     sourceMarks?.negative,
     "negative",
   );
-  const rawContext = {
-    ...direction.context,
-    ...details.context,
-    ...directionOverrides.context,
-    ...slotOverrides.context,
-  };
   for (const [owner, role] of [[attacker, "attacker"], [defender, "defender"]]) {
     for (const trait of owner.traits.filter(item => item.previewIdentity?.mechanicKey === "diliutun")) {
       const evaluation = getS5PreviewTraitEvaluation(trait, role, rawContext);

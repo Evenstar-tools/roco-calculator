@@ -1,0 +1,214 @@
+import { readFileSync } from "node:fs";
+import { mergeEntityChangeInfo } from "../src/data/entity-change-history.js";
+import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mjs";
+
+const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-announcement-20261222.json", import.meta.url), "utf8"));
+const { patch } = announcement;
+const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
+  magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
+const gameId = row => row.provenance?.nrc?.gameId ?? row.provenance?.candymo?.id;
+const unique = (rows, match, key) => {
+  const selected = rows.filter(match);
+  if (selected.length !== 1) throw new Error("S6 公告对象缺失或不唯一：" + key);
+  return selected[0];
+};
+const expectValue = (actual, expected, name) => {
+  if (actual !== expected) throw new Error("S6 公告与基线不一致：" + name + "，实际为 " + actual);
+};
+
+// Apply only to a fresh copy of the reviewed S5 snapshot. S5, Global and the CLI never apply this file.
+export function applyS6Announcement(snapshot) {
+  expectValue(snapshot.meta.seasonId, "S5", "赛季");
+  const { spirits, skills, traits, learnsets, currentPatchChanges: previous } = snapshot;
+  const spirit = ([name, id]) => unique(spirits, row => row.fullName === name && gameId(row) === id, name);
+  const skill = name => unique(skills, row => row.name === name, name);
+  const pools = new Map(learnsets.map(pool => [pool.spiritId, pool]));
+  // Small inverse delta for the S5 tab. Avoid shipping or fetching a second full runtime.
+  const baseline = { spirits: {}, skills: {}, traits: {}, relations: [] };
+  const keep = (collection, row, keys) => {
+    const saved = baseline[collection][row.id] ??= {};
+    for (const key of keys) if (!Object.hasOwn(saved, key)) saved[key] = structuredClone(row[key] ?? null);
+  };
+  for (const kind of ["spirits", "skills"]) {
+    const old = new Map(previous[kind].map(entry => [entry.entityId, entry]));
+    for (const row of snapshot[kind]) {
+      if (old.has(row.id)) row.changeInfo = mergeEntityChangeInfo(row.changeInfo, { patch: previous.patch, ...old.get(row.id) });
+    }
+  }
+  const record = (row, items, isNew = false) => {
+    row.changeInfo = mergeEntityChangeInfo(row.changeInfo, {
+      patch, entityId: row.id, entityName: row.fullName ?? row.name, items, ...(isNew ? { isNew: true } : {}),
+    });
+  };
+  const update = (row, definition, kind) => {
+    const data = kind === "spirits" ? row.raceStats : row;
+    const fields = Object.keys(definition.after);
+    keep(kind, row, kind === "spirits" ? ["raceStats"] : fields);
+    record(row, fields.map(field => {
+      const before = definition.before[field], after = definition.after[field];
+      expectValue(data[field], before, definition.name + " " + field);
+      data[field] = after;
+      if (kind === "spirits") data.total += after - before;
+      return { kind: field === "description" ? "mechanic" : "stat", field, label: labels[field], before, after };
+    }));
+  };
+  for (const change of announcement.stats) update(spirit([change.name, change.id]), change, "spirits");
+  for (const change of announcement.skills) {
+    const row = skill(change.name);
+    expectValue(gameId(row), change.id, change.name);
+    update(row, change, "skills");
+    row.s6Adjusted = true;
+  }
+  for (const change of announcement.traits) {
+    const owner = spirit([change.name, change.id]);
+    const old = unique(traits, row => row.name === change.trait && owner.traitIds.includes(row.id), change.trait);
+    expectValue(old.description, change.before, change.trait);
+    keep("spirits", owner, ["traitIds", "traitDescription"]);
+    // The bulletin names the evolved form only. Do not change 呼呼猪 or 玳龟 via their shared trait ID.
+    if (spirits.some(row => row !== owner && row.traitIds.includes(old.id))) {
+      const id = old.id + "_s6_" + change.id;
+      traits.push({ ...old, id, description: change.after, s6Adjusted: true, introducedSeason: "S6" });
+      owner.traitIds = owner.traitIds.map(value => value === old.id ? id : value);
+    } else {
+      keep("traits", old, ["description"]);
+      Object.assign(old, { description: change.after, s6Adjusted: true });
+    }
+    owner.traitDescription = change.after;
+    record(owner, [{ kind: "trait", field: "traitDescription", label: "特性·" + change.trait,
+      before: change.before, after: change.after }]);
+  }
+  for (const [name, from, to] of [
+    ["圣龙的心愿", "己方精灵每使用", "己方其他精灵每使用"],
+    ["得寸进尺", "其他水系环境", "野外水系环境"], ["秋收", "处于草系环境", "处于野外草系环境"],
+  ]) {
+    const trait = unique(traits, row => row.name === name, name);
+    const before = trait.description, after = before.replace(from, to);
+    keep("traits", trait, ["description"]);
+    trait.description = after;
+    for (const owner of spirits.filter(row => row.traitIds.includes(trait.id))) {
+      keep("spirits", owner, ["traitDescription"]);
+      owner.traitDescription = after;
+      record(owner, [{ kind: "wording", field: "traitDescription", label: "特性·" + name, before, after, note: "说明调整" }]);
+    }
+  }
+  for (const row of skills.filter(entry => entry.description?.includes("敌方本回合更换精灵"))) {
+    const before = row.description;
+    keep("skills", row, ["description"]);
+    row.description = before.replaceAll("敌方本回合更换精灵", "敌方本回合先手更换精灵");
+    if (row.name === "回旋踢") row.description = row.description.replace("威力翻倍", "威力+80");
+    row.s6Switch = true;
+    record(row, [{ kind: "wording", field: "description", label: "技能效果", before, after: row.description, note: "说明调整" }]);
+  }
+
+  addCandidates(snapshot, baseline, record);
+  for (const row of announcement.newSkills) {
+    if (skills.some(item => item.name === row.name || item.id === row.id)) throw new Error("S6 新技能重复：" + row.name);
+    const candidate = { ...row, introducedSeason: "S6", ...(row.type && row.category && row.cost != null ? {} :
+      { calculationStatus: "pending-skill-data" }) };
+    skills.push(candidate);
+    record(candidate, [{ kind: "new", label: "新增技能", after: row.name }], true);
+    if (row.owner) {
+      const owner = unique(spirits, item => item.fullName === row.owner, row.owner);
+      const pool = learnsets.find(item => item.spiritId === owner.id);
+      pool.skillIds.push(row.id);
+      (pool.acquisitions ??= {})[row.id] = ["专属技能"];
+    }
+  }
+  function add(owner, ability, method = "公告新增，学习途径待确认") {
+    const pool = pools.get(owner.id);
+    if (!pool || pool.skillIds.includes(ability.id)) throw new Error("S6 学习面异常：" + owner.fullName + ability.name);
+    pool.skillIds.push(ability.id);
+    (pool.acquisitions ??= {})[ability.id] = [method];
+    baseline.relations.push([owner.id, ability.id]);
+    record(owner, [{ kind: "learnset", field: "skillIds", skillId: ability.id, label: "新增可学习技能", after: ability.name, note: method }]);
+  }
+  for (const entry of announcement.learn) {
+    const ability = skill(entry.skill);
+    expectValue(ability.id, entry.skillId, entry.skill);
+    for (const target of entry.targets) add(spirit(target), ability, entry.method ?? entry.note);
+  }
+  for (const entry of announcement.blood) {
+    const owner = spirit(entry.target);
+    const pool = pools.get(owner.id);
+    const from = skill(entry.from), to = skill(entry.to);
+    const methods = pool.acquisitions[from.id];
+    if (!methods?.length || methods.some(value => !value.includes("血脉")) || !pool.skillIds.includes(from.id) ||
+        pool.skillIds.includes(to.id) || from.type !== to.type) throw new Error("S6 血脉途径异常：" + owner.fullName);
+    for (const field of ["skillIds", "bloodlineSkillIds", "defaultSkillIds"]) {
+      if (pool[field]) pool[field] = pool[field].map(id => id === from.id ? to.id : id);
+    }
+    delete pool.acquisitions[from.id];
+    pool.acquisitions[to.id] = methods;
+    baseline.relations.push([owner.id, to.id, from.id, methods]);
+    record(owner, [{ kind: "learnset", field: "skillIds", label: from.type + "系血脉技能", skillId: to.id,
+      before: from.name, after: to.name, note: methods.join("、") }]);
+  }
+  for (const group of announcement.bans) {
+    const restricted = skill(group.skill);
+    for (const target of group.targets) {
+      const owner = spirit(target);
+      expectValue(pools.get(owner.id).skillIds.includes(restricted.id), true, owner.fullName + group.skill);
+      keep("spirits", owner, ["rankedBannedSkillIds"]);
+      owner.rankedBannedSkillIds = [...new Set([...(owner.rankedBannedSkillIds ?? []), restricted.id])];
+      record(owner, [{ kind: "other", field: "rankedSkillAvailability", label: "排位技能 · " + group.skill,
+        before: "可携带", after: "排位禁用" }]);
+      if (group.additional) add(owner, skill(group.additional));
+    }
+  }
+
+  snapshot.currentPatchChanges = { patch, spirits: [], skills: [] };
+  snapshot.seasonAnnouncement = patch;
+  Object.assign(snapshot.meta, { seasonId: "S6", catalogVersion: patch.id, seasonAnnouncementCandidate: patch,
+    balancePatch: patch, counts: { ...snapshot.meta.counts, spirits: spirits.length, skills: skills.length, traits: traits.length, learnsets: learnsets.length } });
+  snapshot.s6Baseline = baseline;
+  return snapshot;
+}
+
+function addCandidates(snapshot, baseline, record) {
+  const { spirits, traits, learnsets } = snapshot;
+  const dragon = ["红顶剑龙", "赤顶翼龙", "幻晶龙炎"];
+  const venom = ["堇楹苞", "蔓羽兽", "厉毒鸩兽"];
+  const legendTraits = {
+    幻晶龙炎: ["诞生时的记忆", "在场时，双方的精灵可以被萌化为精灵蛋。敌方获得萌化时，自己回合结束时也获得1层。"],
+    厉毒鸩兽: ["饮鸩止渴", "在场时，敌方每因中毒效果累计失去100%生命，扣除1点魔力。力竭时，己方获得5层中毒印记。"],
+  };
+  for (const { name, group, types, key } of announcement.spiritCandidates) {
+    let row = spirits.find(entry => entry.fullName === name);
+    const chain = dragon.includes(name) ? dragon : venom.includes(name) ? venom : null;
+    const boss = group.includes("首领");
+    if (!row) {
+      const id = "spirit_preview_s6_" + key;
+      row = { id, fullName: name, baseName: name.split("（")[0], variantName: name.match(/（(.+)）/u)?.[1] ?? null,
+        dexNo: null, types: types ?? [], stage: boss ? "首领" : chain ? ["一阶", "二阶", "三阶"][chain.indexOf(name)] : null,
+        raceStats: null, calculationStatus: "pending-race-stats", traitIds: [], traitName: "特性待确认",
+        traitDescription: "特性待确认", asset: { localUrl: "/assets/spirits/s5-preview-silhouette.svg" },
+        previewIdentity: { catalogId: "s6-announcement", formalIdPending: true, key, kind: boss ? "boss" : "family" },
+        introducedSeason: "S6" };
+      spirits.push(row);
+      learnsets.push({ spiritId: id, skillIds: [], acquisitions: {} });
+    } else {
+      expectValue(row.calculationStatus, "pending-race-stats", name);
+      baseline.spirits[row.id] = { sourceCategory: row.sourceCategory, evolutionChainNames: row.evolutionChainNames ?? null, traitIds: row.traitIds,
+        traitDescription: row.traitDescription, traitName: row.traitName, previewIdentity: row.previewIdentity };
+      row.previewIdentity = { ...row.previewIdentity, catalogId: "s6-announcement" };
+    }
+    row.sourceCategory = "S6" + group;
+    if (chain) row.evolutionChainNames = chain;
+    if (legendTraits[name]) {
+      const [title, description] = legendTraits[name];
+      const id = "trait_preview_s6_" + key;
+      traits.push({ id, name: title, description, introducedSeason: "S6" });
+      Object.assign(row, { traitName: title, traitDescription: description, traitIds: [id] });
+    }
+    record(row, [{ kind: "new", label: "S6 公告", after: group }], true);
+  }
+}
+
+export async function buildS6PreviewSnapshot() {
+  return applyS6Announcement(await buildS5BwikiSnapshot());
+}
+
+export async function buildS6PreviewRuntime() {
+  const snapshot = await buildS6PreviewSnapshot();
+  return { ...await buildS5BwikiRuntime({ snapshot }), s6Baseline: snapshot.s6Baseline };
+}

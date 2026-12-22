@@ -1,0 +1,1141 @@
+{
+  "patch": {
+    "id": "s6-2026-12-31",
+    "seasonId": "S6",
+    "label": "S5 → S6 共绘祈愿",
+    "status": "preview",
+    "date": "2026.12.22",
+    "displayDate": "2026.12.31",
+    "sourceUrl": "https://www.bilibili.com/opus/1284480409550192644"
+  },
+  "sources": {
+    "pv": "https://www.bilibili.com/video/BV1mxmSzsEW2",
+    "bulletin": "https://www.taptap.cn/moment/882630696634420649",
+    "encounters": "https://www.taptap.cn/moment/883308094942087551",
+    "ball": "https://www.taptap.cn/moment/883710752408473064",
+    "official20261222": "https://www.bilibili.com/opus/1284480409550192644"
+  },
+  "stats": [
+    {
+      "id": 3153,
+      "name": "古啦多",
+      "before": {
+        "hp": 85,
+        "physicalAttack": 88,
+        "magicalAttack": 88
+      },
+      "after": {
+        "hp": 109,
+        "physicalAttack": 99,
+        "magicalAttack": 99
+      }
+    },
+    {
+      "id": 3711,
+      "name": "胡桃王子",
+      "before": {
+        "physicalAttack": 127,
+        "magicalAttack": 21,
+        "physicalDefense": 60
+      },
+      "after": {
+        "physicalAttack": 135,
+        "magicalAttack": 25,
+        "physicalDefense": 72
+      }
+    },
+    {
+      "id": 3074,
+      "name": "格兰球",
+      "before": {
+        "hp": 108,
+        "physicalAttack": 52,
+        "magicalAttack": 124
+      },
+      "after": {
+        "hp": 112,
+        "physicalAttack": 57,
+        "magicalAttack": 135
+      }
+    },
+    {
+      "id": 3232,
+      "name": "加尔",
+      "before": {
+        "hp": 103,
+        "physicalAttack": 36,
+        "magicalAttack": 94
+      },
+      "after": {
+        "hp": 115,
+        "physicalAttack": 39,
+        "magicalAttack": 99
+      }
+    },
+    {
+      "id": 3233,
+      "name": "黑化加尔",
+      "before": {
+        "physicalAttack": 35,
+        "magicalAttack": 104
+      },
+      "after": {
+        "physicalAttack": 42,
+        "magicalAttack": 118
+      }
+    },
+    {
+      "id": 3444,
+      "name": "噼啪鸟",
+      "before": {
+        "hp": 78
+      },
+      "after": {
+        "hp": 97
+      }
+    },
+    {
+      "id": 3583,
+      "name": "月亮砣（上弦的样子）",
+      "before": {
+        "physicalDefense": 100,
+        "magicalDefense": 81
+      },
+      "after": {
+        "physicalDefense": 110,
+        "magicalDefense": 90
+      }
+    },
+    {
+      "id": 3585,
+      "name": "月亮砣（下弦的样子）",
+      "before": {
+        "physicalDefense": 81,
+        "magicalDefense": 100
+      },
+      "after": {
+        "physicalDefense": 90,
+        "magicalDefense": 110
+      }
+    },
+    {
+      "id": 5064,
+      "name": "满月砣（上弦的样子）",
+      "before": {
+        "physicalDefense": 100,
+        "magicalDefense": 81
+      },
+      "after": {
+        "physicalDefense": 110,
+        "magicalDefense": 90
+      }
+    },
+    {
+      "id": 5065,
+      "name": "满月砣（下弦的样子）",
+      "before": {
+        "physicalDefense": 81,
+        "magicalDefense": 100
+      },
+      "after": {
+        "physicalDefense": 90,
+        "magicalDefense": 110
+      }
+    },
+    {
+      "id": 3202,
+      "name": "立方人",
+      "before": {
+        "hp": 103,
+        "physicalAttack": 135,
+        "magicalAttack": 54,
+        "speed": 85
+      },
+      "after": {
+        "hp": 95,
+        "physicalAttack": 120,
+        "magicalAttack": 48,
+        "speed": 115
+      }
+    },
+    {
+      "id": 3551,
+      "name": "棋骑士（白子）",
+      "before": {
+        "hp": 90,
+        "physicalAttack": 126,
+        "magicalAttack": 45
+      },
+      "after": {
+        "hp": 100,
+        "physicalAttack": 130,
+        "magicalAttack": 49
+      }
+    },
+    {
+      "id": 3553,
+      "name": "棋齐垒（白子）",
+      "before": {
+        "hp": 89,
+        "physicalAttack": 94,
+        "magicalAttack": 38,
+        "physicalDefense": 116,
+        "magicalDefense": 77
+      },
+      "after": {
+        "hp": 99,
+        "physicalAttack": 98,
+        "magicalAttack": 41,
+        "physicalDefense": 122,
+        "magicalDefense": 81
+      }
+    },
+    {
+      "id": 3554,
+      "name": "棋祈督（白子）",
+      "before": {
+        "hp": 126,
+        "physicalAttack": 87,
+        "magicalAttack": 87,
+        "physicalDefense": 90,
+        "magicalDefense": 72
+      },
+      "after": {
+        "hp": 141,
+        "physicalAttack": 93,
+        "magicalAttack": 93,
+        "physicalDefense": 97,
+        "magicalDefense": 78
+      }
+    },
+    {
+      "id": 3556,
+      "name": "棋骑士（黑子）",
+      "before": {
+        "hp": 83,
+        "physicalAttack": 121,
+        "magicalAttack": 43,
+        "physicalDefense": 84,
+        "magicalDefense": 66
+      },
+      "after": {
+        "hp": 99,
+        "physicalAttack": 131,
+        "magicalAttack": 49,
+        "physicalDefense": 88,
+        "magicalDefense": 69
+      }
+    },
+    {
+      "id": 3558,
+      "name": "棋齐垒（黑子）",
+      "before": {
+        "hp": 89,
+        "physicalAttack": 94,
+        "magicalAttack": 38,
+        "physicalDefense": 116,
+        "magicalDefense": 77
+      },
+      "after": {
+        "hp": 96,
+        "physicalAttack": 100,
+        "magicalAttack": 42,
+        "physicalDefense": 122,
+        "magicalDefense": 81
+      }
+    },
+    {
+      "id": 3559,
+      "name": "棋祈督（黑子）",
+      "before": {
+        "hp": 126,
+        "physicalAttack": 87,
+        "magicalAttack": 87,
+        "physicalDefense": 90,
+        "magicalDefense": 72
+      },
+      "after": {
+        "hp": 138,
+        "physicalAttack": 95,
+        "magicalAttack": 95,
+        "physicalDefense": 97,
+        "magicalDefense": 78
+      }
+    },
+    {
+      "id": 5023,
+      "name": "棋契陛下（白棋棋骑士分支）",
+      "before": {
+        "hp": 90,
+        "physicalAttack": 200,
+        "magicalAttack": 91
+      },
+      "after": {
+        "hp": 100,
+        "physicalAttack": 206,
+        "magicalAttack": 96
+      }
+    },
+    {
+      "id": 5040,
+      "name": "棋契陛下（白棋棋绮后分支）",
+      "before": {
+        "physicalAttack": 143,
+        "magicalAttack": 143,
+        "physicalDefense": 133,
+        "magicalDefense": 123
+      },
+      "after": {
+        "physicalAttack": 155,
+        "magicalAttack": 155,
+        "physicalDefense": 143,
+        "magicalDefense": 132
+      }
+    },
+    {
+      "id": 5041,
+      "name": "棋契陛下（白棋棋齐垒分支）",
+      "before": {
+        "hp": 89,
+        "physicalAttack": 157,
+        "magicalAttack": 80,
+        "physicalDefense": 179,
+        "magicalDefense": 125
+      },
+      "after": {
+        "hp": 99,
+        "physicalAttack": 163,
+        "magicalAttack": 84,
+        "physicalDefense": 187,
+        "magicalDefense": 131
+      }
+    },
+    {
+      "id": 5042,
+      "name": "棋契陛下（白棋棋祈督分支）",
+      "before": {
+        "hp": 126,
+        "physicalAttack": 147,
+        "magicalAttack": 147,
+        "physicalDefense": 143,
+        "magicalDefense": 118
+      },
+      "after": {
+        "hp": 141,
+        "physicalAttack": 156,
+        "magicalAttack": 156,
+        "physicalDefense": 153,
+        "magicalDefense": 127
+      }
+    },
+    {
+      "id": 5043,
+      "name": "棋契陛下（黑棋棋骑士分支）",
+      "before": {
+        "hp": 83,
+        "physicalAttack": 194,
+        "magicalAttack": 88,
+        "physicalDefense": 135,
+        "magicalDefense": 111
+      },
+      "after": {
+        "hp": 99,
+        "physicalAttack": 208,
+        "magicalAttack": 96,
+        "physicalDefense": 141,
+        "magicalDefense": 115
+      }
+    },
+    {
+      "id": 5044,
+      "name": "棋契陛下（黑棋棋绮后分支）",
+      "before": {
+        "physicalAttack": 143,
+        "magicalAttack": 143,
+        "physicalDefense": 133,
+        "magicalDefense": 123
+      },
+      "after": {
+        "physicalAttack": 155,
+        "magicalAttack": 155,
+        "physicalDefense": 143,
+        "magicalDefense": 132
+      }
+    },
+    {
+      "id": 5045,
+      "name": "棋契陛下（黑棋棋齐垒分支）",
+      "before": {
+        "hp": 89,
+        "physicalAttack": 157,
+        "magicalAttack": 80,
+        "physicalDefense": 179,
+        "magicalDefense": 125
+      },
+      "after": {
+        "hp": 96,
+        "physicalAttack": 165,
+        "magicalAttack": 85,
+        "physicalDefense": 187,
+        "magicalDefense": 131
+      }
+    },
+    {
+      "id": 5046,
+      "name": "棋契陛下（黑棋棋祈督分支）",
+      "before": {
+        "hp": 126,
+        "physicalAttack": 147,
+        "magicalAttack": 147,
+        "physicalDefense": 143,
+        "magicalDefense": 118
+      },
+      "after": {
+        "hp": 138,
+        "physicalAttack": 159,
+        "magicalAttack": 159,
+        "physicalDefense": 153,
+        "magicalDefense": 127
+      }
+    },
+    {
+      "id": 3719,
+      "name": "离心舞者",
+      "before": {
+        "physicalAttack": 50,
+        "magicalAttack": 110
+      },
+      "after": {
+        "physicalAttack": 40,
+        "magicalAttack": 96
+      }
+    }
+  ],
+  "traits": [
+    {
+      "id": 3263,
+      "name": "獠牙猪",
+      "trait": "冻土",
+      "before": "每携带1个冰系技能进入战斗，地系技能威力+10%。",
+      "after": "每携带1个冰系技能进入战斗，地系技能威力+15%。"
+    },
+    {
+      "id": 3590,
+      "name": "玳塔",
+      "trait": "乌龟塔理论",
+      "before": "每受到1次攻击伤害，敌方获得3层星陨印记。",
+      "after": "每受到1次攻击伤害，敌方获得2层星陨印记。"
+    },
+    {
+      "id": 3088,
+      "name": "绅士鸡",
+      "trait": "指挥家",
+      "before": "应对成功后，永久获得双攻+30%。",
+      "after": "应对成功后，永久获得双攻+40%。"
+    },
+    {
+      "id": 5013,
+      "name": "雪影冰灵",
+      "trait": "抓到你了",
+      "before": "自己入场时敌方获得2层冻结，使敌方获得冻结时，也会使其获得全技能能耗+1。",
+      "after": "自己入场时敌方获得1层冻结，使敌方获得冻结时，也会使其获得全技能能耗+1。"
+    }
+  ],
+  "skills": [
+    {
+      "id": 7040680,
+      "name": "焚尽",
+      "before": {
+        "description": "驱散自己所有印记，每驱散1层，获得物攻+50%。巧变：火系攻击技能。"
+      },
+      "after": {
+        "description": "驱散自己所有印记，每驱散1层，获得物攻+30%。巧变：火系攻击技能。"
+      }
+    },
+    {
+      "id": 7150270,
+      "name": "风隐",
+      "before": {
+        "cost": 1,
+        "description": "敌方和自己均脱离，先手-1。"
+      },
+      "after": {
+        "cost": 2,
+        "description": "敌方和自己均脱离，先手-2。"
+      }
+    },
+    {
+      "id": 7180190,
+      "name": "恶意逃离",
+      "before": {
+        "cost": 1
+      },
+      "after": {
+        "cost": 2
+      }
+    },
+    {
+      "id": 7020560,
+      "name": "垂死反击",
+      "before": {
+        "basePower": 80,
+        "description": "造成物伤，自己每失去5%生命，本次技能威力+5。"
+      },
+      "after": {
+        "basePower": 60,
+        "description": "造成物伤，自己每失去5%生命，本次技能威力+10。"
+      }
+    },
+    {
+      "id": 7021030,
+      "name": "加固",
+      "before": {
+        "description": "自己获得物防+140%。"
+      },
+      "after": {
+        "description": "自己获得物防+120%。"
+      }
+    },
+    {
+      "id": 7021040,
+      "name": "鼓劲",
+      "before": {
+        "description": "自己获得魔防+170%。"
+      },
+      "after": {
+        "description": "自己获得魔防+140%。"
+      }
+    },
+    {
+      "id": 7090450,
+      "name": "冰裂",
+      "before": {
+        "description": "造成物伤，选择：敌方获得物防-30%或敌方获得速度-20。"
+      },
+      "after": {
+        "description": "造成物伤，选择：敌方获得物防-30%或敌方获得速度-40。"
+      }
+    },
+    {
+      "id": 7080220,
+      "name": "刺盾",
+      "before": {
+        "description": "减伤70%，应对攻击：敌方获得物攻-70%。"
+      },
+      "after": {
+        "description": "减伤80%，应对攻击：敌方获得物攻-70%。"
+      }
+    },
+    {
+      "id": 7180090,
+      "name": "蝙蝠",
+      "before": {
+        "basePower": 65,
+        "description": "造成物伤，并吸血100%。"
+      },
+      "after": {
+        "basePower": 75,
+        "description": "造成物伤，并吸血50%。"
+      }
+    },
+    {
+      "id": 7130160,
+      "name": "虫鸣",
+      "before": {
+        "basePower": 15
+      },
+      "after": {
+        "basePower": 20
+      }
+    },
+    {
+      "id": 7020690,
+      "name": "快速移动",
+      "before": {
+        "description": "自己获得速度+80，应对防御：改为速度+160。"
+      },
+      "after": {
+        "description": "自己获得速度+70，应对防御：改为速度+140。"
+      }
+    },
+    {
+      "id": 7160170,
+      "name": "示弱",
+      "before": {
+        "description": "自己获得萌化：速度永久+130。"
+      },
+      "after": {
+        "description": "自己获得萌化：速度永久+80。"
+      }
+    },
+    {
+      "id": 7070210,
+      "name": "蒸汽进行曲",
+      "before": {
+        "description": "选择：自己获得速度+60或物攻+90%。"
+      },
+      "after": {
+        "description": "选择：自己获得速度+90或物攻+90%。"
+      }
+    },
+    {
+      "id": 7180420,
+      "name": "下注",
+      "before": {
+        "basePower": 85
+      },
+      "after": {
+        "basePower": 75
+      }
+    },
+    {
+      "id": 7180110,
+      "name": "撕咬",
+      "before": {
+        "basePower": 20
+      },
+      "after": {
+        "basePower": 25
+      }
+    },
+    {
+      "id": 7160180,
+      "name": "赤子之心",
+      "before": {
+        "cost": 2
+      },
+      "after": {
+        "cost": 3
+      }
+    },
+    {
+      "id": 7160280,
+      "name": "月光合奏",
+      "before": {
+        "basePower": 30
+      },
+      "after": {
+        "basePower": 20
+      }
+    },
+    {
+      "id": 7120290,
+      "name": "重金属粉尘",
+      "before": {
+        "description": "携带的攻击技能获得附加中毒3，应对防御：改为获得附加中毒6。"
+      },
+      "after": {
+        "description": "携带的攻击技能获得附加中毒1，应对防御：改为获得附加中毒2。连击也生效。"
+      }
+    }
+  ],
+  "learn": [
+    {
+      "skill": "麦芒",
+      "skillId": "skill_a439be4a746f684b",
+      "targets": [
+        [
+          "蒲公英娃娃",
+          3027
+        ]
+      ]
+    },
+    {
+      "skill": "信息素",
+      "skillId": "skill_755cc87468b15932",
+      "targets": [
+        [
+          "捕尘长绒",
+          3604
+        ]
+      ]
+    },
+    {
+      "skill": "星火",
+      "skillId": "skill_8aa5a117d3f84667",
+      "targets": [
+        [
+          "流明坎德拉",
+          3676
+        ]
+      ]
+    },
+    {
+      "skill": "回旋风暴",
+      "skillId": "skill_51c5bfa6bc862ce5",
+      "targets": [
+        [
+          "花魁蜂后",
+          3157
+        ]
+      ]
+    },
+    {
+      "skill": "幽灵爆发",
+      "skillId": "skill_dfb8d477f5610076",
+      "targets": [
+        [
+          "半朽蜜果灵",
+          3707
+        ]
+      ]
+    },
+    {
+      "skill": "水光冲击",
+      "skillId": "skill_2ae4c263b33b942e",
+      "targets": [
+        [
+          "深蓝鲸",
+          3381
+        ]
+      ]
+    },
+    {
+      "skill": "燃尽",
+      "skillId": "skill_386f629be210edba",
+      "targets": [
+        [
+          "雅丹鬃",
+          3745
+        ]
+      ]
+    },
+    {
+      "skill": "压扁",
+      "skillId": "skill_a9a1858dfc2af2dc",
+      "targets": [
+        [
+          "记忆石",
+          3050
+        ]
+      ],
+      "note": "仅限被记住的样子"
+    },
+    {
+      "skill": "下注",
+      "skillId": "skill_1c52276f3f3d4b3e",
+      "targets": [
+        [
+          "混乱鱿彩",
+          3578
+        ]
+      ]
+    },
+    {
+      "skill": "飞箭",
+      "skillId": "skill_c530605e22a6ce09",
+      "targets": [
+        [
+          "星云旅者",
+          3466
+        ]
+      ]
+    },
+    {
+      "skill": "冷凝",
+      "skillId": "skill_e85e1da0055eb0db",
+      "targets": [
+        [
+          "獠牙猪",
+          3263
+        ]
+      ]
+    },
+    {
+      "skill": "仰望夜空",
+      "skillId": "skill_38827e39dbdda074",
+      "targets": [
+        [
+          "粉耳星兔",
+          3320
+        ]
+      ]
+    },
+    {
+      "skill": "重组",
+      "skillId": "skill_f5cf704678e0738c",
+      "targets": [
+        [
+          "落陨星兔",
+          3485
+        ]
+      ]
+    },
+    {
+      "skill": "报复",
+      "skillId": "skill_3c102358be2143b5",
+      "targets": [
+        [
+          "梦悠悠（穿旧睡衣的样子）",
+          3439
+        ],
+        [
+          "梦悠悠（穿星星睡衣的样子）",
+          3441
+        ]
+      ]
+    },
+    {
+      "skill": "惊鸿一瞥",
+      "skillId": "skill_51055a70ef615a8a",
+      "targets": [
+        [
+          "翠顶夫人",
+          3346
+        ],
+        [
+          "鸭吉吉（蓬松的样子）",
+          3012
+        ],
+        [
+          "鸭吉吉（紧实的样子）",
+          3036
+        ],
+        [
+          "鸭吉吉（急急急鸭）",
+          3452
+        ],
+        [
+          "鸭吉吉（等一等鸭）",
+          3453
+        ],
+        [
+          "鸭吉吉（燃了鸭）",
+          3495
+        ],
+        [
+          "鸭吉吉（起来鸭）",
+          3742
+        ],
+        [
+          "翼龙",
+          3210
+        ]
+      ]
+    },
+    {
+      "skill": "暴风雪",
+      "skillId": "skill_d1d973cc929fbdf0",
+      "targets": [
+        [
+          "乌拉塔（极夜的样子）",
+          3541
+        ]
+      ],
+      "method": "升级学习 Lv.32"
+    },
+    {
+      "skill": "叶绿光束",
+      "skillId": "skill_6f50577eac620d9a",
+      "targets": [
+        [
+          "幽影树",
+          3064
+        ]
+      ]
+    },
+    {
+      "skill": "碎银",
+      "skillId": "skill_preview_s5_silver-shards",
+      "targets": [
+        [
+          "巨灵石",
+          3171
+        ]
+      ]
+    },
+    {
+      "skill": "无风",
+      "skillId": "skill_881cda84bed0f5c8",
+      "targets": [
+        [
+          "鸡麻麻",
+          3809
+        ]
+      ]
+    },
+    {
+      "skill": "蝙蝠",
+      "skillId": "skill_a4a5e720ecdb66a2",
+      "targets": [
+        [
+          "叮叮恶魔",
+          3039
+        ]
+      ],
+      "method": "升级学习 Lv.18"
+    },
+    {
+      "skill": "飞断",
+      "skillId": "skill_14a0d67f9225c4a5",
+      "targets": [
+        [
+          "芋香巨角蛛",
+          3132
+        ]
+      ]
+    },
+    {
+      "skill": "毒沼",
+      "skillId": "skill_e0923b3609b93a8d",
+      "targets": [
+        [
+          "迪莫",
+          3004
+        ]
+      ]
+    }
+  ],
+  "blood": [
+    {
+      "target": [
+        "玳塔",
+        3590
+      ],
+      "from": "甜心续航",
+      "to": "魅惑"
+    },
+    {
+      "target": [
+        "棋骑士（黑子）",
+        3556
+      ],
+      "from": "花香",
+      "to": "荆棘爪"
+    },
+    {
+      "target": [
+        "棋骑士（白子）",
+        3551
+      ],
+      "from": "花香",
+      "to": "荆棘爪"
+    },
+    {
+      "target": [
+        "徘徊爪爪",
+        3362
+      ],
+      "from": "引燃",
+      "to": "火焰箭"
+    },
+    {
+      "target": [
+        "格兰球",
+        3074
+      ],
+      "from": "扬沙",
+      "to": "泥巴喷射"
+    }
+  ],
+  "bans": [
+    {
+      "skill": "先发制人",
+      "targets": [
+        [
+          "恶魔狼",
+          3011
+        ],
+        [
+          "恶魔狼王",
+          5016
+        ],
+        [
+          "火尾瓦特",
+          3090
+        ],
+        [
+          "火尾战士",
+          3091
+        ],
+        [
+          "烈火守护",
+          3092
+        ],
+        [
+          "烈焰狂战士",
+          5063
+        ],
+        [
+          "阿布",
+          3168
+        ],
+        [
+          "超能阿布",
+          5068
+        ],
+        [
+          "棋绮后（黑子）",
+          3557
+        ],
+        [
+          "棋绮后（白子）",
+          3552
+        ],
+        [
+          "古卷执政官",
+          3612
+        ]
+      ],
+      "additional": "全力撞击"
+    },
+    {
+      "skill": "纤维化",
+      "targets": [
+        [
+          "伊贝儿",
+          3043
+        ],
+        [
+          "伊贝粉粉",
+          3044
+        ]
+      ]
+    }
+  ],
+  "newSkills": [
+    {
+      "id": "skill_preview_s6_full_impact",
+      "name": "全力撞击",
+      "type": null,
+      "category": "physical",
+      "cost": 2,
+      "basePower": 65,
+      "description": "造成物伤，先手+1。每次使用后本技能能耗永久+2。",
+      "image": 8
+    },
+    {
+      "id": "skill_preview_s6_childhood",
+      "name": "梦回童年",
+      "type": "萌",
+      "category": "status",
+      "cost": 6,
+      "basePower": null,
+      "description": "使敌方获得5层萌化。",
+      "owner": "幻晶龙炎",
+      "image": 2
+    },
+    {
+      "id": "skill_preview_s6_venom_feathers",
+      "name": "万毒鸩羽",
+      "type": null,
+      "category": null,
+      "cost": null,
+      "basePower": null,
+      "description": "不造成伤害。每10威力使敌方获得1层中毒，每100威力使敌方获得1层中毒印记，受敌方减伤影响。",
+      "owner": "厉毒鸩兽",
+      "image": 4
+    }
+  ],
+  "spiritCandidates": [
+    {
+      "name": "红顶剑龙",
+      "group": "传说",
+      "source": "bulletin",
+      "key": "redcrest"
+    },
+    {
+      "name": "赤顶翼龙",
+      "group": "传说",
+      "source": "bulletin",
+      "key": "redwing"
+    },
+    {
+      "name": "幻晶龙炎",
+      "group": "传说",
+      "source": "bulletin",
+      "types": [
+        "萌",
+        "龙"
+      ],
+      "key": "dragon"
+    },
+    {
+      "name": "彩尖猾",
+      "group": "童心通行证",
+      "source": "bulletin",
+      "types": [
+        "普通"
+      ],
+      "key": "color-tip"
+    },
+    {
+      "name": "抹抹擦",
+      "group": "童心通行证",
+      "source": "bulletin",
+      "types": [
+        "幻"
+      ],
+      "key": "eraser"
+    },
+    {
+      "name": "堇楹苞",
+      "group": "传说",
+      "key": "violet-bud",
+      "source": "official20261222"
+    },
+    {
+      "name": "蔓羽兽",
+      "group": "传说",
+      "key": "vine-wing",
+      "source": "official20261222"
+    },
+    {
+      "name": "厉毒鸩兽",
+      "group": "传说",
+      "source": "official20261222",
+      "key": "venoroc",
+      "types": [
+        "毒"
+      ]
+    },
+    {
+      "name": "松仔（永生的样子）",
+      "group": "任务",
+      "source": "official20261222",
+      "key": "pine"
+    },
+    {
+      "name": "水滴蛇（永生的样子）",
+      "group": "任务",
+      "source": "official20261222",
+      "key": "water-snake"
+    },
+    {
+      "name": "小勇狮（永生的样子）",
+      "group": "任务",
+      "source": "official20261222",
+      "key": "lion"
+    },
+    {
+      "name": "领海至尊",
+      "group": "野外首领",
+      "source": "official20261222",
+      "key": "overlord"
+    },
+    {
+      "name": "超导缇塔",
+      "group": "野外首领",
+      "source": "official20261222",
+      "key": "tita"
+    },
+    {
+      "name": "伊莎贝拉",
+      "group": "野外首领",
+      "source": "official20261222",
+      "key": "isabella"
+    },
+    {
+      "name": "失光迷鹭",
+      "group": "领地试炼首领",
+      "source": "official20261222",
+      "key": "heron"
+    },
+    {
+      "name": "古齿帝牙",
+      "group": "领地试炼首领",
+      "source": "official20261222",
+      "key": "ancient-fang"
+    }
+  ]
+}

@@ -76,7 +76,7 @@ export default function LearningUpdates({ season, previous, changes, spirits = E
           </details>}
           <div>{entry.skills.map(item => <button type="button" key={item.id} onClick={() => onOpen({ skillId: item.id })}>
             <SkillIcon skill={{ ...item, iconUrl: skillMap.get(item.id)?.iconUrl ?? item.iconUrl }} size={32} loading={index < 3 ? "eager" : "lazy"} />
-            <span>{t(item.name)} <small>{typeName(item.type)} · {t(categoryNames[item.category])}</small>
+            <span>{t(item.name)} <small>{item.type ? typeName(item.type) : t("系别待确认")} · {item.category ? t(categoryNames[item.category] ?? item.category) : t("种类待确认")}</small>
               {[...new Set(entry.changeInfo?.items.filter(change => representedAddition(change, [item])).map(change => change.note).filter(Boolean))].map(note => <small key={note}>{t(note)}</small>)}
             </span>
           </button>)}</div>

@@ -64,7 +64,7 @@ export async function replayS5Import({ root = ROOT, previewLoader, bindings } = 
 
 export async function buildS5BwikiRuntime(options = {}) {
   const root = options.root ?? ROOT;
-  const snapshot = await buildS5BwikiSnapshot(options);
+  const snapshot = options.snapshot ?? await buildS5BwikiSnapshot(options);
   const manifest = await readJson(path.join(root, "public/assets/spirits/manifest.json"));
   // Preserve explicitly bound S5 art instead of replacing it with an old manifest entry.
   const overrides = new Map(snapshot.spirits.filter(spirit => spirit.asset?.localUrl)

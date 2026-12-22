@@ -5,7 +5,7 @@ import { IS_PREVIEW_BUILD, IS_S5_CN_BUILD } from "./preview-channel.js";
 function runtimeRelease(serverId) {
   const release = getServerRelease(serverId);
   // Preserve the saved calculation contract; this identifies the current reviewed catalog.
-  return serverId === "cn" && IS_S5_CN_BUILD ? { ...release, seasonId: "S5", seasonLabel: IS_PREVIEW_BUILD ? "S5" : "S5「圣龙宝藏」" } : release;
+  return serverId === "cn" && IS_S5_CN_BUILD ? { ...release, seasonId: IS_PREVIEW_BUILD ? "S6" : "S5", seasonLabel: IS_PREVIEW_BUILD ? "S6「共绘祈愿」抢先体验" : "S5「圣龙宝藏」" } : release;
 }
 
 const RuntimeContext = createContext({ serverId: "cn", locale: "zh-CN", release: runtimeRelease("cn") });

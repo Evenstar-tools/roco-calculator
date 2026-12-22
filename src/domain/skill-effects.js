@@ -1,3 +1,4 @@
+import { ELEMENT_TYPES } from "./type-chart.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 const booleanInput = (key, label, extra = {}) => ({
   defaultValue: false,
@@ -1084,10 +1085,18 @@ export function getSkillEffectRule(skill) {
     };
   }
   const reviewed = REVIEWED_EFFECTS[skill.name];
+  if (skill.s6Adjusted && skill.name === "垂死反击") return {
+    ...reviewed, ruleParams: { ...reviewed.ruleParams, changePerInterval: 10 },
+  };
+  if (skill.s6Switch && skill.name === "回旋踢") {
+    return booleanAdd("enemySwitchedThisTurn", "敌方本回合先手更换精灵", 80);
+  }
   if (!reviewed) return null;
   return {
     ...reviewed,
-    inputs: reviewed.inputs ?? [],
+    inputs: skill.s6Switch ? (reviewed.inputs ?? []).map(input =>
+      input.key === "enemySwitchedThisTurn" ? { ...input, label: "敌方本回合先手更换精灵" } : input)
+      : reviewed.inputs ?? [],
     ruleParams: reviewed.ruleParams ?? {},
     source: S5_OFFICIAL_VIDEO_RULE_NAMES.has(skill.name)
       ? "official-video:BV1SNxq6REfb:2026-10-31"
@@ -1098,7 +1107,13 @@ export function getSkillEffectRule(skill) {
 }
 
 export function getSkillEffectInputs(skill) {
-  const controls = normalizeTriggerControls(getSkillEffectRule(skill)?.inputs ?? [], {
+  const inputs = skill?.id === "skill_preview_s6_full_impact" ? [
+    choiceInput("s6ImpactType", "假设系别", [
+      { label: "待确认", value: "pending" }, ...ELEMENT_TYPES.map(value => ({ label: value, value })),
+    ], "pending"),
+    numberInput("s6ImpactUses", "此前使用次数", 0, undefined, 0),
+  ] : getSkillEffectRule(skill)?.inputs ?? [];
+  const controls = normalizeTriggerControls(inputs, {
     source: "skill",
   });
   const controlsByContextKey = new Map(

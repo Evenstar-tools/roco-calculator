@@ -6,7 +6,7 @@ import { familyIds } from "./catalog.js";
 
 function isS5Entry(entry) {
   return /^s5(?:[-_:]|$)/iu.test(entry.previewIdentity?.catalogId ?? "") ||
-    entry.introducedSeason === "S5" ||
+    ["S5", "S6"].includes(entry.introducedSeason) ||
     entry.provenance?.nrc && entry.provenance.nrc.status !== "legacy-unconfirmed" ||
     entry.changeInfo?.isNew && entry.changeInfo.patch?.seasonId === "S5";
 }
@@ -65,6 +65,44 @@ function currentSnapshotSeason(projected, snapshot) {
   };
 }
 
+// Restore just the announced differences for the historical S5 tab.
+function withS6AnnouncementCatalog(catalog, snapshot) {
+  const baseline = snapshot.s6Baseline;
+  const previous = { ...snapshot, meta: { ...snapshot.meta, seasonId: "S5" } };
+  for (const kind of ["spirits", "skills", "traits"]) {
+    previous[kind] = snapshot[kind].filter(row => row.introducedSeason !== "S6").map(row => {
+      const old = baseline[kind][row.id];
+      const changed = row.changeInfo?.patch?.seasonId === "S6";
+      if (!old && !changed) return row;
+      const restored = { ...row, ...old };
+      delete restored.s6Adjusted;
+      delete restored.s6Switch;
+      if (changed) {
+        const [last, ...history] = row.changeInfo.history ?? [];
+        restored.changeInfo = last ? { ...last, history } : undefined;
+      }
+      return restored;
+    });
+  }
+  const pools = new Map(snapshot.learnsets.map(pool => [pool.spiritId, pool]));
+  for (const [id, to, from, methods] of baseline.relations) {
+    const pool = pools.get(id);
+    const acquisitions = { ...pool.acquisitions };
+    delete acquisitions[to];
+    if (from) acquisitions[from] = methods;
+    pools.set(id, { ...pool, acquisitions, skillIds: pool.skillIds.flatMap(key =>
+      key !== to ? [key] : from ? [from] : []),
+    });
+  }
+  previous.learnsets = [...pools.values()];
+  const data = withS5AnnouncementCatalog(catalog, previous);
+  const season = { ...currentSnapshotSeason(data.seasons.at(-1), snapshot),
+    id: "S6", label: "S6", seasonAnnouncement: snapshot.meta.balancePatch,
+    announcementNote: "12 月 22 日公告预览，未公布的数据待确认。",
+  };
+  return { ...data, currentSeason: "S6", seasons: [...data.seasons, season] };
+}
+
 // 仅在已加载并核验的正式 S4 目录上投影；不写回 loader 的共享缓存。
 export function withS5AnnouncementCatalog(catalog, snapshot) {
   if (!catalog || (catalog.serverId ?? "cn") !== "cn" || catalog.currentSeason !== "S4" ||
@@ -73,6 +111,9 @@ export function withS5AnnouncementCatalog(catalog, snapshot) {
       catalog.seasons.some(({ id }) => id === "S5")) return catalog;
   const current = catalog.seasons.find(({ id }) => id === "S4");
   if (!current) return catalog;
+  if (snapshot.meta?.seasonId === "S6" && snapshot.s6Baseline) {
+    return withS6AnnouncementCatalog(catalog, snapshot);
+  }
   const projected = currentSnapshotSeason(createS5AnnouncementQuerySeason(current), snapshot);
   const changesFor = (entities) => new Map((entities ?? [])
     .filter(({ changeInfo }) => changeInfo)
@@ -98,10 +139,10 @@ export function withS5AnnouncementCatalog(catalog, snapshot) {
 
 // 汇总页保留本季各补丁的独立记录；普通查询仍消费跨季完整台账。
 export function querySeasonChangeInfo(season, changeInfo) {
-  if (season?.id !== "S5" || season.seasonAnnouncement?.id !== S5_SEASON_ANNOUNCEMENT.patch.id) return changeInfo;
+  if (season?.id !== "S6" && (season?.id !== "S5" || season.seasonAnnouncement?.id !== S5_SEASON_ANNOUNCEMENT.patch.id)) return changeInfo;
   const groups = [changeInfo, ...(changeInfo?.history ?? [])].filter(group => {
     const patch = group?.patch;
-    return patch?.seasonId ? patch.seasonId === season.id : /^s5(?:[-_:]|$)/iu.test(patch?.id ?? "");
+    return patch?.seasonId ? patch.seasonId === season.id : season.id === "S5" && /^s5(?:[-_:]|$)/iu.test(patch?.id ?? "");
   });
   const [current, ...history] = groups;
   return current ? { ...current, history } : null;
