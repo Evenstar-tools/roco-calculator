@@ -149,14 +149,24 @@ export function useConfigLibraryFlow({
       }
     },
     onExport: () => {
+      // An anchor click cannot tell us whether the browser saved the file.
       try {
         saveConfigLibraryFile(configLibrarySummary.json, { serverId, locale });
       } catch {
-        setConfigLibraryError(t("下载受限，请展开下方的 JSON 文本手动保存。"));
+        setConfigLibrarySummary({ ...configLibrarySummary, downloadStatus: "blocked" });
         return;
       }
-      closeConfigLibrary();
+      setConfigLibrarySummary({ ...configLibrarySummary, downloadStatus: "requested" });
       onToast(t("已请求下载配置库，请查看浏览器下载记录。"));
+    },
+    onCopy: async () => {
+      try {
+        await navigator.clipboard.writeText(configLibrarySummary.json);
+      } catch {
+        onToast(t("复制失败，请允许访问剪贴板后重试。"));
+        return;
+      }
+      onToast(t("复制成功"));
     },
     onFile: previewConfigLibraryFile,
     onStartImport: openConfigLibraryImport,
