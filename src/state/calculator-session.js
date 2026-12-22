@@ -701,8 +701,8 @@ function retainS6Actor(before, next, snapshot, side) {
   const context = before.directions[outgoing].context;
   const spirit = getSpirit(snapshot, owner);
   if (!spirit) return next;
-  const step = getTraitView(snapshot, spirit, "attacker")?.inputs
-    .find(control => control.contextKey === "s6CrossStepActive");
+  const trait = getTraitView(snapshot, spirit, "attacker");
+  const step = trait?.inputs.find(control => control.contextKey === "s6CrossStepActive");
   if (step && Object.hasOwn(context, step.id)) {
     next = updateMirroredTraitContext(next, { direction: outgoing, key: step.id, value: context[step.id] }).state;
   }
@@ -732,6 +732,10 @@ function retainS6Actor(before, next, snapshot, side) {
       const controls = skillTriggerControls(getSkill(snapshot, owner.skills.single)).filter(input =>
         ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "skillUseCount"].includes(input.contextKey))
         .map(input => ({ ...input, defaultValue: undefined }));
+      // Both wolf traits count exhausted allies/opponents independently of the target.
+      if (trait?.name === "悲悯" || trait?.name === "悼亡") {
+        controls.push(...trait.inputs.map(input => ({ ...input, defaultValue: undefined })));
+      }
       Object.assign(values, sanitizeTriggerContext(context, controls));
       const uses = Object.entries(sanitizeSkillActivations(previous.skillActivations));
       if (uses.length) patch.skillActivations = Object.fromEntries(

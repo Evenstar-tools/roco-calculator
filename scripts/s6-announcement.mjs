@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { chooseDefaultSkillIds } from "../src/domain/skill-loadout.js";
+import { s6RankedPreset } from "./s6-ranked-presets.mjs";
 import { mergeEntityChangeInfo } from "../src/data/entity-change-history.js";
 import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mjs";
 
@@ -164,6 +166,16 @@ export function applyS6Announcement(snapshot) {
   snapshot.seasonAnnouncement = patch;
   Object.assign(snapshot.meta, { seasonId: "S6", catalogVersion: patch.id, seasonAnnouncementCandidate: patch,
     balancePatch: patch, counts: { ...snapshot.meta.counts, spirits: spirits.length, skills: skills.length, traits: traits.length, learnsets: learnsets.length } });
+  // Fresh selections have their own defaults, independent of importing the popular library.
+  for (const owner of spirits) {
+    if (!owner.rankedBannedSkillIds?.length) continue;
+    const original = { spiritId: owner.id, skills: chooseDefaultSkillIds(snapshot, owner.id) };
+    const revised = s6RankedPreset(snapshot, original);
+    if (revised === original) continue;
+    keep("spirits", owner, ["previewDefaults"]);
+    owner.previewDefaults = { ...owner.previewDefaults, skillIds: revised.skills };
+    if (revised.natureId) owner.previewDefaults.natureId = revised.natureId;
+  }
   snapshot.s6Baseline = baseline;
   return snapshot;
 }

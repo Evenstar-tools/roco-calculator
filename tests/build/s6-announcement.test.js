@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { buildS6PreviewRuntime, buildCardSkill } from "../../scripts/s6-announcement.mjs";
+import { buildS5PopularConfigLibrary } from "../../scripts/s5-preview-presets.mjs";
 import { packS5RuntimeRelations, restoreS5RuntimeRelations } from "../../src/data/s5-runtime-relations.js";
 import { createSpeedSpecialTargets, createSpeedTargets } from "../../src/features/team-ability/domain/speed-targets.js";
 import { createDurabilityRanking } from "../../src/features/team-ability/domain/durability-ranking.js";
@@ -14,7 +15,8 @@ import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill
 import { getTraitEffectRule } from "../../src/domain/trait-effects.js";
 import { resolveSkillPower } from "../../src/domain/skill-rules.js";
 import { chooseDefaultSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
-import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
+import { buildCalculatorViewModel, getTraitView } from "../../src/domain/calculator-view-model.js";
+import { selectSpirit } from "../../src/state/calculator-session.js";
 import { createInitialState } from "../../src/state/defaults.js";
 import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { canRecommendSpirit } from "../../src/domain/spirit-discovery.js";
@@ -68,6 +70,51 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(owner("圣火迪莫").changeInfo.patch.seasonId).toBe("S4");
   expect(owner("呼呼猪").traitDescription).toContain("10%");
   expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
+});
+
+it("keeps S6 popular and fresh loadouts playable without changing unbanned presets or S5", () => {
+  const original = new Map(buildS5PopularConfigLibrary().entries.map(entry => [entry.spiritId, entry]));
+  const presets = new Map(buildS5PopularConfigLibrary(runtime).entries.map(entry => [entry.spiritId, entry]));
+  const preset = name => presets.get(owner(name).id);
+  const ids = names => names.map(name => skill(name).id);
+  for (const spirit of runtime.spirits) {
+    const banned = spirit.rankedBannedSkillIds ?? [];
+    const entry = presets.get(spirit.id);
+    if (!banned.length) continue;
+    expect(chooseDefaultSkillIds(runtime, spirit.id).some(id => banned.includes(id)), spirit.fullName).toBe(false);
+    if (!entry) continue;
+    const selected = entry.skills.filter(Boolean);
+    expect(selected.some(id => banned.includes(id)), spirit.fullName).toBe(false);
+    expect(new Set(selected).size).toBe(selected.length);
+    const old = original.get(spirit.id);
+    if (old.skills.includes(skill("先发制人").id) && banned.includes(skill("先发制人").id)) {
+      expect(selected).toContain(skill("全力撞击").id);
+    }
+    expect(entry.traitValues).toEqual(old.traitValues);
+    expect(entry.displayIvs).toEqual(old.displayIvs);
+  }
+  for (const name of ["恶魔狼", "恶魔狼王"]) {
+    const skills = ids(["火焰切割", "蝙蝠", "全力撞击", "吞噬"]);
+    expect(preset(name)).toMatchObject({ natureId: "adamant", skills });
+    expect(owner(name).previewDefaults.natureId).toBe("adamant");
+    expect(chooseDefaultSkillIds(runtime, owner(name).id)).toEqual(skills);
+    expect(owner(name, previous).previewDefaults?.skillIds).toBeUndefined();
+  }
+  const initialState = createInitialState(runtime);
+  const pick = (state, side, name) => selectSpirit(state, { initialState, side, snapshot: runtime,
+    spiritId: owner(name).id, personalConfiguration: { ...preset(name), skills: { four: preset(name).skills } },
+  }).state;
+  for (const [first, second] of [["恶魔狼", "恶魔狼王"], ["恶魔狼王", "恶魔狼"]]) {
+    const state = pick(pick(initialState, "attacker", first), "defender", second);
+    const stacks = name => getTraitView(runtime, owner(name), "attacker").inputs.find(input => input.contextKey === "attackerTraitStacks").id;
+    expect(state.directions.forward.context[stacks(first)]).toBe(first === "恶魔狼" ? 4 : 7);
+    expect(state.directions.reverse.context[stacks(second)]).toBe(second === "恶魔狼" ? 4 : 7);
+  }
+  expect(preset("火羽").skills).toEqual(ids(["高温回火", "流火", "虹光冲击", "回旋风暴"]));
+  expect(preset("水灵").skills[1]).toBe(skill("落雨").id);
+  expect(preset("圣水守护").skills[2]).toBe(skill("落雨").id);
+  expect(chooseDefaultSkillIds(runtime, owner("伊贝粉粉").id)).toContain(skill("先发制人").id);
+  expect(original.get(owner("恶魔狼").id).natureId).toBe("cheerful");
 });
 
 it("separates new learners, bloodline replacements and species-specific ranked bans", () => {

@@ -78,10 +78,10 @@ export function getUserPreviewDefaultSkillIds(snapshot, spiritId) {
 export function chooseDefaultSkillIds(snapshot, spiritId) {
   const capacity = getSpiritSkillSlotCapacity(snapshot, spiritId);
   const legalIds = getLegalSkillIds(snapshot, spiritId);
-  const byId = getSnapshotIndexes(snapshot).skills;
+  const { spirits, learnsets, skills: byId } = getSnapshotIndexes(snapshot);
   const userDefaultIds = getUserPreviewDefaultSkillIds(snapshot, spiritId);
-  const explicitDefaultIds = userDefaultIds ?? getSnapshotIndexes(snapshot)
-    .learnsets[spiritId]?.defaultSkillIds;
+  const rankedDefaults = snapshot.meta?.seasonId === "S6" ? spirits[spiritId]?.previewDefaults?.skillIds : null;
+  const explicitDefaultIds = userDefaultIds ?? rankedDefaults ?? learnsets[spiritId]?.defaultSkillIds;
   if (Array.isArray(explicitDefaultIds)) {
     const legalSet = new Set(legalIds);
     const used = new Set();

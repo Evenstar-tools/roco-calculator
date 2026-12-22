@@ -1,3 +1,4 @@
+import { s6RankedPreset } from "./s6-ranked-presets.mjs";
 import { readFileSync } from "node:fs";
 import { chooseDefaultSkillIds, getLegalSkillIds, reconcileSkillLoadout } from "../src/domain/skill-loadout.js";
 
@@ -15,7 +16,7 @@ export function buildS5PopularConfigLibrary(snapshot) {
     const preferred = chooseDefaultSkillIds(snapshot, entry.spiritId);
     const legal = [...new Set([...preferred, ...getLegalSkillIds(snapshot, entry.spiritId)].filter(Boolean))];
     const skills = reconcileSkillLoadout({ four: entry.skills }, legal, entry.skills.length).four;
-    return skills.every((id, index) => id === entry.skills[index]) ? entry : { ...entry, skills };
+    return s6RankedPreset(snapshot, { ...entry, skills });
   });
   return { ...base, exportedAt: additions.exportedAt, entryCount: entries.length, entries };
 }
