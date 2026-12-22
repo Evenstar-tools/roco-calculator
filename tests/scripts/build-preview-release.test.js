@@ -62,6 +62,10 @@ describe("pinned /pre release assembly", () => {
     expect(buildPreviewRelease({ root, run }).sourceRevision).toBe(next);
     expect(readPreviewReleasePin(root).sourceRevision).toBe(pin);
     expect(readFileSync(path.join(root, "dist/client/pre/index.html"), "utf8")).toContain("/pre/assets/");
+    expect(readFileSync(path.join(root, "dist/client/preview/index.html"), "utf8"))
+      .toBe(readFileSync(path.join(root, "dist/client/pre/index.html"), "utf8"));
+    expect(JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8")).redirects)
+      .toContainEqual({ source: "/preview", destination: "/preview/", statusCode: 302 });
     expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("stable data");
     const retired = configurePreview(root, "S6", null);
     expect(retired).toBeNull();

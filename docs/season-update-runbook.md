@@ -33,7 +33,7 @@ npm run season:review -- --season S6 --evidence output/seasons/S6-review/evidenc
 
 正式切换时才更新 `config/preview-release.json`，执行 `npm run season:preview -- S6 off` 恢复跳转。发布前执行原有检查单、`npm run cli:test` 和实际构建。`npm run season:parity` 对比 Web 产物、源码及国服 CLI 元数据。同源小程序另加 `-- --miniapp <bundled-runtime.json路径>` 对比六维、技能、特性、禁用、学习面和默认招式。独立版本不同应分开记录。国际服、微信提审、桌面安装包按各自授权处理。
 
-Web 只走 Git 提交 → 推送 `origin/main` → EdgeOne 自动构建部署 → 正式站验收。按[线上检查单](maintenance/web-deployment-404-20261103.md)检查独立部署域及正式域，实开工具箱、奇遇、图片和旧存档。比较冷启动与重访。回退时恢复上一版源码指向及前瞻开关，走同一发布链。
+Web 改动先提 PR，按[发布检查单](maintenance/release-checklist.md#pr-与合批发布)等到约定批次再统一合并到 `main`。确认 `origin/main` 已更新，等待 EdgeOne 自动构建部署。按[线上检查单](maintenance/web-deployment-404-20261103.md)检查独立部署域及正式域，实开工具箱、奇遇、图片和旧存档。比较冷启动与重访。回退时恢复上一版源码指向及前瞻开关，走同一发布链。
 
 ### 2026-12-15 本地演练记录
 

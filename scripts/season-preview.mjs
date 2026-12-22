@@ -4,8 +4,10 @@ import { pathToFileURL } from "node:url";
 
 const pinFile = "config/season-preview.json";
 const paths = ["/pre", "/pre/", "/pre/index.html"];
+const isChannel = row => paths.includes(row.source) || row.source === "/preview";
 const routes = active => active
-  ? [{ source: "/pre", destination: "/pre/", statusCode: 302 }]
+  ? [{ source: "/pre", destination: "/pre/", statusCode: 302 },
+    { source: "/preview", destination: "/preview/", statusCode: 302 }]
   : paths.map(source => ({ source, destination: "/", statusCode: 301 }));
 const read = filename => readFileSync(filename, "utf8");
 
@@ -22,7 +24,7 @@ export function previewChannel(root) {
   if (!existsSync(filename)) return null;
   const pin = JSON.parse(read(filename));
   validate(pin);
-  const actual = JSON.parse(read(path.join(root, "edgeone.json"))).redirects.filter(row => paths.includes(row.source));
+  const actual = JSON.parse(read(path.join(root, "edgeone.json"))).redirects.filter(isChannel);
   const expected = routes(Boolean(pin.sourceRevision));
   if (actual.length !== expected.length || expected.some(rule => !actual.some(row =>
     row.source === rule.source && row.destination === rule.destination && row.statusCode === rule.statusCode))) {
@@ -37,7 +39,7 @@ export function configurePreview(root, seasonId, sourceRevision) {
   const filename = path.join(root, "edgeone.json");
   const raw = read(filename);
   const { redirects } = JSON.parse(raw);
-  const next = [...routes(Boolean(sourceRevision)), ...redirects.filter(row => !paths.includes(row.source))];
+  const next = [...routes(Boolean(sourceRevision)), ...redirects.filter(row => !isChannel(row))];
   const format = rows => JSON.stringify({ redirects: rows }, null, 2).slice(1, -2);
   if (!raw.includes(format(redirects))) throw new Error("Unexpected EdgeOne redirects layout");
   writeFileSync(filename, raw.replace(format(redirects), () => format(next)), "utf8");

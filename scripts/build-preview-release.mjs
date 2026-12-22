@@ -74,7 +74,14 @@ export function copyPreviewRelease(root, sourceDirectory, channel = null) {
     }
   }
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
-  if (channel) return target;
+  if (channel) {
+    // Old browsers may still have a permanent redirect cached at /pre/.
+    // Share the exact same entry document and /pre/ resources without duplicating the bundle.
+    const alias = requireInside(rootDist, path.join(rootDist, "preview"));
+    mkdirSync(alias);
+    cpSync(path.join(target, "index.html"), path.join(alias, "index.html"));
+    return target;
+  }
   // Retire only the entry; retain archived assets/data and desktop packaging inputs.
   // An external script also works under the desktop app's script-src 'self' CSP.
   writeFileSync(path.join(target, "redirect.js"), 'location.replace("/" + location.search + location.hash);\n', "utf8");
