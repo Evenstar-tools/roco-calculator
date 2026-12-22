@@ -95,6 +95,7 @@ export function ConfigLibraryDialog({
   mode,
   onClose,
   onConfirmImport,
+  onCopy,
   onExport,
   onFile,
   onStartImport,
@@ -198,6 +199,7 @@ export function ConfigLibraryDialog({
   const importOnly = updateCount > 0 && !(parsed?.preview.updated > 0) && !parsed?.preview.different;
   const exportedFavoriteCount = exportSummary?.library?.favoriteSpiritIds?.length ?? exportSummary?.library?.favorites?.length ?? 0;
   const canExport = (exportSummary?.exportedCount ?? 0) > 0 || exportedFavoriteCount > 0;
+  const showCopy = isExport && canExport && Boolean(exportSummary?.downloadStatus);
   const canImport = Boolean(parsed) && (updateCount > 0 || parsed.preview.favoritesAdded > 0);
   const importChanges = [...(parsed?.changes ?? [])].sort((left, right) => entryDexNo(left) - entryDexNo(right));
 
@@ -256,7 +258,13 @@ export function ConfigLibraryDialog({
                 spiritById={spiritById}
               />
             ) : null}
-            <p>{t(serverId === "cn" ? "包含手动收藏和绿色完整配置的性格、个体、四技能与特性。" : "导出包含性格、个体、技能和收藏。")}</p>
+            {showCopy ? (
+              exportSummary.downloadStatus === "blocked"
+                ? <p className="config-library-error" role="alert">{t("下载受限，可复制后另存为 .json 文件。")}</p>
+                : <p>{t("没收到文件？可复制后另存为 .json 文件。")}</p>
+            ) : (
+              <p>{t(serverId === "cn" ? "包含手动收藏和绿色完整配置的性格、个体、四技能与特性。" : "导出包含性格、个体、技能和收藏。")}</p>
+            )}
           </>
         ) : (
           <>
@@ -432,17 +440,7 @@ export function ConfigLibraryDialog({
         {error && !/permission denied/i.test(error) ? (
           <p className="config-library-error" role="alert">{error}</p>
         ) : null}
-        {isExport && canExport && exportSummary?.json && (
-          <details className="config-library-backup">
-            <summary style={{ cursor: "pointer" }}>{t("无法下载？复制 JSON")}</summary>
-            <label>
-              {t("请将完整内容另存为 .json 文件。")}
-              <textarea readOnly rows={3} style={{ display: "block", width: "100%", boxSizing: "border-box" }}
-                onFocus={event => event.target.select()} value={exportSummary.json} />
-            </label>
-          </details>
-        )}
-        <div className="dialog-actions">
+        <div className={isExport ? "dialog-actions config-library-export-actions" : "dialog-actions"}>
           {isPopular ? (
             <label className="config-library-preset-toggle" title={t("展开精灵列表时浏览预设与手动收藏；输入文字仍搜索全部精灵")}>
               <input
@@ -454,19 +452,25 @@ export function ConfigLibraryDialog({
               <span>{t("仅预览配置项")}</span>
             </label>
           ) : null}
-          {isExport && <button className={`secondary-action${!canExport ? " secondary-panel-primary" : ""}`} onClick={onStartImport} type="button">{t("导入")}</button>}
-          <button
-            className="secondary-action secondary-panel-primary"
-            disabled={isExport
-              ? !canExport
-              : !canImport}
-            onClick={isExport ? onExport : onConfirmImport}
-            type="button"
-          >
-            {isExport ? t("导出") : !parsed ? t("导入") : updateCount > 0 ? t(importOnly ? "导入配置（{count}）" : "更新配置（{count}）", { count: updateCount }) : parsed?.preview.favoritesAdded > 0 ? t("添加收藏（{count}）", { count: parsed.preview.favoritesAdded }) : parsed?.preview.different > 0 ? t("手改配置已保留") : t("已是最新")}
-          </button>
+          {isExport ? (
+            <>
+              <button className={`secondary-action${showCopy || !canExport ? " secondary-panel-primary" : ""}`}
+                onClick={showCopy ? onCopy : onStartImport} type="button">
+                {showCopy ? t("一键复制") : t("导入")}
+              </button>
+              <button className={`secondary-action${showCopy ? "" : " secondary-panel-primary"}`}
+                disabled={!canExport} onClick={onExport} type="button">
+                {showCopy ? t("重新下载") : t("导出")}
+              </button>
+            </>
+          ) : (
+            <button className="secondary-action secondary-panel-primary"
+              disabled={!canImport} onClick={onConfirmImport} type="button">
+              {!parsed ? t("导入") : updateCount > 0 ? t(importOnly ? "导入配置（{count}）" : "更新配置（{count}）", { count: updateCount }) : parsed?.preview.favoritesAdded > 0 ? t("添加收藏（{count}）", { count: parsed.preview.favoritesAdded }) : parsed?.preview.different > 0 ? t("手改配置已保留") : t("已是最新")}
+            </button>
+          )}
           <button className="secondary-action" onClick={onClose} type="button">
-            {t("取消")}
+            {showCopy ? t("完成") : t("取消")}
           </button>
         </div>
       </section>

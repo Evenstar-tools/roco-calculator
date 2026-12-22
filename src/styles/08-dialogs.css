@@ -298,6 +298,14 @@
   align-items: center;
 }
 
+@media (max-width: 400px) {
+  .config-library-dialog .config-library-export-actions .secondary-action {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+}
+
 .config-library-changes {
   max-height: 240px;
   overflow-y: auto;
