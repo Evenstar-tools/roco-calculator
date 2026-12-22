@@ -223,10 +223,11 @@ html[data-season="s6"] {
   --season-focus: #ffdfb6;
   --season-result-text: #ffdcad;
   --season-secondary-accent: #8e83cd;
-  /* The eye is near (112, 193) on the 520 × 514 poster crop. */
-  --season-character-width: clamp(260px, 60vw - 220px, 354px);
-  --season-character-top: calc(19px - var(--season-character-width) * .37);
-  --season-character-left: calc(100% - clamp(556px, 50vw + 155px, 620px));
+  /* Keep the wing root in frame and the feet below the header as the title gap narrows. */
+  --season-character-width: clamp(92px, 100vw - 709px, 118px);
+  --season-character-top: calc(29.5px - var(--season-character-width) / 2);
+  --season-character-bg-left: calc(100% - 451px);
+  --season-character-left: calc(var(--season-character-bg-left) - var(--season-character-width));
   --season-page-wash: linear-gradient(180deg, #20295740, #242d5966 64px, #1b2240ed 158px, #101722 240px);
   --season-page-wash-mobile: linear-gradient(180deg, #252b5055, #1b2240ed 150px, #101722 240px);
   --season-header-wash: linear-gradient(90deg, #212a55e6, #232a5499 26%, #232a5414 45%, #20295514 66%, #222955cc);
@@ -551,24 +552,16 @@ html[data-theme="dark"] :is(button, input, select):focus-visible {
 
 /* Desktop keeps the character; narrow screens keep only the low-contrast scene. */
 @media (min-width: 801px) {
-  html[data-season="s6"] .app-header__season {
-    --wing-fade: linear-gradient(to left, transparent 436px, #000 470px);
-    mask-image: var(--wing-fade);
+  html[data-season="s6"] .app-header__season-scene::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to left, var(--season-header-bg) 447px, #323e7580 563px, transparent 647px);
+    content: "";
   }
   html[data-season="s6"] .app-header__season-character {
-    transform-origin: 21.5% 37.5%;
-    transform: rotate(-17deg);
+    opacity: 1;
+    filter: drop-shadow(0 1px 1.5px #24205188);
   }
-  /* Keep the same face crop in both modes, without a second dragon in the page wash. */
-  html[data-season="s6"][data-theme="dark"] body { --season-character-image: none; }
-  html[data-season="s6"][data-theme="dark"] .app-header__season {
-    inset: -3px 0 -15px;
-    opacity: .9;
-    mask-image: var(--wing-fade), linear-gradient(#000 42px, transparent 62px);
-    mask-composite: intersect;
-  }
-  html[data-season="s6"][data-theme="dark"] .app-header__season-character { top: calc(var(--season-character-top) + 3px); }
-  html[data-season="s6"][data-theme="dark"] .app-header__season-scene { display: none; }
 }
 
 @media (min-width: 801px) and (max-width: 1100px) {
