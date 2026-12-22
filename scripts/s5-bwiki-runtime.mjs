@@ -5,7 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer } from "vite";
 import { buildRuntimeSnapshot } from "./runtime-snapshot.mjs";
 import { packS5RuntimeRelations } from "../src/data/s5-runtime-relations.js";
-import { buildS5NatureUi } from "./build-s5-nature-ui.mjs";
+import { buildS5NatureUi, serveRetiredEncounter, writeRetiredEncounter } from "./build-s5-nature-ui.mjs";
+import { supportsS5Encounter } from "../src/runtime/encounter.js";
 import { applyS5DecemberBalance } from "./bwiki/apply-s5-december-balance.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -101,25 +102,31 @@ export async function buildS5BwikiRuntime(options = {}) {
   return runtime;
 }
 
-export function s5BwikiRuntimePlugin() {
+export function s5BwikiRuntimePlugin({ loadRuntime = buildS5BwikiRuntime } = {}) {
   let runtimePromise;
   let stamp;
-  const source = async () => {
+  const runtime = async () => {
     const nextStamp = [FINAL_S5, "data/snapshots/current.json", "public/assets/spirits/manifest.json"].map(file => {
       const target = path.join(ROOT, file);
       return existsSync(target) ? statSync(target).mtimeMs : 0;
     }).join(":");
     if (stamp !== nextStamp) { runtimePromise = undefined; stamp = nextStamp; }
-    runtimePromise ??= buildS5BwikiRuntime();
-    try { return JSON.stringify(packS5RuntimeRelations(await runtimePromise)); }
+    runtimePromise ??= loadRuntime();
+    try { return await runtimePromise; }
     catch (error) { runtimePromise = undefined; throw error; }
   };
+  const source = async () => JSON.stringify(packS5RuntimeRelations(await runtime()));
   return {
     name: "s5-bwiki-runtime",
     configureServer(viteServer) {
       viteServer.middlewares.use((request, response, next) => {
-        if (!["GET", "HEAD"].includes(request.method) ||
-            !["/data/runtime.json", "/pre/data/runtime.json"].includes(request.url?.split("?")[0])) return next();
+        if (!["GET", "HEAD"].includes(request.method)) return next();
+        const pathname = request.url?.split("?")[0].replace(/^\/pre\//, "/");
+        if (pathname === "/tools/s5-nature" || pathname?.startsWith("/tools/s5-nature/")) {
+          return runtime().then(data => !supportsS5Encounter(data.meta.seasonId)
+            ? serveRetiredEncounter(pathname, response, request.method) : next()).catch(next);
+        }
+        if (pathname !== "/data/runtime.json") return next();
         source().then(body => {
           response.setHeader("Content-Type", "application/json; charset=utf-8");
           response.setHeader("Cache-Control", "no-store");
@@ -130,13 +137,18 @@ export function s5BwikiRuntimePlugin() {
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: "data/runtime.json", source: await source() });
     },
-    async writeBundle(options) {
+    async writeBundle(options, bundle) {
       // Formal CN and /pre both serve CN-only packages. Global has its independent release.
       const outDir = path.resolve(options.dir);
       if (outDir !== path.resolve(ROOT, "dist/client")) throw new Error("Unexpected S5 output directory");
       for (const entry of ["data/global-runtime.json", "data/global/skill-query/catalog.json"]) {
         const unused = path.join(outDir, entry);
         if (existsSync(unused) && statSync(unused).isFile()) await unlink(unused);
+      }
+      // Use the season actually emitted by this build, including an isolated /pre/ artifact.
+      if (!supportsS5Encounter(JSON.parse(bundle["data/runtime.json"].source).meta.seasonId)) {
+        await writeRetiredEncounter({ root: ROOT, outDir });
+        return;
       }
       // Reuse the calculator's lossless relation transport for the optional CN tool.
       // Source data stays readable; only the deployed JSON is compacted.

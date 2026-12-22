@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 import { afterEach, expect, test } from "vitest";
-import { buildS5NatureUi } from "../../scripts/build-s5-nature-ui.mjs";
+import { buildS5NatureUi, writeRetiredEncounter } from "../../scripts/build-s5-nature-ui.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const outputs = [];
@@ -23,6 +23,22 @@ async function output(startup) {
   }
   return directory;
 }
+
+test("retirement keeps old bookmarks but ships no executable calculator, dice or shield data", async () => {
+  const root = await output();
+  const outDir = path.join(root, "dist/client");
+  const tool = path.join(outDir, "tools/s5-nature");
+  await mkdir(path.join(tool, "data"), { recursive: true });
+  await writeFile(path.join(tool, "data/dice.json"), "[]", "utf8");
+  await writeFile(path.join(tool, "web-startup.mjs"), "old", "utf8");
+  await writeRetiredEncounter({ root, outDir });
+  expect((await readdir(tool)).sort()).toEqual(["index.html", "manual.html"]);
+  const html = await readFile(path.join(tool, "index.html"), "utf8");
+  expect(await readFile(path.join(tool, "manual.html"), "utf8")).toBe(html);
+  expect(html).toContain("奇遇性格计算已下线");
+  expect(html).toContain('href="/cn/"');
+  expect(html).not.toMatch(/维护中|再开放|S5|<script|<form|<input/i);
+});
 
 test("production tool publishes one UI and stylesheet while retaining calculation exports and sources", async () => {
   const sourceStartup = path.join(root, "public/tools/s5-nature/web-startup.mjs");

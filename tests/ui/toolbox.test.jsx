@@ -21,7 +21,7 @@ test("七项工具按分组打开，先收起并还原焦点再执行入口", ()
   const actions = Object.fromEntries(ids.map(id => [id, vi.fn(() => {
     expect(screen.getByRole("button", {name:"工具箱"})).toHaveFocus();
   })]));
-  render(<Toolbox actions={actions} />);
+  render(<Toolbox actions={actions} seasonId="S5" />);
   for (const [index,id] of ids.entries()) {
     fireEvent.click(screen.getByRole("button", {name:"工具箱"}));
     const panel=screen.getByRole("navigation", {name:"工具箱"});
@@ -37,6 +37,21 @@ test("七项工具按分组打开，先收起并还原焦点再执行入口", ()
     expect(actions[id]).toHaveBeenCalledOnce();
     expect(screen.queryByRole("navigation", {name:"工具箱"})).toBeNull();
   }
+});
+
+test("奇遇只跟随正式数据切换，换主题不提前停用，S6 起移除整个入口", () => {
+  const menu = (seasonId, theme) => <RuntimeProvider seasonThemeId={theme}>
+    <Toolbox actions={{ deer: vi.fn() }} seasonId={seasonId} />
+  </RuntimeProvider>;
+  const { rerender } = render(menu("S5", "s6"));
+  fireEvent.click(screen.getByRole("button", { name: "工具箱" }));
+  expect(screen.getByRole("link", { name: "S5奇遇性格计算" })).toHaveClass("app-menu__nature-tool");
+  for (const season of ["S6", "S7", undefined]) {
+    rerender(menu(season, "s5"));
+    expect(screen.queryByText(/奇遇|维护中/)).toBeNull();
+    expect(document.querySelector('[href*="s5-nature"]')).toBeNull();
+  }
+  expect(screen.getByRole("button", { name: "电鹿斩杀线" })).toBeEnabled();
 });
 
 test("only warms the tool under pointer or keyboard focus", () => {
