@@ -104,8 +104,7 @@ export function applyS6Announcement(snapshot) {
   addCandidates(snapshot, baseline, record);
   for (const row of announcement.newSkills) {
     if (skills.some(item => item.name === row.name || item.id === row.id)) throw new Error("S6 新技能重复：" + row.name);
-    const candidate = { ...row, introducedSeason: "S6", ...(row.type && row.category && row.cost != null ? {} :
-      { calculationStatus: "pending-skill-data" }) };
+    const candidate = previewSkill(row);
     skills.push(candidate);
     record(candidate, [{ kind: "new", label: "新增技能", after: row.name }], true);
     if (row.owner) {
@@ -166,21 +165,54 @@ export function applyS6Announcement(snapshot) {
   return snapshot;
 }
 
+function previewSkill(row) {
+  const { name, type, category, cost = null, basePower = null } = row;
+  for (const value of [cost, basePower]) {
+    if (value !== null && (!Number.isSafeInteger(value) || value < 0)) throw new Error("S6 技能参数异常：" + name);
+  }
+  const needsPower = ["physical", "magical", "dual"].includes(category);
+  const pending = !type || !category || cost === null || (needsPower && basePower === null);
+  return { ...row, cost, basePower, introducedSeason: "S6",
+    ...(pending ? { calculationStatus: "pending-skill-data" } : {}) };
+}
+
+export function buildCardSkill({ key, name, type, category, description, cost, basePower }) {
+  const id = "skill_preview_s6_" + key;
+  return previewSkill({ id, name, type, category, description, cost, basePower, iconUrl: "/assets/skills/" + id + ".png" });
+}
+
 function addCandidates(snapshot, baseline, record) {
   const { spirits, traits, learnsets, skills } = snapshot;
-  const forms = new Map(cards.families.flatMap(family => family.forms.map(form => [form.name, { family, form }])));
+  const forms = new Map();
+  for (const family of cards.families) {
+    if (!cards.sources[family.source]) throw new Error("S6 图鉴缺少来源：" + family.source);
+    for (const form of family.forms) {
+      if (forms.has(form.name)) throw new Error("S6 图鉴形态重复：" + form.name);
+      forms.set(form.name, { family, form });
+    }
+  }
+  const presets = new Map();
+  for (const preset of cards.presets) {
+    if (!forms.has(preset.name) || presets.has(preset.name)) throw new Error("S6 图鉴预设未匹配或重复：" + preset.name);
+    presets.set(preset.name, preset);
+  }
   const candidates = new Map(announcement.spiritCandidates.map(entry => [entry.name, entry]));
   for (const [name, { family, form }] of forms) {
     const previous = candidates.get(name);
     if (previous) expectValue(form.key, previous.key, name);
     candidates.set(name, { ...previous, ...form, types: form.types ?? family.types, group: family.group });
   }
+  const keys = new Set();
+  for (const { key, name } of candidates.values()) {
+    if (!key || keys.has(key)) throw new Error("S6 图鉴形态标识缺失或重复：" + name);
+    keys.add(key);
+  }
   const venom = ["堇楹苞", "蔓羽兽", "厉毒鸩兽"];
   for (const { name, group, types, key, stage } of candidates.values()) {
     let row = spirits.find(entry => entry.fullName === name);
     const family = forms.get(name)?.family;
     const chain = family?.forms.map(form => form.name) ?? (venom.includes(name) ? venom : null);
-    const boss = group.includes("首领");
+    const boss = stage === "首领" || (stage == null && group.includes("首领"));
     if (!row) {
       const id = "spirit_preview_s6_" + key;
       row = { id, fullName: name, baseName: name.split("（")[0], variantName: name.match(/（(.+)）/u)?.[1] ?? null,
@@ -196,7 +228,7 @@ function addCandidates(snapshot, baseline, record) {
       baseline.spirits[row.id] = { sourceCategory: row.sourceCategory, evolutionChainNames: row.evolutionChainNames ?? null, traitIds: row.traitIds,
         traitDescription: row.traitDescription, traitName: row.traitName, previewIdentity: row.previewIdentity,
         ...(family ? { asset: row.asset, raceStats: null, calculationStatus: row.calculationStatus, previewDefaults: null } : {}) };
-      row.previewIdentity = family ? { catalogId: "s6-announcement", formalIdPending: true, key, kind: "family" }
+      row.previewIdentity = family ? { catalogId: "s6-announcement", formalIdPending: true, key, kind: boss ? "boss" : "family" }
         : { ...row.previewIdentity, catalogId: "s6-announcement" };
     }
     if (family) {
@@ -207,7 +239,7 @@ function addCandidates(snapshot, baseline, record) {
     }
     row.sourceCategory = "S6" + group;
     if (chain) row.evolutionChainNames = chain;
-    const preset = cards.presets.find(entry => entry.name === name);
+    const preset = presets.get(name);
     if (preset || name === "厉毒鸩兽") {
       const title = preset?.trait ?? "饮鸩止渴";
       const description = preset?.description ?? "在场时，敌方每因中毒效果累计失去100%生命，扣除1点魔力。力竭时，己方获得5层中毒印记。";
@@ -217,11 +249,10 @@ function addCandidates(snapshot, baseline, record) {
     }
     record(row, [{ kind: "new", label: family ? "S6 官方图鉴" : "S6 公告", after: group }], true);
   }
-  for (const { key, name, type, category, description } of cards.skills) {
-    const id = "skill_preview_s6_" + key;
+  for (const card of cards.skills) {
+    const row = buildCardSkill(card);
+    const { id, name } = row;
     if (skills.some(item => item.name === name || item.id === id)) throw new Error("S6 图鉴技能重复：" + name);
-    const row = { id, name, type, category, description, cost: null, basePower: null, introducedSeason: "S6",
-      calculationStatus: "pending-skill-data", iconUrl: "/assets/skills/" + id + ".png" };
     skills.push(row);
     record(row, [{ kind: "new", label: "图鉴新增技能", after: name }], true);
   }
@@ -238,7 +269,7 @@ function applyCardPresets(snapshot, baseline, skill) {
       return row.id;
     });
     if (ids.length !== 4 || new Set(ids).size !== 4 || values.some(n => !Number.isInteger(n) || n <= 0) ||
-        new Set(maxIvs).size !== 3 || !maxIvs.every(key => keys.includes(key))) throw new Error("S6 图鉴预设异常：" + name);
+        maxIvs.length !== 3 || new Set(maxIvs).size !== 3 || !maxIvs.every(key => keys.includes(key))) throw new Error("S6 图鉴预设异常：" + name);
     owner.raceStats = { ...raceStats, total: values.reduce((sum, n) => sum + n, 0) };
     delete owner.calculationStatus;
     owner.previewDefaults = { natureId, displayIvs: Object.fromEntries(keys.map(key => [key, maxIvs.includes(key) ? 60 : 0])) };

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { getPanelView, getSpirit } from "../../src/domain/calculator-view-model.js";
 import { applyYarnTransformation } from "../../src/state/battle-activation.js";
 import { decodeShareState, encodeShareState } from "../../src/state/share.js";
@@ -17,18 +18,18 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function openBattle(mode, attacker, skill, defender, viewMode = "detailed", defenderSkill = null) {
+function openBattle(mode, attacker, skill, defender, viewMode = "detailed", defenderSkill = null, data = snapshot) {
   localStorage.clear();
   localStorage.setItem(FIRST_RUN_GUIDE_STORAGE_KEY, "1");
-  const state = createInitialState(snapshot);
+  const state = createInitialState(data);
   state.mode = mode;
   for (const [side, name] of [["attacker", attacker], ["defender", defender]]) {
-    const spirit = snapshot.spirits.find(row => row.fullName === name);
+    const spirit = data.spirits.find(row => row.fullName === name);
     const equipped = side === "attacker" ? skill : defenderSkill;
-    const id = equipped ? snapshot.skills.find(row => row.name === equipped).id : null;
+    const id = equipped ? data.skills.find(row => row.name === equipped).id : null;
     Object.assign(state.sides[side], { spiritId: spirit.id, skills: { single: id, four: [id, null, null, null] } });
   }
-  render(<App initialSnapshot={snapshot} initialWorkspace={{ state, activeDirection: "forward", viewMode }} />);
+  render(<App initialSnapshot={data} initialWorkspace={{ state, activeDirection: "forward", viewMode }} />);
 }
 
 test.each(["single", "four"])("%s 梦回童年使用按钮更新萌化，结算后不重复", mode => {
@@ -172,7 +173,9 @@ test("全力撞击只在确认使用后累加能耗，乘胜追击独立累加�
 });
 
 test("四技能耗列区分未知和免费，能量不足不扣费，补能后可以使用", () => {
-  openBattle("four", "寄远舟", "未竟之念", "恶魔狼");
+  const skills = snapshot.skills.map(row => row.name === "未竟之念"
+    ? { ...row, cost: null, calculationStatus: "pending-skill-data" } : row);
+  openBattle("four", "寄远舟", "未竟之念", "恶魔狼", "detailed", null, { ...snapshot, skills });
   const cost = screen.getByRole("spinbutton", { name: "攻击方技能1基础能耗（选填）" });
   const energy = screen.getByRole("spinbutton", { name: "攻击方当前能量" });
   const fill = (input, value) => fireEvent.change(input, { target: { value } });

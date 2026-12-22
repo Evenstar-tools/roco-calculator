@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
-import { buildS6PreviewRuntime } from "../../scripts/s6-announcement.mjs";
+import { buildS6PreviewRuntime, buildCardSkill } from "../../scripts/s6-announcement.mjs";
 import { packS5RuntimeRelations, restoreS5RuntimeRelations } from "../../src/data/s5-runtime-relations.js";
 import { createSpeedSpecialTargets, createSpeedTargets } from "../../src/features/team-ability/domain/speed-targets.js";
 import { createDurabilityRanking } from "../../src/features/team-ability/domain/durability-ranking.js";
@@ -16,6 +16,7 @@ import { resolveSkillPower } from "../../src/domain/skill-rules.js";
 import { chooseDefaultSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
 import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
 import { createInitialState } from "../../src/state/defaults.js";
+import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { canRecommendSpirit } from "../../src/domain/spirit-discovery.js";
 import { unpackCatalog, skillLearners } from "../../src/features/skill-query/catalog.js";
 import { withS5AnnouncementCatalog } from "../../src/features/skill-query/s5-announcement-catalog.js";
@@ -87,7 +88,12 @@ it("separates new learners, bloodline replacements and species-specific ranked b
     expect(entry).toMatchObject({ learnable: true, rankedBanned: true });
     expect(owner(member, previous).rankedBannedSkillIds ?? []).not.toContain(entry.id);
   }
-  expect(skillLearners(current, skill("全力撞击").id)).toHaveLength(12);
+  const impactOwners = [
+    ...changes.bans.filter(row => row.additional === "全力撞击").flatMap(row => row.targets.map(([name]) => name)),
+    ...cards.presets.filter(row => row.skills.includes("全力撞击")).map(row => row.name),
+  ];
+  expect(skillLearners(current, skill("全力撞击").id).map(row => row.fullName).sort())
+    .toEqual([...new Set(impactOwners)].sort());
   for (const { name, owner: member } of changes.newSkills) {
     expect(skill(name, previous)).toBeUndefined();
     expect(readFileSync("public" + skill(name).iconUrl).toString("ascii", 1, 4)).toBe("PNG");
@@ -130,9 +136,33 @@ it("uses the normal-type skill card and increments its cost only for prior uses"
   expect(calc().status).toBe("unsupported");
 });
 
+it("有完整官图配置的首领不能按普通终阶归类", () => {
+  const form = owner("纸鸢儿");
+  const boss = { ...form, stage: "首领", previewIdentity: { ...form.previewIdentity, kind: "boss" } };
+  expect(resolveSpiritFormRole(boss).formRole).toBe("boss");
+  expect(resolveSpiritFormRole(form).formRole).toBe("final");
+});
+
+it("保留官图技能的零能耗和已知威力，缺少信息时不补零", () => {
+  const attack = cards.skills.find(row => row.name === "能量轮");
+  const status = cards.skills.find(row => row.name === "短休");
+  const known = buildCardSkill({ ...attack, cost: 0, basePower: 65 });
+  expect(known).toMatchObject({ cost: 0, basePower: 65 });
+  expect(known.calculationStatus).toBeUndefined();
+  expect(buildCardSkill({ ...status, cost: 0 }).calculationStatus).toBeUndefined();
+  expect(buildCardSkill({ ...attack, cost: 2, basePower: null })).toMatchObject({
+    cost: 2, basePower: null, calculationStatus: "pending-skill-data",
+  });
+  expect(() => buildCardSkill({ ...attack, cost: -1 })).toThrow(/能量轮/);
+});
+
 it("keeps card art, evolutions and suggested builds in S6 without changing the S5 hidden dragon", () => {
-  expect(cards.families).toHaveLength(11);
-  expect(cards.presets).toHaveLength(12);
+  const firstBatch = cards.families.filter(row => ["atlas", "encounters"].includes(row.source));
+  expect(firstBatch).toHaveLength(11);
+  expect(cards.presets.map(row => row.name)).toEqual(expect.arrayContaining([
+    "幻晶龙炎", "彩尖猬", "抹抹擦", "针织哼哼", "梭织团团", "轮滑豆",
+    "纸鸢儿", "不倒奇驹", "寄远舟", "爆米栗鼠", "蜜糖砂翁", "七珠猪",
+  ]));
   for (const family of cards.families) {
     for (const { name, key, stage } of family.forms) {
       const row = owner(name);
@@ -157,8 +187,8 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
       expect(pool(name, current).skillIds).toEqual(expect.arrayContaining(ids));
     }
   }
-  for (const { name } of cards.skills) {
-    expect(skill(name)).toMatchObject({ calculationStatus: "pending-skill-data", basePower: null, cost: null });
+  for (const { name, cost = null, basePower = null } of cards.skills) {
+    expect(skill(name)).toMatchObject({ basePower, cost });
     expect(skill(name, previous)).toBeUndefined();
     expect(readFileSync("public" + skill(name).iconUrl).toString("ascii", 1, 4)).toBe("PNG");
   }
@@ -172,7 +202,7 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
 
 it("keeps unknown attack power blank and applies card conditions to a supplied base", () => {
   const power = (name, context) => resolveSkillPower(skill(name), { basePowerOverride: 50, ...context });
-  expect(resolveSkillPower(skill("龙之传承"), {}).status).not.toBe("exact");
+  expect(resolveSkillPower({ ...skill("龙之传承"), basePower: null, calculationStatus: "pending-skill-data" }, {}).status).not.toBe("exact");
   expect(power("龙之传承", { enemySwitchedThisTurn: true }).value).toBe(250);
   expect(power("未竟之念", { enemyEnergy: 4 }).value).toBe(100);
   expect(power("未竟之念", { enemyEnergy: 5 }).value).toBe(50);
@@ -246,6 +276,7 @@ it("advances confirmed uses by slot and keeps S6 costs consistent with the carri
   const byId = Object.fromEntries(runtime.skills.map(row => [row.id, row]));
   const total = () => carriedSkillTotalCost(side, "four", byId, {}, { requireKnown: true });
   expect(total()).toBe(8);
+  byId[wheel.id] = { ...wheel, cost: null };
   side.skills.four[2] = wheel.id;
   expect(total()).toBeNull();
   side.skills.four[2] = { skillId: wheel.id, context: { s6BaseCost: 1 } };

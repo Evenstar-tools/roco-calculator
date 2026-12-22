@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, test } from "vitest";
 import cards from "../../data/candidates/s6-spirit-cards-20261222.json";
 import { calculateSkillResult } from "../../src/domain/skill-result/calculate-skill-result.js";
