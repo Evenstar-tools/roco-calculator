@@ -223,6 +223,13 @@
   gap: 7px;
 }
 
+.skill-picker:not(.skill-picker--readable) [data-s6-pending] .skill-picker__option-meta {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  line-height: 15px;
+}
+
 .skill-picker__option-meta .is-learnable {
   color: #27834a;
 }
@@ -234,6 +241,31 @@
 
 .skill-picker__option-meta .is-unlearnable {
   color: #b44343;
+}
+
+html[data-theme="dark"] .skill-picker .is-unlearnable { color: var(--damage-danger); }
+html[data-theme="dark"] .skill-picker .is-learnable { color: var(--damage-safe); }
+
+/* 双列中等宽度下，选框可能比手机更窄。只将已选技能的禁用标记折到名称下方。 */
+.skill-picker:has(> .skill-picker__option-meta) {
+  container: ranked-skill / inline-size;
+}
+
+@container ranked-skill (max-width: 192px) {
+  .skill-picker > input { padding-bottom: 14px; }
+
+  .skill-picker > .skill-picker__option-meta {
+    position: absolute;
+    bottom: calc(50% - 14px);
+    left: 35px;
+    margin-left: 0;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  @media (max-width: 380px) {
+    .compact-skill__row .skill-picker > .skill-picker__option-meta { left: 28px; }
+  }
 }
 
 .skill-picker__options li.is-active {

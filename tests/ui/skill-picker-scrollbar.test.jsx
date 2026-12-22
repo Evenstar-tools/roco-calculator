@@ -97,3 +97,20 @@ test('marks a ranked-only ban in search and the equipped slot without blocking t
   rerender(<SkillPicker ariaLabel="技能" selected={skill} skills={[skill]} onSelect={onSelect} />);
   expect(screen.queryByText('排位禁用')).not.toBeInTheDocument();
 });
+
+test('S6 待确认技能保留已公布类别、威力和零能耗，不重复显示待确认', () => {
+  const entries = [
+    { category: 'magical', basePower: null, cost: null },
+    { category: 'physical', basePower: null, cost: 0 },
+    { category: 'physical', basePower: 75, cost: null },
+    { category: 'status', basePower: null, cost: null },
+  ].map((entry, i) => ({ ...skills[i], ...entry, introducedSeason: 'S6', calculationStatus: 'pending-skill-data' }));
+  render(<SkillPicker ariaLabel="技能" skills={entries} onSelect={vi.fn()} />);
+  fireEvent.focus(screen.getByRole('combobox'));
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent(/魔法.*威力\/能耗待确认/);
+  expect(options[1]).toHaveTextContent(/物理.*威 待确认 · 耗 0/);
+  expect(options[2]).toHaveTextContent(/威 75 · 耗 待确认/);
+  expect(options[3]).toHaveTextContent(/状态.*耗 待确认/);
+  for (const option of options) expect(option.textContent.match(/待确认/g)).toHaveLength(1);
+});

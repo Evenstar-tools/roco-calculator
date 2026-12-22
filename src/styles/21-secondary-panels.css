@@ -89,6 +89,59 @@ html[data-theme="dark"] .team-drawer .team-drawer__zero-cta { color: #1b2636; }
 .config-library-dialog .config-library-primary-preview > div { background: var(--surface-soft); border: 0; padding: 6px 10px; }
 .config-library-dialog .config-library-primary-preview dd { font-size: 18px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .config-library-dialog { max-height: calc(100dvh - 40px); overflow-y: auto; }
+
+/* 操作始终留在弹窗内。展开清单、旧配置差异和检索共用中间的滚动区域。 */
+.config-library-dialog[data-popular] {
+  display: flex;
+  flex-direction: column;
+}
+.config-library-dialog[data-popular] > :is(h2, .dialog-actions) { flex: none; }
+.config-library-dialog[data-popular] .config-library-import-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.config-library-dialog[data-popular]:not(.config-library-dialog--popular-expanded) .config-library-import-body {
+  display: flex;
+  flex-direction: column;
+}
+.config-library-dialog[data-popular] .config-library-import-body > :not(.config-library-changes) { flex: none; }
+.config-library-dialog[data-popular] .config-library-changes:has(li + li) { min-height: 120px; }
+.config-library-dialog[data-popular] .config-library-primary-preview {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 620px) {
+  .config-library-dialog[data-popular] .popular-config-summary {
+    padding: 8px;
+    gap: 6px;
+  }
+  .config-library-dialog[data-popular] .popular-config-summary > div {
+    flex-flow: row wrap;
+    align-items: baseline;
+  }
+  .config-library-dialog[data-popular] .config-library-primary-preview > div {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    padding: 5px 6px;
+  }
+  .config-library-dialog[data-popular] .dialog-actions {
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  .config-library-dialog[data-popular] .dialog-actions button {
+    min-width: 54px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 365px) {
+  .config-library-dialog[data-popular] .config-library-primary-preview { margin-top: 8px; }
+  .config-library-dialog[data-popular] .config-library-changes:has(li + li) { min-height: 96px; }
+  .config-library-dialog[data-popular] .config-library-check-ok { margin-top: 6px; padding-block: 0; }
+  .config-library-dialog[data-popular] .config-library-entry-list--searchable { min-height: 144px; }
+  .config-library-dialog[data-popular] .config-library-preset-toggle { flex-basis: 100%; }
+  .config-library-dialog[data-popular] .dialog-actions button { flex: 1 1 auto; }
+}
 .data-source-dialog .data-source-dialog__license { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 12px 0; }
 .data-source-dialog .data-source-history { background: var(--surface-soft); border: 0; }
 .release-notes-dialog__list .data-source-release { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }

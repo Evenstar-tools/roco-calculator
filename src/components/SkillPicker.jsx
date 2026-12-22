@@ -29,6 +29,14 @@ const OPTION_VIEWPORT_HEIGHT = 360;
 const MENU_GAP = 4;
 const VIEWPORT_MARGIN = 8;
 
+function pendingS6Parameters(skill, t) {
+  const cost = t("耗 {value}", { value: skill.cost ?? t("待确认") });
+  if (skill.category === "status" || skill.category === "defense") return cost;
+  if (skill.basePower == null && skill.cost == null) return t("威力/能耗待确认");
+  const power = t("威 {value}", { value: skill.basePower ?? t("待确认") });
+  return `${power} · ${cost}`;
+}
+
 export function resolveSkillMenuLayout({
   inputBottom,
   inputTop,
@@ -395,11 +403,13 @@ export function SkillPicker({
                 const index = visibleWindow.start + offset;
                 const isPendingPreview =
                   skill.calculationStatus === "pending-skill-data";
+                const pendingS6 = isPendingPreview && skill.introducedSeason === "S6";
                 return (
                   <li
                     aria-posinset={index + 1}
                     aria-selected={skill.id === selected?.id}
                     aria-setsize={matches.length}
+                    data-s6-pending={pendingS6 || undefined}
                     className={index === activeIndex ? "is-active" : ""}
                     id={`${listboxId}-option-${index}`}
                     key={skill.id}
@@ -418,12 +428,14 @@ export function SkillPicker({
                       <strong>{skill.name}</strong>
                       {skill.introducedSeason === "S6" && <small>S6 新增</small>}
                       {!placeholder && <EntityChangeHint changeInfo={skill.changeInfo} />}
-                      {!placeholder && <small>
-                        {isPendingPreview ? t("参数待确认") : t(CATEGORY_LABELS[skill.category] ?? skill.category)}
+                      {!placeholder && (!pendingS6 || skill.category) && <small>
+                        {isPendingPreview && !pendingS6 ? t("参数待确认") : t(CATEGORY_LABELS[skill.category] ?? skill.category)}
                       </small>}
                     </span>
                     {!placeholder && <span className="skill-picker__option-meta">
-                      {isPendingPreview && skill.basePower == null ? (
+                      {pendingS6 ? (
+                        <small>{pendingS6Parameters(skill, t)}</small>
+                      ) : isPendingPreview && skill.basePower == null ? (
                         <small>{t("威力/能耗待确认")}</small>
                       ) : (
                         <>

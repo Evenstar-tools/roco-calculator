@@ -214,6 +214,7 @@ export function ConfigLibraryDialog({
         aria-label={dialogTitle}
         aria-modal="true"
         className={`share-dialog config-library-dialog${isPopular && entriesExpanded ? " config-library-dialog--popular-expanded" : ""}`}
+        data-popular={isPopular || undefined}
         ref={dialogRef}
         role="dialog"
       >
@@ -267,7 +268,7 @@ export function ConfigLibraryDialog({
             )}
           </>
         ) : (
-          <>
+          <div className="config-library-import-body">
             {isPopular ? (
               <div className="popular-config-summary">
                 <div>
@@ -435,7 +436,7 @@ export function ConfigLibraryDialog({
             ) : (
               <p>{isPopular ? t("正在检查内置配置…") : t("选择文件后先校验，不会立即写入。")}</p>
             )}
-          </>
+          </div>
         )}
         {error && !/permission denied/i.test(error) ? (
           <p className="config-library-error" role="alert">{error}</p>
