@@ -1,4 +1,5 @@
 import { usesS3MidseasonRules } from "./season-rules.js";
+import { s6MoeGainInput } from "./s6-status-skills.js";
 const booleanInput = (key, label, extra = {}) => ({
   defaultValue: false,
   ...extra,
@@ -1090,6 +1091,9 @@ export function getSkillEffectRule(skill) {
     };
   }
   const reviewed = REVIEWED_EFFECTS[skill.name];
+  if (skill.s6CardRule && skill.name === "乘胜追击") return {
+    ...reviewed, inputs: [numberInput("skillUseCount", "此前使用次数", 0, undefined, 0)],
+  };
   if (skill.s6Adjusted && skill.name === "垂死反击") return {
     ...reviewed, ruleParams: { ...reviewed.ruleParams, changePerInterval: 10 },
   };
@@ -1114,8 +1118,14 @@ export function getSkillEffectRule(skill) {
 export function getSkillEffectInputs(skill) {
   const inputs = skill?.id === "skill_preview_s6_full_impact" ? [
     numberInput("s6ImpactUses", "此前使用次数", 0, undefined, 0),
+  ] : skill?.s6CardRule && ["巴掌", "超级糖果"].includes(skill.name) ? [
+    s6MoeGainInput,
+  ] : skill?.s6CardRule && skill.name === "蹦跶" ? [
+    booleanInput("attackerDebuffed", "自身有减益"),
   ] : getSkillEffectRule(skill)?.inputs ?? [];
-  const controls = normalizeTriggerControls(inputs, {
+  const pendingCost = skill?.id?.startsWith("skill_preview_s6_") && skill.cost == null;
+  const controls = normalizeTriggerControls(pendingCost
+    ? [...inputs, numberInput("s6BaseCost", "基础能耗（选填）", 0, 99)] : inputs, {
     source: "skill",
   });
   const controlsByContextKey = new Map(

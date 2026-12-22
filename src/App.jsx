@@ -1,3 +1,6 @@
+import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
+import { needsS6Action, s6ActivationContext, s6TurnAction } from "./state/s6-turn.js";
+import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
 import { getS5PreviewTraitInputs } from "./domain/s5-preview-traits.js";
@@ -1012,10 +1015,31 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     );
   }
 
+  function tracksS6(side, skill, index, mode = state.mode) {
+    return needsS6Action(state, snapshot, side, skill) || canUseS6DefenseFollowUp(state, side, skill, mode, index);
+  }
+
+  function activateTrackedSkill(side, index, skill, mode) {
+    const direction = side === "attacker" ? "forward" : "reverse";
+    const current = stateRef.current;
+    const args = { snapshot, side, skill, result: calculation?.[direction]?.results?.[index] };
+    const applied = applyBattleActivation({ calculation, side, skillIndex: index, skillMode: mode, snapshot, state: current });
+    if (applied.applied) {
+      const next = applied.skillUsed ? applyS5DiscountUse(
+        applyS5EnergyUse(applied.state, prepareS5EnergyUse(current, args)), prepareS5DiscountUse(current, args),
+      ) : applied.state;
+      beginDiscreteAction();
+      commitSession({ state: next, persistence: { rememberSide: side } });
+      setActiveDirection(direction);
+    }
+    setToast(!applied.applied ? applied.reason : [skill.name + (applied.skillUsed ? "已使用" : "已解除"), applied.notice].filter(Boolean).join(" · "));
+  }
+
   function activateFourSkill(side, index) {
     let latest = stateRef.current;
     const entry = latest.sides[side].skills.four[index];
     const skill = getSkill(snapshot, entry);
+    if (skill && tracksS6(side, skill, index, "four")) return activateTrackedSkill(side, index, skill, "four");
     const energyUse = prepareS5EnergyUse(latest, { snapshot, side,
       result: calculation?.[side === "attacker" ? "forward" : "reverse"]?.results?.[index] });
     const discountUse = prepareS5DiscountUse(latest, { snapshot, side, skill,
@@ -1561,6 +1585,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const entry = mode === "single" ? state.sides[side].skills.single : state.sides[side].skills.four[index];
     const skill = getSkill(snapshot, entry);
     if (!skill || skill.s5StatusEffectPending) return false;
+    if (tracksS6(side, skill, index, mode)) return true;
     const context = mode === "single" ? state.directions[direction].context : entry?.context;
     return Boolean(prepareS5EnergyUse(state, { snapshot, side, result: calculation?.[direction]?.results?.[index] }) ||
       prepareS5DiscountUse(state, { snapshot, side, skill, result: calculation?.[direction]?.results?.[index] }) ||
@@ -1580,7 +1605,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const skill = getSkill(snapshot, entry);
     if (!["status", "defense"].includes(skill?.category)) {
       const args = { snapshot, side, skill, result: calculation?.[direction]?.results?.[index] };
-      return prepareS5EnergyUse(state, args) || prepareS5DiscountUse(state, args) ||
+      return tracksS6(side, skill, index, mode) || prepareS5EnergyUse(state, args) || prepareS5DiscountUse(state, args) ||
         getS5SkillBattleLevelControl(snapshot, state, side, skill) ? "使用技能" : "应用后续变化";
     }
     const context = mode === "single" ? state.directions[direction].context : entry?.context;
@@ -1598,6 +1623,9 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
 
   function activateSingleSkill() {
     if (selectedSingleSkill?.s5StatusEffectPending) { setToast(selectedSingleSkill.s5StatusEffectPending); return; }
+    if (selectedSingleSkill && tracksS6(activeAttackSideKey, selectedSingleSkill, 0, "single")) {
+      return activateTrackedSkill(activeAttackSideKey, 0, selectedSingleSkill, "single");
+    }
     const actionLabel = skillActivationLabel(activeAttackSideKey, 0, "single");
     const energyUse = prepareS5EnergyUse(stateRef.current, { snapshot, side: activeAttackSideKey,
       result: calculation?.[activeDirection]?.results?.[0] });
@@ -1782,6 +1810,13 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     });
   }
 
+  const turnPanel = configurationReady && snapshot.meta?.seasonId === "S6" ? (
+    <S6TurnPanel state={state} snapshot={snapshot} onAction={(side, action, value) => {
+      const next = s6TurnAction(stateRef.current, snapshot, side, action, value);
+      beginDiscreteAction();
+      commitSession({ state: next, persistence: { rememberSide: null } });
+    }} />
+  ) : null;
   const singleEditor = configurationReady ? (
     <SingleSkillEditor
       attackerHealth={
@@ -2054,7 +2089,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const sproutStacks = state.marks?.[side]?.positive?.id === "sprout" ? state.marks[side].positive.stacks : 0;
     const traitName = (side === "attacker" ? attackerTraits : defenderTraits)
       .map((trait) => trait?.displayName ?? trait?.name).find(supportsChoiceTrait);
-    const resolution = skill ? resolveSkillStatusActivation(skill, { ...context, carriedSkills, sproutStacks,
+    const resolution = skill ? resolveSkillStatusActivation(skill, { ...s6ActivationContext(state, side, skill, context),
+      ownerMarks: state.marks?.[side], carriedSkills, sproutStacks,
       attackerHpPercent: selfHealth.percent, effectiveHitCount: result?.hitCount,
       effectiveSkillCost: result?.skillCost ?? skill.cost,
       choiceTrait: context.choiceTraitTriggered === true ? traitName : null }) : null;
@@ -2078,6 +2114,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const canRelease = activeStatus?.skillId === skill?.id &&
       activeStatus?.slotIndex === (index ?? 0) && matchesSkillActivationContext(skill, activeStatus?.contextSignature, activeContext);
     const s5Action = skill && !skill.s5StatusEffectPending && (
+      tracksS6(side, skill, index ?? 0) ||
       prepareS5EnergyUse(state, { snapshot, side, result }) ||
       prepareS5DiscountUse(state, { snapshot, side, skill, result }) ||
       getS5SkillBattleLevelControl(snapshot, state, side, skill)
@@ -2618,10 +2655,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
               <SkillStep
                 activeMode={state.mode}
                 compact
-                fourSkillContent={compactFourEditor}
+                fourSkillContent={<>{state.mode === "four" ? turnPanel : null}{compactFourEditor}</>}
                 onModeChange={setSkillMode}
                 showOptionLabels={placeholder || compactOptionLabelsEnabled}
-                singleSkillContent={compactSingleEditor}
+                singleSkillContent={<>{state.mode === "single" ? turnPanel : null}{compactSingleEditor}</>}
                 singleTraitContent={singleTraitContent}
               />
             </section>
@@ -2789,11 +2826,11 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
               />
               <SkillStep
                 activeMode={state.mode}
-                fourSkillContent={fourEditor}
+                fourSkillContent={<>{state.mode === "four" ? turnPanel : null}{fourEditor}</>}
                 onModeChange={setSkillMode}
                 onPowerDisplayModeChange={overlays.displaySettingsProps.onPowerDisplayModeChange}
                 powerDisplayMode={powerDisplayMode}
-                singleSkillContent={singleEditor}
+                singleSkillContent={<>{state.mode === "single" ? turnPanel : null}{singleEditor}</>}
                 singleTraitContent={singleTraitContent}
               />
               <AdvancedOptions

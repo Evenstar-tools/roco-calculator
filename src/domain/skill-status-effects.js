@@ -6,6 +6,8 @@ import {
 } from "./trigger-controls.js";
 import { resolveSkillMarkApplications } from "./marks.js";
 import { getDefaultHitCount } from "./skill-effects.js";
+import { s6DispelEffects } from "./s6-dispel.js";
+import { s6NewStatusEffects, s6PresetStatusEffects } from "./s6-status-skills.js";
 
 const booleanInput = (key, label) => ({
   defaultValue: false,
@@ -30,6 +32,16 @@ const STATUS_EFFECTS = Object.freeze({
     operations: context => context.s6ShortRestCharged ? { healPercent: 70 } : {},
     pendingReason: "请先确认已完成蓄力或免蓄力",
   },
+  结网: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    operations: () => ({ s6WebIgnoreResistance: true }),
+  },
+  玻璃珠: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功（对方当前选中的攻击技能）")],
+    requiresCounter: true,
+    operations: () => ({ s6GlassReplace: true }),
+  },
   蜷缩: {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
     requiresCounter: true,
@@ -37,7 +49,7 @@ const STATUS_EFFECTS = Object.freeze({
       { id: "thorn", polarity: "negative", stacks: 1, target: "opponent" },
     ] }),
   },
-  合劲: { ownAttack: 8, ownAttackStat: "physical" },
+  ...s6NewStatusEffects,
   毛线团: {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
     requiresCounter: true,
@@ -630,6 +642,10 @@ function multiplyDeltas(deltas, count) {
 }
 
 const STATUS_DELTA_LABELS = Object.freeze([
+  ["ownEnergyGain", "己方能量", ""],
+  ["ownMoeLayers", "己方萌化", "层"],
+  ["targetMoeLayers", "敌方萌化", "层"],
+  ["s6Donations", "随机奉献", "次"],
   ["healPercent", "己方生命", "%"],
   ["ownAttack", "己方双攻", "层"],
   ["ownDefense", "己方双防", "层"],
@@ -657,6 +673,9 @@ function describeDeltas(deltas = {}, operations = {}) {
     if (!Number.isFinite(value) || value === 0) return [];
     return [`${label} ${value > 0 ? "+" : ""}${value}${unit}`];
   });
+  if (operations.s6BanTurns) labels.push(`敌方非本系禁用 ${operations.s6BanTurns} 回合`);
+  if (operations.s6Discount) labels.push(`全技能能耗 -${operations.s6Discount}`);
+  if (operations.s6StealEnergy) labels.push(`偷取能量 ${operations.s6StealEnergy}`);
   return labels.join(" · ");
 }
 
@@ -782,6 +801,16 @@ function stageDeltas(effect, multiplier, context) {
 }
 
 export function getSkillStatusEffect(skill) {
+  if (skill?.s6CardRule && Object.hasOwn(s6DispelEffects, skill.name)) return s6DispelEffects[skill.name];
+  if (skill?.s6CardRule && skill.name === "引力偏转") return {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+  };
+  if (skill?.s6CardRule && skill.name === "耍赖") return {
+    defaultHitCount: 2, ownAttackPerHit: 1,
+    inputs: [booleanInput("attackerDebuffed", "自身有减益")],
+    resolve: context => ({ ownAttack: context.effectiveHitCount ?? (context.attackerDebuffed ? 3 : 2) }),
+  };
+  if (skill?.s6CardRule && Object.hasOwn(s6PresetStatusEffects, skill.name)) return s6PresetStatusEffects[skill.name];
   if (usesS3MidseasonRules(skill) && ["筑梦", "热桥", "地缚灵", "画龙点睛", "矿物置换", "分光", "续杯", "咒火"].includes(skill?.name)) return null;
   const effect = STATUS_EFFECTS[skill?.name] ?? null;
   if (skill?.s6Adjusted) {

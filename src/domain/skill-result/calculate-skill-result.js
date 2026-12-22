@@ -1,3 +1,4 @@
+import { s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
 import { resolveS6DamageType, resolveS6Memory } from "../s6-card-traits.js";
 import {
   resolveBaronGreed,
@@ -116,11 +117,11 @@ export function calculateSkillResult({
     ...directionOverrides.context,
     ...slotOverrides.context,
   };
-  if (skill.id === "skill_preview_s6_full_impact") {
-    const { s6ImpactUses } = projectTriggerContext(rawContext, getSkillEffectInputs(skill));
-    const uses = Math.max(0, Math.trunc(Number(s6ImpactUses) || 0));
-    skill = { ...skill, cost: skill.cost + 2 * uses };
-  }
+  const blocked = s6BlockedReason(attacker, skill) ??
+    s6GateIssue(attacker, skill, mode, (skillPosition ?? 1) - 1, defender.selectedAction);
+  if (blocked) return unresolvedResult(skill, { status: "unsupported", reason: blocked });
+  const skillControls = getSkillEffectInputs(skill);
+  skill = s6TrackedCost(skill, rawContext, skillControls);
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
@@ -146,7 +147,10 @@ export function calculateSkillResult({
       status: "unsupported",
       reason: "技能参数待确认，暂不可计算",
       source: skill.provenance?.previewStatus ?? skill.provenance,
-    });
+    }, skill.cost != null && skill.introducedSeason === "S6" ? {
+      skillCost: Math.max(0, skill.cost - s6CostReduction(attacker, skill,
+        rawContext, skillControls)),
+    } : {});
   }
 
   const usesLockedPower = finiteNumber(lockedPower) !== undefined;
@@ -195,12 +199,10 @@ export function calculateSkillResult({
     }
   }
   const memory = resolveS6Memory(attacker, defender, rawContext);
-  const skillControls = getSkillEffectInputs(skill);
-  if (memory) {
-    for (const { id, contextKey } of skillControls) {
-      if (!Object.hasOwn(memory.linked, contextKey)) continue;
-      rawContext[id] = rawContext[contextKey] = memory.linked[contextKey];
-    }
+  const linked = s6LinkedConditions(attacker, defender, memory);
+  if (skill.s6CardRule && ["巴掌", "超级糖果", "赤子之心"].includes(skill.name)) delete linked.attackerMoeActive;
+  for (const { id, contextKey } of skillControls) {
+    if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
   }
   const positionControl = skillControls.find(
     (input) => input.contextKey === "skillPosition",
@@ -253,13 +255,13 @@ export function calculateSkillResult({
     skill,
   });
   const attackerSpeed =
-    contractShapeSpeed(attacker.panelStats.speed, attackerContract) +
+    contractShapeSpeed(attacker.panelStats.speed, attackerContract) + (attacker.s6Turn?.tailwind ? 80 : 0) +
     (finiteNumber(directionOverrides.attackerSpeedFlat) ?? 0) +
     attackerBloodline.ownerSpeedFlat +
     defenderBloodline.targetSpeedFlat +
     defenderContract.targetSpeedFlat;
   const defenderSpeed =
-    contractShapeSpeed(defender.panelStats.speed, defenderContract) +
+    contractShapeSpeed(defender.panelStats.speed, defenderContract) + (defender.s6Turn?.tailwind ? 80 : 0) +
     (finiteNumber(directionOverrides.defenderSpeedFlat) ?? 0) +
     defenderBloodline.ownerSpeedFlat +
     attackerBloodline.targetSpeedFlat +
@@ -440,7 +442,8 @@ export function calculateSkillResult({
       ),
     );
   const crabCostReduction = getS5PreviewSkillCostReduction(attacker.traits, context, skill);
-  const traitCostReduction = crabCostReduction + diceModifiers.costReduction;
+  const cardDiscount = s6CostReduction(attacker, skill, rawContext, skillControls);
+  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount;
   const totalCostReduction = refractionEnergyReduction(directionOverrides) + traitCostReduction;
   const sandstormCostApplies = context.weatherSandstorm === true && skill.type === "地";
   const costIncrease = attacker.skillCostIncrease ?? 0;
@@ -464,7 +467,7 @@ export function calculateSkillResult({
       ...(costIncrease > 0 ? [formulaStep("冰封·能耗+1", { increase: costIncrease }, cost, cost + costIncrease, "trait:ice-seal")] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
         `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
-          crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
+          cardDiscount > 0 ? "技能效果" : null, crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
         { reduction: totalCostReduction }, cost + costIncrease, fixedReducedCost(cost),
         traitCostReduction > 0 ? "s5-trait-cost" : "refraction-energy",
       )] : []),
@@ -475,6 +478,7 @@ export function calculateSkillResult({
   if (skill.category === "status" || skill.category === "defense") {
     const skillCost = reducedCost(skill.cost);
     const result = statusOrDefenseSkillResult({
+      level, targetSide, typeChart: snapshot.typeChart, egg: memory?.egg,
       attacker,
       attackerBloodline,
       attackerContract,
@@ -878,8 +882,9 @@ export function calculateSkillResult({
       direction.typeEffectiveness,
     ) ??
     getTypeMultiplier(damageType.type, defender.types, snapshot.typeChart);
+  const webPierces = attacker.s6Turn?.web === true && resolvedTypeMultiplier < 1;
   const typeMultiplier =
-    powerResolution.ignoreResistance && resolvedTypeMultiplier < 1
+    webPierces || (powerResolution.ignoreResistance && resolvedTypeMultiplier < 1)
       ? 1
       : resolvedTypeMultiplier;
   const categoryKey =
@@ -1435,6 +1440,8 @@ export function calculateSkillResult({
     ),
     ...(damageType.source ? [formulaStep(damageType.source + "·伤害系别", skill.type,
       skill.type, damageType.type, "trait")] : []),
+    ...(webPierces ? [formulaStep("结网·无视系别抵抗", damageType.type,
+      resolvedTypeMultiplier, typeMultiplier, "skill")] : []),
     ...powerFormulaSteps,
     ...(manualHitCount !== undefined && !fixedHitCount ? [
       formulaStep("手动连击", manualHitCount, powerResolution.hitCount ?? getDefaultHitCount(skill), baseHitCount, "manual-override"),
@@ -1731,7 +1738,7 @@ export function calculateSkillResult({
     traitContributions: traitResolution.contributions ?? [],
     automaticHitCount: fixedHitCount?.hitCount ?? resolveHitCount(powerResolution.hitCount ?? getDefaultHitCount(skill), automaticHitCountAdd),
     ...(positionInputs.length > 0 ? { inputs: positionInputs } : {}),
-    ...(memory ? { linkedMoeConditions: memory.linked } : {}),
+    ...(Object.keys(linked).length ? { linkedMoeConditions: linked } : {}),
     gainSummary: summarizeGains(gainSources),
     ...(usageSummary ? { usageSummary } : {}),
     skillId: skill.id,

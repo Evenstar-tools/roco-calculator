@@ -2,7 +2,7 @@ import { normalizeNatureId } from "../domain/natures.js";
 import { assertRepositoryEnvironment, createServerStorage, serverStorageKey, storageError } from "./server-storage.js";
 import { recoverPendingLineupIvs } from "./lineup-ivs.js";
 import { chooseDefaultSkillIds } from "../domain/skill-loadout.js";
-import { isUsableDraftConfiguration } from "./spirit-configs.js";
+import { cloneEquippedSkill, isUsableDraftConfiguration } from "./spirit-configs.js";
 import {
   STORAGE_NAMESPACE,
   backupCorruptValue,
@@ -125,9 +125,9 @@ function sanitizeMember(member) {
     skills: {
       four: Array.from(
         { length: capacity },
-        (_, index) => cloneJson(member.skills?.four?.[index] ?? null),
+        (_, index) => cloneEquippedSkill(member.skills?.four?.[index] ?? null),
       ),
-      single: cloneJson(member.skills?.single ?? null),
+      single: cloneEquippedSkill(member.skills?.single ?? null),
     },
     spiritId: member.spiritId,
     ...(member.ivsPending === true ? { ivsPending: true } : {}),

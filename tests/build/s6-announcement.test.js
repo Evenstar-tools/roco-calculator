@@ -7,8 +7,10 @@ import { createSpeedSpecialTargets, createSpeedTargets } from "../../src/feature
 import { createDurabilityRanking } from "../../src/features/team-ability/domain/durability-ranking.js";
 import { createSpiritSearchIndex } from "../../src/data/search-index.js";
 import { withCalculatorExtras } from "../../src/data/snapshot-extras.js";
-import { getDefenseSkillReductionPercent, getSkillStatusEffect } from "../../src/domain/skill-status-effects.js";
-import { getSkillEffectRule } from "../../src/domain/skill-effects.js";
+import { getDefenseSkillReductionPercent, getSkillStatusEffect, resolveSkillStatusActivation } from "../../src/domain/skill-status-effects.js";
+import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
+import { carriedSkillTotalCost } from "../../src/domain/skill-result/loadout.js";
+import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill-effects.js";
 import { getTraitEffectRule } from "../../src/domain/trait-effects.js";
 import { resolveSkillPower } from "../../src/domain/skill-rules.js";
 import { chooseDefaultSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
@@ -181,6 +183,136 @@ it("keeps unknown attack power blank and applies card conditions to a supplied b
   expect(power("嗅迹", { s6OtherCheapUses: 2 }).value).toBe(110);
 });
 
+it("limits preset status rules to S6 and keeps permanent yarn boosts through a form change", () => {
+  for (const name of cards.presets.flatMap(preset => preset.skills)) {
+    expect(skill(name).s6CardRule, name).toBe(true);
+    expect(skill(name, previous)?.s6CardRule, name).toBeUndefined();
+  }
+  const effects = (name, context = {}) => resolveSkillStatusActivation(skill(name), context).operations;
+  for (const name of ["巴掌", "超级糖果"]) {
+    const input = getSkillEffectInputs(skill(name)).find(control => control.contextKey === "attackerMoeActive");
+    expect(effects(name).ownMoeLayers).toBeUndefined();
+    expect(effects(name, { [input.id]: true }).ownMoeLayers).toBe(1);
+  }
+  expect(resolveSkillStatusActivation(skill("赤子之心")).applied).toBe(false);
+  expect(effects("赤子之心", { attackerMoeActive: true })).toMatchObject({ ownMoeLayers: 1, s6Discount: 2 });
+  expect(effects("蹦跶")).toMatchObject({ ownMoeLayers: 1 });
+  expect(effects("蹦跶", { s6BounceMoe: "clear" })).toMatchObject({ clearOwnMoe: true });
+  expect(effects("虫茧")).toMatchObject({ healPercent: 20, lifestealPercent: 10 });
+  expect(effects("离魂术")).toMatchObject({ s6StealEnergy: 2 });
+  expect(effects("信息素").s6Donations).toBe(1);
+  expect(effects("信息素", { s6EarthLastTurn: true }).s6Donations).toBe(4);
+  expect(resolveSkillStatusActivation(skill("叠加态"), { s6AttackLayers: 15 }).applied).toBe(false);
+  expect(resolveSkillStatusActivation(skill("叠加态"), {
+    s6AttackLayers: 7, s6DefenseLayers: 6, s6SpeedLayers: 3,
+  }).deltas).toMatchObject({ ownAttack: 7, ownDefense: 6, ownSpeedFlat: 30 });
+
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  const side = "attacker";
+  state.mode = "four";
+  state.sides[side].spiritId = owner("梭织团团").id;
+  state.sides.defender.spiritId = owner("恶魔狼").id;
+  state.sides[side].skills.four[0] = { skillId: skill("毛线团").id, context: { defenseCounterSucceeded: true } };
+  const activate = state => applyBattleActivation({ snapshot, state, side, skillIndex: 0 }).state;
+  const released = activate(activate(state));
+  expect(released.directions.reverse.reduction).toBe(1);
+  expect(released.directions.forward.overrides.attackLevelStage).toBe(5);
+  expect(released.sides[side].s6Turn.moe).toBe(1);
+  const boosted = activate(released);
+  expect(boosted.directions.forward.overrides.attackLevelStage).toBe(10);
+  expect(boosted.sides[side].s6Turn.moe).toBe(2);
+  const transformed = applyYarnTransformation(boosted, { snapshot, side });
+  expect(transformed.target).toBe("针织哼哼");
+  expect(transformed.state.directions.forward.overrides.attackLevelStage).toBe(10);
+  expect(transformed.state.sides[side].s6Turn.moe).toBe(0);
+});
+
+it("advances confirmed uses by slot and keeps S6 costs consistent with the carried total", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "four";
+  state.sides.attacker.spiritId = owner("不倒奇驹").id;
+  state.sides.defender.spiritId = owner("恶魔狼").id;
+  const hit = skill("全力撞击"), wheel = skill("能量轮");
+  const countId = getSkillEffectInputs(hit).find(input => input.contextKey === "s6ImpactUses").id;
+  state.sides.attacker.skills.four = [{ skillId: hit.id, context: { [countId]: 1 } }, skill("乘胜追击").id, null, null];
+  const use = (state, skillIndex) => applyBattleActivation({ state, skillIndex, side: "attacker", snapshot }).state;
+  const after = use(use(use(state, 0), 1), 1);
+  const results = buildCalculatorViewModel({ snapshot, state: after, activeDirection: "forward" }).result.results;
+  expect(results[0]).toMatchObject({ actualPower: 65, skillCost: 6 });
+  expect(results[1]).toMatchObject({ hitCount: 3 });
+  const side = after.sides.attacker;
+  const byId = Object.fromEntries(runtime.skills.map(row => [row.id, row]));
+  const total = () => carriedSkillTotalCost(side, "four", byId, {}, { requireKnown: true });
+  expect(total()).toBe(8);
+  side.skills.four[2] = wheel.id;
+  expect(total()).toBeNull();
+  side.skills.four[2] = { skillId: wheel.id, context: { s6BaseCost: 1 } };
+  expect(total()).toBe(9);
+  side.s6Turn = { discount: 2 };
+  expect(total()).toBe(4);
+});
+
+it("applies +1 ahead of speed for 风起 and preserves manual action order", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "four";
+  state.sides.attacker.spiritId = owner("幻晶龙炎").id;
+  state.sides.defender.spiritId = owner("纸鸢儿").id;
+  state.marks.attacker.positive = { id: "tailwind", stacks: 1 };
+  state.sides.attacker.skills.four = ["全力撞击", "能量轮", "先发制人"].map(name => ({
+    skillId: skill(name).id, overrides: { powerOverride: { mode: "static", value: 65 } },
+  }));
+  state.sides.defender.skills.four = [skill("疾风刺").id, skill("先发制人").id];
+  const active = () => buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result.results
+    .slice(0, 3).map(result => result.markSettlements.some(mark => mark.status === "applied"));
+  expect(active()).toEqual([true, true, true]);
+  state.directions.reverse.selectedSkillIndex = 1;
+  expect(active()).toEqual([false, false, false]);
+  state.directions.reverse.selectedSkillIndex = 0;
+  state.sides.attacker.skills.four[0].context = { actedBeforeEnemy: false };
+  expect(active()).toEqual([false, true, true]);
+});
+
+it("uses both of the owner's marks once for 焚尽 and dispels only the selected gain with 飞羽", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "four";
+  state.sides.attacker.spiritId = owner("爆米栗鼠").id;
+  state.sides.defender.spiritId = owner("纸鸢儿").id;
+  state.sides.attacker.skills.four[0] = skill("焚尽").id;
+  state.sides.defender.skills.four[0] = { skillId: skill("飞羽").id, context: { s6Dispel: "physicalAttackLevelStageAdd" } };
+  state.marks.attacker = { positive: { id: "attack", stacks: 2 }, negative: { id: "slow", stacks: 3 } };
+  state.marks.defender.positive = { id: "tailwind", stacks: 2 };
+  state.directions.forward.overrides = { hitCountAdd: 2, attackLevelStage: -2 };
+  const use = (state, side) => applyBattleActivation({ state, snapshot, side, skillIndex: 0 });
+  const boosted = use(state, "attacker").state;
+  expect(boosted.directions.forward.overrides.physicalAttackLevelStageAdd).toBe(15);
+  expect(boosted.marks.attacker).toMatchObject({ positive: { stacks: 0 }, negative: { stacks: 0 } });
+  expect(boosted.marks.defender.positive.stacks).toBe(2);
+  expect(use(boosted, "attacker").state.directions.forward.overrides.physicalAttackLevelStageAdd).toBe(15);
+  expect(use(boosted, "defender").state.directions.forward.overrides).toMatchObject({
+    physicalAttackLevelStageAdd: 0, hitCountAdd: 2, attackLevelStage: -2,
+  });
+});
+
+it("耍赖 applies one dual attack stage per actual hit in the preview", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "four";
+  state.sides.attacker.spiritId = owner("梭织团团").id;
+  state.sides.defender.spiritId = owner("恶魔狼").id;
+  for (const attackerDebuffed of [true, false]) {
+    state.sides.attacker.skills.four[0] = { skillId: skill("耍赖").id, context: { attackerDebuffed } };
+    const result = buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result;
+    const count = attackerDebuffed ? 3 : 2;
+    expect(result.results[0].hitCount).toBe(count);
+    const used = applyBattleActivation({ state, snapshot, side: "attacker", skillIndex: 0, calculation: { forward: result } });
+    expect(used.state.directions.forward.overrides.attackLevelStage).toBe(count);
+  }
+});
+
 it("ignores enemy attack and defense stage changes of either sign only for 童心", () => {
   const snapshot = withCalculatorExtras(runtime);
   const state = createInitialState(snapshot);
@@ -223,4 +355,27 @@ it("includes both yarn evolutions in each ranking and only adds the skate bonus 
   expect(extra).toMatchObject({ specialLabel: "交叉步法", speed: skate.speed + 50 });
   expect(owner("针织哼哼").raceStats.hp).toBe(108);
   expect(owner("毛线虫").types).toEqual(["萌"]);
+});
+
+it("引力偏转 triggers the existing magical starfall segment exactly once on a confirmed counter", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "four";
+  state.sides.attacker.spiritId = owner("抹抹擦").id;
+  state.sides.defender.spiritId = owner("恶魔狼").id;
+  const context = { defenseCounterSucceeded: true };
+  const ability = skill("引力偏转");
+  const entry = { skillId: ability.id, context };
+  state.sides.attacker.skills.four = [entry, skill("水弹枪").id, null, null];
+  state.directions.forward.overrides = { magicalAttackLevelStageAdd: 3, magicalDefenseLevelStageAdd: -2 };
+  const results = () => buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result.results;
+  expect(results()[0].totalDamage).toBeNull();
+  state.marks.defender.negative = { id: "starfall", stacks: 5 };
+  const [counter, reference] = results();
+  expect(reference.additionalDamage).toBeGreaterThan(0);
+  expect(counter).toMatchObject({ mainDamage: 0, additionalDamage: reference.additionalDamage,
+    totalDamage: reference.additionalDamage, skillCost: 2 });
+  expect(getDefenseSkillReductionPercent(ability, context)).toBe(80);
+  entry.context = { defenseCounterSucceeded: false };
+  expect(results()[0].totalDamage).toBeNull();
 });

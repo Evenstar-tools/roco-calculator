@@ -1,4 +1,5 @@
 import { STATE_SCHEMA_VERSION } from "./defaults.js";
+import { isValidS6Turn } from "./s6-turn-storage.js";
 import { getServerRelease } from "../domain/server-environment.js";
 import { normalizeNatureId } from "../domain/natures.js";
 import { MOON_MEMORY_TRAIT_LIMIT } from "../domain/moon-memory.js";
@@ -44,6 +45,7 @@ const EXTENDED_LEGACY_TOP_LEVEL_KEYS = EXTENDED_TOP_LEVEL_KEYS.filter(
 );
 const SIDE_KEYS = ["spiritId", "nature", "displayIvs", "skills"];
 const SIDE_OPTIONAL_KEYS = [
+  "s6Turn",
   "battleForm",
   "traitValues",
   "acquiredTraitIds",
@@ -325,6 +327,18 @@ function assertSkillInput(skill, path, allowUnverified = false) {
       }
     }
   }
+  if (Object.hasOwn(skill.overrides ?? {}, "s6GlassOriginal")) {
+    const backup = skill.overrides.s6GlassOriginal;
+    if (!isPlainObject(backup) || !backup.entry || backup.entry.overrides?.s6GlassOriginal ||
+        (backup.manual !== undefined && !isPlainObject(backup.manual))) {
+      throw new TypeError(`${path} 玻璃珠原技能无效`);
+    }
+    assertSkillInput(backup.entry, `${path} 玻璃珠原技能`, allowUnverified);
+    if (backup.manual) {
+      assertPowerOverride(backup.manual, path, allowUnverified);
+      assertCostOverride(backup.manual, path, allowUnverified);
+    }
+  }
   if (Object.hasOwn(skill, "memoryBySkill")) {
     if (!isPlainObject(skill.memoryBySkill)) {
       throw new TypeError(`${path}.memoryBySkill 无效`);
@@ -382,6 +396,9 @@ function assertSide(side, path, allowUnverified = false) {
   }
   if (!isNullableId(side.spiritId)) {
     throw new TypeError(`${path}.spiritId 无效`);
+  }
+  if (Object.hasOwn(side, "s6Turn") && (allowUnverified || !isValidS6Turn(side.s6Turn))) {
+    throw new TypeError(`${path}.s6Turn 无效`);
   }
   if (Object.hasOwn(side, "battleForm") &&
     (!hasExactKeys(side.battleForm, ["spiritId", "branchId"]) ||
@@ -683,6 +700,7 @@ function selectSide(side) {
     },
   };
   if (side.battleForm) selected.battleForm = { ...side.battleForm };
+  if (side.s6Turn) selected.s6Turn = { ...side.s6Turn };
   const traitValues = sanitizeTraitValues(side.traitValues);
   if (Object.keys(traitValues).length > 0) {
     selected.traitValues = traitValues;

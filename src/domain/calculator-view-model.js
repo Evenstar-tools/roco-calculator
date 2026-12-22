@@ -264,7 +264,8 @@ function previewPanelForSide(snapshot, state, sideKey, panelStats) {
   let physical = Number(outgoing.overrides.physicalAttackLevelStageAdd ?? 0),
     magical = Number(outgoing.overrides.magicalAttackLevelStageAdd ?? 0),
     physicalDefense = 0, magicalDefense = 0, speedFlat = 0, speedStage = 0;
-  let hasPreviewTrait = physical !== 0 || magical !== 0;
+  if (side.s6Turn?.tailwind) speedFlat += 80;
+  let hasPreviewTrait = physical !== 0 || magical !== 0 || speedFlat !== 0;
   const opponent = state.sides[opponentKey];
   const opponentDiceTraits = getEffectiveTraits(snapshot, { ...opponent, spirit: getSpirit(snapshot, opponent) })
     .filter(trait => trait.previewIdentity?.mechanicKey === "diliutun");

@@ -1,3 +1,4 @@
+import { carryS6Switch } from "./s6-turn.js";
 import {
   getDefaultHitCount,
   getSkillEffectInputs,
@@ -23,6 +24,7 @@ import { calculateAllPanelStats, hasCompleteRaceStats } from "../domain/stat.js"
 import { resolveS5PreviewBattleLevel, supportsS5PreviewBattleLevel } from "../domain/battle-level.js";
 import { createInitialState } from "./defaults.js";
 import { calculatorReducer } from "./reducer.js";
+import { isValidS6Turn } from "./s6-turn-storage.js";
 import { reconcileWeatherAction } from "./weather.js";
 import { getServerRelease } from "../domain/server-environment.js";
 import { materializeTraitContext } from "./trait-values.js";
@@ -200,11 +202,21 @@ export function assertSnapshotReferences(sharedState, snapshot) {
     if (!isValidBattleForm(snapshot, side)) {
       throw new TypeError("分享配置包含无效的本场形态或分支");
     }
+    if (Object.hasOwn(side, "s6Turn") && (snapshot.meta?.seasonId !== "S6" || !isValidS6Turn(side.s6Turn) ||
+        side.s6Turn.steps?.some(id => !skillIds.has(id)) ||
+        (side.s6Turn.interrupted && !skillIds.has(side.s6Turn.interrupted.skillId)))) {
+      throw new TypeError("分享配置包含无效的 S6 回合记录");
+    }
     for (const input of [side.skills.single, ...side.skills.four]) {
       const skillId =
         typeof input === "string" ? input : input?.skillId ?? input?.id;
       if (skillId && !skillIds.has(skillId)) {
         throw new TypeError("分享配置包含当前数据中不存在的技能");
+      }
+      const original = input?.overrides?.s6GlassOriginal;
+      if (original && (snapshot.meta?.seasonId !== "S6" || getSkill(snapshot, input)?.name !== "透射" ||
+          !skillIds.has(entrySkillId(original.entry)))) {
+        throw new TypeError("分享配置包含无效的玻璃珠原技能");
       }
       for (const rememberedSkillId of Object.keys(input?.memoryBySkill ?? {})) {
         if (!skillIds.has(rememberedSkillId)) {
@@ -794,7 +806,7 @@ export function applyConfiguration(
     activeDirection: "forward",
     persistence: persistence(remember ? side : null),
     source,
-    state: nextState,
+    state: carryS6Switch(state, nextState, snapshot, side),
   };
 }
 
@@ -1133,6 +1145,9 @@ export function rememberSingleSkill(
     ...skillContext,
   };
   const overrides = singlePowerOverrides(latestDirection.overrides);
+  if (currentSkillId === resolvedSkillId && currentEntry?.overrides?.s6GlassOriginal) {
+    overrides.s6GlassOriginal = currentEntry.overrides.s6GlassOriginal;
+  }
   const memoryBySkill = cloneSingleMemories(currentEntry);
   if (resolvedSkillId) {
     memoryBySkill[resolvedSkillId] = {

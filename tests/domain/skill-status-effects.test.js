@@ -16,14 +16,38 @@ describe("S6 公告技能已知效果", () => {
   });
 
   test("合劲只加物攻，摇晃增加全技能固定威力，御风应对防御改为四连击增益", () => {
-    expect(resolveSkillStatusActivation(card("合劲"))).toMatchObject({
+    const gather = card("合劲");
+    expect(resolveSkillStatusActivation(gather)).toMatchObject({
       deltas: { ownAttack: 0 }, operations: { ownPhysicalAttackStageAdd: 8 },
     });
+    expect(resolveSkillStatusActivation(gather).operations.ownEnergyGain).toBeUndefined();
+    const [responded] = getSkillStatusEffectInputs(gather);
+    expect(resolveSkillStatusActivation(gather, { [responded.id]: true }).operations)
+      .toMatchObject({ ownPhysicalAttackStageAdd: 8, ownEnergyGain: 6 });
     expect(resolveSkillStatusActivation(card("摇晃")).deltas.ownFixedPower).toBe(30);
     const wind = card("御风");
     const [counter] = getSkillStatusEffectInputs(wind);
     expect(resolveSkillStatusActivation(wind).deltas.ownHitCountAdd).toBe(1);
     expect(resolveSkillStatusActivation(wind, { [counter.id]: true }).deltas.ownHitCountAdd).toBe(4);
+  });
+
+  test("画地为牢禁用三回合；测不准原理只接受合计三层的随机结果", () => {
+    expect(resolveSkillStatusActivation(card("画地为牢")).operations.s6BanTurns).toBe(3);
+    const random = card("测不准原理");
+    const [power, hits, discount] = getSkillStatusEffectInputs(random);
+    const mixed = { [power.id]: 1, [hits.id]: 1, [discount.id]: 1 };
+    for (const total of [0, 2, 4]) {
+      const invalid = total ? { ...mixed, [power.id]: total - 2 } : {};
+      expect(resolveSkillStatusActivation(random, invalid)).toMatchObject({
+        applied: false, operations: {}, deltas: { ownFixedPower: 0, ownHitCountAdd: 0 },
+      });
+    }
+    expect(resolveSkillStatusActivation(random, mixed)).toMatchObject({
+      applied: true, operations: { s6Discount: 1 }, deltas: { ownFixedPower: 10, ownHitCountAdd: 1 },
+    });
+    expect(resolveSkillStatusActivation(random, { [discount.id]: 3 })).toMatchObject({
+      applied: true, operations: { s6Discount: 3 }, deltas: { ownFixedPower: 0, ownHitCountAdd: 0 },
+    });
   });
 
   test("墓地鬼火等待敌方能量，明确为零时加 140% 魔攻，每点能量少加 10%", () => {

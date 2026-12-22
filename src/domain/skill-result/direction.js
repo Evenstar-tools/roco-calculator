@@ -32,6 +32,22 @@ import {
   mergeGaleTurbineResults,
 } from "./results.js";
 
+// Only compare announced, unconditional attack priority. Ties still use the
+// usual speed/weather rule, and an explicitly recorded action order wins.
+function withAttackOrder(skill, opponent, context, direction) {
+  if (!(skill?.s6CardRule || opponent?.s6CardRule) || !isDamageSkill(skill) || !isDamageSkill(opponent)) return context;
+  const priority = move => /^(?:造成[物魔][理法]?伤害?[。，])?先手\+1(?:[。，]|$)/u.test(move.description ?? "") ? 1 : 0;
+  const difference = priority(skill) - priority(opponent);
+  if (!difference) return context;
+  const saved = { ...direction.context, ...context };
+  const result = { ...context };
+  for (const [key, value] of [["actedBeforeEnemy", difference > 0], ["actedAfterEnemy", difference < 0]]) {
+    const manual = Object.keys(saved).find(field => field === key || field === "skill." + key || field.startsWith("skill." + key + "."));
+    result[key] = manual ? saved[manual] : value;
+  }
+  return result;
+}
+
 export function calculateDirection({
   snapshot,
   mode,
@@ -127,7 +143,7 @@ export function calculateDirection({
         snapshot,
         mode,
         skill,
-        entry: entryWithContext(entry, execution.context),
+        entry: entryWithContext(entry, withAttackOrder(skill, defender.selectedAction, execution.context, direction)),
         direction: directionWithPressureValve,
         attacker,
         attackerDefenseLevelStage,

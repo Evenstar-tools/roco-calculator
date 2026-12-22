@@ -81,10 +81,11 @@ export function readS6Memory(role, context, trait) {
 }
 
 // 同一回合内多次获得萌化，仅在回合结束确认一次。未公布变蛋阈值，不从层数推测形态。
-export function s6MemoryUpdates(role, context, { ownLayersAdded, enemyLayersAdded, clearEnemyMoe }) {
+export function s6MemoryUpdates(role, context, { ownLayersAdded, enemyLayersAdded, clearEnemyMoe, clearOwnMoe }) {
   const { own, enemy, gained } = readS6Memory(role, context);
   const updates = {};
-  if (clearEnemyMoe) updates.EnemyMoeLayers = 0;
+  if (clearOwnMoe) updates.MoeLayers = 0;
+  else if (clearEnemyMoe) updates.EnemyMoeLayers = 0;
   else if (ownLayersAdded || enemyLayersAdded) {
     if (ownLayersAdded) updates.MoeLayers = own + ownLayersAdded;
     if (enemyLayersAdded) {

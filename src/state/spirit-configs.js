@@ -58,6 +58,11 @@ export function isUsableDraftConfiguration(config) {
     config.skills.four.length > 0 && config.skills.four.length <= 32);
 }
 
+// 玻璃珠只改变本场。修改个体或保存队伍时仍使用玩家原本携带的技能。
+export function cloneEquippedSkill(entry) {
+  return cloneJson(entry?.overrides?.s6GlassOriginal?.entry ?? entry);
+}
+
 function sanitizeConfig(
   config,
   updatedAt = config?.updatedAt,
@@ -75,8 +80,8 @@ function sanitizeConfig(
     ),
     natureId: normalizeNatureId(config.natureId ?? config.nature),
     skills: {
-      four: normalizeSkillSlots(config.skills?.four, capacity).map(cloneJson),
-      single: cloneJson(config.skills?.single ?? null),
+      four: normalizeSkillSlots(config.skills?.four, capacity).map(cloneEquippedSkill),
+      single: cloneEquippedSkill(config.skills?.single ?? null),
     },
     spiritId: config.spiritId,
     traitValues: snapshot

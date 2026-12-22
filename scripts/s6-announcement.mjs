@@ -232,7 +232,11 @@ function applyCardPresets(snapshot, baseline, skill) {
   for (const { name, raceStats, natureId, maxIvs, skills } of cards.presets) {
     const owner = unique(snapshot.spirits, row => row.fullName === name, name);
     const values = keys.map(key => raceStats[key]);
-    const ids = skills.map(item => skill(item).id);
+    const ids = skills.map(item => {
+      const row = skill(item);
+      row.s6CardRule = true;
+      return row.id;
+    });
     if (ids.length !== 4 || new Set(ids).size !== 4 || values.some(n => !Number.isInteger(n) || n <= 0) ||
         new Set(maxIvs).size !== 3 || !maxIvs.every(key => keys.includes(key))) throw new Error("S6 图鉴预设异常：" + name);
     owner.raceStats = { ...raceStats, total: values.reduce((sum, n) => sum + n, 0) };

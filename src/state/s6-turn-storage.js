@@ -1,0 +1,24 @@
+// 仅允许已接入的对战字段。回合记录参与分享、撤销与本地会话，不写入队伍和配置库。
+export function isValidS6Turn(turn) {
+  if (!turn || typeof turn !== "object" || Array.isArray(turn)) return false;
+  return Object.entries(turn).every(([key, value]) => {
+    const count = Number.isSafeInteger(value) && value >= 0;
+    switch (key) {
+      case "energy": return value === null || (count && value <= 10);
+      case "deltaEnergy": return Number.isSafeInteger(value);
+      case "spent": return count && value < 10;
+      case "ban": return count && value <= 3;
+      case "discount": case "donations": case "moe": return count;
+      case "web": case "tailwind": case "leave": return typeof value === "boolean";
+      case "burnTarget": return value === "holder" || value === "user";
+      case "future": return Array.isArray(value) && value.every(n => n === 1 || n === 2);
+      case "interrupted": return value === null || (typeof value === "object" &&
+        Object.keys(value).length === 3 && typeof value.skillId === "string" && value.skillId.length > 0 &&
+        Number.isInteger(value.index) && value.index >= 0 &&
+        (value.mode === "single" ? value.index === 0 : value.mode === "four" && value.index < 7));
+      case "steps": return Array.isArray(value) && new Set(value).size === value.length &&
+        value.every(id => typeof id === "string" && id.length > 0);
+      default: return false;
+    }
+  });
+}

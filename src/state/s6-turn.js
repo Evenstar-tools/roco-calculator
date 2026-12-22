@@ -1,0 +1,187 @@
+import { getSkill, getSpirit, getTraitView } from "../domain/calculator-view-model.js";
+import { getEffectiveTraits } from "../domain/effective-traits.js";
+import { getSkillEffectInputs } from "../domain/skill-effects.js";
+import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
+import { projectTriggerContext } from "../domain/trigger-controls.js";
+import { normalizeNegativeStatusSide } from "../domain/negative-status.js";
+import { readS6Memory } from "../domain/s6-card-traits.js";
+import { s6TrackedCost } from "../domain/s6-turn.js";
+import { updateMirroredTraitContext } from "./calculator-session.js";
+
+const opposite = side => side === "attacker" ? "defender" : "attacker";
+const outgoing = side => side === "attacker" ? "forward" : "reverse";
+const activeTraits = (state, snapshot, side) => {
+  const config = state.sides[side];
+  return getEffectiveTraits(snapshot, { ...config, spirit: getSpirit(snapshot, config) })
+    .map(trait => trait.displayName ?? trait.name);
+};
+const both = ["attacker", "defender"];
+
+export function needsS6Action(state, snapshot, side, skill) {
+  if (!skill || snapshot?.meta?.seasonId !== "S6") return false;
+  if (skill.s6CardRule || skill.id?.startsWith("skill_preview_s6_")) return true;
+  return both.some(key => {
+    const config = state.sides[key];
+    return config.s6Turn || getSpirit(snapshot, config)?.introducedSeason === "S6" ||
+      (key === side && config.skills.four.some(entry =>
+        ["嗅迹", "糖酵解"].includes(getSkill(snapshot, entry)?.name)));
+  });
+}
+
+function change(state, side, patch) {
+  const row = state.sides[side];
+  const s6Turn = { ...row.s6Turn, ...patch };
+  return { ...state, sides: { ...state.sides, [side]: { ...row, s6Turn } } };
+}
+
+// Apply to the active skill and any matching carried copies, not the action's slot.
+function bumpControl(state, snapshot, side, key, amount) {
+  if (!amount) return state;
+  const direction = outgoing(side);
+  const skills = state.sides[side].skills;
+  function apply(entry, context) {
+    const skill = getSkill(snapshot, entry);
+    if (!skill) return context;
+    const controls = getSkillEffectInputs(skill);
+    const input = controls.find(item => item.contextKey === key);
+    if (!input) return context;
+    const total = Number(projectTriggerContext(context, controls)[key] ?? 0) + amount;
+    return { ...context, [input.id]: total };
+  }
+  const four = skills.four.map(entry => {
+    if (!entry) return entry;
+    const context = apply(entry, entry.context);
+    return context === entry.context ? entry : { ...(typeof entry === "string" ? { skillId: entry } : entry), context };
+  });
+  const row = state.directions[direction];
+  const context = skills.single ? apply(skills.single, row.context) : row.context;
+  return {
+    ...state, directions: { ...state.directions, [direction]: { ...row, context } },
+    sides: { ...state.sides, [side]: { ...state.sides[side], skills: { ...skills, four } } },
+  };
+}
+
+function spend(state, side, amount) {
+  const data = state.sides[side].s6Turn ?? {};
+  const consumed = (data.spent ?? 0) + amount;
+  const grants = Math.floor(consumed / 10) * 5;
+  return change(state, side, {
+    spent: consumed % 10, donations: (data.donations ?? 0) + grants,
+  });
+}
+
+// A blank energy field tracks changes only. Never treat an unknown cost as a free use.
+function adjustEnergy(state, snapshot, side, delta) {
+  if (!delta) return state;
+  const { energy, deltaEnergy = 0 } = state.sides[side].s6Turn ?? {};
+  const known = Number.isInteger(energy);
+  const actual = known ? Math.max(-energy, Math.min(10 - energy, delta)) : delta;
+  const next = change(state, side, known ? { energy: energy + actual } : { deltaEnergy: deltaEnergy + actual });
+  return actual > 0 ? bumpControl(next, snapshot, side, "s6EnergyRestored", actual) : next;
+}
+
+export function s6TurnAction(state, snapshot, side, action, value) {
+  if (action === "energy") return change(state, side, { energy: value, deltaEnergy: 0 });
+  if (action === "restore") return adjustEnergy(state, snapshot, side, 1);
+  if (action === "spent") return spend(state, side, value);
+  if (action === "moe") return change(state, side, { moe: value });
+  if (action === "burnTarget") return change(state, side, { burnTarget: value });
+  if (action !== "end") return state;
+  let next = state;
+  for (const key of both) {
+    const turn = state.sides[key].s6Turn;
+    if (!turn?.ban && !turn?.future?.length && !turn?.interrupted) continue;
+    const future = (turn.future ?? []).map(count => count - 1);
+    next = change(next, key, {
+      ...(turn.interrupted ? { interrupted: null } : {}), future: future.filter(n => n > 0), ban: Math.max(0, (turn.ban ?? 0) - 1),
+    });
+    next = adjustEnergy(next, snapshot, key, 3 * future.filter(n => n === 0).length);
+  }
+  return next;
+}
+
+// A replacement has its own stats and energy. Team grants and scheduled refunds stay with the team.
+export function carryS6Switch(before, state, snapshot, side) {
+  if (snapshot?.meta?.seasonId !== "S6") return state;
+  const prev = before.sides[side];
+  const current = state.sides[side];
+  if (!prev || prev.spiritId === current.spiritId) return state;
+  const { future = [], donations = 0 } = prev.s6Turn ?? {};
+  const tailwind = activeTraits(before, snapshot, side).includes("纸鸢乘风");
+  const row = { ...current };
+  delete row.s6Turn;
+  if (tailwind || future?.length || donations) row.s6Turn = { tailwind, future, donations };
+  return { ...state, sides: { ...state.sides, [side]: row } };
+}
+
+export function s6ActivationContext(state, side, skill, context) {
+  const enemy = state.sides[opposite(side)].s6Turn;
+  const controls = getSkillStatusEffectInputs(skill);
+  const energy = controls.find(input => input.contextKey === "enemyEnergy");
+  if (energy && Number.isInteger(enemy?.energy)) return { ...context, [energy.id]: enemy.energy, enemyEnergy: enemy.energy };
+  return context;
+}
+
+export function afterS6Action(state, { snapshot, side, skill, context, result, operations = {} }) {
+  const target = opposite(side);
+  const user = state.sides[side], enemy = state.sides[target];
+  const traits = activeTraits(state, snapshot, side);
+  const opposed = activeTraits(state, snapshot, target);
+  const spirit = getSpirit(snapshot, user);
+  const sameType = (user.types ?? spirit.types)?.includes(skill.type);
+  const turn = user.s6Turn ?? {};
+  const ownCost = result?.skillCost ?? s6TrackedCost(skill, context, getSkillEffectInputs(skill)).cost;
+  const notices = [];
+  let next = state;
+  if (turn.tailwind) next = change(next, side, { tailwind: false });
+  if (operations.s6BanTurns) next = change(next, target, { ban: operations.s6BanTurns });
+  if (operations.s6Discount) next = change(next, side, { discount: (turn.discount ?? 0) + operations.s6Discount });
+  if (Number.isInteger(ownCost) && ownCost >= 0) {
+    if (Number.isInteger(turn.energy)) next = adjustEnergy(next, snapshot, side, -ownCost);
+    if (traits.includes("甜味信息素")) next = spend(next, side, ownCost);
+    if (skill.name !== "嗅迹" && ownCost <= 1) next = bumpControl(next, snapshot, side, "s6OtherCheapUses", 1);
+  } else if (traits.includes("甜味信息素") || Number.isInteger(turn.energy)) {
+    notices.push("能耗待填，未扣除或累计");
+  }
+  if (operations.s6Donations) {
+    next = change(next, side, { donations: (next.sides[side].s6Turn?.donations ?? 0) + operations.s6Donations });
+  }
+  if (operations.ownEnergyGain) next = adjustEnergy(next, snapshot, side, operations.ownEnergyGain);
+  if (operations.s6StealEnergy) {
+    const stolen = Math.min(operations.s6StealEnergy, enemy.s6Turn?.energy ?? operations.s6StealEnergy);
+    next = adjustEnergy(next, snapshot, target, -stolen);
+    next = adjustEnergy(next, snapshot, side, stolen);
+  }
+  if (sameType && traits.includes("致：未来")) {
+    next = adjustEnergy(next, snapshot, target, -1);
+    next = change(next, side, { future: [...turn.future ?? [], 2] });
+  }
+  if (sameType && traits.includes("交叉步法")) {
+    const skills = [...new Set([...turn.steps ?? [], skill.id])];
+    next = change(next, side, { steps: skills });
+    const input = getTraitView(snapshot, spirit, "attacker")?.inputs?.find(c => c.contextKey.includes("s6CrossStepActive"));
+    if (skills.length >= 2 && input) next = updateMirroredTraitContext(next, {
+      direction: outgoing(side), key: input.id, value: true,
+    }).state;
+  }
+
+  function addBurn(recipient, amount) {
+    const statuses = normalizeNegativeStatusSide(next.negativeStatuses?.[recipient]);
+    next = { ...next, negativeStatuses: { ...next.negativeStatuses, [recipient]: normalizeNegativeStatusSide({
+      ...statuses, burn: statuses.burn + amount,
+    }) } };
+    notices.push((recipient === "attacker" ? "攻击方" : "防御方") + "灼烧 +" + amount);
+  }
+  if (skill.name === "热失控") addBurn(target, 20);
+  if (!sameType && skill.type && opposed.includes("膨化")) {
+    addBurn(enemy.s6Turn?.burnTarget === "holder" ? target : side, 8);
+  }
+  const isAttack = ["physical", "magical", "dual"].includes(skill.category);
+  const moe = traits.includes("诞生时的记忆")
+    ? readS6Memory("attacker", state.directions[outgoing(side)].context).enemy : enemy.s6Turn?.moe;
+  if (isAttack && opposed.includes("弹溜溜") && moe > 0) {
+    next = change(next, target, { moe: 0, leave: true });
+    notices.push("弹溜溜 · 解除萌化并离场");
+  }
+  return { state: next, clearEnemy: isAttack && opposed.includes("弹溜溜") && moe > 0, notice: notices.join(" · ") };
+}

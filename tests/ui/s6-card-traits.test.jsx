@@ -17,14 +17,15 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function openBattle(mode, attacker, skill, defender, viewMode = "detailed") {
+function openBattle(mode, attacker, skill, defender, viewMode = "detailed", defenderSkill = null) {
   localStorage.clear();
   localStorage.setItem(FIRST_RUN_GUIDE_STORAGE_KEY, "1");
   const state = createInitialState(snapshot);
   state.mode = mode;
   for (const [side, name] of [["attacker", attacker], ["defender", defender]]) {
     const spirit = snapshot.spirits.find(row => row.fullName === name);
-    const id = side === "attacker" ? snapshot.skills.find(row => row.name === skill).id : null;
+    const equipped = side === "attacker" ? skill : defenderSkill;
+    const id = equipped ? snapshot.skills.find(row => row.name === equipped).id : null;
     Object.assign(state.sides[side], { spiritId: spirit.id, skills: { single: id, four: [id, null, null, null] } });
   }
   render(<App initialSnapshot={snapshot} initialWorkspace={{ state, activeDirection: "forward", viewMode }} />);
@@ -52,6 +53,48 @@ test.each([["single", "detailed"], ["four", "detailed"], ["single", "compact"], 
     fireEvent.change(select, { target: { value: "火" } });
     expect(damage()).toMatch(/^\d+$/u);
   });
+
+test("玻璃珠应对成功后，对方四技能显示透射，点使用即恢复原技能", () => {
+  openBattle("four", "七珠猪", "玻璃珠", "锤头鹳", "detailed", "水弹枪");
+  const target = () => screen.getByRole("combobox", { name: "防御方技能1" });
+  expect(target()).toHaveValue("水弹枪");
+  fireEvent.click(screen.getByRole("checkbox", { name: /攻击方技能1应对攻击成功/ }));
+  fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
+  expect(target()).toHaveValue("透射");
+  fireEvent.click(screen.getByRole("button", { name: /防御方技能1(使用技能|应用后续变化)/ }));
+  expect(target()).toHaveValue("水弹枪");
+});
+
+test("测不准原理按玩家填写的 3 层分配落账，未填满不产生增益", () => {
+  openBattle("four", "抹抹擦", "测不准原理", "恶魔狼");
+  const use = () => fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
+  const enter = (label, value) => {
+    const input = screen.getByRole("spinbutton", { name: "攻击方技能1" + label });
+    fireEvent.change(input, { target: { value: String(value) } });
+    fireEvent.blur(input);
+  };
+  enter("威力层数", 1);
+  use();
+  expect(screen.queryByText(/累计状态：已使用×1/)).toBeNull();
+  enter("连击层数", 2);
+  use();
+  expect(screen.getAllByText(/累计状态：已使用×1.*威力\+10.*连击\+2/).at(-1)).toBeVisible();
+});
+
+test("已有萌化不替代巴掌本次获得萌化，成功后只加一层", () => {
+  openBattle("four", "七珠猪", "巴掌", "幻晶龙炎");
+  const layers = () => screen.getByRole("spinbutton", { name: "敌方萌化层数" });
+  const gain = () => screen.getByRole("checkbox", { name: /攻击方技能1本次成功获得萌化/ });
+  const use = () => fireEvent.click(screen.getByRole("button", { name: /攻击方技能1(使用技能|应用后续变化)/ }));
+  fireEvent.change(layers(), { target: { value: "1" } });
+  fireEvent.blur(layers());
+  expect(gain()).not.toBeChecked();
+  use();
+  expect(layers()).toHaveValue(1);
+  fireEvent.click(gain());
+  use();
+  expect(layers()).toHaveValue(2);
+});
 
 test("毛线团四技能应对攻击后触发对面龙炎的回合结束条件", () => {
   openBattle("four", "梭织团团", "毛线团", "幻晶龙炎");
@@ -113,4 +156,17 @@ test("毛线虫分支互换按当前形态更新特性、系别与种族值，�
   const hp = getPanelView(knit, initial.sides[side]).find(row => row.key === "hp").panel;
   expect(second.directions.reverse.currentHp).toBe(Math.round(60 + hp / 2));
   expect(transform(transform(second)).directions.reverse.currentHp).toBe(hp);
+});
+
+test("全力撞击只在确认使用后累加能耗，乘胜追击独立累加连击数", () => {
+  openBattle("four", "不倒奇驹", "全力撞击", "轮滑豆", "detailed", "乘胜追击");
+  const cost = () => document.querySelector(".skill-slot__cost").textContent.trim();
+  const hits = () => screen.getByRole("spinbutton", { name: "防御方技能1连击次数" });
+  expect(cost()).toBe("2");
+  fireEvent.click(screen.getByRole("button", { name: /攻击方技能1(使用技能|应用后续变化)/ }));
+  expect(cost()).toBe("4");
+  expect(hits()).toHaveValue(1);
+  fireEvent.click(screen.getByRole("button", { name: /防御方技能1(使用技能|应用后续变化)/ }));
+  expect(hits()).toHaveValue(2);
+  expect(cost()).toBe("4");
 });

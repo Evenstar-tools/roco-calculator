@@ -1,0 +1,28 @@
+.s6-turn-panel, .s6-turn-side, .s6-turn-side label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.s6-turn-panel {
+  margin-bottom: 10px;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.s6-turn-side { flex: 1 1 235px; min-width: 0; }
+.s6-turn-panel :is(input, select, button) {
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.s6-turn-panel button, .s6-turn-side span { color: var(--accent-strong); }
+.s6-turn-panel input { width: 54px; }
+.s6-turn-panel button:hover { border-color: currentColor; }

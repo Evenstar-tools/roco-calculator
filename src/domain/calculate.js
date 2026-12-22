@@ -5,7 +5,7 @@ import {
   selectedAttackForCounter,
   withListenBridgeCounters,
 } from "./skill-result/direction.js";
-import { carriedSkillTotalCost, resolveCombatant } from "./skill-result/loadout.js";
+import { carriedSkillTotalCost, resolveCombatant, resolveSkillEntity, skillEntriesForMode } from "./skill-result/loadout.js";
 import { finiteNumber } from "./skill-result/numeric.js";
 import { attachSkillGainSummaries } from "./skill-gain-summary.js";
 import { assertCalculationEnvironment } from "./server-environment.js";
@@ -42,6 +42,10 @@ export function calculateMatchup(snapshot, battleInput) {
     [attacker, defender, sides.attacker, directions.forward],
     [defender, attacker, sides.defender, directions.reverse],
   ]) {
+    if (snapshot.meta?.seasonId === "S6") {
+      const index = mode === "four" ? direction?.selectedSkillIndex ?? 0 : 0;
+      owner.selectedAction = resolveSkillEntity(skillEntriesForMode(side, mode)[index], indexes.skills);
+    }
     // An on-field Ice Seal applies to the opponent, including zero-cost skills.
     // Recompute per slot before reductions so empty slots and unknown costs stay intact.
     owner.skillCostIncrease = opponent.traits.some(trait => trait.name === "冰封") ? 1 : 0;

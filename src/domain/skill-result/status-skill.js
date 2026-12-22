@@ -1,3 +1,5 @@
+import { getSkillStatusEffectInputs } from "../skill-status-effects.js";
+import { projectTriggerContext } from "../trigger-controls.js";
 import { getDefaultHitCount } from "../skill-effects.js";
 import { resolveTraitMultipliers } from "../traits.js";
 import {
@@ -6,8 +8,10 @@ import {
   traitAdjustedSpeed,
 } from "./numeric.js";
 import { formulaStep, unresolvedResult } from "./results.js";
+import { resolveStarfallCounter } from "./starfall.js";
 
 export function statusOrDefenseSkillResult({
+  level, targetSide, typeChart, egg,
   attacker,
   attackerBloodline,
   attackerContract,
@@ -31,13 +35,15 @@ export function statusOrDefenseSkillResult({
   traitHitCount,
   markAttackLevelBonus = 0,
 }) {
-    const baseHitCount =
+    const extraHit = skill.s6CardRule && skill.name === "耍赖" &&
+      projectTriggerContext(context, getSkillStatusEffectInputs(skill)).attackerDebuffed ? 1 : 0;
+    const baseHitCount = extraHit + (
       finiteNumber(
         slotOverrides.hitCount,
         details.hitCount,
         mode === "single" ? direction.hitCount : undefined,
         getDefaultHitCount(skill),
-      ) ?? 1;
+      ) ?? 1);
     const panelTraitForCategory = (category) => {
       const resolution = resolveTraitMultipliers({
         attackerTraits: attacker.traits,
@@ -133,6 +139,15 @@ export function statusOrDefenseSkillResult({
         ),
       },
     };
+    if (skill.s6CardRule && skill.name === "引力偏转" &&
+        projectTriggerContext(context, getSkillStatusEffectInputs(skill)).defenseCounterSucceeded) {
+      if (egg) return unresolvedResult(skill, { status: "unsupported", reason: "精灵蛋的种族值降幅待确认，暂不计算伤害" });
+      return resolveStarfallCounter({
+        attacker, combatPanel, defender, defenderCurrentHp, details, direction, directionOverrides, level,
+        magicalDefenseStage: statusDefenseStageFor("magical"), skill, slotOverrides,
+        stacks: context.enemyStarfallMarks, targetSide, trait: panelTraits.magical, typeChart,
+      });
+    }
     const clownTrick = clownTrickFor(0);
     if (clownTrick.active) {
       const maximumHp = Math.max(0, Number(defender.panelStats.hp) || 0);

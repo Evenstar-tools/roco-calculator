@@ -4,6 +4,7 @@ import { reducedSkillCost } from "../refraction.js";
 import { getEffectiveTraits } from "../effective-traits.js";
 import { pressureValveUseCount } from "../skill-status-effects.js";
 import { getSkillEffectInputs } from "../skill-effects.js";
+import { s6CostReduction, s6TrackedCost } from "../s6-turn.js";
 import { finiteNumber } from "./numeric.js";
 
 function resolveNatureMultipliers(side, snapshot) {
@@ -102,13 +103,16 @@ export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { r
     ? Boolean(entry) : Boolean(entry?.skill || entry?.skillId || entry?.id || entry?.category)).map(entry => {
     const skill = resolveSkillEntity(entry, skillsById);
     if (!skill) return null;
-    const input = getSkillEffectInputs(skill).find(control => control.contextKey === "actualSkillCost");
+    const inputs = getSkillEffectInputs(skill);
+    const input = inputs.find(control => control.contextKey === "actualSkillCost");
     const details = entryDetails(entry);
     const context = { ...directionContext, ...details.context, ...costOverrides?.context, ...details.overrides?.context };
     const manualCost = input ? finiteNumber(context[input.id], context.actualSkillCost) : undefined;
     if (manualCost !== undefined) return Math.min(input.max ?? Infinity, Math.max(0, manualCost));
-    if (requireKnown && (!Number.isSafeInteger(skill.cost) || skill.cost < 0)) return null;
-    return reducedSkillCost(skill.cost, costOverrides, costIncrease) ?? null;
+    const { cost } = s6TrackedCost(skill, context, inputs);
+    if (requireKnown && (!Number.isSafeInteger(cost) || cost < 0)) return null;
+    const reduced = reducedSkillCost(cost, costOverrides, costIncrease);
+    return reduced == null ? null : Math.max(0, reduced - s6CostReduction(side, skill, context, inputs));
   });
   if (requireKnown && costs.includes(null)) return null;
   return costs.reduce((total, cost) => total + (cost ?? 0), 0);

@@ -17,8 +17,12 @@ const CONTROLS = SKILLS.flatMap((name) => [
 
 // Write canonical keys as well as aliases: a saved editor value must not shadow shared state.
 export function linkedNegativeStatusContext(state, sourceSide, context = {}) {
-  if (state.calculationOptions?.includeNegativeStatusSettlement !== true) return context;
   const target = sourceSide === "attacker" ? "defender" : "attacker";
+  if (state.calculationOptions?.includeNegativeStatusSettlement !== true) {
+    if (!state.negativeStatuses?.[target]?.burn) return context;
+    const input = CONTROLS.find(row => row.contextKey === "s6EnemyBurning");
+    return { ...context, s6EnemyBurning: true, [input.id]: true };
+  }
   const statuses = normalizeNegativeStatusSide(state.negativeStatuses?.[target]);
   const linked = { ...context };
   for (const [key, binding] of Object.entries(BINDINGS)) {

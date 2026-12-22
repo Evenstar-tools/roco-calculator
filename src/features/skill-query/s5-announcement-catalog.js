@@ -73,8 +73,9 @@ function withS6AnnouncementCatalog(catalog, snapshot) {
     previous[kind] = snapshot[kind].filter(row => row.introducedSeason !== "S6").map(row => {
       const old = baseline[kind][row.id];
       const changed = row.changeInfo?.patch?.seasonId === "S6";
-      if (!old && !changed) return row;
+      if (!old && !changed && !row.s6CardRule) return row;
       const restored = { ...row, ...old };
+      delete restored.s6CardRule;
       delete restored.s6Adjusted;
       delete restored.s6Switch;
       if (changed) {

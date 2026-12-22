@@ -1,0 +1,67 @@
+import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
+import { getEffectiveTraits } from "../domain/effective-traits.js";
+import "./s6-turn-panel.css";
+
+function field(value, max) {
+  return value === "" ? null : Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
+}
+
+export function S6TurnPanel({ state, snapshot, onAction }) {
+  const rows = ["attacker", "defender"].map(key => {
+    const row = state.sides[key];
+    const spirit = getSpirit(snapshot, row);
+    const entries = state.mode === "single" ? [row.skills.single] : row.skills.four;
+    return { key, turn: row.s6Turn ?? {}, label: key === "attacker" ? "攻击方" : "防御方",
+      traits: getEffectiveTraits(snapshot, { ...row, spirit }).map(t => t.displayName ?? t.name),
+      skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
+  });
+  const memory = rows.some(row => row.traits.includes("诞生时的记忆"));
+  const timer = rows.some(({ turn }) => turn.future?.length || turn.ban || turn.interrupted);
+  const energy = rows.some(({ traits, skills, turn }) =>
+    traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
+    skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念"].includes(s)) ||
+    turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
+  const content = rows.map(({ key, label, turn, skills, traits }) => {
+    const pig = traits.includes("弹溜溜");
+    const sugar = traits.includes("甜味信息素");
+    const burn = traits.includes("膨化");
+    const restore = skills.includes("糖酵解");
+    const yarn = traits.some(t => t === "理毛线" || t === "团毛球");
+    const moe = !memory && (pig || yarn || turn.moe > 0) && !turn.leave;
+    const stacks = state.negativeStatuses?.[key]?.burn;
+    const showBurn = stacks && rows.some(row => row.traits.includes("膨化") || row.skills.includes("热失控"));
+    const flags = [
+      showBurn && "灼烧 ×" + stacks,
+      turn.interrupted && "硬门 · 技能被打断",
+      turn.web && "结网 · 下次攻击无视抵抗",
+      turn.ban && "画地为牢 · 仅本系 " + turn.ban + " 回合",
+      turn.tailwind && "纸鸢乘风 · 下次行动速度 +80",
+      turn.discount && "全技能能耗 −" + turn.discount,
+      turn.leave && "弹溜溜 · 已离场，请更换精灵",
+      turn.donations && "随机奉献 ×" + turn.donations,
+      turn.future?.length && "致：未来 · " + turn.future.map(n => n + " 回合后 +3").join("、"),
+      traits.includes("交叉步法") && turn.steps?.length === 1 && "交叉步法 1/2",
+      turn.deltaEnergy && "能量变化 " + (turn.deltaEnergy > 0 ? "+" : "") + turn.deltaEnergy,
+    ].filter(Boolean);
+    if (!(energy || moe || sugar || burn || flags.length)) return null;
+    return <div className="s6-turn-side" key={key}>
+      <strong>{label}</strong>
+      {energy && <label>能量<input type="number" aria-label={label + "当前能量"} min="0" max="10" placeholder="—"
+        value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, 10))} /></label>}
+      {restore && <button type="button" onClick={() => onAction(key, "restore")}>回复 1 能量</button>}
+      {moe && <label>萌化<input type="number" aria-label={label + "萌化层数"} min="0" max="99"
+        value={turn.moe ?? (yarn ? "" : 0)} placeholder="—" onChange={e => onAction(key, "moe", field(e.target.value, 99) ?? 0)} /></label>}
+      {sugar && <button type="button" onClick={() => onAction(key, "spent", 1)}>补记耗能 +1 · {turn.spent ?? 0}/10</button>}
+      {burn && <label>膨化 · 灼烧给<select aria-label="膨化灼烧对象" value={turn.burnTarget ?? "user"}
+        onChange={e => onAction(key, "burnTarget", e.target.value)}>
+        <option value="user">非本系出招方</option><option value="holder">爆米栗鼠</option>
+      </select></label>}
+      {flags.map(text => <span key={text}>{text}</span>)}
+    </div>;
+  });
+  if (!content.some(Boolean)) return null;
+  return <div className="s6-turn-panel" role="group" aria-label="回合联动">
+    {content}
+    {timer && <button type="button" onClick={() => onAction(null, "end")}>结束回合</button>}
+  </div>;
+}

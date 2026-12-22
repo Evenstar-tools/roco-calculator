@@ -1,3 +1,7 @@
+import { applyS6Dispel } from "../domain/s6-dispel.js";
+import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
+import { afterS6Action, needsS6Action, s6ActivationContext } from "./s6-turn.js";
+import { s6BlockedReason } from "../domain/s6-turn.js";
 import { getBattleFormChoices } from "../domain/battle-form.js";
 import { getYarnTransformation, readS6Memory, s6MemoryUpdates } from "../domain/s6-card-traits.js";
 import {
@@ -298,11 +302,14 @@ export function applyYarnTransformation(state, { snapshot, side }) {
   const dragon = getSpirit(snapshot, opponent);
   const memory = dragon?.traitName === "诞生时的记忆" && !opponent.ignoreTraits
     ? readS6Memory("defender", state.directions[direction].context) : null;
+  const recorded = state.sides[side].s6Turn?.moe;
+  if (!memory && recorded != null && recorded < 2) return { state, reason: "请先确认自身已获得 2 层萌化" };
   if (memory && memory.enemy < 2) return { state, reason: "请先将龙炎的敌方萌化层数记录到 2 层" };
   if (["enemy", "both"].includes(memory?.egg)) return { state, reason: "精灵蛋状态下的换形规则待确认" };
 
   let next = clone(switchBattleForm(state, { side, snapshot, spiritId: target.id }).state);
   clearYarnSkillConditions(next, side, memory?.enemy ?? 2);
+  if (next.sides[side].s6Turn) next.sides[side].s6Turn.moe = 0;
   if (memory) next = applyS6MemoryChange(next, { direction, role: "defender", clearEnemyMoe: true });
   if (form.physicalStages) {
     updateDirection(next, direction, {
@@ -326,23 +333,64 @@ export function applyS6MemoryChange(state, { direction, role, ...changes }) {
 }
 
 export function applyS6MoeOperations(state, { operations, snapshot, side, effectiveTraits }) {
-  const { targetMoeLayers, ownMoeLayers } = operations;
-  if (!targetMoeLayers && !ownMoeLayers) return state;
+  const { targetMoeLayers, ownMoeLayers, clearOwnMoe } = operations;
+  if (!targetMoeLayers && !ownMoeLayers && !clearOwnMoe) return state;
   const direction = sideDirection(side);
   const target = state.sides[oppositeSide(side)];
   const targetTraits = getEffectiveTraits(snapshot, { ...target, spirit: getSpirit(snapshot, target) });
   const hasMemory = trait => trait.name === "诞生时的记忆";
   let next = state;
   if (effectiveTraits.some(hasMemory)) next = applyS6MemoryChange(next, {
-    direction, role: "attacker", ownLayersAdded: ownMoeLayers, enemyLayersAdded: targetMoeLayers,
+    direction, role: "attacker", ownLayersAdded: ownMoeLayers, enemyLayersAdded: targetMoeLayers, clearOwnMoe,
   });
   if (targetTraits.some(hasMemory)) next = applyS6MemoryChange(next, {
-    direction, role: "defender", ownLayersAdded: targetMoeLayers, enemyLayersAdded: ownMoeLayers,
+    direction, role: "defender", ownLayersAdded: targetMoeLayers, enemyLayersAdded: ownMoeLayers, clearEnemyMoe: clearOwnMoe,
   });
+  if (!targetTraits.some(hasMemory) && !effectiveTraits.some(hasMemory)) {
+    const sides = { ...state.sides };
+    for (const [key, gain, clear] of [[side, ownMoeLayers, clearOwnMoe], [oppositeSide(side), targetMoeLayers]]) {
+      if (!clear && !gain) continue;
+      const turn = sides[key].s6Turn;
+      sides[key] = { ...sides[key], s6Turn: { ...turn, moe: clear ? 0 : (turn?.moe ?? 0) + gain } };
+    }
+    next = { ...next, sides };
+  }
   return next;
 }
 
-export function applyBattleActivation({
+export function applyBattleActivation(input) {
+  const { snapshot, side, skillMode = "four", skillIndex, state, calculation } = input;
+  const entry = skillEntryForMode(state, side, skillMode, skillIndex);
+  const skill = getSkill(snapshot, entry);
+  const tracked = needsS6Action(state, snapshot, side, skill);
+  const followUp = skill && canUseS6DefenseFollowUp(state, side, skill, skillMode, skillIndex);
+  if (!tracked && !followUp) return activateSkill(input);
+  const direction = sideDirection(side);
+  const context = skillMode === "single" ? state.directions[direction].context : skillContext(entry);
+  const args = { snapshot, side, skill, skillMode, skillIndex, context };
+  const config = state.sides[side];
+  const reason = s6BlockedReason({ ...config, types: config.types ?? getSpirit(snapshot, config).types }, skill)
+    ?? s6DefenseIssue(state, args);
+  if (reason) return { applied: false, reason, state };
+  if (skill.name === "充分燃烧" && !state.calculationOptions?.includeNegativeStatusSettlement) {
+    return { applied: false, reason: "请在进阶设置开启异常状态结算，查看灼烧翻倍和即时伤害", state };
+  }
+  const applied = activateSkill({ ...input, allowNoEffectUse: true });
+  if (!applied.skillUsed) return applied;
+  const used = afterS6Action(applied.state, { ...args, result: calculation?.[direction]?.results?.[skillIndex],
+    operations: applied.operations });
+  let next = applyS6DefenseUse(used.state, args);
+  if (used.clearEnemy) {
+    const target = oppositeSide(side);
+    clearYarnSkillConditions(next, target, state.sides[target].s6Turn?.moe ?? 0);
+    if (getSpirit(snapshot, config).traitName === "诞生时的记忆") {
+      next = applyS6MemoryChange(next, { direction, role: "attacker", clearEnemyMoe: true });
+    }
+  }
+  return { ...applied, state: next, notice: used.notice };
+}
+
+function activateSkill({
   calculation,
   allowNoEffectUse = false,
   side,
@@ -379,6 +427,7 @@ export function applyBattleActivation({
     traits: effectiveTraits.map((trait) => ({ ...trait, name: trait.displayName ?? trait.name })),
   });
   if (next.calculationOptions?.includeNegativeStatusSettlement === true &&
+      !(skill.s6CardRule && skill.name === "热失控") &&
       ["status", "defense"].includes(skill.category) &&
       (hasNegativeStatusSkillApplication(skill) || negativeStatusApplication.sources.length > 0 || negativeStatusApplication.special)) {
     const counts = next.directions[selfDirection].context?.negativeStatusUseCountsBySlot ?? {};
@@ -402,9 +451,9 @@ export function applyBattleActivation({
   let stateChanged = previousReduction !== 1;
   updateDirection(next, targetDirection, { reduction: 1 });
 
-  const context = skillMode === "single"
+  const context = s6ActivationContext(next, side, skill, skillMode === "single"
     ? next.directions[selfDirection].context ?? {}
-    : skillContext(entry);
+    : skillContext(entry));
   const activeStatus = next.directions[selfDirection].overrides?.activeDefenseStatus;
   if (activeStatus) {
     const remaining = { ...next.directions[selfDirection].overrides.skillPowerPercentAddsBySlot };
@@ -453,6 +502,7 @@ export function applyBattleActivation({
   const sproutStacks = positiveMarkStacks(next, side);
   const resolution = resolveSkillStatusActivation(skill, {
     ...context,
+    ownerMarks: next.marks?.[side],
     attackerHpPercent,
     carriedSkills: carriedSkills(next, snapshot, side),
     choiceTrait,
@@ -596,7 +646,7 @@ export function applyBattleActivation({
       };
     }
   }
-  if ((skillMode === "single" && Number.isFinite(defenseReductionPercent)) ||
+  if (((skillMode === "single" || snapshot.meta?.seasonId === "S6") && Number.isFinite(defenseReductionPercent)) ||
       (Number.isFinite(transientPowerPercent) && transientPowerPercent !== 0)) {
     updateDirection(next, selfDirection, {
       overrides: {
@@ -669,6 +719,7 @@ export function applyBattleActivation({
     },
   });
 
+  applyS6Dispel(next, { operations, side });
   recordSkillAndPostAttackGains(gainBaseline, next, { kind: "skill", id: `${side}:${skill.id}`, name: skill.name, countDelta: resolution.triggerCount, transient: Number.isFinite(transientPowerPercent) && transientPowerPercent !== 0 }, { direction: selfDirection, effects: postAttackEffects });
   const targetSpirit = getSpirit(snapshot, next.sides[targetSide]);
   if (
@@ -770,6 +821,7 @@ export function applyBattleActivation({
     applied: true,
     skillUsed: true,
     reason: null,
+    operations,
     state: operations.weather ? updateGlobalWeather(next, operations.weather).state : next,
     stateChanged: true,
   };
