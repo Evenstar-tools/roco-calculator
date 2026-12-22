@@ -8,7 +8,7 @@ import { createDurabilityRanking } from "../../src/features/team-ability/domain/
 import { createSpiritSearchIndex } from "../../src/data/search-index.js";
 import { withCalculatorExtras } from "../../src/data/snapshot-extras.js";
 import { getDefenseSkillReductionPercent, getSkillStatusEffect, resolveSkillStatusActivation } from "../../src/domain/skill-status-effects.js";
-import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
+import { applyBattleActivation } from "../../src/state/battle-activation.js";
 import { carriedSkillTotalCost } from "../../src/domain/skill-result/loadout.js";
 import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill-effects.js";
 import { getTraitEffectRule } from "../../src/domain/trait-effects.js";
@@ -251,11 +251,9 @@ it("limits preset status rules to S6 and keeps permanent yarn boosts through a f
   expect(released.sides[side].s6Turn.moe).toBe(1);
   const boosted = activate(released);
   expect(boosted.directions.forward.overrides.attackLevelStage).toBe(10);
-  expect(boosted.sides[side].s6Turn.moe).toBe(2);
-  const transformed = applyYarnTransformation(boosted, { snapshot, side });
-  expect(transformed.target).toBe("针织哼哼");
-  expect(transformed.state.directions.forward.overrides.attackLevelStage).toBe(10);
-  expect(transformed.state.sides[side].s6Turn.moe).toBe(0);
+  // 第二次成功应对后直接换形；无需再手动确认，也不能重复结算。
+  expect(boosted.sides[side].battleForm.spiritId).toBe(owner("针织哼哼").id);
+  expect(boosted.sides[side].s6Turn.moe).toBe(0);
 });
 
 it("advances confirmed uses by slot and keeps S6 costs consistent with the carried total", () => {

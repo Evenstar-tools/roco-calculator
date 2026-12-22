@@ -1,5 +1,5 @@
 import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
-import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
+import { finishDragonTurn, needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
@@ -80,7 +80,7 @@ import { linkedNegativeStatusContext, negativeStatusInputUpdate } from "./domain
 import {
   hasNegativeStatusSkillApplication,
 } from "./domain/negative-status-rules.js";
-import { applyBattleActivation, applyS6MemoryChange, applyS6MoeOperations, applyYarnTransformation, canApplyBattleActivation, canToggleNegativeStatusActivation, getSkillActivationContextSignature, matchesSkillActivationContext } from "./state/battle-activation.js";
+import { applyBattleActivation, applyS6MoeOperations, applyYarnTransformation, canApplyBattleActivation, canToggleNegativeStatusActivation, getSkillActivationContextSignature, matchesSkillActivationContext } from "./state/battle-activation.js";
 import {
   getEditableHitCountInput,
   getSkillEffectInputs,
@@ -797,7 +797,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       return;
     }
     if (control?.action === "s6-moe-turn-end") {
-      const next = applyS6MemoryChange(stateRef.current, { direction, role });
+      const next = finishDragonTurn(stateRef.current, snapshot, traitOwnerSide);
       if (next !== stateRef.current) commitSession({ state: next, persistence: { rememberSide: null } });
       return;
     }

@@ -1,4 +1,4 @@
-import { calculateAllPanelStats } from "../stat.js";
+import { calculateAllPanelStats, scaleEggStats } from "../stat.js";
 import { resolveBattleSpirit } from "../battle-form.js";
 import { reducedSkillCost } from "../refraction.js";
 import { getEffectiveTraits } from "../effective-traits.js";
@@ -154,7 +154,8 @@ export function resolveCombatant(
     spirit,
     level,
     types: side.types ?? spirit.types ?? [],
-    panelStats,
+    ...(spirit.moeEgg && !spirit.moePending ? { eggAttackStats: panelStats } : {}),
+    panelStats: spirit.moeEgg && !spirit.moePending ? scaleEggStats(panelStats) : panelStats,
     traits,
     skillTypes: carriedSkills.map((skill) => skill.type).filter(Boolean),
     totalSkillCost: carriedSkillTotalCost(side, mode, indexes.skills, costOverrides, { directionContext }),

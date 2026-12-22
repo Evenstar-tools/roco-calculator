@@ -4,9 +4,10 @@ import { getSkillEffectInputs } from "../domain/skill-effects.js";
 import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
 import { projectTriggerContext } from "../domain/trigger-controls.js";
 import { normalizeNegativeStatusSide } from "../domain/negative-status.js";
-import { readS6Memory } from "../domain/s6-card-traits.js";
+import { getYarnTransformation, memoryGainedKey, readS6Memory } from "../domain/s6-card-traits.js";
+import { moeRoute } from "../domain/battle-form.js";
 import { s6TrackedCost } from "../domain/s6-turn.js";
-import { updateMirroredTraitContext } from "./calculator-session.js";
+import { projectBattleLevelHealth, updateMirroredTraitContext } from "./calculator-session.js";
 
 const opposite = side => side === "attacker" ? "defender" : "attacker";
 const outgoing = side => side === "attacker" ? "forward" : "reverse";
@@ -86,16 +87,48 @@ function adjustEnergy(state, snapshot, side, delta) {
   return actual > 0 ? bumpControl(next, snapshot, side, "s6EnergyRestored", actual) : next;
 }
 
+const dragon = (state, snapshot, side) => activeTraits(state, snapshot, side).includes("诞生时的记忆");
+
+export function setS6Moe(state, snapshot, side, layers, { gained = false, forceEgg = false } = {}) {
+  const row = state.sides[side];
+  const enemy = opposite(side);
+  const enemyDragon = dragon(state, snapshot, enemy);
+  const allowEgg = enemyDragon || dragon(state, snapshot, side);
+  const depth = moeRoute(snapshot, row).length;
+  const count = forceEgg && allowEgg ? depth : Math.max(0, Math.floor(layers || 0));
+  const yarn = !row.ignoreTraits && !forceEgg && getYarnTransformation(getSpirit(snapshot, row)?.traitName);
+  const egg = Boolean(!yarn && depth && count >= depth && allowEgg);
+  const maximum = yarn ? 2 : depth - 1 + Number(egg);
+  const moe = snapshot.meta?.seasonId === "S6" && depth ? Math.min(count, maximum) : count;
+  let next = change(state, side, { moe, egg });
+  if (enemyDragon && gained && moe > (row.s6Turn?.moe ?? 0)) {
+    next = updateMirroredTraitContext(next, {
+      direction: outgoing(enemy), key: memoryGainedKey("attacker"), value: true,
+    }).state;
+  }
+  return projectBattleLevelHealth(next, { side, snapshot, force: true });
+}
+
+export function finishDragonTurn(state, snapshot, side) {
+  const direction = outgoing(side);
+  if (!dragon(state, snapshot, side) || !readS6Memory("attacker", state.directions[direction].context).gained) return state;
+  const layers = state.sides[side].s6Turn?.moe ?? 0;
+  const next = setS6Moe(state, snapshot, side, layers + 1);
+  return updateMirroredTraitContext(next, { direction, key: memoryGainedKey("attacker"), value: false }).state;
+}
+
 export function s6TurnAction(state, snapshot, side, action, value) {
   if (action === "energy") return change(state, side, { energy: value, deltaEnergy: 0 });
   if (action === "restore") return adjustEnergy(state, snapshot, side, 1);
   if (action === "spent") return spend(state, side, value);
-  if (action === "moe") return change(state, side, { moe: value });
+  if (action === "moe") return setS6Moe(state, snapshot, side, value);
+  if (action === "egg") return setS6Moe(state, snapshot, side, 0, { forceEgg: value });
   if (action === "burnTarget") return change(state, side, { burnTarget: value });
   if (action !== "end") return state;
   let next = state;
   for (const key of both) {
-    const turn = state.sides[key].s6Turn;
+    next = finishDragonTurn(next, snapshot, key);
+    const turn = next.sides[key].s6Turn;
     if (!turn?.ban && !turn?.future?.length && !turn?.interrupted) continue;
     const future = (turn.future ?? []).map(count => count - 1);
     next = change(next, key, {
@@ -185,10 +218,9 @@ export function afterS6Action(state, { snapshot, side, skill, context, result, o
     addBurn(enemy.s6Turn?.burnTarget === "holder" ? target : side, 8);
   }
   const isAttack = ["physical", "magical", "dual"].includes(skill.category);
-  const moe = traits.includes("诞生时的记忆")
-    ? readS6Memory("attacker", state.directions[outgoing(side)].context).enemy : enemy.s6Turn?.moe;
+  const moe = enemy.s6Turn?.moe;
   if (isAttack && opposed.includes("弹溜溜") && moe > 0) {
-    next = change(next, target, { moe: 0, leave: true });
+    next = change(next, target, { moe: 0, egg: false, leave: true });
     notices.push("弹溜溜 · 解除萌化并离场");
   }
   return { state: next, clearEnemy: isAttack && opposed.includes("弹溜溜") && moe > 0, notice: notices.join(" · ") };

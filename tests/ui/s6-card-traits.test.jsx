@@ -32,10 +32,11 @@ function openBattle(mode, attacker, skill, defender, viewMode = "detailed", defe
   render(<App initialSnapshot={data} initialWorkspace={{ state, activeDirection: "forward", viewMode }} />);
 }
 
-test.each(["single", "four"])("%s 梦回童年使用按钮更新萌化，结算后不重复", mode => {
+test.each(["single", "four"])("%s 梦回童年使二阶精灵退至蛋，结算后不重复", mode => {
   openBattle(mode, "幻晶龙炎", "梦回童年", "彩尖猬");
   fireEvent.click(screen.getByRole("button", { name: mode === "single" ? "使用技能" : "攻击方技能1使用技能" }));
-  expect(screen.getByRole("spinbutton", { name: "敌方萌化层数" })).toHaveValue(5);
+  expect(screen.getByRole("spinbutton", { name: "敌方萌化层数" })).toHaveValue(2);
+  expect(screen.getByRole("checkbox", { name: "防御方变蛋" })).toBeChecked();
   const end = { name: /回合结束 · 自身萌化/ };
   fireEvent.click(screen.getByRole("button", end));
   expect(screen.getByRole("spinbutton", { name: "自身萌化层数" })).toHaveValue(1);
@@ -112,7 +113,6 @@ test("龙炎对面的毛线虫分支要满两层才能换形，解除层数仍�
   fireEvent.click(weave());
   expect(weave()).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
-  fireEvent.click(weave());
   expect(screen.getByRole("spinbutton", { name: "敌方萌化层数" })).toHaveValue(0);
   const knit = screen.getByRole("button", { name: "已获2层萌化 · 变为针织哼哼" });
   fireEvent.click(knit);

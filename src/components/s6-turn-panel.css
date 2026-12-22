@@ -36,7 +36,8 @@
   padding: 3px 7px;
 }
 .s6-turn-panel button, .s6-turn-side span { color: var(--accent-strong); font-weight: 600; }
-.s6-turn-panel input { width: 52px; text-align: center; }
+.s6-turn-panel input[type="number"] { width: 52px; text-align: center; }
+.s6-turn-panel input[type="checkbox"] { margin: 0; width: 15px; min-height: 15px; accent-color: var(--accent); }
 .s6-turn-panel button:hover { border-color: currentColor; }
 .s6-turn-panel > button {
   grid-area: 1/2;

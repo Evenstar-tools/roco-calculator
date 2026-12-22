@@ -48,7 +48,7 @@ function memoryInputs(role) {
 const memoryControls = { attacker: memoryInputs("attacker"), defender: memoryInputs("defender") };
 
 export function getS6CardInputs(trait, role) {
-  if (trait?.name === memory) return memoryControls[role];
+  if (trait?.name === memory) return memoryControls[role].filter(c => /EnemyMoeGained$|MoeTurnEnd$/u.test(c.contextKey));
   if (trait?.name === pencil) return role === "attacker" ? pencilInputs : [];
   const yarn = getYarnTransformation(trait?.name);
   if (yarn) {
@@ -80,25 +80,9 @@ export function readS6Memory(role, context, trait) {
   };
 }
 
-// 同一回合内多次获得萌化，仅在回合结束确认一次。未公布变蛋阈值，不从层数推测形态。
-export function s6MemoryUpdates(role, context, { ownLayersAdded, enemyLayersAdded, clearEnemyMoe, clearOwnMoe }) {
-  const { own, enemy, gained } = readS6Memory(role, context);
-  const updates = {};
-  if (clearOwnMoe) updates.MoeLayers = 0;
-  else if (clearEnemyMoe) updates.EnemyMoeLayers = 0;
-  else if (ownLayersAdded || enemyLayersAdded) {
-    if (ownLayersAdded) updates.MoeLayers = own + ownLayersAdded;
-    if (enemyLayersAdded) {
-      updates.EnemyMoeLayers = enemy + enemyLayersAdded;
-      updates.EnemyMoeGained = true;
-    }
-  } else if (gained) {
-    updates.MoeLayers = own + 1;
-    updates.EnemyMoeGained = false;
-  }
-  return Object.entries(updates).map(([key, value]) => ({
-    key: memoryControls[role].find(input => input.contextKey === role + "TraitS6" + key).id, value,
-  }));
+// 旧分享使用特性上下文。新对局的层数只跟随场上精灵，龙炎只记回合触发条件。
+export function memoryGainedKey(role) {
+  return memoryControls[role].find(input => input.contextKey.endsWith("EnemyMoeGained")).id;
 }
 
 export function resolveS6Memory(attacker, defender, context) {
@@ -107,10 +91,10 @@ export function resolveS6Memory(attacker, defender, context) {
   if (!own && !enemy) return null;
   const a = own && readS6Memory("attacker", context, own);
   const b = enemy && readS6Memory("defender", context, enemy);
-  const selfLayers = Math.max(a?.own ?? 0, b?.enemy ?? 0);
-  const enemyLayers = Math.max(a?.enemy ?? 0, b?.own ?? 0);
+  const selfLayers = attacker.s6Turn?.moe ?? Math.max(a?.own ?? 0, b?.enemy ?? 0);
+  const enemyLayers = defender.s6Turn?.moe ?? Math.max(a?.enemy ?? 0, b?.own ?? 0);
   return {
-    egg: Boolean(a?.egg || b?.egg),
+    egg: Boolean((a?.egg || b?.egg) && attacker.s6Turn?.moe == null && defender.s6Turn?.moe == null),
     linked: {
       ...(selfLayers ? { attackerMoeActive: true } : {}),
       ...(enemyLayers ? { enemyMoeActive: true } : {}),

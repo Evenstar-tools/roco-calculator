@@ -11,7 +11,7 @@ import { formulaStep, unresolvedResult } from "./results.js";
 import { resolveStarfallCounter } from "./starfall.js";
 
 export function statusOrDefenseSkillResult({
-  level, targetSide, typeChart, egg,
+  level, targetSide, typeChart, moeIssue,
   attacker,
   attackerBloodline,
   attackerContract,
@@ -141,7 +141,7 @@ export function statusOrDefenseSkillResult({
     };
     if (skill.s6CardRule && skill.name === "引力偏转" &&
         projectTriggerContext(context, getSkillStatusEffectInputs(skill)).defenseCounterSucceeded) {
-      if (egg) return unresolvedResult(skill, { status: "unsupported", reason: "精灵蛋的种族值降幅待确认，暂不计算伤害" });
+      if (moeIssue) return unresolvedResult(skill, { status: "unsupported", reason: moeIssue });
       return resolveStarfallCounter({
         attacker, combatPanel, defender, defenderCurrentHp, details, direction, directionOverrides, level,
         magicalDefenseStage: statusDefenseStageFor("magical"), skill, slotOverrides,

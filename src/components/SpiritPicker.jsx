@@ -185,6 +185,8 @@ export function SpiritPicker({
     () => formPreferences.readPreferences(side),
     () => undefined,
   );
+  const pendingForm = selected?.moePending && spirits.find(row => row.fullName === selected.moePending);
+  const portrait = pendingForm || selected;
   const selectedName = selected?.fullName ?? "";
   const pendingRaceStats = selected?.calculationStatus === "pending-race-stats";
   const placeholderRaceStats = selected?.previewIdentity?.raceStatsPlaceholder === true;
@@ -216,7 +218,7 @@ export function SpiritPicker({
   const sourceForm = family.find((spirit) => spirit.id === formSide?.spiritId);
   const formStages = ["一阶", "二阶", "三阶", "首领"].filter((stage) => family.some((spirit) => spirit.stage === stage));
   const sourceStage = family.find((spirit) => spirit.id === formSide?.spiritId)?.stage;
-  const moeLayers = Math.max(0, formStages.indexOf(sourceStage) - formStages.indexOf(selected?.stage));
+  const moeLayers = formSide?.s6Turn?.moe || Math.max(0, formStages.indexOf(sourceStage) - formStages.indexOf(selected?.stage));
   const browsingFamily = !searching && relatedFamily.length > 1 && (Boolean(onFormSelect) || !presetBrowse.enabled);
   const choosingForm = Boolean(onFormSelect && browsingFamily && family.length > 1);
   const browsingPresets = presetBrowse.enabled && (!searching || !query.trim()) && !browsingFamily;
@@ -566,13 +568,20 @@ export function SpiritPicker({
 
       {selected?.id ? (
         <div className="spirit-card" data-guide-part="selection">
-          {selected.assetUrl ? (
-            <SpiritImage name={selected.fullName}
-              alt={selected.fullName}
+          {selected.moeEgg ? (
+            <svg className="spirit-card__image" role="img" aria-label="精灵蛋" viewBox="0 0 48 48">
+              <path d="M24 3C15 3 7 19 7 29a17 16 0 0 0 34 0C41 19 33 3 24 3Z" fill="#fff5dc" stroke="#947150" strokeWidth="2" />
+              <path d="M10 32q16 15 29-9c3 24-25 26-29 9" fill="#f2d69b" />
+              <g fill="#ed8aa7"><ellipse cx="18" cy="17" rx="3" ry="5" transform="rotate(28 18 17)" />
+                <circle cx="30" cy="26" r="5" /><circle cx="17" cy="33" r="3" /></g>
+            </svg>
+          ) : portrait.assetUrl ? (
+            <SpiritImage name={portrait.fullName}
+              alt={portrait.fullName}
               className="spirit-card__image"
               data-preview-silhouette={selected.previewIdentity?.asset?.kind?.endsWith("silhouette") || undefined}
               height="76"
-              src={selected.assetUrl}
+              src={portrait.assetUrl}
               width="76"
             />
           ) : null}
@@ -580,7 +589,7 @@ export function SpiritPicker({
             <span className="spirit-card__title">
               {compactIdentity ? (shouldShowNewBadge(selected) ? <strong data-new="true" /> : null) : (
                 <strong data-new={shouldShowNewBadge(selected) || undefined}>
-                  {selected.fullName}
+                  {portrait.fullName}
                 </strong>
               )}
               {isUnreleasedSpirit(selected) ? <span className="spirit-unreleased-badge">{t("未开放")}</span> : null}
@@ -600,7 +609,7 @@ export function SpiritPicker({
                   {typeName(type)}
                 </span>
               ))}
-              <span>{t(selected.stage)}</span>
+              <span>{selected.moeEgg ? "精灵蛋" : t(portrait.stage)}</span>
             </div>
             {comparisonReady ? comparisonSummary : null}
             {(placeholderRaceStats && !comparisonActive) || pendingRaceStats ? (
@@ -617,11 +626,11 @@ export function SpiritPicker({
                 {onOpenDeer && <button className="spirit-card__deer-entry" type="button" onClick={onOpenDeer}>{t("电鹿斩杀线 →")}</button>}
               </p>
             ) : null}
-            {formSide?.battleForm ? <small className="spirit-card__form-note">
+            {formSide?.battleForm || formSide?.s6Turn?.moe > 0 ? <small className="spirit-card__form-note">
               <span className="spirit-card__moe-count" role="img" aria-label={t("萌化 {count} 层", { count: moeLayers })} title={t("萌化 {count} 层：相对初始形态的降阶数", { count: moeLayers })}>
                 <ElementIcon type="萌" size={16} /><span>{moeLayers}</span>
               </span>
-              <span>{t(" · 配置已保留")}</span>
+              <span>{selected.moePending ? " · 暂示原面板" : t(" · 配置已保留")}</span>
             </small> : null}
           </div>
           {showFavorite ? (

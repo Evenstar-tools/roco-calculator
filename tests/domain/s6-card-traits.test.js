@@ -3,7 +3,8 @@ import { getSkillSlotConditions } from "../../src/components/skill-condition-inp
 import { getTraitView } from "../../src/domain/calculator-view-model.js";
 import { getTraitEffectInputs } from "../../src/domain/trait-effects.js";
 import { calculateSkillResult } from "../../src/domain/skill-result/calculate-skill-result.js";
-import { applyBattleActivation, applyS6MemoryChange, canApplyBattleActivation } from "../../src/state/battle-activation.js";
+import { applyBattleActivation, canApplyBattleActivation } from "../../src/state/battle-activation.js";
+import { finishDragonTurn } from "../../src/state/s6-turn.js";
 import { createInitialState } from "../../src/state/defaults.js";
 
 const pencil = { name: "魔法彩铅" };
@@ -13,10 +14,10 @@ const normal = { id: "attack", name: "测试", type: "普通", category: "physic
 const childhood = { id: "child", name: "梦回童年", type: "萌", category: "status", cost: 6 };
 const stats = { hp: 300, physicalAttack: 200, physicalDefense: 150, magicalAttack: 200, magicalDefense: 150, speed: 180 };
 const actor = (trait, type) => ({ types: [type], traits: trait ? [trait] : [], panelStats: stats });
-function calculate({ attack, defense, skill = normal, context = {}, mode = "four" }) {
+function calculate({ attack, defense, skill = normal, context = {}, mode = "four", own, other }) {
   return calculateSkillResult({
     snapshot: {}, mode, entry: mode === "four" ? { context } : {}, direction: mode === "single" ? { context } : {},
-    level: 60, skillPosition: 1, attacker: actor(attack, "普通"), defender: actor(defense, "草"), skill,
+    level: 60, skillPosition: 1, attacker: { ...actor(attack, "普通"), s6Turn: own }, defender: { ...actor(defense, "草"), s6Turn: other }, skill,
   });
 }
 
@@ -53,9 +54,10 @@ test.each(["single", "four"])("%s 梦回童年每次敌方 +5，同回合只结�
   state.mode = mode;
   expect(canApplyBattleActivation(childhood)).toBe(true);
   const use = () => applyBattleActivation({ snapshot, state, side: "attacker", skillMode: mode, skillIndex: 0 }).state;
-  const finish = () => applyS6MemoryChange(state, { direction: "reverse", role: "defender" });
+  const finish = () => finishDragonTurn(state, snapshot, "attacker");
   const read = (skill, reverse = false) => calculate({
     mode, ...(reverse ? { defense: memory } : { attack: memory }),
+    own: state.sides[reverse ? "defender" : "attacker"].s6Turn, other: state.sides[reverse ? "attacker" : "defender"].s6Turn,
     context: state.directions[reverse ? "reverse" : "forward"].context,
     skill: { ...normal, type: "萌", name: skill },
   });
@@ -72,7 +74,7 @@ test.each(["single", "four"])("%s 梦回童年每次敌方 +5，同回合只结�
   expect(finish()).toBe(state);
 });
 
-test("精灵蛋降幅未公布，任一侧变蛋均不报确定伤害，旧特性上下文不污染普通对战", () => {
+test("旧分享仅存变蛋选项，缺形态数据时不报确定伤害，不污染普通对战", () => {
   for (const egg of ["own", "enemy", "both"]) {
     const context = { defenderTraitS6EggForm: egg };
     expect(calculate({ defense: memory, context })).toMatchObject({ status: "unsupported", totalDamage: null });

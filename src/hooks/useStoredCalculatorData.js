@@ -129,7 +129,7 @@ export function useStoredCalculatorData(
   );
 
   function rememberSide(side) {
-    if (!stores.spiritConfigs || !side?.spiritId || side.battleForm) return;
+    if (!stores.spiritConfigs || !side?.spiritId || side.battleForm || side.s6Turn?.moe) return;
     try {
       const nextConfigs = stores.spiritConfigs.save(
         spiritConfigsRef.current,
@@ -281,7 +281,7 @@ export function useStoredCalculatorData(
   }
 
   function captureSide(side, teamId, index, calculatorSide) {
-    if (calculatorSide?.battleForm) {
+    if (calculatorSide?.battleForm || calculatorSide?.s6Turn?.moe) {
       onToast(t("当前为本场形态，请重新载入预设后再存入队伍"));
       return false;
     }

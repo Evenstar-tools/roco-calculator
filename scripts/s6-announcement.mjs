@@ -115,6 +115,9 @@ export function applyS6Announcement(snapshot) {
     }
   }
   applyCardPresets(snapshot, baseline, skill);
+  for (const name of ["退化", "反弹", "甜心续航", "捧杀", "转圈圈", "示弱", "撒娇"]) {
+    skill(name).s6CardRule = true;
+  }
   function add(owner, ability, method = "公告新增，学习途径待确认") {
     const pool = pools.get(owner.id);
     if (!pool || pool.skillIds.includes(ability.id)) throw new Error("S6 学习面异常：" + owner.fullName + ability.name);

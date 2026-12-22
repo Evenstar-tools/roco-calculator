@@ -120,6 +120,12 @@ export function calculateSkillResult({
   const blocked = s6BlockedReason(attacker, skill, defender) ??
     s6GateIssue(attacker, skill, mode, (skillPosition ?? 1) - 1, defender.selectedAction);
   if (blocked) return unresolvedResult(skill, { status: "unsupported", reason: blocked });
+  const currentPanel = attacker.panelStats;
+  // 攻击招式按破壳后初始形态的双攻计算。预览本身不改变场上形态。
+  if (attacker.eggAttackStats && ["physical", "magical", "dual"].includes(skill.category)) {
+    const { physicalAttack, magicalAttack } = attacker.eggAttackStats;
+    attacker = { ...attacker, panelStats: { ...attacker.panelStats, physicalAttack, magicalAttack } };
+  }
   const skillControls = getSkillEffectInputs(skill);
   const memory = resolveS6Memory(attacker, defender, rawContext);
   const linked = s6LinkedConditions(attacker, defender, memory);
@@ -476,10 +482,12 @@ export function calculateSkillResult({
         fixedReducedCost(cost), reducedCost(cost), "weather:sandstorm")] : []),
     ];
   };
+  const pending = attacker.spirit?.moePending || defender.spirit?.moePending;
+  const moeIssue = pending ? pending + "种族值待确认" : memory?.egg ? "请重新确认旧存档中的精灵蛋形态" : null;
   if (skill.category === "status" || skill.category === "defense") {
     const skillCost = reducedCost(skill.cost);
     const result = statusOrDefenseSkillResult({
-      level, targetSide, typeChart: snapshot.typeChart, egg: memory?.egg,
+      level, targetSide, typeChart: snapshot.typeChart, moeIssue,
       attacker,
       attackerBloodline,
       attackerContract,
@@ -508,8 +516,8 @@ export function calculateSkillResult({
       formulaSteps: [...costFormulaSteps(skill.cost), ...(result.formulaSteps ?? [])],
     };
   }
-  if (memory?.egg) return unresolvedResult(skill, {
-    status: "unsupported", reason: "精灵蛋的种族值降幅待确认，暂不计算伤害",
+  if (moeIssue) return unresolvedResult(skill, {
+    status: "unsupported", reason: moeIssue, skillCost: reducedCost(skill.cost),
   });
   const damageType = resolveS6DamageType(attacker, defender, skill, rawContext);
   if (damageType.source && !damageType.type) return unresolvedResult(skill, {
@@ -811,13 +819,13 @@ export function calculateSkillResult({
     attacker: {
       magicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.magicalAttack,
+          currentPanel.magicalAttack,
           attackStageForCategory("magical"),
         ),
       ),
       physicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.physicalAttack,
+          currentPanel.physicalAttack,
           attackStageForCategory("physical"),
         ),
       ),
@@ -1572,13 +1580,13 @@ export function calculateSkillResult({
       ...baseCombatPanel.attacker,
       magicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.magicalAttack,
+          currentPanel.magicalAttack,
           attackStageFor("magical"),
         ),
       ),
       physicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.physicalAttack,
+          currentPanel.physicalAttack,
           attackStageFor("physical"),
         ),
       ),

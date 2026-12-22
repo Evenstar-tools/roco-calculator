@@ -208,7 +208,7 @@ function describeTraitWithSkillPowerBonuses(description, bonuses) {
 
 export function getPanelView(spirit, side, stages = {}) {
   const panel = calculateAllPanelStats({
-    raceStats: spirit.raceStats,
+    raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: side.displayIvs,
     natureMultipliers: getNatureMultipliers(side.nature),
     level: typeof side.combatLevel === "number" ? side.combatLevel
@@ -371,13 +371,13 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
   const directionResult = calculation[direction];
   const selected = directionResult.selectedResult;
   const defenderPanels = calculateAllPanelStats({
-    raceStats: defender.raceStats,
+    raceStats: defender.raceStats, egg: defender.moeEgg && !defender.moePending,
     displayIvs: defenseSide.displayIvs,
     natureMultipliers: getNatureMultipliers(defenseSide.nature),
     level: defenseSide.level,
   });
   const attackerPanels = calculateAllPanelStats({
-    raceStats: attacker.raceStats,
+    raceStats: attacker.raceStats, egg: attacker.moeEgg && !attacker.moePending,
     displayIvs: attackSide.displayIvs,
     natureMultipliers: getNatureMultipliers(attackSide.nature),
     level: attackSide.level,
@@ -762,7 +762,7 @@ export function buildCalculatorViewModel({
     : null;
   const attackerPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: attacker.raceStats,
+        raceStats: attacker.raceStats, egg: attacker.moeEgg && !attacker.moePending,
         displayIvs: state.sides.attacker.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.attacker.nature),
         level: state.sides.attacker.level,
@@ -770,7 +770,7 @@ export function buildCalculatorViewModel({
     : null;
   const defenderPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: defender.raceStats,
+        raceStats: defender.raceStats, egg: defender.moeEgg && !defender.moePending,
         displayIvs: state.sides.defender.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.defender.nature),
         level: state.sides.defender.level,

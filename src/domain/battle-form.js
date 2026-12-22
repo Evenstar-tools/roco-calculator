@@ -28,7 +28,7 @@ function equivalentTrait(left, right) {
   ].some((names) => names.includes(left) && names.includes(right));
 }
 
-export function resolveBattleSpirit(snapshot, side) {
+function selectedBattleSpirit(snapshot, side) {
   const spirits = getSnapshotIndexes(snapshot).spirits;
   const source = spirits[side?.spiritId];
   if (!source || !side.battleForm) return source;
@@ -49,5 +49,40 @@ export function resolveBattleSpirit(snapshot, side) {
     traitDescription: equivalent ? form.traitDescription : source.traitDescription,
     traitSourceSpirit: source,
     battleFormTraitRetained: !equivalent,
+  };
+}
+
+const stages = ["一阶", "二阶", "三阶", "首领"];
+
+// 进化链的第一个元素可能是当前形态。只沿本分支逐阶回退，同阶互变由特性处理。
+export function moeRoute(snapshot, side) {
+  const source = selectedBattleSpirit(snapshot, side);
+  if (!source) return [];
+  const index = getSnapshotIndexes(snapshot).spirits;
+  const branch = index[side.battleForm?.branchId] ?? source;
+  const route = [source];
+  for (const stage of stages.slice(0, Math.max(0, stages.indexOf(source.stage))).reverse()) {
+    const candidates = (branch.evolutionChainIds ?? []).map(id => index[id])
+      .filter(row => row?.stage === stage && samePath(source, row) && samePath(branch, row));
+    if (candidates.length > 1) break;
+    if (candidates.length) route.push(candidates[0]);
+  }
+  return route;
+}
+
+export function resolveBattleSpirit(snapshot, side) {
+  if (!side?.s6Turn?.moe || snapshot.meta?.seasonId !== "S6") return selectedBattleSpirit(snapshot, side);
+  const route = moeRoute(snapshot, side);
+  const source = route[0];
+  if (!source) return source;
+  const target = route[Math.min(side.s6Turn.moe, route.length - 1)];
+  const moeEgg = side.s6Turn.egg === true && side.s6Turn.moe >= route.length;
+  // 未公布低阶数据时保留可编辑的原配置，禁用依赖低阶六维的伤害。
+  if (!hasCompleteRaceStats(target.raceStats)) return { ...source, moePending: target.fullName, moeEgg };
+  if (source.id === target.id) return { ...source, moeEgg };
+  return {
+    ...target, moeEgg, types: source.types, traitName: source.traitName,
+    traitDescription: source.traitDescription, traitIds: source.traitIds,
+    traitSourceSpirit: source.traitSourceSpirit ?? source, battleFormTraitRetained: true,
   };
 }

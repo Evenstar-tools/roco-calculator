@@ -48,6 +48,20 @@ const attackMoeGain = {
 
 // 与 S5 同名同 ID 的配招，只有抢先版才接入回合、能量和萌化结算。
 export const s6PresetStatusEffects = {
+  退化: { operations: () => ({ targetMoeLayers: 1 }) },
+  反弹: { operations: () => ({ transferMoe: true }) },
+  甜心续航: { operations: () => ({ ownMoeLayers: 1, targetMoeLayers: 1, healPercent: 40 }) },
+  捧杀: {
+    inputs: [{ key: "defenseCounterSucceeded", type: "boolean", label: "应对攻击成功" }],
+    requiresCounter: true,
+    operations: () => ({ targetMoeLayers: 1 }),
+  },
+  转圈圈: {
+    inputs: [{ key: "enemySwitchedThisTurn", type: "boolean", label: "敌方本回合先手更换精灵" }],
+    operations: context => context.enemySwitchedThisTurn ? { targetMoeLayers: 1 } : { appliedNonDamageStatus: true },
+  },
+  示弱: { ownSpeedFlat: 80, operations: () => ({ ownMoeLayers: 1 }) },
+  撒娇: { ownFixedPower: 10, operations: () => ({ ownMoeLayers: 1 }) },
   巴掌: attackMoeGain,
   超级糖果: attackMoeGain,
   赤子之心: {

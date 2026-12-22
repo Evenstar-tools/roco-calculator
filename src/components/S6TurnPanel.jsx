@@ -11,23 +11,25 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
     const row = state.sides[key];
     const spirit = getSpirit(snapshot, row);
     const entries = state.mode === "single" ? [row.skills.single] : row.skills.four;
-    return { key, turn: row.s6Turn ?? {}, label: key === "attacker" ? "攻击方" : "防御方",
+    return { key, spirit, turn: row.s6Turn ?? {}, label: key === "attacker" ? "攻击方" : "防御方",
       traits: getEffectiveTraits(snapshot, { ...row, spirit }).map(t => t.displayName ?? t.name),
       skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
   });
-  const memory = rows.some(row => row.traits.includes("诞生时的记忆"));
+  const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
   const timer = rows.some(({ turn }) => turn.future?.length || turn.ban || turn.interrupted);
   const energy = rows.some(({ traits, skills, turn }) =>
     traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
     skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念"].includes(s)) ||
     turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
-  const content = rows.map(({ key, label, turn, skills, traits }) => {
+  const content = rows.map(({ key, label, turn, spirit, skills, traits }) => {
     const pig = traits.includes("弹溜溜");
     const sugar = traits.includes("甜味信息素");
     const burn = traits.includes("膨化");
     const restore = skills.includes("糖酵解");
     const yarn = traits.some(t => t === "理毛线" || t === "团毛球");
-    const moe = !memory && (pig || yarn || turn.moe > 0) && !turn.leave;
+    const moe = (memory || pig || yarn || turn.moe > 0) && !turn.leave;
+    const moeLabel = memory && !rows.every(row => row.traits.includes("诞生时的记忆"))
+      ? (memory.key === key ? "自身" : "敌方") : label;
     const stacks = state.negativeStatuses?.[key]?.burn;
     const showBurn = stacks && rows.some(row => row.traits.includes("膨化") || row.skills.includes("热失控"));
     const flags = [
@@ -50,8 +52,14 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
         title="填写当前能量后按实际消耗扣除，留空可自由试算"
         value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, 10))} /></label>}
       {restore && <button type="button" onClick={() => onAction(key, "restore")}>回复 1 能量</button>}
-      {moe && <label>萌化<input type="number" aria-label={label + "萌化层数"} min="0" max="99"
+      {moe && <label>萌化<input type="number" aria-label={moeLabel + "萌化层数"} min="0" max="99"
         value={turn.moe ?? (yarn ? "" : 0)} placeholder="—" onChange={e => onAction(key, "moe", field(e.target.value, 99) ?? 0)} /></label>}
+      {moe && (memory || turn.egg) && <label title="初始形态面板 ×80%，使用攻击技能后破壳回到初始形态。取消勾选清空萌化。">
+        <input type="checkbox" checked={Boolean(turn.egg)} aria-label={label + "变蛋"}
+          onChange={e => onAction(key, "egg", e.target.checked)} />变蛋
+      </label>}
+      {spirit.moePending ? <span>{spirit.moePending}六维待确认</span>
+        : turn.egg ? <span>初阶 ×80% · 攻击破壳</span> : null}
       {sugar && <label>已耗 {turn.spent ?? 0}/10<button type="button" aria-label={label + "额外记录1点耗能"}
         onClick={() => onAction(key, "spent", 1)}>补记 +1</button></label>}
       {burn && <label>膨化对象<select aria-label="膨化灼烧对象" value={turn.burnTarget ?? "user"}

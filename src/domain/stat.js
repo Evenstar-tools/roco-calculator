@@ -74,6 +74,7 @@ export function calculatePanelStat({
 
 export function calculateAllPanelStats({
   raceStats,
+  egg = false,
   displayIvs = {},
   natureMultipliers = {},
   level = 60,
@@ -81,7 +82,7 @@ export function calculateAllPanelStats({
   if (!hasCompleteRaceStats(raceStats)) {
     throw new TypeError("种族值待确认");
   }
-  return Object.fromEntries(
+  const stats = Object.fromEntries(
     STAT_KEYS.map((kind) => [
       kind,
       calculatePanelStat({
@@ -93,4 +94,9 @@ export function calculateAllPanelStats({
       }),
     ]),
   );
+  return egg ? scaleEggStats(stats) : stats;
+}
+
+export function scaleEggStats(stats) {
+  return Object.fromEntries(STAT_KEYS.map(key => [key, statRound(stats[key] * 0.8)]));
 }

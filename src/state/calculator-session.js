@@ -1,4 +1,6 @@
-import { carryS6Switch } from "./s6-turn.js";
+import { sanitizeGainSources } from "../domain/gain-provenance.js";
+import { sanitizeSkillActivations } from "../domain/skill-gain-summary.js";
+import { carryS6Switch, setS6Moe } from "./s6-turn.js";
 import {
   getDefaultHitCount,
   getSkillEffectInputs,
@@ -19,7 +21,7 @@ import {
 } from "../domain/calculator-view-model.js";
 import { normalizeNatureId } from "../domain/natures.js";
 import { getNatureMultipliers } from "../domain/natures.js";
-import { getBattleFormChoices, isValidBattleForm } from "../domain/battle-form.js";
+import { getBattleFormChoices, isValidBattleForm, moeRoute } from "../domain/battle-form.js";
 import { calculateAllPanelStats, hasCompleteRaceStats } from "../domain/stat.js";
 import { resolveS5PreviewBattleLevel, supportsS5PreviewBattleLevel } from "../domain/battle-level.js";
 import { createInitialState } from "./defaults.js";
@@ -85,7 +87,7 @@ export function projectBattleLevelHealth(state, { snapshot, side, hpInputMode, f
   if (!force && !variableLevel) return state;
   const spirit = getSpirit(snapshot, configuration);
   if (!hasCompleteRaceStats(spirit?.raceStats)) return state;
-  const panel = calculateAllPanelStats({ raceStats: spirit.raceStats,
+  const panel = calculateAllPanelStats({ raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: configuration.displayIvs, natureMultipliers: getNatureMultipliers(configuration.nature),
     level: resolveS5PreviewBattleLevel(snapshot, state, side) });
   const direction = side === "attacker" ? "reverse" : "forward";
@@ -684,11 +686,62 @@ export function reduceSessionAction(state, action, { serverId = "cn" } = {}) {
   const rememberSide =
     action.remember !== false &&
     action.side &&
-    (!isCalculatingSession(state, serverId) || !nextState.sides[action.side]?.battleForm) &&
+    (!isCalculatingSession(state, serverId) || !(nextState.sides[action.side]?.battleForm || nextState.sides[action.side]?.s6Turn?.moe)) &&
     REMEMBERED_SIDE_ACTIONS.has(action.type)
       ? action.side
       : null;
   return { persistence: persistence(rememberSide), state: nextState };
+}
+
+// A new opponent resets the matchup, but not the standing spirit's settled
+// gains. Attack and defense are stored on opposite damage directions.
+function retainS6Actor(before, next, snapshot, side) {
+  const outgoing = side === "attacker" ? "forward" : "reverse";
+  const owner = before.sides[side];
+  const context = before.directions[outgoing].context;
+  const spirit = getSpirit(snapshot, owner);
+  if (!spirit) return next;
+  const step = getTraitView(snapshot, spirit, "attacker")?.inputs
+    .find(control => control.contextKey === "s6CrossStepActive");
+  if (step && Object.hasOwn(context, step.id)) {
+    next = updateMirroredTraitContext(next, { direction: outgoing, key: step.id, value: context[step.id] }).state;
+  }
+
+  for (const direction of ["forward", "reverse"]) {
+    const previous = before.directions[direction].overrides ?? {};
+    const patch = {};
+    const ledger = {};
+    for (const [field, entry] of Object.entries(sanitizeGainSources(previous.gainSources))) {
+      const defense = ["defenseLevelStage", "magicalDefenseLevelStageAdd", "defenderSpeedFlat"].includes(field);
+      if (direction === outgoing ? defense : !defense) continue;
+      const [key, slot] = field.split(".");
+      const value = slot ? previous[key]?.[slot] : previous[key];
+      if (value !== entry.value || value <= 0 || entry.sources.some(source => source.transient)) continue;
+      if (!entry.sources.some(source => source.kind === "trait" ||
+          (source.kind === "skill" && source.id.startsWith(side + ":")))) continue;
+      if (slot) (patch[key] ??= {})[slot] = value;
+      else patch[key] = value;
+      ledger[field] = entry;
+    }
+    if (Object.keys(ledger).length) patch.gainSources = ledger;
+
+    const values = {};
+    if (direction === outgoing) {
+      // Four-skill progression lives in its slot. Single-skill activations update
+      // the live direction and can be newer than the persisted loadout.
+      const controls = skillTriggerControls(getSkill(snapshot, owner.skills.single)).filter(input =>
+        ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "skillUseCount"].includes(input.contextKey))
+        .map(input => ({ ...input, defaultValue: undefined }));
+      Object.assign(values, sanitizeTriggerContext(context, controls));
+      const uses = Object.entries(sanitizeSkillActivations(previous.skillActivations));
+      if (uses.length) patch.skillActivations = Object.fromEntries(
+        uses.map(([id, { count, successCount }]) => [id, { count, successCount }]));
+    }
+    if (Object.keys(patch).length || Object.keys(values).length) {
+      next = calculatorReducer(next, { type: "direction/update", direction, value: { context: values, overrides: patch } });
+    }
+  }
+  return next;
 }
 
 export function applyConfiguration(
@@ -799,6 +852,9 @@ export function applyConfiguration(
         }).state;
       }
     }
+    if (snapshot.meta?.seasonId === "S6" && state.sides[side].spiritId !== configuration.spiritId) {
+      nextState = retainS6Actor(state, nextState, snapshot, unchangedSide);
+    }
     nextState = applyMatchupTraitDefaults(nextState, snapshot);
   }
 
@@ -828,6 +884,12 @@ export function selectSpirit(
 export function switchBattleForm(state, { side, snapshot, spiritId }) {
   if (side !== "attacker" && side !== "defender") throw new TypeError("无效阵营");
   const current = state.sides[side];
+  if (snapshot.meta?.seasonId === "S6") {
+    const steps = moeRoute(snapshot, current).findIndex(row => row.id === spiritId);
+    if (steps >= 0 && (steps || current.s6Turn?.moe)) {
+      return { persistence: persistence(), state: setS6Moe(state, snapshot, side, steps) };
+    }
+  }
   if ((current.battleForm?.spiritId ?? current.spiritId) === spiritId) {
     return { persistence: persistence(), state };
   }
@@ -928,7 +990,7 @@ export function selectBetLowHp(state, { side, skill, index, key, value, snapshot
     : patchFourSkill(state, { side, index, patch: { context: { [key]: value } }, snapshot });
   const spirit = getSpirit(snapshot, state.sides[side]);
   if (!hasCompleteRaceStats(spirit?.raceStats)) return result;
-  const maxHp = calculateAllPanelStats({ raceStats: spirit.raceStats,
+  const maxHp = calculateAllPanelStats({ raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: state.sides[side].displayIvs,
     natureMultipliers: getNatureMultipliers(state.sides[side].nature),
     level: resolveS5PreviewBattleLevel(snapshot, state, side) }).hp;
@@ -1010,7 +1072,7 @@ export function selectFourSkill(
 // provenance that could distinguish a former empty pool from a deliberate clear.
 export function getRestorableDefaultSkills(state, { side, snapshot }) {
   const configured = state.sides[side];
-  if (!configured?.spiritId || configured.battleForm) return null;
+  if (!configured?.spiritId || configured.battleForm || configured.s6Turn?.moe) return null;
   const learnset = snapshot.learnsets?.find(entry => entry.spiritId === configured.spiritId);
   if (!Array.isArray(learnset?.defaultSkillIds) && !getUserPreviewDefaultSkillIds(snapshot, configured.spiritId)) return null;
   const defaults = chooseDefaultSkillIds(snapshot, configured.spiritId);

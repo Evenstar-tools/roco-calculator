@@ -2,10 +2,10 @@
 import { beforeAll, it, expect } from "vitest";
 import { buildS6PreviewRuntime } from "../../scripts/s6-announcement.mjs";
 import { withCalculatorExtras } from "../../src/data/snapshot-extras.js";
-import { buildCalculatorViewModel } from "../../src/domain/calculator-view-model.js";
+import { buildCalculatorViewModel, getPanelView, getSpirit } from "../../src/domain/calculator-view-model.js";
 import { createInitialState } from "../../src/state/defaults.js";
-import { selectSpirit } from "../../src/state/calculator-session.js";
-import { applyBattleActivation } from "../../src/state/battle-activation.js";
+import { selectSpirit, switchBattleForm } from "../../src/state/calculator-session.js";
+import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
 import { s6TurnAction } from "../../src/state/s6-turn.js";
 
 let snapshot;
@@ -27,7 +27,7 @@ function battle(attacker, defender, a, b = []) {
 const view = state => buildCalculatorViewModel({ state, snapshot, activeDirection: "forward" });
 const results = state => view(state).result.results;
 const turn = (state, action, amount, side = "attacker") => s6TurnAction(state, snapshot, side, action, amount);
-const replace = (state, name) => selectSpirit(state, { side: "attacker", snapshot, spiritId: spirit(name),
+const replace = (state, name, side = "attacker") => selectSpirit(state, { side, snapshot, spiritId: spirit(name),
   initialState: createInitialState(snapshot) }).state;
 function use(state, skillIndex = 0, side = "attacker") {
   const result = applyBattleActivation({ state, side, skillIndex, snapshot, calculation: view(state).calculation });
@@ -102,6 +102,11 @@ it("交叉步法累计两个不同本系技能，重复不加速", () => {
   state = use(state, 1);
   expect(speed(state)).toBe(base + 50);
   expect(speed(use(state, 1))).toBe(base + 50);
+  const switched = replace(state, "立方人", "defender");
+  expect(speed(switched)).toBe(base + 50);
+  expect(view(switched).calculation.reverse.results[0].combatPanel.defender.speed).toBe(base + 50);
+  expect(speed(use(switched, 1))).toBe(base + 50);
+  expect(replace(switched, "恶魔狼").sides.attacker.s6Turn?.steps).toBeUndefined();
 });
 it("巴掌按本次获得萌化减耗，弹溜溜只在受击后清除并离场", () => {
   let state = battle("七珠猪", "不倒奇驹", [entry("巴掌", { s6BaseCost: 5, attackerMoeActive: true }, 35)],
@@ -135,4 +140,88 @@ it.each([true, false])("热失控只记一次 20 层并使火龙卷 5 连击，�
     initialState: createInitialState(snapshot) }).state;
   expect(swapped.negativeStatuses.defender.burn).toBe(0);
   expect(results(swapped)[1].hitCount).toBe(2);
+});
+
+it("只换另一方保留在场者的换形、已结算的物攻和来源，换下本人重置", () => {
+  const start = battle("恶魔狼", "针织哼哼", [entry("摇晃")], [entry("合劲")]);
+  const after = applyYarnTransformation(use(start), { snapshot, side: "defender" }).state;
+  const kept = replace(after, "立方人");
+  expect(kept.sides.defender.battleForm.spiritId).toBe(spirit("梭织团团"));
+  expect(kept.directions.reverse.overrides.physicalAttackLevelStageAdd).toBe(5);
+  expect(kept.directions.reverse.overrides.gainSources.physicalAttackLevelStageAdd.sources[0].name).toBe("理毛线");
+  expect(kept.directions.forward.overrides.fixedPowerAdd).toBeUndefined();
+  expect(replace(kept, "纸鸢儿", "defender").directions.reverse.overrides.physicalAttackLevelStageAdd).toBeUndefined();
+});
+
+it("换对手后单技能全力撞击沿用次数与摇晃威力，不带入临时减伤或目标血量", () => {
+  const start = use(battle("不倒奇驹", "恶魔狼", [entry("摇晃")]));
+  start.mode = "single";
+  start.sides.attacker.skills.single = entry("全力撞击").skillId;
+  const hit = state => applyBattleActivation({ state, snapshot, side: "attacker", skillMode: "single",
+    skillIndex: 0, calculation: view(state).calculation }).state;
+  const used = hit(start);
+  Object.assign(used.directions.forward, { reduction: 0.5, currentHp: 27 });
+  const kept = replace(used, "立方人", "defender");
+  expect(kept.directions.forward).toMatchObject({ reduction: 1, currentHp: null });
+  expect(results(kept)[0]).toMatchObject({ skillCost: 4, actualPower: 95 });
+  expect(results(hit(kept))[0]).toMatchObject({ skillCost: 6, actualPower: 95 });
+});
+
+it("萌化沿本分支逐阶后退，变蛋只缩放一次，攻击按初阶预览并在确认后破壳", () => {
+  const start = battle("罗隐", "幻晶龙炎", [entry("水弹枪"), entry("合劲")], [entry("梦回童年")]);
+  const active = state => getSpirit(snapshot, state.sides.attacker);
+  const panel = state => getPanelView(active(state), state.sides.attacker).map(row => row.panel);
+  const one = turn(start, "moe", 1);
+  const two = turn(one, "moe", 2);
+  expect(active(one).fullName).toBe("阿米樱");
+  expect(active(two).fullName).toBe("阿米亚特");
+  const egg = use(start, 0, "defender");
+  expect(egg.sides.attacker.s6Turn).toMatchObject({ moe: 3, egg: true });
+  expect(panel(egg)).toEqual(panel(two).map(n => Math.round(n * 0.8)));
+  const { panelStats, finalPanelStats } = view(egg).sides.attacker;
+  expect(finalPanelStats.physicalAttack).toBe(panelStats.physicalAttack);
+  expect(finalPanelStats.magicalAttack).toBe(panelStats.magicalAttack);
+  expect(panel(turn(egg, "moe", 99))).toEqual(panel(egg));
+  expect(results(egg)[0].totalDamage).toBeGreaterThan(0);
+  expect(results(egg)[0].totalDamage).toBe(results(two)[0].totalDamage);
+  expect(use(egg, 1).sides.attacker.s6Turn.egg).toBe(true);
+  const broken = use(egg);
+  expect(active(broken).fullName).toBe("阿米亚特");
+  expect(panel(broken)).toEqual(panel(two));
+  expect(broken.sides.attacker.skills.four[0].skillId).toBe(start.sides.attacker.skills.four[0].skillId);
+  expect(active(turn(egg, "egg", false)).fullName).toBe("罗隐");
+});
+
+it("龙炎换下不影响还在场的七珠猪。低阶未公布时保留编辑并停止预报伤害", () => {
+  const start = battle("七珠猪", "幻晶龙炎", [entry("色散")]);
+  const one = turn(start, "moe", 1);
+  const stayed = replace(one, "罗隐", "defender");
+  expect(stayed.sides.attacker.s6Turn.moe).toBe(1);
+  expect(results(stayed)[0]).toMatchObject({ totalDamage: null, reason: expect.stringContaining("弹珠猪") });
+  expect(turn(stayed, "moe", 0).sides.attacker.s6Turn.moe).toBe(0);
+});
+
+it("手动退阶与萌化技能共用一份记录，反弹转给对方，换对手不带走己方层数", () => {
+  const start = battle("罗隐", "魔力猫", [entry("示弱"), entry("反弹")], [entry("退化")]);
+  const one = switchBattleForm(start, { snapshot, side: "attacker", spiritId: spirit("阿米樱") }).state;
+  expect(one.sides.attacker.s6Turn.moe).toBe(1);
+  const two = use(one, 0, "defender");
+  expect(getSpirit(snapshot, two.sides.attacker).fullName).toBe("阿米亚特");
+  const shifted = use(two, 1);
+  expect(getSpirit(snapshot, shifted.sides.attacker).fullName).toBe("罗隐");
+  expect(getSpirit(snapshot, shifted.sides.defender).fullName).toBe("喵喵");
+  expect(getSpirit(snapshot, use(shifted).sides.attacker).fullName).toBe("阿米樱");
+  expect(replace(shifted, "锤头鹳").sides.defender.s6Turn.moe).toBe(2);
+});
+
+it("转圈圈只在明确勾选换人后退阶，双方共同萌化分别处理", () => {
+  const start = battle("罗隐", "魔力猫", [
+    entry("转圈圈"), entry("转圈圈", { enemySwitchedThisTurn: true }), entry("甜心续航"),
+  ]);
+  expect(use(start).sides.defender.s6Turn?.moe).toBeFalsy();
+  const hit = use(start, 1);
+  expect(hit.sides.defender.s6Turn.moe).toBe(1);
+  const both = use(hit, 2);
+  expect(both.sides.attacker.s6Turn.moe).toBe(1);
+  expect(both.sides.defender.s6Turn.moe).toBe(2);
 });
