@@ -25,7 +25,7 @@ export function s6RankedPreset(snapshot, entry) {
   }
   const revised = entry.skills.map(id => {
     // 火羽的第二格已带虹光冲击，留给第三格替换幽灵爆发。
-    if (owner.fullName === "火羽" && skills[id]?.name === "虹光冲击") return resolve("流火");
+    if (owner.fullName === "火羽" && skills[id]?.name === "虹光冲击") return resolve("持续高温");
     return banned.includes(id) ? resolve(replacements.get(skills[id].name)) : id;
   });
   const selected = revised.filter(Boolean);

@@ -110,7 +110,11 @@ it("keeps S6 popular and fresh loadouts playable without changing unbanned prese
     expect(state.directions.forward.context[stacks(first)]).toBe(first === "恶魔狼" ? 4 : 7);
     expect(state.directions.reverse.context[stacks(second)]).toBe(second === "恶魔狼" ? 4 : 7);
   }
-  expect(preset("火羽").skills).toEqual(ids(["高温回火", "流火", "虹光冲击", "回旋风暴"]));
+  expect(preset("火羽").skills).toEqual(ids(["高温回火", "持续高温", "虹光冲击", "回旋风暴"]));
+  for (const name of ["阿布", "超能阿布"]) {
+    expect(preset(name).skills.slice(2)).toEqual(ids(["光之矛", "全力撞击"]));
+  }
+  expect(preset("伊贝粉粉").skills[2]).toBe(skill("防御").id);
   expect(preset("水灵").skills[1]).toBe(skill("落雨").id);
   expect(preset("圣水守护").skills[2]).toBe(skill("落雨").id);
   expect(chooseDefaultSkillIds(runtime, owner("伊贝粉粉").id)).toContain(skill("先发制人").id);
