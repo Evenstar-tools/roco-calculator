@@ -514,7 +514,7 @@ export function SpiritPicker({
                         {spirit.fullName}
                       </strong>
                       {isUnreleasedSpirit(spirit) ? <span className="spirit-unreleased-badge">{t("未开放")}</span> : null}
-                      <EntityChangeHint changeInfo={spirit.changeInfo} />
+                      {(serverId !== "cn" || spirit.changeInfo?.currentSpiritUpdate) && <EntityChangeHint changeInfo={spirit.changeInfo} />}
                     </span>
                     <small>
                       {[

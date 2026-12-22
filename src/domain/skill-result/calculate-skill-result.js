@@ -1,4 +1,3 @@
-import { ELEMENT_TYPES } from "../type-chart.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -117,12 +116,9 @@ export function calculateSkillResult({
     ...slotOverrides.context,
   };
   if (skill.id === "skill_preview_s6_full_impact") {
-    const { s6ImpactType, s6ImpactUses } = projectTriggerContext(rawContext, getSkillEffectInputs(skill));
-    if (!ELEMENT_TYPES.includes(s6ImpactType)) {
-      return unresolvedResult(skill, { status: "unsupported", reason: "系别待公布，选择假设系别后可试算" });
-    }
+    const { s6ImpactUses } = projectTriggerContext(rawContext, getSkillEffectInputs(skill));
     const uses = Math.max(0, Math.trunc(Number(s6ImpactUses) || 0));
-    skill = { ...skill, type: s6ImpactType, cost: skill.cost + 2 * uses };
+    skill = { ...skill, cost: skill.cost + 2 * uses };
   }
   const pendingPowerOverride =
     slotOverrides.powerOverride ??

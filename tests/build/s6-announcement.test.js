@@ -54,6 +54,9 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
     expect(owner(name, previous).traitDescription).toBe(before);
     expect(owner(name, current).traitDescription).toBe(after);
   }
+  expect(owner("立方人").changeInfo.currentSpiritUpdate).toBe(true);
+  expect(owner("圣火迪莫").changeInfo.currentSpiritUpdate).toBeUndefined();
+  expect(owner("圣火迪莫").changeInfo.patch.seasonId).toBe("S4");
   expect(owner("呼呼猪").traitDescription).toContain("10%");
   expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
 });
@@ -79,6 +82,7 @@ it("separates new learners, bloodline replacements and species-specific ranked b
   expect(skillLearners(current, skill("全力撞击").id)).toHaveLength(11);
   for (const { name, owner: member } of changes.newSkills) {
     expect(skill(name, previous)).toBeUndefined();
+    expect(readFileSync("public" + skill(name).iconUrl).toString("ascii", 1, 4)).toBe("PNG");
     expect(skill(name, current).introducedSeason).toBe("S6");
     if (member) expect(pool(member, current).skillIds).toContain(skill(name).id);
   }
@@ -102,7 +106,7 @@ it("uses the changed effects for S6 only, including choices and counters", () =>
   }
 });
 
-it("does not assume an unpublished type or silently assign a damage value", () => {
+it("uses the normal-type skill card and increments its cost only for prior uses", () => {
   const snapshot = withCalculatorExtras(runtime);
   const state = createInitialState(snapshot);
   state.mode = "single";
@@ -110,10 +114,10 @@ it("does not assume an unpublished type or silently assign a damage value", () =
   state.sides.defender.spiritId = owner("立方人").id;
   state.sides.attacker.skills.single = skill("全力撞击").id;
   const calc = () => buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result.selectedResult;
-  expect(calc().status).toBe("unsupported");
-  state.directions.forward.context = { s6ImpactType: "火", s6ImpactUses: 2 };
+  expect(calc()).toMatchObject({ status: "exact", skillCost: 2, actualPower: 65 });
+  state.directions.forward.context = { s6ImpactUses: 2 };
   expect(calc()).toMatchObject({ status: "exact", skillCost: 6, actualPower: 65 });
-  expect(skill("全力撞击").type).toBeNull();
+  expect(skill("全力撞击").type).toBe("普通");
   state.sides.attacker.skills.single = skill("万毒鸩羽").id;
   expect(calc().status).toBe("unsupported");
 });

@@ -99,6 +99,19 @@ export async function buildS5BwikiRuntime(options = {}) {
     if (Object.keys(methods).length) Object.assign(runtimePools.get(pool.spiritId),
       { acquisitions: methods, acquisitionsPartial: true });
   }
+  // Choose the latest dated balance batch across the whole channel, before search,
+  // favourites or the selected family narrow the roster. Retain all historical patches.
+  const records = entity => [entity.changeInfo, ...(entity.changeInfo?.history ?? [])].filter(Boolean);
+  const patchDate = record => (record.patch?.date ?? "").replace(/\D/gu, "");
+  const changes = [...runtime.spirits, ...runtime.skills].flatMap(records)
+    .filter(record => record.patch?.seasonId === runtime.meta.seasonId && patchDate(record).length === 8);
+  const latest = changes.reduce((date, record) => date > patchDate(record) ? date : patchDate(record), "");
+  for (const row of runtime.spirits) {
+    if (latest && records(row).some(record => record.patch?.seasonId === runtime.meta.seasonId &&
+      patchDate(record) === latest && record.items?.some(item => item.kind && item.kind !== "new"))) {
+      row.changeInfo.currentSpiritUpdate = true;
+    }
+  }
   return runtime;
 }
 

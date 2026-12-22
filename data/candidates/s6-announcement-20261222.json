@@ -997,12 +997,14 @@
     {
       "id": "skill_preview_s6_full_impact",
       "name": "全力撞击",
-      "type": null,
+      "type": "普通",
       "category": "physical",
       "cost": 2,
       "basePower": 65,
       "description": "造成物伤，先手+1。每次使用后本技能能耗永久+2。",
-      "image": 8
+      "image": 8,
+      "iconUrl": "/assets/skills/skill_preview_s6_full_impact.png",
+      "source": "12 月 22 日用户提供的寻光商店技能卡，普通系星标、物攻、威力 65、能耗 2，效果对照官方图 8"
     },
     {
       "id": "skill_preview_s6_childhood",
@@ -1013,7 +1015,8 @@
       "basePower": null,
       "description": "使敌方获得5层萌化。",
       "owner": "幻晶龙炎",
-      "image": 2
+      "image": 2,
+      "iconUrl": "/assets/skills/skill_preview_s6_childhood.png"
     },
     {
       "id": "skill_preview_s6_venom_feathers",
@@ -1024,7 +1027,8 @@
       "basePower": null,
       "description": "不造成伤害。每10威力使敌方获得1层中毒，每100威力使敌方获得1层中毒印记，受敌方减伤影响。",
       "owner": "厉毒鸩兽",
-      "image": 4
+      "image": 4,
+      "iconUrl": "/assets/skills/skill_preview_s6_venom_feathers.png"
     }
   ],
   "spiritCandidates": [

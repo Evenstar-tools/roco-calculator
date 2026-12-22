@@ -1,4 +1,3 @@
-import { ELEMENT_TYPES } from "./type-chart.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 const booleanInput = (key, label, extra = {}) => ({
   defaultValue: false,
@@ -1108,9 +1107,6 @@ export function getSkillEffectRule(skill) {
 
 export function getSkillEffectInputs(skill) {
   const inputs = skill?.id === "skill_preview_s6_full_impact" ? [
-    choiceInput("s6ImpactType", "假设系别", [
-      { label: "待确认", value: "pending" }, ...ELEMENT_TYPES.map(value => ({ label: value, value })),
-    ], "pending"),
     numberInput("s6ImpactUses", "此前使用次数", 0, undefined, 0),
   ] : getSkillEffectRule(skill)?.inputs ?? [];
   const controls = normalizeTriggerControls(inputs, {
