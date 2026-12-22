@@ -48,12 +48,43 @@ test("only warms the tool under pointer or keyboard focus", () => {
   expect(onWarm).toHaveBeenCalledWith("skills");
 });
 
+test("前瞻入口仅在已开放的国服电脑网页显示，手机横屏和客户端不显示", () => {
+  const meta = document.createElement("meta");
+  meta.name = "roco-season-preview";
+  meta.content = "S6";
+  document.head.append(meta);
+  const width = window.innerWidth;
+  const pointer = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true });
+  try {
+    const actions = { types: vi.fn() };
+    const { rerender } = render(<Toolbox actions={actions} />);
+    fireEvent.click(screen.getByRole("button", { name: "工具箱" }));
+    const entry = () => screen.queryByRole("link", { name: "S6 抢先体验" });
+    expect(entry()).toHaveAttribute("href", "/preview/");
+    window.innerWidth = 390;
+    fireEvent.resize(window);
+    expect(entry()).toBeNull();
+    pointer.mockReturnValue({ matches: false });
+    window.innerWidth = 844;
+    fireEvent.resize(window);
+    expect(entry()).toBeNull();
+    expect(screen.getByRole("link", { name: "S5奇遇性格计算" })).toBeInTheDocument();
+    pointer.mockReturnValue({ matches: true });
+    globalThis.jsdom.reconfigure({ url: "app://local/" });
+    rerender(<Toolbox actions={actions} />);
+    expect(entry()).toBeNull();
+  } finally {
+    window.innerWidth = width;
+    meta.remove();
+  }
+});
+
 test("Global 工具箱保留克制图，不显示国服平衡调整回顾入口", () => {
   const openChart = vi.fn();
   const openBalanceHistory = vi.fn();
   render(<RuntimeProvider serverId="global"><Toolbox actions={{ types: vi.fn(), typeChart: openChart, balanceHistory: openBalanceHistory }} /></RuntimeProvider>);
   fireEvent.click(screen.getByRole("button", { name: "工具箱" }));
-  expect(screen.queryByRole("link", { name: "S5 抢先体验" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "S6 抢先体验" })).toBeNull();
   expect(screen.queryByRole("button", { name: "平衡调整回顾" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "S5奇遇性格计算" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "18 系克制图" }));
@@ -74,7 +105,7 @@ test("正式版隐藏抢先入口，重复点击、外部点击、Esc 关闭，�
   const trigger=screen.getByRole("button",{name:"工具箱"});
   fireEvent.click(trigger);
   const buttons=within(screen.getByRole("navigation")).getAllByRole("button");
-  expect(screen.queryByRole("link", { name: "S5 抢先体验" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "S6 抢先体验" })).toBeNull();
   expect(screen.queryByRole("link", { name: "返回正式版" })).toBeNull();
   expect(buttons[0]).toHaveFocus();
   fireEvent.keyDown(document,{key:"Tab",shiftKey:true});
@@ -102,7 +133,7 @@ test("抢先版工具箱返回正式版，链接参与键盘焦点循环", async
   const first = within(panel).getAllByRole("button")[0];
   const back = within(panel).getByRole("link", { name: "返回正式版" });
   expect(back).toHaveAttribute("href", "/cn/");
-  expect(within(panel).queryByRole("link", { name: "S5 抢先体验" })).toBeNull();
+  expect(within(panel).queryByRole("link", { name: "S6 抢先体验" })).toBeNull();
   expect(within(panel).queryByRole("link", { name: "S5奇遇性格计算" })).not.toBeInTheDocument();
   expect(first).toHaveFocus();
   fireEvent.keyDown(document, { key: "Tab", shiftKey: true });

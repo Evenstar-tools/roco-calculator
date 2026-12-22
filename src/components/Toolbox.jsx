@@ -28,6 +28,10 @@ export function Toolbox({ actions, onOpen, onWarm, activeTool }) {
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
+  const showPreviewEntry = open && serverId === "cn" && !IS_PREVIEW_BUILD &&
+    ["https:", "http:"].includes(window.location.protocol) && !narrow &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
+    document.querySelector('meta[name="roco-season-preview"][content="S6"]');
   const trigger = useRef(null);
   const panel = useRef(null);
   useEffect(() => {
@@ -71,7 +75,7 @@ export function Toolbox({ actions, onOpen, onWarm, activeTool }) {
           </a>}
         </div>
       </section>)}
-      {serverId === "cn" && !IS_PREVIEW_BUILD && document.querySelector('meta[name="roco-season-preview"]') &&
+      {showPreviewEntry &&
         <a href="/preview/" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}
           onClick={() => setOpen(false)}><Lightning size={18} aria-hidden="true" />S6 抢先体验</a>}
       {showReturnEntry && <a href={window.location.protocol === "app:" ? "/" : "/cn/"} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}
