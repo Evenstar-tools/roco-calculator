@@ -278,6 +278,18 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
     expect(owner(member, current).familyId).not.toBe(owner(hidden, current).familyId);
   }
   expect(owner("鬼笔伯爵", previous).familyId).toBe(owner("药尾灵螈", previous).familyId);
+  // The presenter of a skill card need not be on its skill-stone list.
+  const methods = (member, name) => pool(member, current).acquisitions[skill(name).id];
+  expect(methods("冰晶古齿虎", "先发制人")).toEqual(["技能石"]);
+  expect(methods("冰晶古齿虎", "缠丝劲")).toEqual(["武系血脉"]);
+  expect(methods("紫花雀", "坏死")).toEqual(["默认学习 Lv.45"]);
+  expect(methods("紫花雀", "飞箭")).toEqual(["默认学习"]);
+  expect(methods("紫花雀", "飞羽")).toEqual(["技能石"]);
+  for (const member of ["堇楹苞", "蔓羽兽"]) {
+    expect(methods(member, "坏死")).toEqual(["技能石"]);
+    expect(methods(member, "万毒鸩羽")).toEqual(["专属技能"]);
+    expect(methods(member, "毒液渗透")).toBeUndefined();
+  }
   const dragon = pool("幻晶龙炎", current);
   expect(dragon.skillIds).toHaveLength(46);
   expect(dragon.bloodlineSkillIds).toHaveLength(18);

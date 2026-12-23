@@ -7,6 +7,7 @@ import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mj
 const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-announcement-20261222.json", import.meta.url), "utf8"));
 const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
 const study = JSON.parse(readFileSync(new URL("../data/candidates/s6-learnsets-20261223.json", import.meta.url), "utf8"));
+const ungrav = JSON.parse(readFileSync(new URL("../data/candidates/s6-ungrav-learnsets-20261223.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
   magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
@@ -185,7 +186,7 @@ export function applyS6Announcement(snapshot) {
 // Use the full local form name for preview-only rows. Never bind CandyMo's temporary IDs.
 function applyPreviewLearnsets(snapshot, baseline, skill) {
   const pools = new Map(snapshot.learnsets.map(pool => [pool.spiritId, pool]));
-  for (const row of [...study.forms, ...study.existing]) {
+  for (const row of [...study.forms, ...study.existing, ...ungrav.forms]) {
     const owner = unique(snapshot.spirits, s => s.fullName === row.name && (row.gameId != null
       ? gameId(s) === row.gameId : s.previewIdentity?.catalogId === "s6-announcement"), row.name);
     const pool = pools.get(owner.id);
@@ -209,6 +210,7 @@ function applyPreviewLearnsets(snapshot, baseline, skill) {
     for (const [name, level] of Object.entries(row.levels ?? {})) {
       learn(name, level == null ? "默认学习" : "默认学习 Lv." + level);
     }
+    for (const name of row.exclusive ?? []) learn(name, "专属技能");
     for (const name of row.stones ?? []) learn(name, "技能石");
     for (const [element, name] of Object.entries(row.bloodlines ?? {})) learn(name, element + "系血脉", element);
   }
