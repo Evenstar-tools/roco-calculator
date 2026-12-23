@@ -94,32 +94,26 @@
 .sq-quick-skill em { margin-left: 4px; white-space: nowrap; }
 .sq-quick-skill small { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 12px; line-height: 17px; }
 .sq-quick-skill + .entity-change-hint { position: absolute; top: 4px; right: 4px; }
-.sq-workspace .sq-quick-skill:has(+ .entity-change-hint) { padding-right: 23px; }
+.sq-workspace .sq-quick-skill:has(+ .entity-change-hint) { padding-right: 22px; }
 .sq-workspace--compact .sq-count-line:not(:has(button)) { position: absolute; clip-path: inset(50%); }
 .sq-workspace--compact .sq-detail-filters { margin-bottom: 10px; }
 .sq-workspace--compact .sq-count-line:has(button) { margin-top: -8px; }
-.sq-workspace--compact .sq-spirit-identity .sq-portrait { width: 52px; height: 52px; }
 .sq-workspace--compact .sq-trait-icon-empty { display: none; }
-.sq-workspace--compact .sq-spirit-trait h4 { margin-bottom: 2px; }
-.sq-workspace--compact .sq-spirit-trait p { line-height: 1.5; font-size: 13px; }
-@media (min-width: 901px) {
-  .sq-workspace--compact .sq-stat-radar {
-    display: grid; grid-template-columns: repeat(3, auto); gap: 6px 15px;
-    width: auto; flex-basis: auto; height: auto; padding-left: 18px; border-left: 1px solid var(--border);
-  }
-  .sq-workspace--compact .sq-stat-radar > svg { display: none; }
-  .sq-workspace--compact .stat-radar__label { position: static; transform: none; font-variant-numeric: tabular-nums; }
-}
-@media (min-width: 1440px) and (min-height: 820px) {
+/* 紧凑模式保留六维图，缩短绘图区，标签仍用原字号。 */
+.sq-workspace--compact .sq-stat-radar { flex-basis: 210px; width: 210px; height: 136px; }
+@media (min-width: 1440px) and (min-height: 860px) {
   .sq-workspace--compact .sq-skill-table { gap: 10px; }
   .sq-workspace .sq-quick-skill { padding-block: 11px; }
   .sq-quick-skill .skill-icon { width: 42px; height: 42px; }
   .sq-quick-skill strong { font-size: 15px; }
   .sq-quick-skill small { font-size: 13px; margin-top: 4px; }
 }
-@media (min-width: 901px) and (max-height: 750px) {
-  .sq-workspace--compact .sq-skill-table { gap: 6px; }
-  .sq-workspace .sq-quick-skill { padding-block: 6px; }
+@media (min-width: 901px) and (max-height: 805px) {
+  .sq-workspace--compact .sq-stat-radar { flex-basis: 186px; width: 186px; height: 114px; }
+  .sq-workspace--compact .sq-results { padding-bottom: 8px; }
+  .sq-workspace--compact .sq-skill-table { grid-template-columns: repeat(auto-fill, minmax(141px, 1fr)); gap: 6px; }
+  .sq-workspace .sq-quick-skill { padding: clamp(5px, 5dvh - 31px, 8px) 7px; gap: 6px; }
+  .sq-quick-skill .skill-icon { width: 34px; height: 34px; }
 }
 @media (max-width: 1080px) {
   .sq-workspace .sq-spirit-heading .sq-back { width: 40px; }
@@ -128,6 +122,9 @@
   .sq-spirit-traits { padding-left: 12px; }
 }
 @media (max-width: 650px) {
+  .sq-workspace--compact .sq-spirit-identity .sq-portrait { width: 52px; height: 52px; }
+  .sq-workspace--compact .sq-spirit-trait h4 { margin-bottom: 2px; }
+  .sq-workspace--compact .sq-spirit-trait p { line-height: 1.5; font-size: 13px; }
   .sq-spirit-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
   .sq-workspace .sq-spirit-heading .sq-back { width: 44px; height: 44px; }
   .sq-spirit-traits { grid-column: 1/-1; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--border); }
