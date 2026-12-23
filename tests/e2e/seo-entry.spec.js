@@ -2,14 +2,14 @@ import { selectSpirit } from "./helpers/uiux-helpers.js";
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-import { previewChannel } from "../../scripts/season-preview.mjs";
+import { previewChannel, previewEntries } from "../../scripts/season-preview.mjs";
 
 const channel = previewChannel(process.cwd());
 test.describe("SEO season preview entry", () => {
   test.use({ serviceWorkers: "block" });
   if (channel) {
-    for (const entry of ["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/"]) {
-      test(entry + " serves the selected preview separately from the formal site", async ({ page }) => {
+    for (const entry of previewEntries) {
+      test(entry + " opens the same /pre/ page separately from the formal site", async ({ page }) => {
         await page.goto("/cn/");
         await page.evaluate(() => {
           localStorage.setItem("formal-only", "preserved");
@@ -18,16 +18,20 @@ test.describe("SEO season preview entry", () => {
         await page.goto(entry + "?source=season-check#test");
         await expect(page.getByRole("heading", { name: new RegExp(channel.seasonId + ".*抢先体验") })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "攻击方精灵", exact: true })).toBeVisible();
-        expect(new URL(page.url()).search).toBe("?source=season-check");
-        expect(new URL(page.url()).hash).toBe("#test");
+        await expect(page).toHaveURL(new URL("/pre/?source=season-check#test", page.url()).href);
         expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBeNull();
         if (entry === "/preview") {
           await page.getByRole("button", { name: "打开菜单", exact: true }).click();
           await page.getByText("关于与来源", { exact: true }).first().click();
           await expect(page.getByText(new RegExp("数据快照：" + channel.seasonId))).toBeVisible();
+          await page.evaluate(() => localStorage.setItem("preview-only", "preserved"));
+          await page.goto("/pre/");
+          await expect(page.getByRole("heading", { name: /抢先体验/ })).toBeVisible();
+          expect(await page.evaluate(() => localStorage.getItem("preview-only"))).toBe("preserved");
         }
         await page.goto("/cn/");
         expect(await page.evaluate(() => localStorage.getItem("formal-only"))).toBe("preserved");
+        expect(await page.evaluate(() => localStorage.getItem("preview-only"))).toBeNull();
         if (entry === "/preview") {
           const { meta } = await (await page.request.get("/data/runtime.json")).json();
           const title = await page.title();
@@ -40,7 +44,7 @@ test.describe("SEO season preview entry", () => {
     }
     return;
   }
-  for (const entry of ["/pre", "/pre/", "/pre/index.html"]) {
+  for (const entry of previewEntries) {
     test(`${entry} returns to the calculator preserving query, hash and saved browser data`, async ({ page }) => {
       await page.goto("/");
       await page.evaluate(() => localStorage.setItem("preview-retirement-test-saved-data", "preserved"));

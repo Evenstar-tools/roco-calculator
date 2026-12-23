@@ -62,15 +62,17 @@ describe("pinned /pre release assembly", () => {
     expect(buildPreviewRelease({ root, run }).sourceRevision).toBe(next);
     expect(readPreviewReleasePin(root).sourceRevision).toBe(pin);
     expect(readFileSync(path.join(root, "dist/client/pre/index.html"), "utf8")).toContain("/pre/assets/");
-    expect(readFileSync(path.join(root, "dist/client/preview/index.html"), "utf8"))
-      .toBe(readFileSync(path.join(root, "dist/client/pre/index.html"), "utf8"));
-    expect(JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8")).redirects)
-      .toContainEqual({ source: "/preview", destination: "/preview/", statusCode: 302 });
+    expect(existsSync(path.join(root, "dist/client/preview"))).toBe(false);
+    const active = JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8"));
+    expect(active.redirects.map(row => row.source)).toEqual(["/guide"]);
+    expect(active.rewrites).toEqual(["/pre", "/preview", "/preview/", "/preview/index.html"]
+      .map(source => ({ source, destination: "/pre/index.html" })));
     expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe("stable data");
     const retired = configurePreview(root, "S6", null);
     expect(retired).toBeNull();
     const redirects = JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8")).redirects;
-    expect(redirects.map(row => row.source)).toEqual(["/pre", "/pre/", "/pre/index.html", "/guide"]);
+    expect(redirects.map(row => row.source)).toEqual(["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/", "/preview/index.html", "/guide"]);
+    expect(JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8")).rewrites).toEqual([]);
     put(root, "config/season-preview.json", JSON.stringify({ schemaVersion: 1, seasonId: "S6", sourceRevision: next }));
     expect(() => previewChannel(root)).toThrow("EdgeOne");
   });

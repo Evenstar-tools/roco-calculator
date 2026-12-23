@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { extractWebReferences, resolveWebReference } from "./verify-web-artifact.mjs";
-import { previewChannel } from "./season-preview.mjs";
+import { previewChannel, previewEntries } from "./season-preview.mjs";
 
 export const DEPLOYED_WEB_ENTRIES = Object.freeze([
   "/", "/cn/", "/dianlu/", "/en/", "/jp/", "/global/zh-CN/", "/global/ja/",
@@ -76,7 +76,7 @@ export async function verifyDeployedWeb({
     queue.push(resource);
   };
   for (const path of entries) add(path, "html", "formal entry");
-  if (preview) for (const path of ["/pre", "/pre/", "/pre/index.html", "/pre/dianlu/", "/preview", "/preview/"]) add(path, "html", "season preview");
+  if (preview) for (const path of [...previewEntries, "/pre/dianlu/"]) add(path, "html", "season preview");
   for (const path of portraits) add(path, "image", "portrait regression probe");
   const counts = {};
   async function inspect(resource) {
@@ -93,10 +93,15 @@ export async function verifyDeployedWeb({
       if (resource.problem || !["html", "js", "css"].includes(resource.kind)) return;
       const resourcePath = new URL(response.url).pathname;
       const references = extractWebReferences(new TextDecoder().decode(bytes), resourcePath, { kind: resource.kind });
-      if (preview && resource.kind === "html" && /^\/pre(?:view)?(?:\/|$)/u.test(new URL(resource.url).pathname) &&
-          (!/^\/pre(?:view)?\//u.test(resourcePath) || !references.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/")))) {
-        resource.problem = "preview was redirected or loaded assets outside its mount";
-        return;
+      if (preview && resource.from.has("season preview")) {
+        const home = previewEntries.includes(new URL(resource.url).pathname);
+        const correctPage = home ? previewEntries.includes(resourcePath) : resourcePath === "/pre/dianlu/";
+        if (!correctPage || !references.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/"))) {
+          resource.problem = "preview was redirected or loaded assets outside its mount";
+          return;
+        }
+        if (home) resource.previewAssets = references.filter(ref => ["js", "css"].includes(ref.kind))
+          .map(ref => ref.specifier).sort().join("\n");
       }
       if (resource.kind === "html" && !references.some((ref) => ref.kind === "js")) {
         resource.problem = "entry contains no script references";
@@ -122,6 +127,10 @@ export async function verifyDeployedWeb({
     const batch = queue.slice(cursor, cursor + concurrency);
     cursor += batch.length;
     await Promise.all(batch.map(inspect));
+  }
+  const primary = resources.get(new URL("/pre/", base).href)?.previewAssets;
+  for (const item of queue) {
+    if (primary && item.previewAssets && item.previewAssets !== primary) item.problem = "preview entry assets differ from /pre/";
   }
   const failures = [...errors, ...queue.filter((item) => item.problem).map((item) => ({
     url: item.url, reason: item.problem, from: [...item.from],

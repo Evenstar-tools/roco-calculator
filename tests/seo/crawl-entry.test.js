@@ -73,17 +73,19 @@ test("下线的中文指南直接重定向到计算器，构建不再包含指�
 });
 
 test("按预览开关验证抢先体验入口，保留独立资源路径", () => {
-  const { redirects } = JSON.parse(source("edgeone.json"));
+  const { redirects, rewrites } = JSON.parse(source("edgeone.json"));
   const previewRules = redirects.filter(rule => /^\/pre(?:view)?(?:\/|$)/u.test(rule.source));
+  const aliases = rewrites.filter(rule => /^\/pre(?:view)?(?:\/|$)/u.test(rule.source));
   if (JSON.parse(source("config/season-preview.json")).sourceRevision) {
-    expect(previewRules).toEqual([
-      { source: "/pre", destination: "/pre/", statusCode: 302 },
-      { source: "/preview", destination: "/preview/", statusCode: 302 },
-    ]);
+    expect(previewRules).toEqual([]);
+    expect(aliases).toEqual(["/pre", "/preview", "/preview/", "/preview/index.html"].map(source => ({
+      source, destination: "/pre/index.html",
+    })));
     return;
   }
-  expect(previewRules).toEqual(["/pre", "/pre/", "/pre/index.html"].map((path) => ({
-    source: path, destination: "/", statusCode: 301,
+  expect(aliases).toEqual([]);
+  expect(previewRules).toEqual(["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/", "/preview/index.html"].map((path) => ({
+    source: path, destination: "/", statusCode: 302,
   })));
 });
 

@@ -1,15 +1,23 @@
 {
-  "redirects": [
+  "rewrites": [
     {
       "source": "/pre",
-      "destination": "/pre/",
-      "statusCode": 302
+      "destination": "/pre/index.html"
     },
     {
       "source": "/preview",
-      "destination": "/preview/",
-      "statusCode": 302
+      "destination": "/pre/index.html"
     },
+    {
+      "source": "/preview/",
+      "destination": "/pre/index.html"
+    },
+    {
+      "source": "/preview/index.html",
+      "destination": "/pre/index.html"
+    }
+  ],
+  "redirects": [
     {
       "source": "/dianlu",
       "destination": "/dianlu/",

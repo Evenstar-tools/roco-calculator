@@ -3,12 +3,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const pinFile = "config/season-preview.json";
-const paths = ["/pre", "/pre/", "/pre/index.html"];
-const isChannel = row => paths.includes(row.source) || row.source === "/preview";
-const routes = active => active
-  ? [{ source: "/pre", destination: "/pre/", statusCode: 302 },
-    { source: "/preview", destination: "/preview/", statusCode: 302 }]
-  : paths.map(source => ({ source, destination: "/", statusCode: 301 }));
+export const previewEntries = ["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/", "/preview/index.html"];
+const isChannel = row => previewEntries.includes(row.source);
+// EdgeOne 的固定 302 目标会丢查询参数。别名直接读取同一份页面，由预览入口原地规范地址。
+const routes = active => ({
+  redirects: active ? [] : previewEntries.map(source => ({ source, destination: "/", statusCode: 302 })),
+  rewrites: active ? previewEntries.filter(source => !["/pre/", "/pre/index.html"].includes(source))
+    .map(source => ({ source, destination: "/pre/index.html" })) : [],
+});
 const read = filename => readFileSync(filename, "utf8");
 
 function validate(pin) {
@@ -24,11 +26,13 @@ export function previewChannel(root) {
   if (!existsSync(filename)) return null;
   const pin = JSON.parse(read(filename));
   validate(pin);
-  const actual = JSON.parse(read(path.join(root, "edgeone.json"))).redirects.filter(isChannel);
-  const expected = routes(Boolean(pin.sourceRevision));
-  if (actual.length !== expected.length || expected.some(rule => !actual.some(row =>
-    row.source === rule.source && row.destination === rule.destination && row.statusCode === rule.statusCode))) {
-    throw new Error("EdgeOne redirects disagree with season-preview.json");
+  const config = JSON.parse(read(path.join(root, "edgeone.json")));
+  for (const [key, expected] of Object.entries(routes(Boolean(pin.sourceRevision)))) {
+    const actual = (config[key] ?? []).filter(isChannel);
+    if (actual.length !== expected.length || expected.some(rule => !actual.some(row =>
+      row.source === rule.source && row.destination === rule.destination && row.statusCode === rule.statusCode))) {
+      throw new Error("EdgeOne " + key + " disagree with season-preview.json");
+    }
   }
   return pin.sourceRevision ? { ...pin, pinFile } : null;
 }
@@ -37,12 +41,19 @@ export function configurePreview(root, seasonId, sourceRevision) {
   const pin = { schemaVersion: 1, seasonId, sourceRevision };
   validate(pin);
   const filename = path.join(root, "edgeone.json");
-  const raw = read(filename);
-  const { redirects } = JSON.parse(raw);
-  const next = [...routes(Boolean(sourceRevision)), ...redirects.filter(row => !isChannel(row))];
-  const format = rows => JSON.stringify({ redirects: rows }, null, 2).slice(1, -2);
-  if (!raw.includes(format(redirects))) throw new Error("Unexpected EdgeOne redirects layout");
-  writeFileSync(filename, raw.replace(format(redirects), () => format(next)), "utf8");
+  let raw = read(filename);
+  const config = JSON.parse(raw);
+  for (const [key, rules] of Object.entries(routes(Boolean(sourceRevision)))) {
+    const next = [...rules, ...(config[key] ?? []).filter(row => !isChannel(row))];
+    // Preserve unrelated configuration and the compact header entries.
+    const format = rows => JSON.stringify({ [key]: rows }, null, 2).slice(2, -2);
+    if (!config[key]) raw = raw.replace("{", () => "{\n" + format(next) + ",");
+    else {
+      if (!raw.includes(format(config[key]))) throw new Error("Unexpected EdgeOne " + key + " layout");
+      raw = raw.replace(format(config[key]), () => format(next));
+    }
+  }
+  writeFileSync(filename, raw, "utf8");
   writeFileSync(path.join(root, pinFile), JSON.stringify(pin, null, 2) + "\n", "utf8");
   return previewChannel(root);
 }
