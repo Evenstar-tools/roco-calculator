@@ -45,11 +45,9 @@ export function isS6PoisonSkill(skill) {
   return skill?.s6CardRule && Object.hasOwn(s6PoisonEffects, skill.name);
 }
 
-// 减伤后分别向下取整。消除浮点误差，500 威力减伤 80% 仍够 10 层及 1 个印记。
-export function venomFeathers(power, multiplier) {
-  if (!Number.isFinite(power)) return null;
-  const effective = Number(Math.max(0, power * multiplier).toFixed(10));
-  return { layers: Math.floor(effective / 10), marks: Math.floor(effective / 100) };
+export function venomFeathers(panelPower) {
+  const power = Math.max(0, panelPower);
+  return { layers: Math.floor(power / 10), marks: Math.floor(power / 100) };
 }
 
 export function poisonCastReady(user, layers) {

@@ -52,27 +52,39 @@ it.each([true, false])("中毒与毒印互斥，施毒次数只记录实际施�
   expect(isValidS6Turn(state.sides.attacker.s6Turn)).toBe(true);
 });
 
-it("万毒鸩羽默认 4 费 80 威力，只按增益及减伤后的威力施毒，不造成伤害", () => {
-  let state = battle("厉毒鸩兽", "万毒鸩羽");
+it("万毒鸩羽按显示威力施毒，本系、克制和攻防等级生效，不造成直接伤害", () => {
+  const state = battle("厉毒鸩兽", "万毒鸩羽");
+  state.sides.defender.spiritId = snapshot.spirits.find(s => s.fullName === "水灵").id;
   expect(result(state, 0)).toMatchObject({
-    status: "exact", skillCost: 4, staticPower: 80, panelPower: 80, totalDamage: 0, venom: { layers: 8, marks: 0 },
+    status: "exact", skillCost: 4, staticPower: 80, panelPower: 100, totalDamage: 0, venom: { layers: 10, marks: 1 },
   });
-  expect(use(state, 0).negativeStatuses.defender.poison).toBe(8);
-  state.sides.attacker.skills.four[0].overrides = { fixedPowerAdd: 20 };
-  expect(result(state, 0).venom).toEqual({ layers: 10, marks: 1 });
   const entry = state.sides.attacker.skills.four[0];
-  entry.overrides = { powerOverride: { mode: "static", value: 499 } };
+  entry.overrides = { fixedPowerAdd: 20 };
+  expect(result(state, 0)).toMatchObject({ panelPower: 125, venom: { layers: 12, marks: 1 } });
+  state.sides.defender.spiritId = snapshot.spirits.find(s => s.fullName === "喵喵").id;
+  entry.overrides = { powerOverride: { mode: "static", value: 80 }, attackLevelStage: 2, defenseLevelStage: 5 };
+  expect(result(state, 0)).toMatchObject({ panelPower: 160, totalDamage: 0, venom: { layers: 16, marks: 1 } });
+  const after = use(state, 0);
+  expect(after.negativeStatuses.defender.poison).toBe(16);
+  expect(after.marks.defender.negative).toEqual({ id: "poison", stacks: 1 });
+});
+
+it("万毒鸩羽手填显示威力直接取层，防御技能的伤害减免不再折算", () => {
+  let state = battle("厉毒鸩兽", "万毒鸩羽");
+  state.sides.defender.spiritId = snapshot.spirits.find(s => s.fullName === "喵喵").id;
+  state.sides.attacker.skills.four[0].overrides = { defenseLevelStage: 10 };
   state.sides.defender.skills.four[0] = { skillId: snapshot.skills.find(s => s.name === "泡沫幻影").id };
   state = applyBattleActivation({ state, snapshot, side: "defender", skillIndex: 0, calculation: calc(state) }).state;
-  expect(result(state, 0).venom).toEqual({ layers: 9, marks: 0 });
-  state.sides.attacker.skills.four[0].overrides.powerOverride.value = 500;
+  expect(state.directions.forward.reduction).toBeCloseTo(0.2);
+  expect(result(state, 0)).toMatchObject({ panelPower: 100, venom: { layers: 10, marks: 1 } });
+  state.sides.attacker.skills.four[0].overrides.powerOverride = { mode: "panel", value: 99 };
+  expect(result(state, 0)).toMatchObject({ panelPower: 99, venom: { layers: 9, marks: 0 } });
+  state.sides.attacker.skills.four[0].overrides.powerOverride.value = 100;
   expect(result(state, 0)).toMatchObject({ status: "exact", statusOnly: true, totalDamage: 0, venom: { layers: 10, marks: 1 } });
   state = use(state, 0);
   expect(state.negativeStatuses.defender.poison).toBe(10);
   expect(state.marks.defender.negative).toEqual({ id: "poison", stacks: 1 });
   expect(state.sides.attacker.s6Turn.poisonApplications).toBe(1);
-  state = applyBattleActivation({ state, snapshot, side: "defender", skillIndex: 0, calculation: calc(state) }).state;
-  expect(result(state, 0).venom).toEqual({ layers: 50, marks: 5 });
 });
 
 it("投毒按施毒次数解锁，目标中毒时每次使用 +25，预览不重复加值", () => {

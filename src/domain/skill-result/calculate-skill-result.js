@@ -860,16 +860,6 @@ export function calculateSkillResult({
       ) ?? 1,
     );
   const damageReductionMultiplier = reductionWithTrait(traitResolution.damageReductionMultiplier);
-  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
-    // 按技能本身的威力施毒。本系、克制、攻防等伤害倍率不参与换算。
-    const power = powerOverride.mode === "panel" ? powerOverride.value : actualPower;
-    const venom = venomFeathers(power, damageReductionMultiplier);
-    return unresolvedResult(skill, { status: "exact", reason: null }, {
-      ...linkedInputs, venom, staticPower, actualPower: power, panelPower: power,
-      skillCost: resolvedSkillCost, totalDamage: 0, hpPercent: 0, statusOnly: true,
-      venomHint: "不造成伤害 · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
-    });
-  }
   const traitAdjustedPower = actualPower;
 
   const baseCombatPanel = {
@@ -1030,6 +1020,15 @@ export function calculateSkillResult({
   const panelPower = panelPowerOverride
     ? powerOverride.value
     : roundDisplayedPower(automaticPanelPower);
+  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
+    // 显示威力已计入攻防能力等级，施毒不再乘伤害减免。
+    const venom = venomFeathers(panelPower);
+    return unresolvedResult(skill, { status: "exact", reason: null }, {
+      ...linkedInputs, venom, staticPower, actualPower, panelPower, displayPower: panelPower,
+      powerSource: powerOverride.source, skillCost: resolvedSkillCost, totalDamage: 0, hpPercent: 0, statusOnly: true,
+      venomHint: "显示威力 " + panelPower + " · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
+    });
+  }
   // 手动显示威力已包含初始能力等级，只替换主技能，追加伤害仍用实际攻防。
   const mainAttackerStat = panelPowerOverride ? baseAttackerStat : attackerStat;
   const mainDefenderDefense = panelPowerOverride ? baseDefenderDefense : defenderDefense;

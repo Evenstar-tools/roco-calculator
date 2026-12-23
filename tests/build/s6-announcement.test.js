@@ -184,8 +184,19 @@ it("uses the normal-type skill card and increments its cost only for prior uses"
   state.directions.forward.context = { s6ImpactUses: 2 };
   expect(calc()).toMatchObject({ status: "exact", skillCost: 6, actualPower: 65 });
   expect(skill("全力撞击").type).toBe("普通");
+});
+
+it("uses the resisted display power of 万毒鸩羽 in single-skill mode", () => {
+  const snapshot = withCalculatorExtras(runtime);
+  const state = createInitialState(snapshot);
+  state.mode = "single";
+  state.sides.defender.spiritId = owner("立方人").id;
+  state.sides.attacker.spiritId = owner("厉毒鸩兽").id;
   state.sides.attacker.skills.single = skill("万毒鸩羽").id;
-  expect(calc()).toMatchObject({ status: "exact", skillCost: 4, staticPower: 80, totalDamage: 0, venom: { layers: 8, marks: 0 } });
+  const { selectedResult } = buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" }).result;
+  expect(selectedResult).toMatchObject({
+    status: "exact", skillCost: 4, staticPower: 80, panelPower: 50, totalDamage: 0, venom: { layers: 5, marks: 0 },
+  });
 });
 
 it("有完整官图配置的首领不能按普通终阶归类", () => {
