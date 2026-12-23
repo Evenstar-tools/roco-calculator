@@ -123,7 +123,7 @@ test("卡片原位选中和取消，选满不替换，清空条件不清搜索",
   expect(fifth).toHaveAttribute("aria-disabled", "false");
 });
 
-test("隐藏只移除效果文字，保留数值和效果检索，详情及返回共用开关", () => {
+test("隐藏效果保留技能库数值和效果检索，精灵技能表精简为整格反查，往返保留开关", () => {
   const { container } = setup();
   fireEvent.click(screen.getByRole("button", { name: "隐藏效果说明" }));
   fireEvent.change(screen.getByLabelText("搜索技能或精灵"), { target: { value: "甲的效果" } });
@@ -132,12 +132,22 @@ test("隐藏只移除效果文字，保留数值和效果检索，详情及返�
   expect(card).toHaveTextContent("能耗 0");
   expect(container.querySelector(".sq-card-description")).toBeNull();
   fireEvent.click(card);
+  fireEvent.click(screen.getByRole("button", { name: "查看匹配家族（1）" }));
   fireEvent.click(screen.getByRole("button", { name: "测试精灵 查看技能" }));
   expect(container.querySelectorAll(".sq-skill-table article")).toHaveLength(5);
-  expect(container.querySelector(".sq-effect")).toBeNull();
+  const tile = screen.getByRole("button", { name: "查乙的可学精灵" });
+  expect(tile).toHaveTextContent("乙普通 · 物攻");
+  expect(tile).toHaveAttribute("title", expect.stringContaining("技能石"));
+  expect(container.querySelector(".sq-skill-table :is(.sq-effect, .sq-values, .sq-method)")).toBeNull();
+  fireEvent.click(tile);
+  fireEvent.click(screen.getByRole("button", { name: "返回测试精灵技能" }));
+  expect(screen.getByRole("button", { name: "查乙的可学精灵" })).toHaveTextContent("乙普通 · 物攻");
   fireEvent.click(screen.getByRole("button", { name: "显示效果说明" }));
   expect(screen.getByText("甲的效果")).toBeInTheDocument();
+  expect(container.querySelector(".sq-skill-table .sq-values")).toHaveTextContent("威力 50");
+  expect(container.querySelector(".sq-skill-table .sq-method")).toHaveTextContent("技能石");
   fireEvent.click(screen.getByRole("button", { name: "返回匹配结果" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回选技能 · 1/4" }));
   expect(screen.getByRole("button", { name: "隐藏效果说明" })).toBeInTheDocument();
   expect(container.querySelector(".sq-card-description")).toHaveTextContent("甲的效果");
 });

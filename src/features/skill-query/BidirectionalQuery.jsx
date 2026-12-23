@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, CaretRight, CheckCircle, Eye, EyeSlash, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowLeft, CaretDown, CaretRight, CheckCircle, Eye, EyeSlash, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { SkillIcon } from "../../components/SkillIcon.jsx";
 import { ElementIcon } from "../../components/ElementIcon.jsx";
 import { EntityChangeHint } from "../../components/EntityChangeHint.jsx";
@@ -134,7 +134,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
     const container = desktop ? (spirit ? results.current : library.current) : workspace.current;
     const bounds = container?.getBoundingClientRect();
     const element = [...(container?.querySelectorAll("[data-skill-id]") ?? [])].find(node => node.getBoundingClientRect().bottom > bounds.top);
-    if (element) effectAnchor.current = { container, element, offset: element.getBoundingClientRect().top - bounds.top };
+    if (element && (!spirit || container.scrollTop > 0)) effectAnchor.current = { container, element, offset: element.getBoundingClientRect().top - bounds.top };
     if (onHideEffectsChange) onHideEffectsChange(!hideEffects);
     else setHideEffects(!hideEffects);
   };
@@ -159,12 +159,12 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
     setDirection(value); setQuery(""); setSpiritId(null); setReturnState(null); setLearners(false); resetLibraryBatch();
   };
   const reverse = (id) => {
-    setReturnState({ spiritId, direction, selected, query, type, category, introduced, source, detailQuery, detailType, detailCategory, expanded, learnerQuery, learnerSource, libraryBatch, resultScroll: resultScroll.current, returnFamily: returnFamily.current, scroll: readScroll() });
-    setDirection("skill"); setSelected([id]); setQuery(season.skills.find(skill => skill.id === id)?.name ?? ""); setType(""); setCategory(""); setIntroduced(""); setLearnerQuery(""); setLearnerSource(""); setSpiritId(null); setExpanded(null); resetLibraryBatch(); restoreScroll.current = { results: 0, workspace: 0 };
+    setReturnState({ spiritId, direction, learners, selected, query, type, category, introduced, source, detailQuery, detailType, detailCategory, expanded, learnerQuery, learnerSource, libraryBatch, resultScroll: resultScroll.current, returnFamily: returnFamily.current, scroll: readScroll() });
+    setDirection("skill"); setLearners(false); setSelected([id]); setQuery(season.skills.find(skill => skill.id === id)?.name ?? ""); setType(""); setCategory(""); setIntroduced(""); setLearnerQuery(""); setLearnerSource(""); setSpiritId(null); setExpanded(null); resetLibraryBatch(); restoreScroll.current = { results: 0, workspace: 0 };
   };
   const returnToSpirit = () => {
     const state = returnState;
-    setSpiritId(state.spiritId); setDirection(state.direction); setSelected(state.selected); setQuery(state.query);
+    setSpiritId(state.spiritId); setDirection(state.direction); setLearners(state.learners); setSelected(state.selected); setQuery(state.query);
     setType(state.type); setCategory(state.category); setIntroduced(state.introduced);
     setSource(state.source); setDetailQuery(state.detailQuery); setDetailType(state.detailType); setDetailCategory(state.detailCategory);
     setExpanded(state.expanded); setLearnerQuery(state.learnerQuery); setLearnerSource(state.learnerSource); setLibraryBatch(state.libraryBatch);
@@ -179,8 +179,40 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const types = [...new Set(season.skills.map((skill) => skill.type))].filter(Boolean);
   const typeSelect = (value, update, label, options = types) => <select aria-label={t(label)} value={value} onChange={(event) => update(event.target.value)}><option value="">{t("全部属性")}</option>{options.filter(Boolean).map((item) => <option key={item} value={item}>{typeName(item)}</option>)}</select>;
   const categorySelect = (value, update, label) => <select aria-label={t(label)} value={value} onChange={(event) => update(event.target.value)}><option value="">{t("全部种类")}</option>{Object.entries(categoryNames).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select>;
+  const skillKind = skill => <><ElementIcon type={skill.type} size={16} />{skill.type ? typeName(skill.type) : t("系别待确认")} · {skill.category ? t(categoryNames[skill.category] ?? skill.category) : t("种类待确认")}</>;
+  const spiritSkillCard = (skill, index) => {
+    const isNew = !placeholder && gains.some(gain => gain.spiritId === spiritId && gain.skillIds.includes(skill.id));
+    const icon = <SkillIcon skill={iconSkill(skill)} size={hideEffects ? 38 : 44} loading={index < 12 ? "eager" : "lazy"} />;
+    const name = <strong>{skill.name}{isNew && <em>{t("新学")}</em>}</strong>;
+    const hint = !placeholder && <EntityChangeHint changeInfo={skill.changeInfo} />;
+    const methods = !placeholder && localizeAcquisitionMethods(skill.methods, locale, { summary: true });
+    const lookup = t("查{name}的可学精灵", { name: skill.name });
+    const showLearners = () => reverse(skill.id);
+    if (hideEffects) {
+      const values = !placeholder && t("威力 {power} · 能耗 {cost}", { power: skill.basePower ?? "—", cost: skill.cost ?? "—" });
+      return <article key={skill.id} data-skill-id={skill.id}>
+        <button type="button" className="sq-quick-skill" aria-label={lookup} title={[methods, values, lookup].filter(Boolean).join("\n")} onClick={showLearners}>
+          {icon}<span>{name}<small>{skillKind(skill)}</small></span>
+        </button>
+        {hint}
+      </article>;
+    }
+    return <article key={skill.id} data-skill-id={skill.id} className={expanded === skill.id ? "is-expanded" : ""}>
+      <div className="sq-skill-row">
+        <span className="sq-skill-name">{icon}{name}{hint}</span>
+        <span className="sq-skill-type">{skillKind(skill)}</span>
+        {!placeholder && <span className="sq-values"><span className="sq-cost"><small>{t("能耗")} </small>{skill.cost ?? "—"}</span><span className="sq-power"><small>{t("威力")} </small>{skill.basePower ?? "—"}</span></span>}
+      </div>
+      <SkillQueryEffect placeholder={placeholder} skill={skill} expanded={expanded === skill.id} onToggle={() => setExpanded(expanded === skill.id ? null : skill.id)} />
+      <div className="sq-card-footer">
+        {!placeholder && <span className="sq-method">{expanded !== skill.id && methods}</span>}
+        <button className="sq-reverse" aria-label={lookup} onClick={showLearners}>{t("可学精灵")}<CaretRight size={14} /></button>
+      </div>
+    </article>;
+  };
+  const backLabel = t(onBackToSource ? "返回属性查询" : "返回匹配结果");
   const skillCard = (skill, index) => <button key={skill.id} data-skill-id={skill.id} aria-label={t(selected.includes(skill.id) ? "取消{name}" : "添加{name}", { name: skill.name })} aria-pressed={selected.includes(skill.id)} aria-disabled={!selected.includes(skill.id) && selected.length === 4} onClick={() => add(skill.id)}>
-    <span className="sq-card-heading"><SkillIcon skill={iconSkill(skill)} size={48} loading={index < 12 ? "eager" : "lazy"} /><span><strong>{skill.name}</strong><small><ElementIcon type={skill.type} size={16} />{skill.type ? typeName(skill.type) : t("系别待确认")} · {skill.category ? t(categoryNames[skill.category] ?? skill.category) : t("种类待确认")}</small></span>{selected.includes(skill.id) && <CheckCircle className="sq-card-check" size={18} weight="fill" />}</span>
+    <span className="sq-card-heading"><SkillIcon skill={iconSkill(skill)} size={48} loading={index < 12 ? "eager" : "lazy"} /><span><strong>{skill.name}</strong><small>{skillKind(skill)}</small></span>{selected.includes(skill.id) && <CheckCircle className="sq-card-check" size={18} weight="fill" />}</span>
     {!placeholder && <span className="sq-card-values"><span>{t("威力")} <b>{skill.basePower ?? "—"}</b></span><span>{t("能耗")} <b>{skill.cost ?? "—"}</b></span></span>}
     {!hideEffects && <span className="sq-card-description">{skill.description || t("技能效果待补充")}</span>}
   </button>;
@@ -213,19 +245,35 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
     </aside>
     <main className="sq-results" ref={results}>
       {spirit ? <>
-        <button className="sq-back" onClick={onBackToSource ?? back}><ArrowLeft size={18} />{t(onBackToSource ? "返回属性查询" : "返回匹配结果")}</button>
-        <div className="sq-spirit-heading"><div className="sq-spirit-identity"><Portrait key={spirit.id} spirit={spirit} /><div><h3 ref={detailTitle} tabIndex={-1}>{spirit.fullName}</h3>{!placeholder && <EntityChangeHint changeInfo={spirit.changeInfo} />}<p>{spirit.types?.map((type) => <span key={type}><ElementIcon type={type} size={20} />{typeName(type)}</span>)}<span>{t(spirit.stage)}</span></p>{related.length > 1 && <select aria-label={t("精灵形态")} value={spirit.id} onChange={(event) => openSpirit(event.target.value)}>{related.map((item) => <option key={item.id} value={item.id}>{item.fullName}</option>)}</select>}</div></div>
+        <div className="sq-spirit-heading">
+          <button className="sq-back" title={backLabel} aria-label={backLabel} onClick={onBackToSource ?? back}>
+            <ArrowLeft size={18} /><span>{backLabel}</span>
+          </button>
+          <div className="sq-spirit-identity">
+            <Portrait key={spirit.id} spirit={spirit} />
+            <div>
+              <div className="sq-spirit-title">
+                <div className="sq-form-switch">
+                  <h3 ref={detailTitle} tabIndex={-1}>{spirit.fullName}</h3>
+                  {related.length > 1 && <>
+                    <CaretDown aria-hidden="true" size={16} />
+                    <select aria-label={t("精灵形态")} value={spirit.id} onChange={event => openSpirit(event.target.value)}>
+                      {related.map(item => <option key={item.id} value={item.id}>{item.fullName}</option>)}
+                    </select>
+                  </>}
+                </div>
+                {!placeholder && <EntityChangeHint changeInfo={spirit.changeInfo} />}
+              </div>
+              <p>{spirit.types?.map(type => <span key={type}><ElementIcon type={type} size={20} />{typeName(type)}</span>)}<span>{t(spirit.stage)}</span></p>
+            </div>
+          </div>
           {spiritTraits.length > 0 && <section className="sq-spirit-traits" aria-label={t("精灵特性")}>{spiritTraits.map(trait => <TraitDescription key={trait.id ?? trait.name} trait={trait} />)}</section>}
           {!phone && !placeholder && <SpiritStatRadar spirit={spirit} />}
         </div>
         {preview && !learnset.length ? <p className="sq-empty">{t("该形态的可学技能暂未收录。")}</p> : <>
         <div className="sq-detail-filters">{!placeholder && <div className="sq-sources" aria-label={t("技能学习来源")}>{SOURCES.map(([id, label]) => <button key={id} aria-label={t(label)} aria-pressed={source === id} onClick={() => setSource(id)}>{t(label)}<small>{learnset.filter(skill => !id || skill.methods.some(method => matchesSource(method, id))).length}</small></button>)}</div>}<input data-search aria-label={t("筛选精灵技能")} placeholder={t("技能名称或效果")} value={detailQuery} onChange={(event) => setDetailQuery(event.target.value)} />{typeSelect(detailType, setDetailType, "精灵技能属性", [...new Set(learnset.map(skill => skill.type))])}{categorySelect(detailCategory, setDetailCategory, "精灵技能种类")}{effectToggle}</div>
         <div className="sq-count-line"><p className="sq-count" role="status">{preview && !hasDetailFilters ? t("已收录 {count} 个技能", { count: learnset.length }) : t("{count} / {total} 个技能", { count: rows.length, total: learnset.length })}</p>{hasDetailFilters && <button className="sq-clear-filters" aria-label={t("清除精灵技能筛选")} onClick={clearDetailFilters}>{t("清除筛选")}</button>}</div>
-        <div className="sq-skill-table">{rows.map((skill, index) => <article data-skill-id={skill.id} className={expanded === skill.id ? "is-expanded" : ""} key={skill.id}>
-          <div className="sq-skill-row"><span className="sq-skill-name"><SkillIcon skill={iconSkill(skill)} size={44} loading={index < 12 ? "eager" : "lazy"} /><strong>{skill.name}{!placeholder && gains.some((gain) => gain.spiritId === spiritId && gain.skillIds.includes(skill.id)) && <em>{t("新学")}</em>}</strong>{!placeholder && <EntityChangeHint changeInfo={skill.changeInfo} />}</span><span className="sq-skill-type"><ElementIcon type={skill.type} size={18} />{skill.type ? typeName(skill.type) : t("系别待确认")} · {skill.category ? t(categoryNames[skill.category] ?? skill.category) : t("种类待确认")}</span>{!placeholder && <span className="sq-values"><span className="sq-cost"><small>{t("能耗")} </small>{skill.cost ?? "—"}</span><span className="sq-power"><small>{t("威力")} </small>{skill.basePower ?? "—"}</span></span>}</div>
-          {!hideEffects && <SkillQueryEffect placeholder={placeholder} skill={skill} expanded={expanded === skill.id} onToggle={() => setExpanded(expanded === skill.id ? null : skill.id)} />}
-          <div className="sq-card-footer">{!placeholder && <span className="sq-method">{expanded !== skill.id && localizeAcquisitionMethods(skill.methods, locale, { summary: true })}</span>}<button className="sq-reverse" aria-label={t("查{name}的可学精灵", { name: skill.name })} onClick={() => reverse(skill.id)}>{t("可学精灵")}<CaretRight size={14} /></button></div>
-        </article>)}</div>{!rows.length && <p className="sq-empty">{t(placeholder ? "没有符合筛选条件的技能，可清除筛选。" : "没有符合筛选条件的技能；可切回全部来源或清除筛选。")}</p>}
+        <div className="sq-skill-table">{rows.map(spiritSkillCard)}</div>{!rows.length && <p className="sq-empty">{t(placeholder ? "没有符合筛选条件的技能，可清除筛选。" : "没有符合筛选条件的技能；可切回全部来源或清除筛选。")}</p>}
         </>}
       </> : <>
         {learners && <><button className="sq-back" onClick={returnToLibrary}><ArrowLeft size={18} />{t("返回选技能 · {count}/4", { count: selected.length })}</button>

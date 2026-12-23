@@ -26,3 +26,22 @@
   .skill-query__cards{grid-template-columns:minmax(0,1fr)}.skill-query__browser--cards .skill-query__list{padding-inline:12px}.skill-query__list .skill-query__visibility{right:12px;width:44px;height:44px}
   .skill-query-backdrop{padding:0}.skill-query{height:100dvh;width:100%;border-radius:0}.skill-query__header{padding:12px 16px;gap:6px}.skill-query__filters{padding:12px;flex-wrap:wrap}.skill-query__filters>input{flex-basis:100%}.skill-query__filters>select{flex:1;min-width:0;padding-inline:8px}.skill-query__tabs{padding:0 12px;column-gap:18px;row-gap:0}.skill-query__body{display:block;overflow:auto}.skill-query__browser{height:100%;border:0}.skill-query__detail{display:none}.skill-query__context{padding:0 12px 8px}.skill-query__gains{padding:0 12px 20px}
 }
+
+/* 标题、查询切页和赛季共用一行。窄屏把切页放到标题下。 */
+.skill-query__header:has(.skill-query__tabs) { padding: 0 20px; min-height: 60px; }
+.skill-query__header .skill-query__tabs {
+  align-self: stretch; align-items: stretch; margin: 0 auto 0 12px;
+  padding: 0; gap: 8px; background: transparent; border: 0;
+}
+.skill-query__header .skill-query__tabs button { padding: 0 10px; }
+@media (max-width: 900px) {
+  .skill-query__header:has(.skill-query__tabs) { padding: 8px 12px 0; flex-wrap: wrap; row-gap: 2px; }
+  .skill-query__header .skill-query__tabs {
+    order: 1; flex: 1 0 100%; justify-content: space-between;
+    margin: 0; gap: 0; min-height: 44px;
+  }
+  .skill-query__header .skill-query__tabs button { padding: 0 4px; }
+}
+@media (max-width: 370px) {
+  .skill-query__header .skill-query__tabs button { font-size: 13px; padding: 0 2px; }
+}
