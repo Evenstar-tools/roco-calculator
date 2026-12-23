@@ -732,7 +732,8 @@ export function calculateSkillResult({
       }
     : resolveSkillPower(skill, context);
   if (powerResolution.status !== "exact") {
-    return unresolvedResult(skill, powerResolution);
+    return unresolvedResult(skill, powerResolution,
+      skill.introducedSeason === "S6" ? { ...linkedInputs, skillCost: resolvedSkillCost } : {});
   }
 
   const baseFixedPowerAdd = finiteNumber(

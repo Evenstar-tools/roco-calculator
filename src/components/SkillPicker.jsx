@@ -30,7 +30,8 @@ const MENU_GAP = 4;
 const VIEWPORT_MARGIN = 8;
 
 function pendingS6Parameters(skill, t) {
-  const cost = t("耗 {value}", { value: skill.cost ?? t("待确认") });
+  if (skill.name === "占星术") return t("威力/能耗随机");
+  const cost = t("耗 {value}", { value: skill.cost ?? t(skill.name === "怨灵" ? "动态" : "待确认") });
   if (skill.category === "status" || skill.category === "defense") return cost;
   if (skill.basePower == null && skill.cost == null) return t("威力/能耗待确认");
   const power = t("威 {value}", { value: skill.basePower ?? t("待确认") });

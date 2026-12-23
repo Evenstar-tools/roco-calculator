@@ -62,14 +62,13 @@ it("飞身刺只清己方正向增益，速度镜像只计一次，禁用特性�
 
 it("下劈只加倍正向的固定、百分比威力增益，其他招式和减益照常", () => {
   const state = battle("飞天刀螂", ["下劈", "飞断"]);
-  state.sides.attacker.skills.four[0].overrides = { powerOverride: { mode: "static", value: 50 } };
   const overrides = state.directions.forward.overrides;
-  expect(first(state).actualPower).toBe(50);
+  expect(first(state).actualPower).toBe(80);
   Object.assign(overrides, { physicalAttackLevelStageAdd: 8, fixedPowerAdd: 20, skillPowerPercentAddsBySlot: { 1: 0.2, 2: 0.2 } });
-  expect(first(state)).toMatchObject({ staticPower: 126, actualPower: 126 });
+  expect(first(state)).toMatchObject({ staticPower: 168, actualPower: 168 });
   expect(calc(state).forward.results[1].actualPower).toBe(48);
   Object.assign(overrides, { fixedPowerAdd: -10, skillPowerPercentAddsBySlot: { 1: -0.2 } });
-  expect(first(state).actualPower).toBe(32);
+  expect(first(state).actualPower).toBe(56);
 });
 
 it("转守为攻只转换新增物防，应对泥浆铠甲时再翻倍，魔防原样保留", () => {

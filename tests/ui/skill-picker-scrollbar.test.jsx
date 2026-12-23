@@ -104,6 +104,8 @@ test('S6 待确认技能保留已公布类别、威力和零能耗，不重复�
     { category: 'physical', basePower: null, cost: 0 },
     { category: 'physical', basePower: 75, cost: null },
     { category: 'status', basePower: null, cost: null },
+    { name: '怨灵', category: 'physical', basePower: 120, cost: null },
+    { name: '占星术', category: 'magical', basePower: null, cost: null },
   ].map((entry, i) => ({ ...skills[i], ...entry, introducedSeason: 'S6', calculationStatus: 'pending-skill-data' }));
   render(<SkillPicker ariaLabel="技能" skills={entries} onSelect={vi.fn()} />);
   fireEvent.focus(screen.getByRole('combobox'));
@@ -112,5 +114,7 @@ test('S6 待确认技能保留已公布类别、威力和零能耗，不重复�
   expect(options[1]).toHaveTextContent(/物理.*威 待确认 · 耗 0/);
   expect(options[2]).toHaveTextContent(/威 75 · 耗 待确认/);
   expect(options[3]).toHaveTextContent(/状态.*耗 待确认/);
-  for (const option of options) expect(option.textContent.match(/待确认/g)).toHaveLength(1);
+  for (const option of options.slice(0, 4)) expect(option.textContent.match(/待确认/g)).toHaveLength(1);
+  expect(options[4]).toHaveTextContent(/威 120 · 耗 动态/);
+  expect(options[5]).toHaveTextContent(/威力\/能耗随机/);
 });

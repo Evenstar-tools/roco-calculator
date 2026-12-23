@@ -140,6 +140,7 @@ it("separates new learners, bloodline replacements and species-specific ranked b
     expect(owner(member, previous).rankedBannedSkillIds ?? []).not.toContain(entry.id);
   }
   const impactOwners = [
+    "晃晃驹", "学院呱呱", "棋契陛下（白棋棋绮后分支）", "棋契陛下（黑棋棋绮后分支）",
     ...changes.bans.filter(row => row.additional === "全力撞击").flatMap(row => row.targets.map(([name]) => name)),
     ...cards.presets.filter(row => row.skills.includes("全力撞击")).map(row => row.name),
   ];
@@ -226,11 +227,12 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
       if (!preset) {
         expect(row.raceStats).toBeNull();
         expect(canRecommendSpirit(row)).toBe(false);
-        expect(pool(name, runtime).skillIds).toEqual([]);
+        expect(chooseDefaultSkillIds(runtime, row.id).filter(Boolean)).toEqual([]);
         continue;
       }
       expect(canRecommendSpirit(row)).toBe(true);
       expect(row.raceStats).toMatchObject(preset.raceStats);
+      expect(owner(name, current).calculationStatus).not.toBe("pending-race-stats");
       expect(row.traitName).toBe(preset.trait);
       expect(row.previewDefaults.natureId).toBe(preset.natureId);
       expect(Object.values(row.previewDefaults.displayIvs).sort()).toEqual([0, 0, 0, 60, 60, 60]);
@@ -255,13 +257,36 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
   }
   expect(skill("投毒")).toMatchObject({ id: skill("投毒", previous).id, basePower: 90, cost: 3 });
   expect(skill("万毒鸩羽")).toMatchObject({ type: "毒", category: null, cost: null, basePower: null });
-  expect(pool("厉毒鸩兽", current).skillIds).toHaveLength(4);
+  expect(pool("厉毒鸩兽", current).acquisitions[skill("坏死").id]).toEqual(["技能石"]);
   expect(owner("幻晶龙炎", previous)).toMatchObject({ raceStats: null, calculationStatus: "pending-race-stats" });
   expect(pool("幻晶龙炎", previous).skillIds).toEqual([]);
   expect(pool("幻晶龙炎", previous).defaultSkillIds ?? []).toEqual([]);
   expect(owner("幻晶龙炎").raceStats.total).toBe(613);
   expect(owner("针织哼哼", previous)).toBeUndefined();
   expect(owner("针织哼哼", current).familyId).toBe(owner("梭织团团", current).familyId);
+});
+
+it("keeps preview levels, stones and bloodlines searchable without leaking them into S5", () => {
+  for (const [member, name, level] of [
+    ["冰晶古齿虎", "冰之雾", 30], ["冰晶古齿虎", "雪迷", 44],
+    ["罗卡德", "追踪弹", 28], ["罗卡德", "力场护盾", 36],
+  ]) {
+    const entry = skillLearners(current, skill(name).id).find(row => row.fullName === member);
+    expect(entry.methods).toEqual(["默认学习 Lv." + level]);
+  }
+  const dragon = pool("幻晶龙炎", current);
+  expect(dragon.skillIds).toHaveLength(46);
+  expect(dragon.bloodlineSkillIds).toHaveLength(18);
+  expect(dragon.acquisitions[skill("梦回童年").id]).toEqual(["专属技能", "默认学习"]);
+  expect(dragon.acquisitions[skill("拍击").id]).toEqual(["普通系血脉"]);
+  expect(getSkillChoices(runtime, dragon.spiritId).find(row => row.name === "拍击")).toMatchObject({
+    bloodlineSkill: true, learnable: true,
+  });
+  expect(pool("幻晶龙炎", previous).bloodlineSkillIds ?? []).toEqual([]);
+  const old = pool("学院呱呱", previous), next = pool("学院呱呱", current);
+  const added = next.skillIds.filter(id => !old.skillIds.includes(id));
+  expect(added).toHaveLength(32);
+  expect(added.every(id => next.acquisitions[id]?.includes("技能石"))).toBe(true);
 });
 
 it("keeps unknown attack power blank and applies card conditions to a supplied base", () => {

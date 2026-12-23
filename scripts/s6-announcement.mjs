@@ -6,6 +6,7 @@ import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mj
 
 const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-announcement-20261222.json", import.meta.url), "utf8"));
 const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
+const study = JSON.parse(readFileSync(new URL("../data/candidates/s6-learnsets-20261223.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
   magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
@@ -176,8 +177,41 @@ export function applyS6Announcement(snapshot) {
     owner.previewDefaults = { ...owner.previewDefaults, skillIds: revised.skills };
     if (revised.natureId) owner.previewDefaults.natureId = revised.natureId;
   }
+  applyPreviewLearnsets(snapshot, baseline, skill);
   snapshot.s6Baseline = baseline;
   return snapshot;
+}
+
+// Use the full local form name for preview-only rows. Never bind CandyMo's temporary IDs.
+function applyPreviewLearnsets(snapshot, baseline, skill) {
+  const pools = new Map(snapshot.learnsets.map(pool => [pool.spiritId, pool]));
+  for (const row of [...study.forms, ...study.existing]) {
+    const owner = unique(snapshot.spirits, s => s.fullName === row.name && (row.gameId != null
+      ? gameId(s) === row.gameId : s.previewIdentity?.catalogId === "s6-announcement"), row.name);
+    const pool = pools.get(owner.id);
+    if (!owner.raceStats && row.gameId == null) pool.defaultSkillIds ??= [];
+    const seen = new Set();
+    function learn(name, method, element) {
+      const ability = skill(name);
+      if (element) expectValue(ability.type, element, row.name + name);
+      const { id } = ability;
+      if (seen.has(id)) throw new Error("S6 重复学习关系：" + row.name + name);
+      seen.add(id);
+      if (!pool.skillIds.includes(id)) {
+        pool.skillIds.push(id);
+        // S5 already contains some of these forms as hidden records.
+        if (owner.introducedSeason !== "S6") baseline.relations.push([owner.id, id]);
+      }
+      const methods = (pool.acquisitions?.[id] ?? []).filter(value =>
+        value !== "官方图鉴配招" && value !== "公告新增，学习途径待确认");
+      (pool.acquisitions ??= {})[id] = [...new Set([...methods, method])];
+    }
+    for (const [name, level] of Object.entries(row.levels ?? {})) {
+      learn(name, level == null ? "默认学习" : "默认学习 Lv." + level);
+    }
+    for (const name of row.stones ?? []) learn(name, "技能石");
+    for (const [element, name] of Object.entries(row.bloodlines ?? {})) learn(name, element + "系血脉", element);
+  }
 }
 
 function previewSkill(row) {
@@ -290,7 +324,8 @@ function applyCardPresets(snapshot, baseline, skill) {
     if (ids.length !== 4 || new Set(ids).size !== 4 || values.some(n => !Number.isInteger(n) || n <= 0) ||
         maxIvs.length !== 3 || new Set(maxIvs).size !== 3 || !maxIvs.every(key => keys.includes(key))) throw new Error("S6 图鉴预设异常：" + name);
     owner.raceStats = { ...raceStats, total: values.reduce((sum, n) => sum + n, 0) };
-    delete owner.calculationStatus;
+    // An explicit null also clears an S5 placeholder when the query catalog merges seasons.
+    owner.calculationStatus = null;
     owner.previewDefaults = { natureId, displayIvs: Object.fromEntries(keys.map(key => [key, maxIvs.includes(key) ? 60 : 0])) };
     const pool = unique(snapshot.learnsets, entry => entry.spiritId === owner.id, name);
     pool.defaultSkillIds = ids;

@@ -94,13 +94,14 @@ function withS6AnnouncementCatalog(catalog, snapshot) {
     const restoreId = key => key !== to ? [key] : from ? [from] : [];
     pools.set(id, { ...pool, acquisitions, skillIds: pool.skillIds.flatMap(restoreId),
       ...(pool.defaultSkillIds ? { defaultSkillIds: pool.defaultSkillIds.flatMap(restoreId) } : {}),
+      ...(pool.bloodlineSkillIds ? { bloodlineSkillIds: pool.bloodlineSkillIds.flatMap(restoreId) } : {}),
     });
   }
   previous.learnsets = [...pools.values()];
   const data = withS5AnnouncementCatalog(catalog, previous);
   const season = { ...currentSnapshotSeason(data.seasons.at(-1), snapshot),
     id: "S6", label: "S6", seasonAnnouncement: snapshot.meta.balancePatch,
-    announcementNote: "已收录 12 月 23 日图鉴。图鉴配招仅含已公布的技能。",
+    announcementNote: "已收录 12 月 23 日图鉴和小红帽预览数据。可学技能仍在补充，未列出不代表无法学习。",
   };
   return { ...data, currentSeason: "S6", seasons: [...data.seasons, season] };
 }

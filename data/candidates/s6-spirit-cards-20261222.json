@@ -1319,245 +1319,294 @@
       "name": "短休",
       "type": "龙",
       "category": "status",
-      "description": "蓄力，自己回复70%生命。"
+      "description": "蓄力，自己回复70%生命。",
+      "cost": 3
     },
     {
       "key": "dragon_legacy",
       "name": "龙之传承",
       "type": "龙",
       "category": "magical",
-      "description": "蓄力，造成魔伤，若敌方本回合先手更换精灵，本次技能威力+200。"
+      "description": "蓄力，造成魔伤，若敌方本回合先手更换精灵，本次技能威力+200。",
+      "cost": 3,
+      "basePower": 140
     },
     {
       "key": "curl",
       "name": "蜷缩",
       "type": "普通",
       "category": "defense",
-      "description": "减伤70%，应对攻击：敌方获得1层棘刺印记。"
+      "description": "减伤70%，应对攻击：敌方获得1层棘刺印记。",
+      "cost": 3
     },
     {
       "key": "chalk_circle",
       "name": "画地为牢",
       "type": "普通",
       "category": "status",
-      "description": "敌方无法使用非本系技能，持续3回合。"
+      "description": "敌方无法使用非本系技能，持续3回合。",
+      "cost": 2
     },
     {
       "key": "uncertainty",
       "name": "测不准原理",
       "type": "幻",
       "category": "status",
-      "description": "自己获得随机3层威力、连击数或能耗增益。"
+      "description": "自己获得随机3层威力、连击数或能耗增益。",
+      "cost": 2
     },
     {
       "key": "field",
       "name": "挠场",
       "type": "幻",
       "category": "physical",
-      "description": "造成物伤，2连击。"
+      "description": "造成物伤，2连击。",
+      "cost": 4,
+      "basePower": 55
     },
     {
       "key": "gather",
       "name": "合劲",
       "type": "武",
       "category": "status",
-      "description": "自己获得物攻+80%，若上回合应对成功，额外回复6能量。"
+      "description": "自己获得物攻+80%，若上回合应对成功，额外回复6能量。",
+      "cost": 1
     },
     {
       "key": "yarn_ball",
       "name": "毛线团",
       "type": "萌",
       "category": "defense",
-      "description": "减伤80%，应对攻击：自己获得萌化、双攻永久+50%。"
+      "description": "减伤80%，应对攻击：自己获得萌化、双攻永久+50%。",
+      "cost": 3
     },
     {
       "key": "glycolysis",
       "name": "糖酵解",
       "type": "草",
       "category": "physical",
-      "description": "造成物伤，自己每回复1点能量，本技能威力永久+15。"
+      "description": "造成物伤，自己每回复1点能量，本技能威力永久+15。",
+      "cost": 4
     },
     {
       "key": "wheel",
       "name": "能量轮",
       "type": "普通",
       "category": "magical",
-      "description": "造成魔伤，先手+1。"
+      "description": "造成魔伤，先手+1。",
+      "cost": 3,
+      "basePower": 65
     },
     {
       "key": "fish",
       "name": "双盘鹰",
       "type": "翼",
       "category": "physical",
-      "description": "对敌方精灵造成物理伤害。"
+      "description": "对敌方精灵造成物理伤害。",
+      "cost": 3,
+      "basePower": 100
     },
     {
       "key": "wind",
       "name": "御风",
       "type": "翼",
       "category": "status",
-      "description": "自己获得连击数+1，应对防御：改为获得连击数+4。"
+      "description": "自己获得连击数+1，应对防御：改为获得连击数+4。",
+      "cost": 2
     },
     {
       "key": "rock",
       "name": "摇晃",
       "type": "普通",
       "category": "status",
-      "description": "自己获得全技能威力+30。"
+      "description": "自己获得全技能威力+30。",
+      "cost": 1
     },
     {
       "key": "unfinished",
       "name": "未竟之念",
       "type": "幽",
       "category": "magical",
-      "description": "造成魔伤，行动时若敌方能量低于5，本次技能威力+50。"
+      "description": "造成魔伤，行动时若敌方能量低于5，本次技能威力+50。",
+      "cost": 3,
+      "basePower": 80
     },
     {
       "key": "grave",
       "name": "墓地鬼火",
       "type": "幽",
       "category": "status",
-      "description": "自己获得魔攻+140%，行动时敌方每有1能量，获得的魔攻-10%。"
+      "description": "自己获得魔攻+140%，行动时敌方每有1能量，获得的魔攻-10%。",
+      "cost": 2
     },
     {
       "key": "tornado",
       "name": "火龙卷",
       "type": "火",
       "category": "physical",
-      "description": "造成物伤，2连击，若敌方有灼烧，本次技能连击数+3。"
+      "description": "造成物伤，2连击，若敌方有灼烧，本次技能连击数+3。",
+      "cost": 3,
+      "basePower": 35
     },
     {
       "key": "runaway",
       "name": "热失控",
       "type": "火",
       "category": "status",
-      "description": "敌方获得20层灼烧。"
+      "description": "敌方获得20层灼烧。",
+      "cost": 5
     },
     {
       "key": "scent",
       "name": "嗅迹",
       "type": "虫",
       "category": "magical",
-      "description": "造成魔伤，每次使用其他能耗小于等于1的技能后，威力永久+30。"
+      "description": "造成魔伤，每次使用其他能耗小于等于1的技能后，威力永久+30。",
+      "cost": 5,
+      "basePower": 50
     },
     {
       "key": "web",
       "name": "结网",
       "type": "虫",
       "category": "defense",
-      "description": "减伤70%，应对攻击：下一次攻击无视系别抵抗。"
+      "description": "减伤70%，应对攻击：下一次攻击无视系别抵抗。",
+      "cost": 2
     },
     {
       "key": "glass",
       "name": "玻璃珠",
       "type": "光",
       "category": "defense",
-      "description": "减伤70%，应对攻击：被应对技能变为透射，使用透射后变回原技能。"
+      "description": "减伤70%，应对攻击：被应对技能变为透射，使用透射后变回原技能。",
+      "cost": 3
     },
     {
       "key": "slap",
       "name": "巴掌",
       "type": "萌",
       "category": "physical",
-      "description": "造成物伤，自己获得萌化：本次技能能耗-4。"
+      "description": "造成物伤，自己获得萌化：本次技能能耗-4。",
+      "cost": 6,
+      "basePower": 110
     },
     {
       "key": "poison_cup",
       "name": "绝情蛊",
       "type": "毒",
       "category": "magical",
-      "description": "造成魔伤，敌方获得1层中毒，应对状态：改为获得1层中毒印记。"
+      "description": "造成魔伤，敌方获得1层中毒，应对状态：改为获得1层中毒印记。",
+      "cost": 3,
+      "basePower": 65
     },
     {
       "key": "flower_mist",
       "name": "花香瘴",
       "type": "毒",
       "category": "status",
-      "description": "敌方获得2层中毒，应对防御：改为获得2层中毒印记。"
+      "description": "敌方获得2层中毒，应对防御：改为获得2层中毒印记。",
+      "cost": 2
     },
     {
       "key": "salute",
       "name": "敬礼",
       "type": "武",
       "category": "status",
-      "description": "自己获得物攻+80%，自己每成功应对1次，额外获得物攻+40%。"
+      "description": "自己获得物攻+80%，自己每成功应对1次，额外获得物攻+40%。",
+      "cost": 1
     },
     {
       "key": "rose_slash",
       "name": "玫瑰斩",
       "type": "武",
       "category": "physical",
-      "description": "造成物伤，应对状态：额外再攻击1次。"
+      "description": "造成物伤，应对状态：额外再攻击1次。",
+      "cost": 2,
+      "basePower": 65
     },
     {
       "key": "bubblegum",
       "name": "泡泡糖",
       "type": "萌",
       "category": "physical",
-      "description": "对敌方精灵造成物理伤害。"
+      "description": "对敌方精灵造成物理伤害。",
+      "cost": 3,
+      "basePower": 100
     },
     {
       "key": "eager",
       "name": "跃跃欲试",
       "type": "萌",
       "category": "status",
-      "description": "自己获得萌化：技能威力永久+10，应对防御：改为永久+40。"
+      "description": "自己获得萌化：技能威力永久+10，应对防御：改为永久+40。",
+      "cost": 1
     },
     {
       "key": "ulcer",
       "name": "破溃",
       "type": "毒",
       "category": "physical",
-      "description": "造成物伤，并触发1次敌方的中毒效果。"
+      "description": "造成物伤，并触发1次敌方的中毒效果。",
+      "cost": 3,
+      "basePower": 85
     },
     {
       "key": "wind_chill",
       "name": "风寒",
       "type": "翼",
       "category": "status",
-      "description": "敌方获得速度-70，迅捷。"
+      "description": "敌方获得速度-70，迅捷。",
+      "cost": 1
     },
     {
       "key": "snow_trap",
       "name": "雪迷",
       "type": "冰",
       "category": "status",
-      "description": "敌方获得2层冻结，若敌方本回合先手更换精灵，改为获得8层冻结。"
+      "description": "敌方获得2层冻结，若敌方本回合先手更换精灵，改为获得8层冻结。",
+      "cost": 1
     },
     {
       "key": "ice_fog",
       "name": "冰之雾",
       "type": "冰",
       "category": "physical",
-      "description": "对敌方精灵造成物理伤害。"
+      "description": "对敌方精灵造成物理伤害。",
+      "cost": 5,
+      "basePower": 140
     },
     {
       "key": "tracking_shot",
       "name": "追踪弹",
       "type": "机械",
       "category": "physical",
-      "description": "对敌方精灵造成物理伤害。"
+      "description": "对敌方精灵造成物理伤害。",
+      "cost": 3,
+      "basePower": 100
     },
     {
       "key": "forcefield",
       "name": "力场护盾",
       "type": "机械",
       "category": "defense",
-      "description": "减伤60%，应对攻击：下回合获得减伤60%，防御技能额外冷却1回合。"
+      "description": "减伤60%，应对攻击：下回合获得减伤60%，防御技能额外冷却1回合。",
+      "cost": 2
     },
     {
       "key": "wraith",
       "name": "怨灵",
       "type": "幽",
       "category": "physical",
-      "description": "造成物伤，本技能能耗为敌方能量-3。"
+      "description": "造成物伤，本技能能耗为敌方能量-3。",
+      "basePower": 120
     },
     {
       "key": "self_spread",
       "name": "自体传播",
       "type": "草",
       "category": "status",
-      "description": "行动时，自己的能量每比敌方高1点，敌方获得1层寄生。"
+      "description": "行动时，自己的能量每比敌方高1点，敌方获得1层寄生。",
+      "cost": 3
     },
     {
       "key": "astrology",
@@ -1571,28 +1620,35 @@
       "name": "龙之突进",
       "type": "龙",
       "category": "physical",
-      "description": "造成物伤，吸血50%，先手-1。"
+      "description": "造成物伤，吸血50%，先手-1。",
+      "cost": 3,
+      "basePower": 95
     },
     {
       "key": "interest",
       "name": "复利",
       "type": "恶",
       "category": "physical",
-      "description": "造成物伤，若敌方有减益，本次技能威力+50。"
+      "description": "造成物伤，若敌方有减益，本次技能威力+50。",
+      "cost": 3,
+      "basePower": 80
     },
     {
       "key": "swarm",
       "name": "群飞",
       "type": "虫",
       "category": "status",
-      "description": "使当前已有的奉献重新随机1次。"
+      "description": "使当前已有的奉献重新随机1次。",
+      "cost": 2
     },
     {
       "key": "chop",
       "name": "下劈",
       "type": "武",
       "category": "physical",
-      "description": "造成物伤，本技能受到技能威力增益影响翻倍。"
+      "description": "造成物伤，本技能受到技能威力增益影响翻倍。",
+      "cost": 3,
+      "basePower": 80
     },
     {
       "key": "catch_foot",
@@ -1600,91 +1656,114 @@
       "type": "虫",
       "category": "physical",
       "description": "造成物伤，本技能能耗固定为1。",
-      "cost": 1
+      "cost": 1,
+      "basePower": 55
     },
     {
       "key": "air_bullet",
       "name": "空气弹",
       "type": "翼",
       "category": "magical",
-      "description": "造成魔伤，4连击。"
+      "description": "造成魔伤，4连击。",
+      "cost": 4,
+      "basePower": 25
     },
     {
       "key": "necrosis",
       "name": "坏死",
       "type": "毒",
       "category": "status",
-      "description": "敌方获得3层中毒，若敌方本回合先手更换精灵，入场的精灵会继承离场精灵的中毒层数。"
+      "description": "敌方获得3层中毒，若敌方本回合先手更换精灵，入场的精灵会继承离场精灵的中毒层数。",
+      "cost": 3
     },
     {
       "key": "rekindle",
       "name": "复燃",
       "type": "火",
       "category": "magical",
-      "description": "造成魔伤，应对状态：本技能威力永久+50。"
+      "description": "造成魔伤，应对状态：本技能威力永久+50。",
+      "cost": 2,
+      "basePower": 50
     },
     {
       "key": "debt",
       "name": "追债",
       "type": "恶",
       "category": "magical",
-      "description": "造成魔伤，若敌方本回合回复过生命，本次技能威力提升至3倍，先手-1。"
+      "description": "造成魔伤，若敌方本回合回复过生命，本次技能威力提升至3倍，先手-1。",
+      "cost": 3,
+      "basePower": 95
     },
     {
       "key": "throw_stone",
       "name": "投石",
       "type": "地",
       "category": "physical",
-      "description": "造成物伤，散射：威力-30。"
+      "description": "造成物伤，散射：威力-30。",
+      "cost": 5,
+      "basePower": 135
     },
     {
       "key": "liquefy",
       "name": "土壤液化",
       "type": "地",
       "category": "physical",
-      "description": "造成物伤，应对状态：敌方获得3回合禁足。"
+      "description": "造成物伤，应对状态：敌方获得3回合禁足。",
+      "cost": 3,
+      "basePower": 85
     },
     {
       "key": "trap_leaf",
       "name": "捕获叶",
       "type": "草",
       "category": "magical",
-      "description": "造成魔伤，敌方每有1层寄生，本次技能威力+20%。"
+      "description": "造成魔伤，敌方每有1层寄生，本次技能威力+20%。",
+      "cost": 3,
+      "basePower": 80
     },
     {
       "key": "soul_scatter",
       "name": "魂飞魄散",
       "type": "幽",
       "category": "magical",
-      "description": "造成魔伤，散射：威力-20。"
+      "description": "造成魔伤，散射：威力-20。",
+      "cost": 3,
+      "basePower": 95
     },
     {
       "key": "exposure",
       "name": "感光",
       "type": "光",
       "category": "status",
-      "description": "自己获得7层光栅印记。光栅印记：每层可抵消1层减益。"
+      "description": "自己获得7层光栅印记。光栅印记：每层可抵消1层减益。",
+      "cost": 3
     },
     {
       "key": "induction",
       "name": "感应起电",
       "type": "电",
       "category": "magical",
-      "description": "造成魔伤，迸发：敌方获得1层引电。"
+      "description": "造成魔伤，迸发：敌方获得1层引电。",
+      "cost": 2,
+      "basePower": 75
     },
     {
       "key": "pulse",
       "name": "高能脉冲",
       "type": "光",
       "category": "magical",
-      "description": "造成魔伤，2连击，共鸣：本次技能连击数+2。"
+      "description": "造成魔伤，2连击，共鸣：本次技能连击数+2。",
+      "cost": 3,
+      "basePower": 40
     },
     {
       "key": "scan",
       "name": "扫描",
       "type": "光",
       "category": "magical",
-      "description": "造成魔伤，共鸣：本次技能威力+50。"
+      "description": "造成魔伤，共鸣：本次技能威力+50。",
+      "cost": 2,
+      "basePower": 75
     }
   ]
 }

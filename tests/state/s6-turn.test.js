@@ -112,14 +112,15 @@ it("纸鸢乘风须换人才能加速，状态技能也消耗下一次行动", (
   expect(speed(use(after, 1))).toBe(speed(after));
 });
 it("致：未来连续两次分开结算，回能跟随换入者，按上限计算糖酵解", () => {
-  let state = battle("寄远舟", "恶魔狼", [entry("未竟之念", { s6BaseCost: 2 }, 40)]);
+  let state = battle("寄远舟", "恶魔狼", [entry("未竟之念")]);
+  expect(results(state)[0]).toMatchObject({ status: "needs_input", skillCost: 3, totalDamage: null });
   state = turn(state, "energy", 5, "defender");
-  expect(results(state)[0].actualPower).toBe(40);
+  expect(results(state)[0].actualPower).toBe(80);
   state.sides.attacker.skills.four[1] = entry("墓地鬼火");
   state.sides.attacker.skills.four[2] = entry("未竟之念");
   for (const result of results(state).slice(0, 3)) expect(result.linkedMoeConditions.enemyEnergy).toBe(5);
   state = use(state);
-  expect(results(state)[0].actualPower).toBe(90);
+  expect(results(state)[0].actualPower).toBe(130);
   expect(state.sides.defender.s6Turn.energy).toBe(4);
   state = use(turn(state, "end"));
   expect(state.sides.attacker.s6Turn.future).toEqual([1, 2]);
@@ -142,12 +143,12 @@ it("画地为牢只禁非本系，计算与使用都限制，三回合后恢复"
   expect(results(turn(state, "end"))[0].actualPower).toBe(65);
 });
 it("甜味信息素按实际能耗跨档结余，未知费用不会使嗅迹加威力", () => {
-  let state = battle("蜜糖砂翁", "立方人", [entry("嗅迹", {}, 40), entry("能量轮"), entry("虫茧"), entry("信息素")]);
+  let state = battle("蜜糖砂翁", "立方人", [entry("嗅迹"), entry("占星术", {}, 40), entry("虫茧"), entry("信息素")]);
   state = use(state, 1);
-  expect(results(state)[0].actualPower).toBe(40);
+  expect(results(state)[0].actualPower).toBe(50);
   state = use(turn(state, "spent", 9), 2);
   expect(state.sides.attacker.s6Turn).toMatchObject({ spent: 0, donations: 5 });
-  expect(results(state)[0].actualPower).toBe(70);
+  expect(results(state)[0].actualPower).toBe(80);
   state = use(state, 3);
   expect(state.sides.attacker.s6Turn).toMatchObject({ spent: 4, donations: 6 });
 });
@@ -176,9 +177,9 @@ it("交叉步法累计两个不同本系技能，重复不加速", () => {
   expect(replace(switched, "恶魔狼").sides.attacker.s6Turn?.steps).toBeUndefined();
 });
 it("巴掌按本次获得萌化减耗，弹溜溜只在受击后清除并离场", () => {
-  let state = battle("七珠猪", "不倒奇驹", [entry("巴掌", { s6BaseCost: 5, attackerMoeActive: true }, 35)],
+  let state = battle("七珠猪", "不倒奇驹", [entry("巴掌", { attackerMoeActive: true })],
     [entry("摇晃"), entry("全力撞击")]);
-  expect(results(state)[0].skillCost).toBe(1);
+  expect(results(state)[0].skillCost).toBe(2);
   state = use(use(state), 0, "defender");
   expect(state.sides.attacker.s6Turn.moe).toBe(1);
   state = use(state, 1, "defender");
@@ -188,7 +189,7 @@ it("巴掌按本次获得萌化减耗，弹溜溜只在受击后清除并离场"
   expect(replace(state, "轮滑豆").sides.attacker.s6Turn?.leave).toBeFalsy();
 });
 it("合劲按上回合应对恢复，测不准原理实际减耗不能减为负数", () => {
-  let state = battle("针织哼哼", "抹抹擦", [entry("合劲", { s6BaseCost: 1, s6GatherResponded: true }),
+  let state = battle("针织哼哼", "抹抹擦", [entry("合劲", { s6GatherResponded: true }),
     entry("测不准原理", { s6CostLayers: 3 }), entry("全力撞击")]);
   state = use(turn(state, "energy", 3));
   expect(state.sides.attacker.s6Turn.energy).toBe(8);
@@ -367,21 +368,19 @@ it("共用初阶的菌宝按本支退阶，两条路线不混用二阶", () => {
   }
 });
 
-it("共鸣、散射、追债和复利按当次条件试算，未公开威力保持待定", () => {
-  const state = battle("光怪鹭", "罗隐", [entry("高能脉冲", { s6Resonance: true }, 50),
-    entry("扫描", { s6Resonance: true }, 70), entry("投石", { s6Scatter: true }, 80), entry("魂飞魄散")]);
+it("共鸣、散射、追债和复利按初始单段威力与当次条件试算", () => {
+  const state = battle("光怪鹭", "罗隐", [entry("高能脉冲", { s6Resonance: true }),
+    entry("扫描", { s6Resonance: true }), entry("投石", { s6Scatter: true }), entry("魂飞魄散", { s6Scatter: true })]);
   expect(results(state)[0].hitCount).toBe(4);
-  expect(results(state)[1].actualPower).toBe(120);
-  expect(results(state)[2].actualPower).toBe(50);
-  expect(results(state)[3].totalDamage).toBeNull();
-  const other = battle("猩红榴火", "罗隐", [entry("复利", { enemyDebuffed: true }, 60),
-    entry("追债", { enemyHealed: true }, 50), entry("空气弹", {}, 40), entry("玫瑰斩", { counterStateSucceeded: true }, 50)]);
-  expect(results(other).map(row => row.actualPower)).toEqual([110, 150, 40, 50]);
+  expect(results(state).map(row => row.actualPower)).toEqual([40, 125, 105, 75]);
+  const other = battle("猩红榴火", "罗隐", [entry("复利", { enemyDebuffed: true }),
+    entry("追债", { enemyHealed: true }), entry("空气弹"), entry("玫瑰斩", { counterStateSucceeded: true })]);
+  expect(results(other).map(row => row.actualPower)).toEqual([130, 285, 25, 65]);
   expect(results(other).map(row => row.hitCount)).toEqual([1, 1, 4, 2]);
 });
 
 it("反折鳍按双方当次能耗比较，伏击能量上限 5，捕捉足固定 1 费", () => {
-  const start = battle("曲率飞鱼", "飞天刀螂", [entry("水炮"), entry("大爆炸")], [entry("捕捉足", {}, 30)]);
+  const start = battle("曲率飞鱼", "飞天刀螂", [entry("水炮"), entry("大爆炸")], [entry("捕捉足")]);
   expect(turn(start, "energy", 9, "defender").sides.defender.s6Turn.energy).toBe(5);
   expect(view(start).calculation.reverse.results[0].skillCost).toBe(1);
   const pending = battle("飞天刀螂", "罗隐", [entry("捕捉足")]);
@@ -393,15 +392,15 @@ it("反折鳍按双方当次能耗比较，伏击能量上限 5，捕捉足固�
 });
 
 it("能量差在消耗前取值，带入怨灵、孤岛放逐和拖龙骨", () => {
-  const start = battle("朽木船", "藻目舟", [entry("怨灵", {}, 100)], [entry("自体传播"), entry("灵媒")]);
+  const start = battle("朽木船", "藻目舟", [entry("怨灵")], [entry("自体传播"), entry("灵媒")]);
   const ready = turn(turn(start, "energy", 4), "energy", 7, "defender");
-  expect(results(ready)[0]).toMatchObject({ skillCost: 4, actualPower: 130 });
+  expect(results(ready)[0]).toMatchObject({ skillCost: 4, actualPower: 156 });
   expect(view(ready).calculation.reverse.results[1].actualPower).toBeCloseTo(view(start).calculation.reverse.results[1].actualPower * 1.7);
   expect(use(ready, 0, "defender").negativeStatuses.attacker.parasitism).toBe(3);
 });
 
 it("应对复燃只强化自身下一次攻击，雪迷换人条件、风寒与感光落入双方对战记录", () => {
-  const start = battle("猩红榴火", "罗隐", [entry("复燃", { counterStateSucceeded: true }, 50),
+  const start = battle("猩红榴火", "罗隐", [entry("复燃", { counterStateSucceeded: true }),
     entry("雪迷", { enemySwitchedThisTurn: true }), entry("感光"), entry("风寒")]);
   expect(results(start)[0].actualPower).toBe(50);
   const after = use(start);
@@ -412,7 +411,7 @@ it("应对复燃只强化自身下一次攻击，雪迷换人条件、风寒与�
 });
 
 it("霸王餐以对方已选招为例外，三回合后其余招式恢复能耗", () => {
-  const state = battle("乌蝇飞贼", "罗隐", [entry("复利", { s6BaseCost: 1 }, 70)], [entry("水炮"), entry("大爆炸")]);
+  const state = battle("乌蝇飞贼", "罗隐", [entry("捕捉足")], [entry("水炮"), entry("大爆炸")]);
   const costs = s => view(s).calculation.reverse.results.slice(0, 2).map(row => row.skillCost);
   const [first, other] = costs(state);
   let next = use(state);
