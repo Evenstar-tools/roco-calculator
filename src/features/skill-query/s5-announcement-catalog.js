@@ -38,10 +38,14 @@ function currentSnapshotSeason(projected, snapshot) {
     names.push(spirit.fullName);
     previousFamilies.set(spirit.familyId, names);
   }
-  const families = familyIds(spirits.map(spirit => ({ ...spirit,
-    evolutionChainNames: spirit.evolutionChainNames ?? spirit.evolutionChainIds
-      ?.map(id => byId.get(id)?.fullName).filter(Boolean) ?? previousFamilies.get(spirit.familyId),
-  })));
+  const families = familyIds(spirits.map(spirit => {
+    // S5 的未开放分支仍可单查，但旧链不能把占位形态并入新图鉴家族。
+    const hidden = snapshot.meta?.seasonId === "S6" && spirit.sourceCategory === "未开放";
+    const chain = spirit.evolutionChainIds?.map(id => byId.get(id))
+      .filter(row => row && (!hidden || row.sourceCategory === "未开放"));
+    return { ...spirit, evolutionChainNames: spirit.evolutionChainNames ??
+      chain?.map(row => row.fullName) ?? previousFamilies.get(spirit.familyId) };
+  }));
   const skillsById = new Set(skills.map(skill => skill.id));
   const previousPools = new Map(projected.learnsets.map(entry => [entry.spiritId, entry]));
   const pools = new Map(previousPools);

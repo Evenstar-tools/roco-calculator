@@ -274,6 +274,10 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
     const entry = skillLearners(current, skill(name).id).find(row => row.fullName === member);
     expect(entry.methods).toEqual(["默认学习 Lv." + level]);
   }
+  for (const [member, hidden] of [["鬼笔伯爵", "药尾灵螈"], ["朽木船", "腐木船"]]) {
+    expect(owner(member, current).familyId).not.toBe(owner(hidden, current).familyId);
+  }
+  expect(owner("鬼笔伯爵", previous).familyId).toBe(owner("药尾灵螈", previous).familyId);
   const dragon = pool("幻晶龙炎", current);
   expect(dragon.skillIds).toHaveLength(46);
   expect(dragon.bloodlineSkillIds).toHaveLength(18);
