@@ -19,6 +19,17 @@
   font-size: 18px;
 }
 
+.result-rail__matchup strong {
+  text-wrap: balance;
+}
+
+.result-rail__matchup small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .result-rail__skill {
   margin-top: 7px;
   font-size: 13px;

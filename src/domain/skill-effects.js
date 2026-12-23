@@ -1122,6 +1122,8 @@ export function getSkillEffectInputs(skill) {
     s6MoeGainInput,
   ] : skill?.s6CardRule && skill.name === "蹦跶" ? [
     booleanInput("attackerDebuffed", "自身有减益"),
+  ] : skill?.s6CardRule && skill.name === "投毒" ? [
+    numberInput("s5PoisonPowerGrowthCount", "投毒此前已成长次数", 0, undefined, 0),
   ] : getSkillEffectRule(skill)?.inputs ?? [];
   const pendingCost = skill?.id?.startsWith("skill_preview_s6_") && skill.cost == null;
   const controls = normalizeTriggerControls(pendingCost

@@ -1,4 +1,5 @@
 import { usesS3MidseasonRules } from "./season-rules.js";
+import { isS6PoisonSkill, s6PoisonEffects } from "./s6-poison.js";
 import { createNegativeStatusSide } from "./negative-status.js";
 import { getDefaultHitCount, getSkillEffectInputs } from "./skill-effects.js";
 import { getSkillStatusEffectInputs } from "./skill-status-effects.js";
@@ -197,6 +198,7 @@ function addStacks(target, addition = {}) {
 }
 
 export function getNegativeStatusInputs(skill) {
+  if (isS6PoisonSkill(skill)) return [];
   return normalizeTriggerControls(SKILL_RULES[skill?.name]?.inputs ?? [], { source: "skill" });
 }
 
@@ -246,8 +248,9 @@ export function resolveNegativeStatusApplications({
   const sources = [];
   const rule = SKILL_RULES[skill?.name];
   const hits = Math.max(1, Math.floor(Number(effectiveHitCount ?? getDefaultHitCount(skill)) || 1));
-  const skillStacks =
-    rule?.resolve?.(context, { baselineStatuses, effectiveHitCount: hits, selectedSkills }) ??
+  const skillStacks = isS6PoisonSkill(skill)
+    ? { poison: s6PoisonEffects[skill.name].operations(context).targetPoisonLayers ?? 0 }
+    : rule?.resolve?.(context, { baselineStatuses, effectiveHitCount: hits, selectedSkills }) ??
     rule?.stacks ??
     {};
   addStacks(stacks, skillStacks);

@@ -24,6 +24,7 @@ export function s6BlockedReason(user, skill, target) {
 export function s6CostReduction(user, skill, context, controls) {
   const discount = user.s6Turn?.discount ?? 0;
   if (!skill.s6CardRule) return discount;
+  if (skill.name === "毒液渗透") return discount + (context?.s6PoisonLayers ?? 0);
   const fields = projectTriggerContext(context, controls);
   if (skill.name === "巴掌" && fields.attackerMoeActive) return discount + 4;
   if (skill.name === "蹦跶" && fields.attackerDebuffed) return discount + 1;

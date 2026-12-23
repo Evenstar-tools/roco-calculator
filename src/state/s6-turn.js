@@ -2,11 +2,13 @@ import { getSkill, getSpirit, getTraitView } from "../domain/calculator-view-mod
 import { getEffectiveTraits } from "../domain/effective-traits.js";
 import { getSkillEffectInputs } from "../domain/skill-effects.js";
 import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
+import { getNegativeStatusInputs } from "../domain/negative-status-rules.js";
 import { projectTriggerContext } from "../domain/trigger-controls.js";
 import { normalizeNegativeStatusSide } from "../domain/negative-status.js";
-import { getYarnTransformation, memoryGainedKey, readS6Memory } from "../domain/s6-card-traits.js";
+import { getYarnTransformation, memoryGainedKey, readS6Memory, s6Response } from "../domain/s6-card-traits.js";
 import { moeRoute } from "../domain/battle-form.js";
 import { s6TrackedCost } from "../domain/s6-turn.js";
+import { poisonCastReady } from "../domain/s6-poison.js";
 import { projectBattleLevelHealth, updateMirroredTraitContext } from "./calculator-session.js";
 
 const opposite = side => side === "attacker" ? "defender" : "attacker";
@@ -127,6 +129,17 @@ export function s6TurnAction(state, snapshot, side, action, value) {
   if (action === "spent") return spend(state, side, value);
   if (action === "moe") return setS6Moe(state, snapshot, side, value);
   if (action === "egg") return setS6Moe(state, snapshot, side, 0, { forceEgg: value });
+  if (action === "poison") return { ...state, negativeStatuses: { ...state.negativeStatuses,
+    [side]: normalizeNegativeStatusSide({ ...state.negativeStatuses?.[side], poison: value }),
+  } };
+  if (action === "poisonApplications" || action === "poisonLoss") return change(state, side, { [action]: value });
+  if (action === "venomExhausted" && activeTraits(state, snapshot, side).includes("饮鸩止渴") && !state.sides[side].s6Turn?.venomExhausted) {
+    const mark = state.marks?.[side]?.negative;
+    const stacks = Math.min(99, 5 + (mark?.id === "poison" ? mark.stacks : 0));
+    return change({ ...state, marks: { ...state.marks, [side]: {
+      ...state.marks?.[side], negative: { id: "poison", stacks },
+    } } }, side, { venomExhausted: true });
+  }
   if (action === "burnTarget") return change(state, side, { burnTarget: value });
   if (action !== "end") return state;
   let next = state;
@@ -150,10 +163,12 @@ export function carryS6Switch(before, state, snapshot, side) {
   const current = state.sides[side];
   if (!prev || prev.spiritId === current.spiritId) return state;
   const { future = [], donations = 0 } = prev.s6Turn ?? {};
-  const tailwind = activeTraits(before, snapshot, side).includes("纸鸢乘风");
+  const traits = activeTraits(before, snapshot, side);
+  const tailwind = traits.includes("纸鸢乘风");
+  const barrel = traits.includes("木桶戏法");
   const row = { ...current };
   delete row.s6Turn;
-  if (tailwind || future?.length || donations) row.s6Turn = { tailwind, future, donations };
+  if (tailwind || barrel || future?.length || donations) row.s6Turn = { tailwind, future, donations, ...(barrel && { barrel }) };
   return { ...state, sides: { ...state.sides, [side]: row },
     negativeStatuses: { ...state.negativeStatuses, [side]: normalizeNegativeStatusSide() },
   };
@@ -167,18 +182,41 @@ export function s6ActivationContext(state, side, skill, context) {
   return context;
 }
 
+function counterSucceeded(skill, context) {
+  // 硬门的攻击目标已在 s6GateIssue 校验。其余只读本次招式实际提供的成功条件。
+  if (skill.s6CardRule && skill.name === "硬门") return true;
+  const inputs = [...getSkillEffectInputs(skill), ...getSkillStatusEffectInputs(skill), ...getNegativeStatusInputs(skill)];
+  const selected = projectTriggerContext(context, inputs);
+  return inputs.some(({ contextKey }) => /^(?:counterTriggered|defenseCounterSucceeded|counter(?:Attack|Defense|State)Succeeded|negativeStatusCounter(?:Attack|Defense|State))$/.test(contextKey) &&
+    selected[contextKey] === true);
+}
+
 export function afterS6Action(state, { snapshot, side, skill, context, result, operations = {} }) {
   const target = opposite(side);
   const user = state.sides[side], enemy = state.sides[target];
-  const traits = activeTraits(state, snapshot, side);
-  const opposed = activeTraits(state, snapshot, target);
   const spirit = getSpirit(snapshot, user);
+  const effective = getEffectiveTraits(snapshot, { ...user, spirit });
+  const traits = effective.map(trait => trait.displayName ?? trait.name);
+  const opposed = activeTraits(state, snapshot, target);
+  const isAttack = ["physical", "magical", "dual"].includes(skill.category);
   const sameType = (user.types ?? spirit.types)?.includes(skill.type);
   const turn = user.s6Turn ?? {};
   const ownCost = result?.skillCost ?? s6TrackedCost(skill, context, getSkillEffectInputs(skill)).cost;
   const notices = [];
   let next = state;
   if (turn.tailwind) next = change(next, side, { tailwind: false });
+  if (turn.barrel) next = change(next, side, { barrel: false });
+  if (operations.s6Quench || (turn.quench && isAttack)) next = change(next, side, { quench: Boolean(operations.s6Quench) });
+  if (isAttack && enemy.s6Turn?.barrel) next = change(next, target, { barrel: false });
+  const direction = outgoing(side);
+  const response = s6Response(effective, state.directions[direction].context);
+  if (response) {
+    const success = counterSucceeded(skill, context);
+    const keep = response.ready && response.name === "圣火骑士" && !isAttack;
+    if (success || (response.ready && !keep)) next = updateMirroredTraitContext(next, {
+      direction, key: response.key, value: success,
+    }).state;
+  }
   if (operations.s6BanTurns) next = change(next, target, { ban: operations.s6BanTurns });
   if (operations.s6Discount) next = change(next, side, { discount: (turn.discount ?? 0) + operations.s6Discount });
   if (Number.isInteger(ownCost) && ownCost >= 0) {
@@ -188,8 +226,12 @@ export function afterS6Action(state, { snapshot, side, skill, context, result, o
   } else if (traits.includes("甜味信息素") || Number.isInteger(turn.energy)) {
     notices.push("能耗待填，未扣除或累计");
   }
-  if (operations.s6Donations) {
-    next = change(next, side, { donations: (next.sides[side].s6Turn?.donations ?? 0) + operations.s6Donations });
+  const defeated = isAttack && result?.status === "exact" && result.lethal && result.totalDamage > 0;
+  const rallied = defeated && traits.includes("振奋虫心");
+  const grants = (operations.s6Donations ?? 0) + (rallied ? 5 : 0);
+  if (grants) {
+    next = change(next, side, { donations: (next.sides[side].s6Turn?.donations ?? 0) + grants });
+    if (rallied) notices.push("振奋虫心 · 随机奉献 +5");
   }
   if (operations.ownEnergyGain) next = adjustEnergy(next, snapshot, side, operations.ownEnergyGain);
   if (operations.s6StealEnergy) {
@@ -210,18 +252,27 @@ export function afterS6Action(state, { snapshot, side, skill, context, result, o
     }).state;
   }
 
-  function addBurn(recipient, amount) {
+  function addStatus(recipient, key, amount) {
     const statuses = normalizeNegativeStatusSide(next.negativeStatuses?.[recipient]);
     next = { ...next, negativeStatuses: { ...next.negativeStatuses, [recipient]: normalizeNegativeStatusSide({
-      ...statuses, burn: statuses.burn + amount,
+      ...statuses, [key]: statuses[key] + amount,
     }) } };
-    notices.push((recipient === "attacker" ? "攻击方" : "防御方") + "灼烧 +" + amount);
+    notices.push((recipient === "attacker" ? "攻击方" : "防御方") + (key === "burn" ? "灼烧 +" : "中毒 +") + amount);
   }
-  if (skill.name === "热失控") addBurn(target, 20);
+  if (operations.targetPoisonLayers > 0) {
+    addStatus(target, "poison", operations.targetPoisonLayers);
+    next = change(next, side, { poisonApplications: Math.min(99, (turn.poisonApplications ?? 0) + 1) });
+  }
+  for (const mark of operations.markApplications ?? []) {
+    if (mark.id === "poison") notices.push("中毒印记 +" + mark.stacks);
+  }
+  if (skill.s6CardRule && skill.name === "投毒" && poisonCastReady(user, state.negativeStatuses?.[target]?.poison)) {
+    next = bumpControl(next, snapshot, side, "s5PoisonPowerGrowthCount", 1);
+  }
+  if (skill.name === "热失控") addStatus(target, "burn", 20);
   if (!sameType && skill.type && opposed.includes("膨化")) {
-    addBurn(enemy.s6Turn?.burnTarget === "holder" ? target : side, 8);
+    addStatus(enemy.s6Turn?.burnTarget === "holder" ? target : side, "burn", 8);
   }
-  const isAttack = ["physical", "magical", "dual"].includes(skill.category);
   const moe = enemy.s6Turn?.moe;
   if (isAttack && opposed.includes("弹溜溜") && moe > 0) {
     next = change(next, target, { moe: 0, egg: false, leave: true });

@@ -1,6 +1,7 @@
 import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
 import { readS6Memory } from "../domain/s6-card-traits.js";
+import { s6PoisonEffects } from "../domain/s6-poison.js";
 import "./s6-turn-panel.css";
 
 function field(value, max) {
@@ -29,19 +30,30 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
     const pig = traits.includes("弹溜溜");
     const sugar = traits.includes("甜味信息素");
     const burn = traits.includes("膨化");
+    const venom = traits.includes("饮鸩止渴");
+    const cast = skills.includes("投毒");
+    const showPoison = rows.some(row => row.key !== key && row.skills.some(name =>
+      Object.hasOwn(s6PoisonEffects, name) || ["投毒", "鸩毒", "疫病吐息"].includes(name)));
+    const mark = state.marks?.[key]?.negative;
     const restore = skills.includes("糖酵解");
     const yarn = traits.some(t => t === "理毛线" || t === "团毛球");
-    const moe = (memory || pig || yarn || turn.moe > 0) && !turn.leave;
+    const float = traits.includes("自由飘");
+    const moe = (memory || pig || yarn || float || turn.moe > 0) && !turn.leave;
     const moeLabel = memory && !rows.every(row => row.traits.includes("诞生时的记忆"))
       ? (memory.key === key ? "自身" : "敌方") : label;
     const stacks = state.negativeStatuses?.[key]?.burn;
     const showBurn = stacks && rows.some(row => row.traits.includes("膨化") || row.skills.includes("热失控"));
     const flags = [
+      float && turn.moe > 0 && "自由飘 · 连击 +" + 3 * turn.moe,
       pendingMoe && !turn.egg && "回合末萌化 +1",
       showBurn && "灼烧 ×" + stacks,
+      (venom || showPoison) && mark?.id === "poison" && mark.stacks > 0 && "中毒印记 ×" + mark.stacks,
+      venom && turn.poisonLoss >= 100 && "敌方魔力 −" + Math.floor(turn.poisonLoss / 100),
       turn.interrupted && "硬门 · 技能被打断",
       turn.web && "结网 · 下次攻击无视抵抗",
+      turn.quench && "淬火 · 下次攻击威力+100%",
       turn.ban && "画地为牢 · 仅本系 " + turn.ban + " 回合",
+      turn.barrel && "木桶状态 · 行动或受击后解除",
       turn.tailwind && "纸鸢乘风 · 下次行动速度 +80",
       turn.discount && "全技能能耗 −" + turn.discount,
       turn.leave && "弹溜溜 · 已离场，请更换精灵",
@@ -50,13 +62,23 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       traits.includes("交叉步法") && turn.steps?.length === 1 && "交叉步法 1/2",
       turn.deltaEnergy && "能量变化 " + (turn.deltaEnergy > 0 ? "+" : "") + turn.deltaEnergy,
     ].filter(Boolean);
-    if (!(energy || moe || sugar || burn || flags.length)) return null;
+    if (!(energy || moe || sugar || burn || cast || venom || showPoison || flags.length)) return null;
     return <div className={"s6-turn-side s6-turn-" + key} key={key}>
       <strong>{label}</strong>
       {energy && <label>能量<input type="number" inputMode="numeric" aria-label={label + "当前能量"} min="0" max="10" placeholder="—"
         title="填写当前能量后按实际消耗扣除，留空可自由试算"
         value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, 10))} /></label>}
       {restore && <button type="button" onClick={() => onAction(key, "restore")}>回复 1 能量</button>}
+      {cast && <label title="使敌方中毒至少两次后，投毒命中中毒目标时威力 +25。一次施加多层只计一次。">已施毒
+        <input type="number" aria-label={label + "已施毒次数"} min="0" max="99" value={turn.poisonApplications ?? 0}
+          onChange={e => onAction(key, "poisonApplications", field(e.target.value, 99) ?? 0)} />次</label>}
+      {showPoison && <label>中毒<input type="number" aria-label={label + "中毒层数"} min="0" max="99"
+        value={state.negativeStatuses?.[key]?.poison ?? 0} onChange={e => onAction(key, "poison", field(e.target.value, 99) ?? 0)} />层</label>}
+      {venom && <label title="手动记录在场期间敌方因中毒损失的生命，每累计 100% 扣除 1 点敌方魔力。">敌方累计毒伤
+        <input type="number" aria-label={label + "饮鸩止渴累计毒伤"} min="0" max="9999" value={turn.poisonLoss ?? 0}
+          onChange={e => onAction(key, "poisonLoss", field(e.target.value, 9999) ?? 0)} />%</label>}
+      {venom && <button type="button" disabled={turn.venomExhausted}
+        onClick={() => onAction(key, "venomExhausted")}>{turn.venomExhausted ? "已力竭" : "力竭 · 己方毒印 +5"}</button>}
       {moe && <label>萌化<input type="number" aria-label={moeLabel + "萌化层数"} min="0" max="99"
         value={turn.moe ?? (yarn ? "" : 0)} placeholder="—" onChange={e => onAction(key, "moe", field(e.target.value, 99) ?? 0)} /></label>}
       {moe && (memory || turn.egg) && <label title="初始形态面板 ×80%，使用攻击技能后破壳回到初始形态。取消勾选清空萌化。">

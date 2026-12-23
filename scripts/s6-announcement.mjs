@@ -222,11 +222,10 @@ function addCandidates(snapshot, baseline, record) {
     if (!key || keys.has(key)) throw new Error("S6 图鉴形态标识缺失或重复：" + name);
     keys.add(key);
   }
-  const venom = ["堇楹苞", "蔓羽兽", "厉毒鸩兽"];
   for (const { name, group, types, key, stage } of candidates.values()) {
     let row = spirits.find(entry => entry.fullName === name);
     const family = forms.get(name)?.family;
-    const chain = family?.forms.map(form => form.name) ?? (venom.includes(name) ? venom : null);
+    const chain = family?.forms.map(form => form.name);
     const boss = stage === "首领" || (stage == null && group.includes("首领"));
     if (!row) {
       const id = "spirit_preview_s6_" + key;
@@ -255,9 +254,8 @@ function addCandidates(snapshot, baseline, record) {
     row.sourceCategory = "S6" + group;
     if (chain) row.evolutionChainNames = chain;
     const preset = presets.get(name);
-    if (preset || name === "厉毒鸩兽") {
-      const title = preset?.trait ?? "饮鸩止渴";
-      const description = preset?.description ?? "在场时，敌方每因中毒效果累计失去100%生命，扣除1点魔力。力竭时，己方获得5层中毒印记。";
+    if (preset) {
+      const { trait: title, description } = preset;
       const id = "trait_preview_s6_" + key;
       traits.push({ id, name: title, description, introducedSeason: "S6" });
       Object.assign(row, { traitName: title, traitDescription: description, traitIds: [id] });

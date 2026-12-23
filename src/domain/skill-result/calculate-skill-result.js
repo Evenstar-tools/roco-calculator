@@ -1,5 +1,6 @@
 import { s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
 import { resolveS6DamageType, resolveS6Memory } from "../s6-card-traits.js";
+import { poisonCastReady, venomFeathers } from "../s6-poison.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -129,16 +130,43 @@ export function calculateSkillResult({
   const skillControls = getSkillEffectInputs(skill);
   const memory = resolveS6Memory(attacker, defender, rawContext);
   const linked = s6LinkedConditions(attacker, defender, memory);
+  if (skill.s6CardRule && skill.name === "鸩毒" && rawContext.s6PoisonLayers != null) linked.enemyPoisonStacks = rawContext.s6PoisonLayers;
   if (skill.s6CardRule && ["巴掌", "超级糖果", "赤子之心"].includes(skill.name)) delete linked.attackerMoeActive;
   for (const { id, contextKey } of skillControls) {
     if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
   }
   const linkedInputs = Object.keys(linked).length ? { linkedMoeConditions: linked } : {};
   skill = s6TrackedCost(skill, rawContext, skillControls);
+  // 只减当前行动，不把整套携带技能的总能耗按四次减免处理。
+  const shieldDiscount = attacker.s6NextAction === "思维之盾" ? 5 : 0;
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
     (mode === "single" ? directionOverrides.powerOverride : undefined);
+  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
+    const power = finiteNumber(pendingPowerOverride?.value, skill.basePower);
+    const defense = resolveTraitMultipliers({ defenderTraits: defender.traits, skill, attacker, defender, context: rawContext });
+    const reduction = Math.max(0, finiteNumber(direction.reduction) ?? 1) *
+      (defense.damageReductionMultiplier ?? 1) *
+      Math.max(0, finiteNumber(slotOverrides.damageReductionMultiplier, directionOverrides.damageReductionMultiplier) ?? 1);
+    const venom = venomFeathers(power, reduction);
+    return unresolvedResult(skill, {
+      status: venom ? "exact" : "unsupported",
+      reason: venom ? null : "请先填写万毒鸩羽的威力",
+    }, {
+      ...linkedInputs, venom, staticPower: power, panelPower: power,
+      skillCost: skill.cost == null ? null : Math.max(0, skill.cost - shieldDiscount - s6CostReduction(attacker, skill, rawContext, skillControls)),
+      ...(venom ? {
+        totalDamage: 0, hpPercent: 0, statusOnly: true,
+        venomHint: "不造成伤害 · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
+      } : {}),
+    });
+  }
+  if (skill.s6CardRule && skill.name === "投毒" && poisonCastReady(attacker, rawContext.s6PoisonLayers)) {
+    const input = skillControls.find(row => row.contextKey === "s5PoisonPowerGrowthCount");
+    const count = projectTriggerContext(rawContext, skillControls)[input.contextKey] ?? 0;
+    rawContext[input.id] = rawContext[input.contextKey] = Number(count) + 1;
+  }
   const pendingCategoryReady =
     typeof skill.type === "string" &&
     ["physical", "magical", "status", "defense"].includes(skill.category);
@@ -161,7 +189,7 @@ export function calculateSkillResult({
       reason: "技能参数待确认，暂不可计算",
       source: skill.provenance?.previewStatus ?? skill.provenance,
     }, { ...linkedInputs, ...(skill.cost != null && skill.introducedSeason === "S6" ? {
-      skillCost: Math.max(0, skill.cost - s6CostReduction(attacker, skill,
+      skillCost: Math.max(0, skill.cost - shieldDiscount - s6CostReduction(attacker, skill,
         rawContext, skillControls)),
     } : {}) });
   }
@@ -397,6 +425,7 @@ export function calculateSkillResult({
     targetCurrentHp: normalizedDefenderCurrentHp,
   });
   const ordinaryTraitHitCount = resolveTraitHitCountBonus({
+    moeLayers: attacker.s6Turn?.moe,
     traits: attacker.traits,
     context,
     skill,
@@ -450,7 +479,7 @@ export function calculateSkillResult({
     );
   const crabCostReduction = getS5PreviewSkillCostReduction(attacker.traits, context, skill);
   const cardDiscount = s6CostReduction(attacker, skill, rawContext, skillControls);
-  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount;
+  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount + shieldDiscount;
   const totalCostReduction = refractionEnergyReduction(directionOverrides) + traitCostReduction;
   const sandstormCostApplies = context.weatherSandstorm === true && skill.type === "地";
   const costIncrease = attacker.skillCostIncrease ?? 0;
@@ -474,7 +503,8 @@ export function calculateSkillResult({
       ...(costIncrease > 0 ? [formulaStep("冰封·能耗+1", { increase: costIncrease }, cost, cost + costIncrease, "trait:ice-seal")] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
         `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
-          cardDiscount > 0 ? "技能效果" : null, crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
+          shieldDiscount > 0 ? "思维之盾" : null, cardDiscount > 0 ? "技能效果" : null,
+          crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
         { reduction: totalCostReduction }, cost + costIncrease, fixedReducedCost(cost),
         traitCostReduction > 0 ? "s5-trait-cost" : "refraction-energy",
       )] : []),
@@ -716,12 +746,14 @@ export function calculateSkillResult({
     powerResolution.powerPercentAdds,
   );
   const typeStatusPercent = finiteNumber(directionOverrides.skillPowerPercentAddsByType?.[skill.type]) ?? 0;
+  const quenchPercent = attacker.s6Turn?.quench ? 1 : 0;
   const statusPercentageAdds = [
     ...asMultiplierList(direction.skillPowerPercentAdds),
     ...asMultiplierList(directionOverrides.skillPowerPercentAdds),
     ...asMultiplierList(details.skillPowerPercentAdds),
     ...asMultiplierList(slotOverrides.skillPowerPercentAdds),
     ...(typeStatusPercent === 0 ? [] : [typeStatusPercent]),
+    ...(quenchPercent ? [quenchPercent] : []),
     ...asMultiplierList(
       directionOverrides.skillPowerPercentAddsBySlot?.[skillPosition],
     ),
@@ -1693,9 +1725,10 @@ export function calculateSkillResult({
   const staticPercentSources = [
     ...stateGains(`skillPowerPercentAddsBySlot.${skillPosition}`, scopedPercent),
     ...stateGains(`skillPowerPercentAddsByType.${skill.type}`, typeStatusPercent),
+    ...namedGain("淬火", quenchPercent, "skill"),
     ...namedGain(skill.name, skillPercentageAdds.reduce((sum, value) => sum + value, 0), "skill"),
   ];
-  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent - typeStatusPercent;
+  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent - typeStatusPercent - quenchPercent;
   staticPercentSources.push(...namedGain("未记录", extraStatusPercent, "unknown"));
   const gainSources = {
     fixed: panelPowerOverride || staticPowerOverride ? [] : [

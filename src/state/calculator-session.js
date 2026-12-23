@@ -705,7 +705,7 @@ function retainS6Actor(before, next, snapshot, side) {
   const trait = getTraitView(snapshot, spirit, "attacker");
   // 龙炎记的是本回合已发生的事件，敌方换人仅清除离场者本身的萌化。
   for (const control of trait?.inputs ?? []) {
-    if (control.contextKey !== "s6CrossStepActive" && control.id !== memoryGainedKey("attacker")) continue;
+    if (!["s6CrossStepActive", "s6CounterReady"].includes(control.contextKey) && control.id !== memoryGainedKey("attacker")) continue;
     if (Object.hasOwn(context, control.id)) {
       next = updateMirroredTraitContext(next, { direction: outgoing, key: control.id, value: context[control.id] }).state;
     }
@@ -734,7 +734,7 @@ function retainS6Actor(before, next, snapshot, side) {
       // Four-skill progression lives in its slot. Single-skill activations update
       // the live direction and can be newer than the persisted loadout.
       const controls = skillTriggerControls(getSkill(snapshot, owner.skills.single)).filter(input =>
-        ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "skillUseCount"].includes(input.contextKey))
+        ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "skillUseCount", "s5PoisonPowerGrowthCount"].includes(input.contextKey))
         .map(input => ({ ...input, defaultValue: undefined }));
       // Both wolf traits count exhausted allies/opponents independently of the target.
       if (trait?.name === "悲悯" || trait?.name === "悼亡") {

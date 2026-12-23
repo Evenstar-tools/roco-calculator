@@ -1021,7 +1021,7 @@
     {
       "id": "skill_preview_s6_venom_feathers",
       "name": "万毒鸩羽",
-      "type": null,
+      "type": "毒",
       "category": null,
       "cost": null,
       "basePower": null,

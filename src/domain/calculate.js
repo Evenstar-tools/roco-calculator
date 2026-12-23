@@ -1,5 +1,6 @@
 import { RULES_VERSION } from "./constants.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
+import { s6Response } from "./s6-card-traits.js";
 import {
   calculateDirection,
   selectedAttackForCounter,
@@ -45,6 +46,8 @@ export function calculateMatchup(snapshot, battleInput) {
     if (snapshot.meta?.seasonId === "S6") {
       const index = mode === "four" ? direction?.selectedSkillIndex ?? 0 : 0;
       owner.selectedAction = resolveSkillEntity(skillEntriesForMode(side, mode)[index], indexes.skills);
+      const response = s6Response(owner.traits, direction?.context);
+      if (response?.ready) owner.s6NextAction = response.name;
     }
     // An on-field Ice Seal applies to the opponent, including zero-cost skills.
     // Recompute per slot before reductions so empty slots and unknown costs stay intact.

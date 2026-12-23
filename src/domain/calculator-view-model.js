@@ -99,6 +99,7 @@ function negativeStatusContext(state, targetSideKey, enabled) {
   const targetNegativeMark = state.marks?.[targetSideKey]?.negative;
   return {
     ...linkedNegativeStatusContext(state, targetSideKey === "attacker" ? "defender" : "attacker"),
+    s6PoisonLayers: state.negativeStatuses?.[targetSideKey]?.poison ?? 0,
     targetPoisonMarkStacks:
       enabled && targetNegativeMark?.id === "poison"
         ? Math.max(0, Math.floor(Number(targetNegativeMark.stacks) || 0))

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// node scripts/bwiki/import-s6-portraits.mjs <cards-20261222 目录> [形态或技能 key ...]
+// node scripts/bwiki/import-s6-portraits.mjs <原图目录> [形态或技能 key ...]
 // 官号原图 1–3 https://www.bilibili.com/opus/1284573180786114581
 // 官号原图 4–12 https://www.bilibili.com/opus/1284583488714965024
+// 官号原图 13–21 https://www.bilibili.com/opus/1284944265981460515
 // 每个形态给出海报序号、裁区 [左, 上, 右, 下) 和相对裁区的取样点。
 // seeds 也要覆盖独立悬浮部件，holes 仅标注被轮廓围住的背景。
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Jimp } from "jimp";
@@ -91,6 +93,100 @@ const forms = [
   {
     key: "prism", page: 12, rect: evolved, header: 68, adjust: skipNameplate,
     seeds: [[286, 543], [755, 180], [362, 368], [598, 108]],
+  },
+  { key: "violet-bud", page: 13, rect: [250, 582, 920, 1240], seeds: [[416, 380]] },
+  {
+    key: "vine-wing", page: 13, rect: [1030, 315, 2025, 1090], seeds: [[351, 503]],
+    holes: [[602, 474], [392, 316], [373, 415], [612, 574], [200, 489], [201, 351], [275, 684]],
+    // 发梢覆盖标题牌，保留紫色的描边和内部高光。
+    adjust(x, y, ink, low, range, r, b) {
+      if (x >= 260 || y >= 230) return ink;
+      if (x >= 150 && y >= 198 && x < 165) return true;
+      return y >= 119 && (x > 130 || y > 205) && b > r + 31 && low < 177;
+    },
+  },
+  {
+    key: "venoroc", page: 13, rect: [1970, 335, 2920, 1290],
+    seeds: [[241, 243], [797, 466], [43, 549], [93, 609]], holes: [[395, 828], [192, 595], [375, 532], [138, 465]],
+    // 技能框盖住了翼尖。沿两层羽毛分别内收，裁去框影，保留散落花瓣。
+    adjust(x, y, ink, low, range, r, b) {
+      if (x < 536 || y > 388) return ink;
+      if (y < 55 && x > 643 + (y - 14) * 1.44 - 0.017 * (y - 14) ** 2) return false;
+      if (y > 60 && y < 186 + (x - 733) ** 2 / 900 && x > 726 - 0.0053 * (y - 77) ** 2) return false;
+      if (y < 286 && x > 802 - 0.0035 * (y - 213) ** 2) return false;
+      return ink && b > r + 25;
+    },
+  },
+  {
+    key: "pine", page: 14, rect: [300, 570, 887, 1284], seeds: [[431, 156]],
+    holes: [[276, 406], [291, 577], [283, 178]],
+  },
+  {
+    key: "pine-sheep", page: 14, rect: [1080, 190, 1885, 1090], seeds: [[198, 491]],
+    holes: [[471, 448], [327, 652], [612, 347]],
+  },
+  {
+    key: "pine-ranger", page: 14, rect: [1910, 296, 2960, 1290], seeds: [[751, 229]],
+    holes: [[646, 365], [743, 528], [532, 216], [551, 617], [667, 488], [425, 374]],
+    // 花苞贴住技能框下沿。
+    adjust: (x, y, ink, low, range) => ink && (x < 712 || y > 314 || (y >= 189 && (range > 30 || low < 140))),
+  },
+  { key: "water-snake", page: 15, rect: [286, 589, 838, 1253], seeds: [[468, 360]] },
+  { key: "water-lock", page: 15, rect: [1130, 416, 1950, 1070], seeds: [[302, 413]] },
+  {
+    key: "water-mage", page: 15, rect: [2000, 285, 3055, 1308], seeds: [[372, 491]],
+    holes: [[598, 415], [340, 980], [334, 563], [496, 457], [550, 557]],
+    // 右侧尾尖被两张卡片遮住，沿尚可见的弧线内收。
+    adjust(x, y, ink, low, range, r, b) {
+      if (x < 740 || y > 560) return ink;
+      return ink && y >= 366 && b > r + 20 && r > low + 4 && x <= 903 - 0.004 * (y - 390) ** 2;
+    },
+  },
+  { key: "lion", page: 16, rect: [286, 590, 872, 1280], seeds: [[366, 483]] },
+  {
+    key: "flame-lion", page: 16, rect: [1140, 209, 1900, 1090], seeds: [[646, 624]],
+    adjust: (x, y, ink, low, range, r, b) =>
+      ink && (x > 161 || y > 346 || (x > 80 && y > 124 && r > low + 22 && r > b)),
+  },
+  {
+    key: "brave-lion", page: 16, rect: [1950, 434, 2980, 1230], seeds: [[634, 452]],
+    holes: [[480, 150]],
+  },
+  {
+    key: "garden-sprite", page: 17, rect: [390, 535, 1090, 1285], seeds: [[184, 375]],
+    holes: [[257, 493]],
+  },
+  {
+    key: "garden-witch", page: 17, rect: [1550, 121, 2410, 1098], seeds: [[530, 579]],
+    holes: [[120, 724]],
+    header: 72,
+  },
+  { key: "forgotten-stone", page: 18, rect: [1420, 475, 2895, 1850], seeds: [[395, 893]] },
+  { key: "flower-spider", page: 19, rect: [370, 570, 1175, 1260], seeds: [[191, 337]] },
+  {
+    key: "flower-ruby", page: 19, rect: [1500, 201, 2650, 1083], seeds: [[158, 481]],
+    holes: [[730, 401], [675, 591], [679, 491], [349, 582], [739, 534]],
+    adjust: (_x, y, ink, low) => ink && (y < 837 || low < 125),
+  },
+  {
+    key: "coin-tita", page: 20, rect: [384, 592, 1155, 1260], seeds: [[587, 430]],
+    holes: [[337, 147]],
+  },
+  {
+    key: "coin-sonic", page: 20, rect: [1580, 190, 2430, 1087], seeds: [[399, 519]],
+    holes: [[443, 167], [179, 197]],
+  },
+  {
+    key: "rebel-green", page: 21, rect: [241, 680, 906, 1254], seeds: [[366, 323]],
+    holes: [[464, 298]],
+  },
+  {
+    key: "rebel-magic", page: 21, rect: [1136, 339, 1851, 1070], seeds: [[66, 424]],
+    holes: [[211, 367]],
+  },
+  {
+    key: "rebel-bird", page: 21, rect: [1850, 362, 2940, 1275], seeds: [[422, 628]],
+    holes: [[511, 572]],
   },
 ];
 
@@ -237,6 +333,8 @@ const tiles = [
   [11, "web", 2607, 455, 14.5, 112],
   [12, "glass", 2522, 302, 12.5, 112],
   [12, "slap", 2612, 464, 14, 112],
+  [13, "poison_cup", 2576.5, 269, 13.3, 110],
+  [13, "flower_mist", 2784, 431, 14.4, 110],
 ].map(([page, key, cx, cy, degrees, side]) => ({ page, key, cx, cy, degrees, side }));
 
 // 一次逆映射完成回正与取样。原图四边略鼓，蒙版按同一弧度向内裁去海报白框。
@@ -294,10 +392,20 @@ const entries = [...forms, ...tiles];
 if (!source || keys.some(key => !entries.some(entry => entry.key === key))) {
   throw new Error("用法: node scripts/bwiki/import-s6-portraits.mjs <海报目录> [形态或技能 key ...]");
 }
-const batch = entries.filter(({ key }) => !keys.length || keys.includes(key));
+const posterFile = page => {
+  const png = path.join(source, `atlas-${page}.png`);
+  return existsSync(png) ? png : path.join(source, `atlas-${page}.jpg`);
+};
+// 每批保留独立的原图目录。按 key 导入时只需对应页，整批导入时仍检查每一页。
+const firstPages = [1, 13];
+const present = firstPages.filter(page => existsSync(posterFile(page)));
+if (!keys.length && !present.length) throw new Error("未找到图鉴的首张原图");
+const batch = entries.filter(({ key, page }) => keys.length
+  ? keys.includes(key)
+  : present.includes(firstPages.findLast(start => start <= page)));
 const portraits = [], skills = [];
 for (const page of new Set(batch.map(entry => entry.page))) {
-  const file = path.join(source, `atlas-${page}.jpg`);
+  const file = posterFile(page);
   const poster = await Jimp.read(file);
   if (poster.width !== 3840 || poster.height !== 2160) throw new Error(`需要 3840×2160 原图 ${file}`);
   for (const entry of batch.filter(item => item.page === page)) {
@@ -329,6 +437,6 @@ for (const { key, hd, png } of portraits) {
 for (const { key, icon } of skills) {
   await icon.write(path.join(skillDir, `skill_preview_s6_${key}.png`));
 }
-await saveReview(portraits, portraits.length === forms.length ? "review.png" : "sample.png", Math.min(8, portraits.length));
+await saveReview(portraits, keys.length ? "sample.png" : "review.png", Math.min(8, portraits.length));
 await saveReview(skills, keys.length ? "sample-skills.png" : "skills.png");
 console.log(`S6 原图导入完成，共 ${portraits.length} 个形态，${skills.length} 个技能。深浅底验收图保存在 ${archive}`);

@@ -104,7 +104,8 @@ export function attachSkillGainSummaries(result, state, side, skills) {
     for (const mark of record?.marks ?? []) {
       const current = state.marks?.[mark.side]?.[mark.polarity];
       if (current?.id === mark.id && current.stacks === mark.stacks && mark.stacks > 0) {
-        effects.push(`${mark.side === side ? "" : "敌方"}${markDefinition(mark.id).name}${mark.stacks}层`);
+        const label = mark.id === "poison" && skill.s6CardRule ? "中毒印记" : markDefinition(mark.id).name;
+        effects.push(`${mark.side === side ? "" : "敌方"}${label}${mark.stacks}层`);
       }
     }
     const weather = record?.weather;

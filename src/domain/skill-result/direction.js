@@ -34,10 +34,12 @@ import {
 
 // Only compare announced, unconditional attack priority. Ties still use the
 // usual speed/weather rule, and an explicitly recorded action order wins.
-function withAttackOrder(skill, opponent, context, direction) {
-  if (!(skill?.s6CardRule || opponent?.s6CardRule) || !isDamageSkill(skill) || !isDamageSkill(opponent)) return context;
+function withAttackOrder(skill, attacker, defender, context, direction) {
+  const opponent = defender.selectedAction;
+  const boost = Number(attacker.s6NextAction === "野性感官") - Number(defender.s6NextAction === "野性感官");
+  if (!(boost || skill?.s6CardRule || opponent?.s6CardRule) || !isDamageSkill(skill) || !isDamageSkill(opponent)) return context;
   const priority = move => /^(?:造成[物魔][理法]?伤害?[。，])?先手\+1(?:[。，]|$)/u.test(move.description ?? "") ? 1 : 0;
-  const difference = priority(skill) - priority(opponent);
+  const difference = priority(skill) - priority(opponent) + boost;
   if (!difference) return context;
   const saved = { ...direction.context, ...context };
   const result = { ...context };
@@ -143,7 +145,7 @@ export function calculateDirection({
         snapshot,
         mode,
         skill,
-        entry: entryWithContext(entry, withAttackOrder(skill, defender.selectedAction, execution.context, direction)),
+        entry: entryWithContext(entry, withAttackOrder(skill, attacker, defender, execution.context, direction)),
         direction: directionWithPressureValve,
         attacker,
         attackerDefenseLevelStage,

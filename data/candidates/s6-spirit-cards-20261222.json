@@ -1,5 +1,6 @@
 {
   "sources": {
+    "world1223": "https://www.bilibili.com/opus/1284944265981460515",
     "atlas": "https://www.bilibili.com/opus/1284573180786114581",
     "encounters": "https://www.bilibili.com/opus/1284583488714965024"
   },
@@ -201,6 +202,179 @@
           "stage": "二阶"
         }
       ]
+    },
+    {
+      "group": "传说",
+      "source": "world1223",
+      "types": ["毒"],
+      "forms": [
+        {
+          "name": "堇楹苞",
+          "key": "violet-bud",
+          "stage": "一阶"
+        },
+        {
+          "name": "蔓羽兽",
+          "key": "vine-wing",
+          "stage": "二阶"
+        },
+        {
+          "name": "厉毒鸩兽",
+          "key": "venoroc",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "任务",
+      "source": "world1223",
+      "types": ["草", "毒"],
+      "forms": [
+        {
+          "name": "松仔（永生的样子）",
+          "key": "pine",
+          "stage": "一阶"
+        },
+        {
+          "name": "松叶羊（永生的样子）",
+          "key": "pine-sheep",
+          "stage": "二阶"
+        },
+        {
+          "name": "针叶巡林（永生的样子）",
+          "key": "pine-ranger",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "任务",
+      "source": "world1223",
+      "types": ["水", "毒"],
+      "forms": [
+        {
+          "name": "水滴蛇（永生的样子）",
+          "key": "water-snake",
+          "stage": "一阶"
+        },
+        {
+          "name": "水蛇锁（永生的样子）",
+          "key": "water-lock",
+          "stage": "二阶"
+        },
+        {
+          "name": "游蛇魔使（永生的样子）",
+          "key": "water-mage",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "任务",
+      "source": "world1223",
+      "types": ["火", "毒"],
+      "forms": [
+        {
+          "name": "小勇狮（永生的样子）",
+          "key": "lion",
+          "stage": "一阶"
+        },
+        {
+          "name": "炽焰狮（永生的样子）",
+          "key": "flame-lion",
+          "stage": "二阶"
+        },
+        {
+          "name": "炽心勇狮（永生的样子）",
+          "key": "brave-lion",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "差异形态",
+      "source": "world1223",
+      "types": ["草", "幻"],
+      "forms": [
+        {
+          "name": "绿草精灵（幻鸩园丁的样子）",
+          "key": "garden-sprite",
+          "stage": "一阶"
+        },
+        {
+          "name": "魔草巫灵（幻鸩园丁的样子）",
+          "key": "garden-witch",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "差异形态",
+      "source": "world1223",
+      "types": ["地", "毒"],
+      "forms": [
+        {
+          "name": "记忆石（被遗忘的样子）",
+          "key": "forgotten-stone",
+          "stage": "一阶"
+        }
+      ]
+    },
+    {
+      "group": "差异形态",
+      "source": "world1223",
+      "types": ["虫", "毒"],
+      "forms": [
+        {
+          "name": "矮脚爬爬（毒花的样子）",
+          "key": "flower-spider",
+          "stage": "一阶"
+        },
+        {
+          "name": "恶魔红钻（毒花的样子）",
+          "key": "flower-ruby",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "差异形态",
+      "source": "world1223",
+      "types": ["机械", "武"],
+      "forms": [
+        {
+          "name": "缇塔（星币Ⅲ的样子）",
+          "key": "coin-tita",
+          "stage": "一阶"
+        },
+        {
+          "name": "声波缇塔（星币Ⅷ的样子）",
+          "key": "coin-sonic",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "差异形态",
+      "source": "world1223",
+      "types": ["萌", "恶"],
+      "forms": [
+        {
+          "name": "绿翼鸟（反叛的样子）",
+          "key": "rebel-green",
+          "stage": "一阶"
+        },
+        {
+          "name": "魔翼鸟（反叛的样子）",
+          "key": "rebel-magic",
+          "stage": "二阶"
+        },
+        {
+          "name": "魔眷鸟（反叛的样子）",
+          "key": "rebel-bird",
+          "stage": "三阶"
+        }
+      ]
     }
   ],
   "presets": [
@@ -395,6 +569,150 @@
       "skills": ["玻璃珠", "巴掌", "蹦跶", "色散"],
       "natureId": "smart",
       "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "厉毒鸩兽",
+      "raceStats": {
+        "hp": 135,
+        "physicalAttack": 57,
+        "magicalAttack": 118,
+        "physicalDefense": 75,
+        "magicalDefense": 125,
+        "speed": 95
+      },
+      "trait": "饮鸩止渴",
+      "description": "在场时，敌方每因中毒效果累计失去100%生命，扣除1魔力值。力竭时，己方获得5层中毒印记。",
+      "skills": ["绝情蛊", "花香瘴", "万毒鸩羽", "毒孢子"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "针叶巡林（永生的样子）",
+      "raceStats": {
+        "hp": 116,
+        "physicalAttack": 126,
+        "magicalAttack": 52,
+        "physicalDefense": 130,
+        "magicalDefense": 102,
+        "speed": 105
+      },
+      "trait": "野性感官",
+      "description": "应对成功后，下次行动先手+1。",
+      "skills": ["藤绞", "毒誓", "顶端优势", "疫病吐息"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "游蛇魔使（永生的样子）",
+      "raceStats": {
+        "hp": 89,
+        "physicalAttack": 102,
+        "magicalAttack": 95,
+        "physicalDefense": 107,
+        "magicalDefense": 107,
+        "speed": 130
+      },
+      "trait": "思维之盾",
+      "description": "应对成功后，下次行动技能能耗-5。",
+      "skills": ["剧毒", "打湿", "投毒", "泡沫幻影"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "炽心勇狮（永生的样子）",
+      "raceStats": {
+        "hp": 131,
+        "physicalAttack": 69,
+        "magicalAttack": 138,
+        "physicalDefense": 83,
+        "magicalDefense": 125,
+        "speed": 80
+      },
+      "trait": "圣火骑士",
+      "description": "应对成功后，下次攻击威力翻倍。",
+      "skills": ["燃尽", "淬火", "毒液渗透", "鸩毒"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "魔草巫灵（幻鸩园丁的样子）",
+      "raceStats": {
+        "hp": 111,
+        "physicalAttack": 46,
+        "magicalAttack": 114,
+        "physicalDefense": 115,
+        "magicalDefense": 147,
+        "speed": 95
+      },
+      "trait": "木桶戏法",
+      "description": "离场后，更换入场的精灵以木桶状态登场。",
+      "skills": ["移花接木", "光合作用", "酶浓度调整", "超维投射"],
+      "natureId": "timid",
+      "maxIvs": ["hp", "physicalDefense", "speed"]
+    },
+    {
+      "name": "记忆石（被遗忘的样子）",
+      "raceStats": {
+        "hp": 120,
+        "physicalAttack": 97,
+        "magicalAttack": 110,
+        "physicalDefense": 132,
+        "magicalDefense": 70,
+        "speed": 75
+      },
+      "trait": "不移",
+      "description": "携带的无额外效果的攻击技能，威力+30%。",
+      "skills": ["毒沼", "陨石", "地震", "瘴气喷射"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "magicalDefense"]
+    },
+    {
+      "name": "恶魔红钻（毒花的样子）",
+      "raceStats": {
+        "hp": 92,
+        "physicalAttack": 155,
+        "magicalAttack": 145,
+        "physicalDefense": 108,
+        "magicalDefense": 89,
+        "speed": 115
+      },
+      "trait": "振奋虫心",
+      "description": "主动击败敌方后，己方队伍获得5次随机奉献。",
+      "skills": ["力量增效", "虫击", "毒沼", "毒囊"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "声波缇塔（星币Ⅷ的样子）",
+      "raceStats": {
+        "hp": 104,
+        "physicalAttack": 114,
+        "magicalAttack": 43,
+        "physicalDefense": 115,
+        "magicalDefense": 87,
+        "speed": 100
+      },
+      "trait": "向心力",
+      "description": "1号和2号位技能获得传动1和威力+30。",
+      "skills": ["影袭", "啮合传递", "斩断", "齿轮扭矩"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "魔眷鸟（反叛的样子）",
+      "raceStats": {
+        "hp": 83,
+        "physicalAttack": 110,
+        "magicalAttack": 30,
+        "physicalDefense": 93,
+        "magicalDefense": 87,
+        "speed": 135
+      },
+      "trait": "自由飘",
+      "description": "自己每有1层萌化，获得连击数+3。",
+      "skills": ["困兽", "超级糖果", "月光合奏", "跌落"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
     }
   ],
   "skills": [
@@ -544,6 +862,20 @@
       "type": "萌",
       "category": "physical",
       "description": "造成物伤，自己获得萌化：本次技能能耗-4。"
+    },
+    {
+      "key": "poison_cup",
+      "name": "绝情蛊",
+      "type": "毒",
+      "category": "magical",
+      "description": "造成魔伤，敌方获得1层中毒，应对状态：改为获得1层中毒印记。"
+    },
+    {
+      "key": "flower_mist",
+      "name": "花香瘴",
+      "type": "毒",
+      "category": "status",
+      "description": "敌方获得2层中毒，应对防御：改为获得2层中毒印记。"
     }
   ]
 }

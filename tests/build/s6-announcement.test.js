@@ -218,7 +218,7 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
     for (const { name, key, stage } of family.forms) {
       const row = owner(name);
       expect(row.stage).toBe(stage);
-      expect(row.evolutionChainIds).toEqual(family.forms.map(form => owner(form.name).id));
+      expect(row.evolutionChainIds ?? [row.id]).toEqual(family.forms.map(form => owner(form.name).id));
       expect(row.asset.localUrl).toBe("/assets/spirits/s6-" + key + ".png");
       expect(readFileSync("public" + row.asset.localUrl).toString("ascii", 1, 4)).toBe("PNG");
       const preset = cards.presets.find(item => item.name === name);
@@ -243,6 +243,18 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
     expect(skill(name, previous)).toBeUndefined();
     expect(readFileSync("public" + skill(name).iconUrl).toString("ascii", 1, 4)).toBe("PNG");
   }
+  const world = cards.families.filter(family => family.source === "world1223");
+  expect(world).toHaveLength(9);
+  expect(world.flatMap(family => family.forms)).toHaveLength(22);
+  for (const { forms } of world) {
+    for (const { name } of forms) {
+      expect(owner(name, previous), name).toBeUndefined();
+      expect(owner(name, current).familyId).toBe(owner(forms[0].name, current).familyId);
+    }
+  }
+  expect(skill("投毒")).toMatchObject({ id: skill("投毒", previous).id, basePower: 90, cost: 3 });
+  expect(skill("万毒鸩羽")).toMatchObject({ type: "毒", category: null, cost: null, basePower: null });
+  expect(pool("厉毒鸩兽", current).skillIds).toHaveLength(4);
   expect(owner("幻晶龙炎", previous)).toMatchObject({ raceStats: null, calculationStatus: "pending-race-stats" });
   expect(pool("幻晶龙炎", previous).skillIds).toEqual([]);
   expect(pool("幻晶龙炎", previous).defaultSkillIds ?? []).toEqual([]);

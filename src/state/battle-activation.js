@@ -2,9 +2,10 @@ import { applyS6Dispel } from "../domain/s6-dispel.js";
 import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
 import { afterS6Action, needsS6Action, s6ActivationContext, s6EnergyShortfall, setS6Moe } from "./s6-turn.js";
 import { s6BlockedReason } from "../domain/s6-turn.js";
+import { isS6PoisonSkill } from "../domain/s6-poison.js";
 import { getBattleFormChoices } from "../domain/battle-form.js";
 import { isDamageSkill } from "../domain/wing-extension.js";
-import { getYarnTransformation } from "../domain/s6-card-traits.js";
+import { getYarnTransformation, s6Response } from "../domain/s6-card-traits.js";
 import {
   clampStage,
   getSkill,
@@ -356,6 +357,9 @@ export function applyBattleActivation(input) {
   const reason = s6BlockedReason({ ...config, types: config.types ?? getSpirit(snapshot, config).types }, skill, state.sides[oppositeSide(side)])
     ?? s6DefenseIssue(state, args);
   if (reason) return { applied: false, reason, state };
+  if (skill.s6CardRule && skill.name === "万毒鸩羽" && !calculation?.[direction]?.results?.[skillIndex]?.venom) {
+    return { applied: false, reason: "请先填写万毒鸩羽的威力", state };
+  }
   if (skill.name === "充分燃烧" && !state.calculationOptions?.includeNegativeStatusSettlement) {
     return { applied: false, reason: "请在进阶设置开启异常状态结算，查看灼烧翻倍和即时伤害", state };
   }
@@ -416,6 +420,7 @@ function activateSkill({
     traits: effectiveTraits.map((trait) => ({ ...trait, name: trait.displayName ?? trait.name })),
   });
   if (next.calculationOptions?.includeNegativeStatusSettlement === true &&
+      !isS6PoisonSkill(skill) &&
       !(skill.s6CardRule && skill.name === "热失控") &&
       ["status", "defense"].includes(skill.category) &&
       (hasNegativeStatusSkillApplication(skill) || negativeStatusApplication.sources.length > 0 || negativeStatusApplication.special)) {
@@ -443,6 +448,7 @@ function activateSkill({
   const context = s6ActivationContext(next, side, skill, skillMode === "single"
     ? next.directions[selfDirection].context ?? {}
     : skillContext(entry));
+  const response = snapshot.meta?.seasonId === "S6" && s6Response(effectiveTraits, next.directions[selfDirection].context);
   const activeStatus = next.directions[selfDirection].overrides?.activeDefenseStatus;
   if (activeStatus) {
     const remaining = { ...next.directions[selfDirection].overrides.skillPowerPercentAddsBySlot };
@@ -458,6 +464,12 @@ function activateSkill({
     stateChanged = true;
     if (activeStatus.skillId === skill.id && activeStatus.slotIndex === skillIndex &&
       matchesSkillActivationContext(skill, activeStatus.contextSignature, context)) {
+      if (response) next = updateMirroredTraitContext(next, {
+        direction: selfDirection, key: response.key, value: Boolean(activeStatus.responseBefore),
+      }).state;
+      if (skill.s6CardRule && skill.name === "淬火") {
+        next.sides[side].s6Turn = { ...next.sides[side].s6Turn, quench: Boolean(activeStatus.quenchBefore) };
+      }
       if (negativeStatusApplied) {
         const counts = next.directions[selfDirection].context?.negativeStatusUseCountsBySlot ?? {};
         updateDirection(next, selfDirection, { context: { negativeStatusUseCountsBySlot: {
@@ -491,6 +503,7 @@ function activateSkill({
   const sproutStacks = positiveMarkStacks(next, side);
   const resolution = resolveSkillStatusActivation(skill, {
     ...context,
+    venom: skillResult?.venom,
     ownerMarks: next.marks?.[side],
     attackerHpPercent,
     carriedSkills: carriedSkills(next, snapshot, side),
@@ -640,6 +653,8 @@ function activateSkill({
     updateDirection(next, selfDirection, {
       overrides: {
         activeDefenseStatus: {
+          ...(response?.ready ? { responseBefore: true } : {}),
+          ...(next.sides[side].s6Turn?.quench ? { quenchBefore: true } : {}),
           contextSignature: getSkillActivationContextSignature(skill, context),
           powerPercentAddsBySlot: additions,
           skillId: skill.id,

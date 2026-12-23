@@ -2101,6 +2101,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const traitName = (side === "attacker" ? attackerTraits : defenderTraits)
       .map((trait) => trait?.displayName ?? trait?.name).find(supportsChoiceTrait);
     const resolution = skill ? resolveSkillStatusActivation(skill, { ...s6ActivationContext(state, side, skill, context),
+      venom: result?.venom,
       ownerMarks: state.marks?.[side], carriedSkills, sproutStacks,
       attackerHpPercent: selfHealth.percent, effectiveHitCount: result?.hitCount,
       effectiveSkillCost: result?.skillCost ?? skill.cost,
@@ -2120,6 +2121,16 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     });
     const activeStatus = state.directions[direction].overrides?.activeDefenseStatus;
     const entry = state.sides[side].skills.four[index];
+    const missingPower = skill?.introducedSeason === "S6" && skill.basePower == null &&
+      (["physical", "magical"].includes(skill.category) || skill.name === "万毒鸩羽");
+    const powerField = missingPower ? {
+      value: (state.mode === "single" ? currentDirection.overrides : entry?.overrides)?.powerOverride?.value,
+      onChange: value => {
+        const overrides = { powerOverride: value == null ? null : { mode: "static", value } };
+        if (state.mode === "single") updateRememberedSingleDirection({ overrides });
+        else updateFourSkillEntry(side, index, { overrides });
+      },
+    } : null;
     const activeContext = state.mode === "single" ? state.directions[direction].context ?? {}
       : linkedNegativeStatusContext(state, side, entry?.context ?? {});
     const canRelease = activeStatus?.skillId === skill?.id &&
@@ -2135,15 +2146,15 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const action = hasAction ? {
       label: tc(label === "应用后续变化" ? "应用变化" : label),
       disabled: !release.capabilities.calculate || !(resolution?.applied || progresses || postChanges || togglesStatus || canRelease || s5Action),
-      hint: resolution && !resolution.applied && !canRelease ? tc(resolution.reason)
-        : !["status", "defense"].includes(skill.category) ? t("仅更新状态，不扣血") : null,
+      hint: result?.venomHint ?? (resolution && !resolution.applied && !canRelease ? tc(resolution.reason)
+        : !["status", "defense"].includes(skill.category) ? t("仅更新状态，不扣血") : null),
       onApply: () => state.mode === "single" ? activateSingleSkill() : activateFourSkill(side, index),
     } : null;
     if (!controls.length && !healthFields.length && !skill) return null;
     return { key, side, title, triggerLabel, inputs: controls, context: resolvedContext, onChange, healthFields, kind, index,
-      result, action, description: skill ? entityDescription("skill", skill) : undefined,
+      result, action, powerField, description: skill ? entityDescription("skill", skill) : undefined,
       nextHint: skill ? buildRefractionHint({ selectedSkill: skill, carriedSkills, sproutStacks }) : null,
-      triggerText: controls.length || healthFields.length ? "条件" : action ? "使用" : "详情",
+      triggerText: controls.length || healthFields.length || powerField ? "条件" : action ? "使用" : "详情",
       notice: skill && !hasAction && (["status", "defense"].includes(skill.category) || (isChoiceSkill(skill) && !inputs.some((input) => input.type === "choice"))) ? "状态效果未接入" : null,
     };
   }

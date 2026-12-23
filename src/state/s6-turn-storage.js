@@ -7,9 +7,12 @@ export function isValidS6Turn(turn) {
       case "energy": return value === null || (count && value <= 10);
       case "deltaEnergy": return Number.isSafeInteger(value);
       case "spent": return count && value < 10;
+      case "poisonApplications": return count && value <= 99;
+      case "poisonLoss": return count && value <= 9999;
+      case "venomExhausted": return typeof value === "boolean";
       case "ban": return count && value <= 3;
       case "discount": case "donations": case "moe": return count;
-      case "egg": case "web": case "tailwind": case "leave": return typeof value === "boolean";
+      case "egg": case "web": case "barrel": case "tailwind": case "leave": case "quench": return typeof value === "boolean";
       case "burnTarget": return value === "holder" || value === "user";
       case "future": return Array.isArray(value) && value.every(n => n === 1 || n === 2);
       case "interrupted": return value === null || (typeof value === "object" &&

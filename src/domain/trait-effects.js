@@ -903,11 +903,22 @@ function inferredRule(trait, role) {
 
 export function getTraitEffectRule(trait, role = "attacker") {
   if (getS6CardInputs(trait, role) !== null) {
+    if (trait.name === "圣火骑士" && role === "attacker") {
+      const rule = RULES.圣火骑士;
+      return { ...rule, condition: { ...rule.condition, key: "s6CounterReady", scope: "battle" } };
+    }
     return trait.name === "魔法彩铅" && role === "attacker" ? RULES.魔法彩铅 : null;
   }
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return null;
   if (getS5PreviewTraitInputs(trait, role) !== null) return null;
   const named = RULES[trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
+  // 图鉴中仅标注造成物伤或魔伤的攻击不需要玩家再逐格勾选。
+  if (trait?.introducedSeason === "S6" && trait.name === "不移" && role === "attacker") {
+    return automatic("power_percent", 30, "威力加成", {
+      applies: ({ skill }) => ["physical", "magical"].includes(skill.category) &&
+        /^对敌方精灵造成(?:物理|魔法)伤害。?$/u.test(skill.description),
+    });
+  }
   if (trait?.s6Adjusted && role === "attacker") {
     if (trait.name === "冻土") return { ...named, effect: 15 };
     if (trait.name === "指挥家") return { ...named, effect: 40 };

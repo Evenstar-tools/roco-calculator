@@ -2,7 +2,7 @@
 import { beforeAll, it, expect } from "vitest";
 import { buildS6PreviewRuntime } from "../../scripts/s6-announcement.mjs";
 import { withCalculatorExtras } from "../../src/data/snapshot-extras.js";
-import { buildCalculatorViewModel, getPanelView, getSpirit } from "../../src/domain/calculator-view-model.js";
+import { buildCalculatorViewModel, getPanelView, getSpirit, getTraitView } from "../../src/domain/calculator-view-model.js";
 import { createInitialState } from "../../src/state/defaults.js";
 import { selectSpirit, switchBattleForm } from "../../src/state/calculator-session.js";
 import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
@@ -34,6 +34,56 @@ function use(state, skillIndex = 0, side = "attacker") {
   expect(result.applied, result.reason).toBe(true);
   return result.state;
 }
+
+it("野性感官只让下一次行动先手 +1，技能同优先级仍比速度，手动先后手优先", () => {
+  const start = battle("针叶巡林（永生的样子）", "立方人", [
+    entry("虫击", { counterTriggered: true }), entry("疾风刺"), entry("打湿"), entry("疾风刺", { actedBeforeEnemy: false }),
+  ], [entry("顶端优势")]);
+  expect(results(start)[1].hitCount).toBe(1);
+  const primed = turn(use(start), "end");
+  expect(results(primed)[1].hitCount).toBe(3);
+  expect(results(primed)[3].hitCount).toBe(1);
+  expect(results(use(primed, 2))[1].hitCount).toBe(1);
+  primed.sides.defender.skills.four[0] = entry("全力撞击");
+  expect(results(primed)[1].hitCount).toBe(1);
+});
+
+it("思维之盾需招式确实应对成功，减耗不透支，失败不消耗，换对手保留，换自己清除", () => {
+  const start = battle("游蛇魔使（永生的样子）", "立方人", [
+    entry("剧毒", { counterDefenseSucceeded: true }), entry("吞噬"), entry("打湿"), entry("泡沫幻影"),
+  ]);
+  expect(results(use(start, 3))[1].skillCost).toBe(6);
+  const primed = replace(use(turn(start, "energy", 2)), "纸鸢儿", "defender");
+  expect(primed.sides.attacker.s6Turn.energy).toBe(0);
+  expect(results(primed)[1].skillCost).toBe(1);
+  expect(results(primed)[2].skillCost).toBe(0);
+  const blocked = applyBattleActivation({ state: primed, snapshot, side: "attacker", skillIndex: 1, calculation: view(primed).calculation });
+  expect(blocked.applied).toBe(false);
+  expect(results(blocked.state)[1].skillCost).toBe(1);
+  expect(results(use(primed, 2))[1].skillCost).toBe(6);
+  const changed = replace(primed, "炽心勇狮（永生的样子）");
+  changed.sides.attacker.skills.four[0] = entry("燃尽");
+  expect(results(changed)[0].actualPower).toBe(155);
+});
+
+it("圣火骑士与淬火各计一次，解除撤销，应对后跨状态技、回合与对手保留到首攻", () => {
+  const start = battle("炽心勇狮（永生的样子）", "立方人", [
+    entry("淬火", { defenseCounterSucceeded: true }), entry("打湿"), entry("燃尽"), entry("虫击", { counterTriggered: true }),
+  ]);
+  const lion = getSpirit(snapshot, start.sides.attacker);
+  expect(getTraitView(snapshot, lion, "attacker").inputs.map(c => c.contextKey)).toEqual(["s6CounterReady"]);
+  expect(getTraitView(snapshot, lion, "defender").inputs).toEqual([]);
+  expect(getTraitView(snapshot, getSpirit(snapshot, { spiritId: spirit("炽心勇狮") })).inputs[0].contextKey).toBe("counterTriggered");
+  const power = state => results(state)[2].actualPower;
+  expect(power(start)).toBe(155);
+  expect(power(use(start, 3))).toBe(310);
+  const primed = use(start);
+  expect(power(primed)).toBe(465);
+  expect(power(use(primed))).toBe(155);
+  const held = replace(turn(use(primed, 1), "end"), "轮滑豆", "defender");
+  expect(power(held)).toBe(465);
+  expect(power(use(held, 2))).toBe(155);
+});
 
 it("纸鸢乘风须换人才能加速，状态技能也消耗下一次行动", () => {
   const start = battle("纸鸢儿", "立方人", [entry("飞羽")]);
@@ -250,4 +300,44 @@ it("转圈圈只在明确勾选换人后退阶，双方共同萌化分别处理"
   const both = use(hit, 2);
   expect(both.sides.attacker.s6Turn.moe).toBe(1);
   expect(both.sides.defender.s6Turn.moe).toBe(2);
+});
+
+it("被遗忘的记忆石自动识别纯伤害四招，附带中毒不加威力", () => {
+  const state = battle("记忆石（被遗忘的样子）", "恶魔狼",
+    ["毒沼", "陨石", "地震", "瘴气喷射"].map(name => entry(name)));
+  const base = state.sides.attacker.skills.four.map(slot => snapshot.skills.find(skill => skill.id === slot.skillId).basePower);
+  expect(results(state).map(row => row.actualPower)).toEqual(base.map(value => value * 1.3));
+  state.sides.attacker.skills.four[0] = entry("毒针");
+  expect(results(state)[0].actualPower).toBe(snapshot.skills.find(skill => skill.name === "毒针").basePower);
+});
+
+it("自由飘只给连击技能加次数，单次伤害不加，差异形态退阶不借普通形态的六维", () => {
+  let state = battle("魔眷鸟", "恶魔狼", [entry("月光合奏"), entry("困兽")]);
+  state = turn(state, "moe", 2);
+  expect(results(state)[0].hitCount).toBe(1 + 2 + 6);
+  expect(results(state)[1].hitCount).toBe(1);
+  state = replace(state, "魔眷鸟（反叛的样子）");
+  state = turn(state, "moe", 1);
+  expect(getSpirit(snapshot, state.sides.attacker).moePending).toBe("魔翼鸟（反叛的样子）");
+  expect(results(state)[2].status).toBe("unsupported");
+});
+
+it("木桶戏法在换入后标记，敌方状态招不解除，己方行动或受击后解除", () => {
+  const first = battle("魔草巫灵（幻鸩园丁的样子）", "恶魔狼", [], [entry("力量增效"), entry("毒沼")]);
+  const state = replace(first, "针叶巡林（永生的样子）");
+  expect(state.sides.attacker.s6Turn.barrel).toBe(true);
+  expect(use(state, 0, "defender").sides.attacker.s6Turn.barrel).toBe(true);
+  expect(use(state, 1, "defender").sides.attacker.s6Turn.barrel).toBe(false);
+  expect(use(state).sides.attacker.s6Turn.barrel).toBe(false);
+});
+
+it("振奋虫心只在使用攻击主动击败时加五次奉献，队伍只保留计数", () => {
+  const state = battle("恶魔红钻（毒花的样子）", "恶魔狼", [entry("毒沼"), entry("力量增效")]);
+  expect(use(state, 1).sides.attacker.s6Turn?.donations).toBeFalsy();
+  state.sides.defender.currentHp = 1;
+  expect(results(state)[0].lethal).toBe(true);
+  expect(state.sides.attacker.s6Turn?.donations).toBeFalsy();
+  const next = use(state);
+  expect(next.sides.attacker.s6Turn.donations).toBe(5);
+  expect(replace(next, "恶魔狼王").sides.attacker.s6Turn.donations).toBe(5);
 });

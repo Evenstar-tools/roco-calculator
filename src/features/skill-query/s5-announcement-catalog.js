@@ -100,7 +100,7 @@ function withS6AnnouncementCatalog(catalog, snapshot) {
   const data = withS5AnnouncementCatalog(catalog, previous);
   const season = { ...currentSnapshotSeason(data.seasons.at(-1), snapshot),
     id: "S6", label: "S6", seasonAnnouncement: snapshot.meta.balancePatch,
-    announcementNote: "12 月 22 日公告预览，未公布的数据待确认。",
+    announcementNote: "已收录 12 月 23 日图鉴。图鉴配招仅含已公布的技能。",
   };
   return { ...data, currentSeason: "S6", seasons: [...data.seasons, season] };
 }

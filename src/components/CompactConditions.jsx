@@ -6,6 +6,7 @@ import { useModalFocus } from "../hooks/useModalFocus.js";
 import { fitPickerMenu, getPickerBounds } from "./picker-menu-layout.js";
 import { BurstSourceControls, dynamicInputValue, isDynamicInputVisible, TraitInputs } from "./SingleSkillEditor.jsx";
 import { HealthInput } from "./HealthInput.jsx";
+import { PowerDraftInput } from "./PowerDraftInput.jsx";
 import { UsageCountActions } from "./SkillUsageSummary.jsx";
 import { skillUsageDisplay } from "../domain/skill-presentation.js";
 import { describeResolution } from "./SingleSkillEditor.jsx";
@@ -95,6 +96,12 @@ export function CompactConditionDialog({ model, anchor, onClose }) {
       className="compact-condition-dialog" style={position}>
       <header><h2>{t(model.title)}</h2><button type="button" aria-label={t("关闭条件")} onClick={onClose}><X size={17} aria-hidden="true" /></button></header>
       <div className="compact-condition-dialog__controls">
+        {model.powerField && <div className="compact-condition-field">
+          <label className="trait-number">{t("静态威力")}
+            <PowerDraftInput ariaLabel={t("静态威力")} value={model.powerField.value}
+              onCommit={model.powerField.onChange} onClear={() => model.powerField.onChange(null)} />
+          </label>
+        </div>}
         {model.healthFields?.map(({ key, label, health, onChange, onPercentChange }) => <div className="compact-condition-health" key={key}>
           <span>{t(label)}</span><HealthInput label={t(label.replace(/生命$/, ""))} currentHp={health.currentHp} maxHp={health.maxHp}
             defaultMode="percent" percentValue={health.percent} onCurrentHpChange={onChange} onPercentChange={onPercentChange} />

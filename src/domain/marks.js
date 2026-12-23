@@ -94,6 +94,8 @@ const MARKS_BY_NAME = new Map(
 );
 
 export function resolveSkillMarkApplications(skill) {
+  // 两种毒印应对和万毒鸩羽的条件均由技能结算，文案中的印记不能再无条件施加一遍。
+  if (skill?.s6CardRule && ["绝情蛊", "花香瘴", "万毒鸩羽"].includes(skill.name)) return [];
   const description = String(skill?.description ?? "").replace(/\s+/g, "");
   if (!description) return [];
   const applications = [];

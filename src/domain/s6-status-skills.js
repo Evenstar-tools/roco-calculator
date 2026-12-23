@@ -1,3 +1,5 @@
+import { s6PoisonEffects } from "./s6-poison.js";
+
 // S6 官图随机结果由玩家填写。仅在层数合计正确时提交，避免重算或撤回时重新抽取。
 function splitLayers(count, keys, resolve) {
   return {
@@ -48,6 +50,12 @@ const attackMoeGain = {
 
 // 与 S5 同名同 ID 的配招，只有抢先版才接入回合、能量和萌化结算。
 export const s6PresetStatusEffects = {
+  ...s6PoisonEffects,
+  泡沫幻影: { inputs: [{ key: "defenseCounterSucceeded", type: "boolean", label: "应对攻击成功" }] },
+  淬火: {
+    inputs: [{ key: "defenseCounterSucceeded", type: "boolean", label: "防御应对成功" }],
+    operations: context => ({ s6Quench: context.defenseCounterSucceeded === true }),
+  },
   退化: { operations: () => ({ targetMoeLayers: 1 }) },
   反弹: { operations: () => ({ transferMoe: true }) },
   甜心续航: { operations: () => ({ ownMoeLayers: 1, targetMoeLayers: 1, healPercent: 40 }) },

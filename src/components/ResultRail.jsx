@@ -192,6 +192,11 @@ function SkillResultRow({ index, item, onClick }) {
   );
 }
 
+function matchupName(name) {
+  const variant = /^(.+?)(（.+的样子）)$/u.exec(name);
+  return variant ? <>{variant[1]}<small>{variant[2]}</small></> : name;
+}
+
 export function ResultRail({
   hasCustomRaceStats = false,
   activeAdvancedConditions = [],
@@ -232,9 +237,9 @@ export function ResultRail({
       <div className="result-rail__heading">
         <div>
           <p className="result-rail__matchup">
-            <strong className="result-rail__attacker">{entityName("spirit", { name: result.attackerName })}</strong>
+            <strong className="result-rail__attacker">{matchupName(entityName("spirit", { name: result.attackerName }))}</strong>
             <span aria-hidden="true">→</span>
-            <strong className="result-rail__defender">{entityName("spirit", { name: result.defenderName })}</strong>
+            <strong className="result-rail__defender">{matchupName(entityName("spirit", { name: result.defenderName }))}</strong>
           </p>
           <p className="result-rail__skill">{tc(entityName(primary.sourceKind === "trait" ? "trait" : "skill", { name: result.selectedSkillName }))}</p>
         </div>
@@ -251,6 +256,7 @@ export function ResultRail({
         ) : null}
       </div>
 
+      {primary.venomHint && <p className="result-rail__coverage-detail">{tc(primary.venomHint)}</p>}
       {showPrimaryResult ? (
         <>
           <div className="result-rail__primary">

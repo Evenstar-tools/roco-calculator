@@ -6,6 +6,23 @@ const memory = "诞生时的记忆";
 const pencil = "魔法彩铅";
 const eraser = "修正擦除";
 
+// 本次技能的“触发应对”与上次应对留下的增益分开，不把加成提前算进触发招。
+const responseLabels = {
+  野性感官: "已应对 · 下次先手+1",
+  思维之盾: "已应对 · 下次能耗-5",
+  圣火骑士: "已应对 · 下次攻击威力+100%",
+};
+const isResponseTrait = trait => trait?.introducedSeason === "S6" &&
+  Object.hasOwn(responseLabels, trait.name);
+
+export function s6Response(traits, context) {
+  const trait = traits.find(isResponseTrait);
+  if (!trait) return null;
+  const inputs = getS6CardInputs(trait, "attacker");
+  const ready = projectTraitRuntimeContext(context, trait, inputs).s6CounterReady;
+  return { name: trait.name, key: inputs[0].id, ready };
+}
+
 const yarnForms = new Map([
   ["理毛线", { target: "梭织团团", nextTrait: "团毛球", physicalStages: 5 }],
   ["团毛球", { target: "针织哼哼", nextTrait: "理毛线", healPercent: 50 }],
@@ -46,6 +63,9 @@ function memoryInputs(role) {
 const memoryControls = { attacker: memoryInputs("attacker"), defender: memoryInputs("defender") };
 
 export function getS6CardInputs(trait, role) {
+  if (isResponseTrait(trait)) return role === "attacker" ? normalizeTriggerControls([{
+    key: "s6CounterReady", type: "boolean", label: responseLabels[trait.name], scope: "battle",
+  }], { source: "attackerTrait" }) : [];
   if (trait?.name === memory) return memoryControls[role].filter(c => c.contextKey.endsWith("EnemyMoeGained"));
   if (trait?.name === pencil) return role === "attacker" ? pencilInputs : [];
   const yarn = getYarnTransformation(trait?.name);
