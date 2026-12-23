@@ -1,0 +1,56 @@
+# S6 抢先版大世界技能学习面核对
+
+取自 [Ungrav《「共绘祈愿」S6 大世界精灵及新技能下发》](https://www.bilibili.com/video/BV1cSUDzQEHY/)。对照 [#35](https://github.com/Evenstar-tools/roco-calculator/pull/35) 中的小红帽预览和图鉴，按完整形态名、技能和途径去重。[查看预览源差异](https://github.com/Evenstar-tools/roco-calculator/compare/dba96c39dacc52b5c7f70a74b103b6e4855ab4fa...9bddfbf4f3af8639e186bbc9770ec17223456903)。
+
+共核对 1,518 条，其中已有 223 条，新增 1,220 条，另为 75 条图鉴配招补上学习途径。未修改 S5、默认配招、排位限制或技能数值。
+
+| 途径 | 新增关系 | 补明途径 | 已有 |
+| --- | ---: | ---: | ---: |
+| 自学 | 303 | 55 | 32 |
+| 技能石 | 375 | 20 | 190 |
+| 血脉 | 540 | 0 | 0 |
+| 专属 | 2 | 0 | 1 |
+
+## 逐形态核对
+
+时间取自原片播放器。前三个时间依次对应技能池、技能石和血脉。表内仅统计展示形态本身，额外名单单列在下方。01 的技能池中包含 1 招专属。
+
+| 编号 | 形态 | 原片时间 | 技能池 | 技能石 | 血脉 | 详情卡与时间 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 01 | 厉毒鸩兽 | [00:09 / 00:16 / 00:19](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=9) | 14 | 14 | 18 | 万毒鸩羽 00:29、绝情蛊 00:34、花香瘴 00:39 |
+| 02 | 魔草巫灵（幻鸩园丁的样子） | [00:46 / 00:51 / 00:57](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=46) | 13 | 13 | 18 | — |
+| 03 | 记忆石（被遗忘的样子） | [01:00 / 01:11 / 01:13](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=60) | 15 | 16 | 18 | — |
+| 04 | 魔眷鸟（反叛的样子） | [01:16 / 01:26 / 01:29](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=76) | 13 | 13 | 18 | — |
+| 05 | 针叶巡林（永生的样子） | [01:34 / 01:44 / 01:48](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=94) | 13 | 13 | 18 | — |
+| 06 | 炽心勇狮（永生的样子） | [01:52 / 02:01 / 02:06](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=112) | 13 | 14 | 18 | — |
+| 07 | 游蛇魔使（永生的样子） | [02:11 / 02:17 / 02:21](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=131) | 15 | 16 | 18 | — |
+| 08 | 恶魔红钻（毒花的样子） | [02:24 / 02:35 / 02:40](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=144) | 13 | 13 | 18 | — |
+| 09 | 声波缇塔（星币Ⅷ的样子） | [02:42 / 02:52 / 02:57](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=162) | 13 | 13 | 18 | — |
+| 10 | 罗卡德 | [03:02 / 03:10 / 03:12](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=182) | 13 | 13 | 18 | 追踪弹 03:17、力场护盾 03:22 |
+| 11 | 光怪鹭 | [03:30 / 03:38 / 03:42](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=210) | 13 | 13 | 18 | 扫描 03:48、高能脉冲 03:56 |
+| 12 | 藻龙骨 | [04:01 / 04:04 / 04:09](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=241) | 12 | 7 | 18 | — |
+| 13 | 藻目舟 | [04:14 / 04:20 / 04:25](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=254) | 15 | 16 | 18 | 自体传播 04:29 |
+| 14 | 朽木船 | [04:34 / 04:45 / 04:50](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=274) | 13 | 13 | 18 | 怨灵 04:55 |
+| 15 | 具足秘剑 | [05:00 / 05:07 / 05:12](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=300) | 13 | 13 | 18 | 敬礼 05:17、玫瑰斩 05:22 |
+| 16 | 菌宝 | [05:32 / 05:34 / 05:38](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=332) | 4 | 4 | 18 | — |
+| 17 | 鬼笔伯爵 | [05:43 / 05:49 / 05:54](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=343) | 13 | 13 | 18 | 捕获叶 05:59 |
+| 18 | 绯纱魅影 | [06:04 / 06:15 / 06:20](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=364) | 13 | 13 | 18 | 魂飞魄散 06:25 |
+| 19 | 紫花雀 | [06:31 / 06:38 / 06:44](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=391) | 13 | 13 | 18 | 空气弹 06:46、坏死 06:50 |
+| 20 | 除病鸟 | [06:59 / 07:06 / 07:11](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=419) | 15 | 16 | 18 | 风寒 07:15、破溃 07:24 |
+| 21 | 猩红榴火 | [07:29 / 07:36 / 07:41](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=449) | 13 | 14 | 18 | 追债 07:44、复燃 07:54 |
+| 22 | 霹雳旋风鼠 | [07:59 / 08:06 / 08:11](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=479) | 13 | 13 | 18 | 投石 08:15、土壤液化 08:24 |
+| 23 | 闪电泡狐 | [08:29 / 08:36 / 08:41](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=509) | 15 | 16 | 18 | 泡泡糖 08:44、跃跃欲试 08:49 |
+| 24 | 乌蝇飞贼 | [08:59 / 09:05 / 09:09](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=539) | 13 | 13 | 18 | 复利 09:14、群飞 09:19 |
+| 25 | 狐光大师 | [09:29 / 09:35 / 09:39](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=569) | 13 | 13 | 18 | 感光 09:44、感应起电 09:49 |
+| 26 | 飞天刀螂 | [09:55 / 10:02 / 10:06](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=595) | 13 | 13 | 18 | 捕捉足 10:14、下劈 10:19 |
+| 27 | 冰晶古齿虎 | [10:25 / 10:32 / 10:39](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=625) | 13 | 13 | 18 | 冰之雾 10:44、雪迷 10:49 |
+| 28 | 梦残卷 | [10:52 / 10:59 / 11:01](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=652) | 9 | 8 | 18 | — |
+| 29 | 曲率龙卷 | [11:06 / 11:14 / 11:19](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=666) | 15 | 16 | 18 | 龙之突进 11:24 |
+| 30 | 曲率飞鱼 | [11:28 / 11:36 / 11:42](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=688) | 15 | 16 | 18 | 占星术 11:46 |
+
+## 详情名单与待核项
+
+- 详情卡的技能石名单按文字和头像认定，画面左侧的精灵仅按自己的学习页录入。例如紫花雀 45 级自学坏死，冰晶古齿虎 44 级自学雪迷，先发制人来自技能石。
+- 另有 5 个形态从明确名单补入 7 条。堇楹苞和蔓羽兽各补专属万毒鸩羽、技能石坏死。钨思猴补技能石高能脉冲。小勇狮和炽焰狮仅永生形态补技能石复燃。
+- 技能池未标明等级，保留 32 个已有自学等级，其余 358 个等级待正式数据核对。视频未覆盖的形态不沿进化链套用技能。
+- 本批之后，35 个家族的 85 个形态合计 2,415 个形态技能组合。54 个形态三类途径均有记录，以上 5 个形态只有部分记录，另有 26 个形态仍无学习资料。未收录不代表禁用。
