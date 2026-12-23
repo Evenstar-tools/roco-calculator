@@ -169,3 +169,8 @@
   .sq-family-forms .sq-portrait { width: 32px; height: 32px; }
   .sq-family-forms .sq-family-main > svg { display: none; }
 }
+@media (max-width: 370px) {
+  .sq-workspace--spirit .sq-results { padding-inline: 12px; }
+  .sq-family-forms .sq-family-main { padding-inline: 5px; gap: 4px; }
+  .sq-family-forms .sq-portrait { width: 28px; height: 28px; }
+}
