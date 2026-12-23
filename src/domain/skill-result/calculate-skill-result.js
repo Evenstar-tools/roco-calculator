@@ -1860,6 +1860,7 @@ export function calculateSkillResult({
         ),
     totalDamage,
     mainDamage: mainDamage.total,
+    damageReductionMultiplier,
     additionalDamage: additionalDamage.total,
     reassemblyDamage: reassembly.total,
     traitDamage: clownTrick.damage + (roar?.damage ?? 0),

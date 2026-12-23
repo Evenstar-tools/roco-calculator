@@ -64,32 +64,38 @@ it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", (
   expect(results(state)[0].traitDamage).toBe(0);
 });
 
-it("定向保护在整招结束后生效，每次叠 20%，多段仅计一次，换系首击不减并重记一层", () => {
+it("定向保护整招后叠 20%，多段只计一次，换系沿用同一档，最高 80%", () => {
   let state = battle();
   state.sides.attacker.ignoreTraits = true;
   state.sides.attacker.skills.four[0] = { skillId: "fire", overrides: { hitCount: 3 } };
-  const base = results(state);
   for (const prior of [0, 1, 2, 3, 4, 4]) {
     const [fire, water] = results(state);
+    const multiplier = 1 - prior * 20 / 100;
     const damage = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 50, hitCount: 3,
-      damageReductionMultiplier: 1 - prior * 0.2 }).total;
+      damageReductionMultiplier: multiplier }).total;
     expect(fire.mainDamage).toBe(damage);
-    expect(water.mainDamage).toBe(base[1].mainDamage);
-    state = use(state, 0);
+    expect(water.mainDamage).toBe(calculateDamage({ attackerStat: 80, defenderDefense: 160,
+      displayedPower: 50, damageReductionMultiplier: multiplier }).total);
+    state = use(state, prior % 2);
   }
-  state = use(state, 1);
-  expect(results(state)[0].mainDamage).toBe(base[0].mainDamage);
-  expect(results(state)[1].mainDamage).toBeLessThan(base[1].mainDamage);
 });
 
-it("手动定向保护按真实追加系别判定，冰系减伤不影响异系主段", () => {
+it("定向保护只有百分比，跨系主招与虎啸均叠乘防御减伤，手动可清零", () => {
   const state = battle();
-  const [type, hits] = getTraitEffectInputs({ name: "定向保护" }, "defender");
-  const [base] = results(state);
-  state.directions.forward.context = { [type.id]: "冰", [hits.id]: 8 };
-  const [fire] = results(state);
-  expect(fire.mainDamage).toBe(base.mainDamage);
-  expect(fire.traitDamage).toBeLessThan(base.traitDamage);
-  state.directions.forward.context[hits.id] = 4;
-  expect(results(state)[0].traitDamage).toBe(fire.traitDamage);
+  const inputs = getTraitEffectInputs({ name: "定向保护" }, "defender");
+  expect(inputs).toHaveLength(1);
+  const [guard] = inputs;
+  expect(guard.selectOptions.map(option => option.label)).toEqual(["0%", "20%", "40%", "60%", "80%"]);
+  state.directions.forward.context = { [guard.id]: 2 };
+  state.directions.forward.reduction = 0.4;
+  const [guarded] = results(state);
+  state.directions.forward.context[guard.id] = 0;
+  state.directions.forward.reduction = 0.24;
+  const [reference] = results(state);
+  expect(guarded.mainDamage).toBe(reference.mainDamage);
+  expect(guarded.traitDamage).toBe(reference.traitDamage);
+  expect(guarded.mainDamage).toBeGreaterThan(0);
+  expect(guarded.traitDamage).toBeGreaterThan(0);
+  state.directions.forward.reduction = 0.4;
+  expect(results(state)[0].mainDamage).toBeGreaterThan(guarded.mainDamage);
 });

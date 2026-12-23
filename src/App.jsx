@@ -364,9 +364,15 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const activeBloodlineMagic = getBloodlineMagicOption(
     currentDirection.context?.bloodlineMagicId,
   );
+  const guard = resultModel?.selectedResult?.gainSources?.reduction?.find(source => source.name === "定向保护");
+  const guardPercent = guard ? Math.round(-100 * guard.amount) : 0;
+  const combinedReduction = resultModel?.selectedResult?.damageReductionMultiplier;
   const activeAdvancedConditions = [
     getAppliedWeatherLabel(activeWeather, resultModel?.selectedResult),
-    activeReductionPercent > 0 ? `减伤 ${activeReductionPercent}%` : null,
+    activeReductionPercent > 0 ? `${guardPercent ? "防御减伤" : "减伤"} ${activeReductionPercent}%` : null,
+    guardPercent > 0 ? `定向保护 ${guardPercent}%` : null,
+    guardPercent > 0 && activeReductionPercent > 0 && Number.isFinite(combinedReduction)
+      ? `合计减伤 ${Math.round((1 - combinedReduction) * 10000) / 100}%` : null,
     activeFinalMultiplier !== 1
       ? `最终倍率 ×${Number(activeFinalMultiplier.toFixed(4))}`
       : null,

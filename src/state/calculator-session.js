@@ -703,6 +703,14 @@ function retainS6Actor(before, next, snapshot, side) {
   const spirit = getSpirit(snapshot, owner);
   if (!spirit) return next;
   const trait = getTraitView(snapshot, spirit, "attacker");
+  // 定向保护属于留场者，记录在对方攻击的方向。
+  const incoming = outgoing === "forward" ? "reverse" : "forward";
+  const guard = getTraitView(snapshot, spirit, "defender")?.inputs.find(input => input.contextKey === "s6GuardHits");
+  if (guard && Object.hasOwn(before.directions[incoming].context, guard.id)) {
+    next = updateMirroredTraitContext(next, {
+      direction: incoming, key: guard.id, value: before.directions[incoming].context[guard.id],
+    }).state;
+  }
   // 龙炎记的是本回合已发生的事件，敌方换人仅清除离场者本身的萌化。
   for (const control of trait?.inputs ?? []) {
     if (!["s6CrossStepActive", "s6CounterReady"].includes(control.contextKey) && control.id !== memoryGainedKey("attacker")) continue;

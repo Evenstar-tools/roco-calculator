@@ -1,5 +1,5 @@
 import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
-import { guardHits, guardInputs, tigerInputs } from "./s6-tiger.js";
+import { guardInputs, tigerInputs } from "./s6-tiger.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -103,7 +103,7 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
 
 const RULES = Object.freeze({
   虎啸: automatic("power_percent", -30, "携带技能威力", { editableEffect: false }),
-  定向保护: stack("damage_reduction_percent", 20, "同系已受击次数", "每次减伤", {
+  定向保护: stack("damage_reduction_percent", 20, "减伤比例", "每次减伤", {
     role: "defender", editableEffect: false, stackKey: "s6GuardHits", max: 4,
   }),
   交叉步法: trigger("speed_flat", 50, "已使用两个不同的本系技能", "速度加成", {
@@ -1347,7 +1347,7 @@ export function resolveTraitEffectRule(trait, role, input) {
   if (trait.name === "拖龙骨" && Number.isInteger(input.attacker?.s6Turn?.energy)) {
     input.context[rule.stack.key] = input.attacker.s6Turn.energy;
   }
-  const rawStacks = trait.name === "定向保护" ? guardHits(input.context, input.skill.type) : rule.stack
+  const rawStacks = rule.stack
     ? rule.automaticStack
       ? (input.attacker.skillTypes ?? []).filter((type) =>
           rule.automaticStack.skillTypes.includes(type),

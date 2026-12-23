@@ -2,7 +2,7 @@ import { calculateDamage } from "./damage.js";
 import { resolveS6DamageType } from "./s6-card-traits.js";
 import { projectTraitRuntimeContext } from "./trait-runtime.js";
 import { normalizeTriggerControls } from "./trigger-controls.js";
-import { ELEMENT_TYPES, getTypeMultiplier } from "./type-chart.js";
+import { getTypeMultiplier } from "./type-chart.js";
 
 export const tigerInputs = normalizeTriggerControls([
   { key: "enemyTotalSkillCostAuto", type: "boolean", label: "自动能耗", defaultValue: true },
@@ -10,20 +10,16 @@ export const tigerInputs = normalizeTriggerControls([
     visibleWhen: { contextKey: "enemyTotalSkillCostAuto", equals: false, defaultValue: true } },
 ], { source: "attackerTrait" });
 
-export const guardInputs = normalizeTriggerControls([
-  { key: "s6GuardType", type: "choice", label: "上次受击系别", defaultValue: "",
-    options: [{ value: "", label: "按当前系别" }, ...ELEMENT_TYPES.map(value => ({ value, label: value }))] },
-  { key: "s6GuardHits", type: "number", label: "同系已受击次数", min: 0, max: 4, defaultValue: 0 },
-], { source: "defenderTrait" });
+// 保留原受击计数，界面按百分比选档。主段和追加段共用同一档，换系由玩家调整。
+export const guardInputs = normalizeTriggerControls([{
+  key: "s6GuardHits", type: "number", label: "减伤比例", min: 0, max: 4, defaultValue: 0,
+  selectOptions: [0, 1, 2, 3, 4].map(value => ({ value, label: value * 20 + "%" })),
+}], { source: "defenderTrait" });
 
-export function guardHits(context, type) {
-  if (context.s6GuardType && context.s6GuardType !== type) return 0;
-  return Math.min(4, Math.max(0, Math.floor(Number(context.s6GuardHits) || 0)));
-}
-
-export function nextGuard(context, type) {
-  const prior = projectTraitRuntimeContext(context, {}, guardInputs);
-  return { [guardInputs[0].id]: type, [guardInputs[1].id]: Math.min(4, guardHits(prior, type) + 1) };
+export function nextGuard(context) {
+  const [control] = guardInputs;
+  const { s6GuardHits } = projectTraitRuntimeContext(context, {}, guardInputs);
+  return { key: control.id, value: Math.min(control.max, s6GuardHits + 1) };
 }
 
 export function tigerCost(attacker, defender, context) {

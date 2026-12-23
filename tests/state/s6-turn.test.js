@@ -35,6 +35,23 @@ function use(state, skillIndex = 0, side = "attacker") {
   return result.state;
 }
 
+it("罗卡德留场时特性减伤跟随自身，换对手保留，防御技能单独乘算", () => {
+  const start = battle("罗隐", "罗卡德", [entry("水炮")], [entry("力场护盾")]);
+  const before = results(start)[0].mainDamage;
+  const state = use(use(start));
+  const protectedDamage = results(state)[0].mainDamage;
+  expect(protectedDamage).toBeLessThan(before);
+  const back = replace(replace(state, "魔力猫"), "罗隐");
+  back.sides.attacker.skills.four[0] = entry("水炮");
+  expect(results(back)[0].mainDamage).toBe(protectedDamage);
+  const shield = use(state, 0, "defender");
+  expect(results(shield)[0].damageReductionMultiplier).toBeCloseTo(0.24);
+  start.directions.forward.reduction = 0.24;
+  expect(results(shield)[0].mainDamage).toBe(results(start)[0].mainDamage);
+  const fresh = replace(replace(state, "魔力猫", "defender"), "罗卡德", "defender");
+  expect(results(fresh)[0].mainDamage).toBe(before);
+});
+
 it("野性感官只让下一次行动先手 +1，技能同优先级仍比速度，手动先后手优先", () => {
   const start = battle("针叶巡林（永生的样子）", "立方人", [
     entry("虫击", { counterTriggered: true }), entry("疾风刺"), entry("打湿"), entry("疾风刺", { actedBeforeEnemy: false }),

@@ -16,7 +16,11 @@ export function conditionSummary(inputs = [], context = {}, t = (value) => value
     .flatMap((input) => {
       const value = dynamicInputValue(input, context);
       if (input.type === "boolean") return value ? [t(input.label)] : [];
-      if (input.type === "choice") return [input.options.find((option) => String(option.value) === String(value))?.label].filter(Boolean).map((label) => t(label));
+      const options = input.type === "choice" ? input.options : !input.selectionToggleKey && input.selectOptions;
+      if (options) {
+        const option = options.find(item => String(item.value) === String(value));
+        return option?.label ? [t(option.label)] : [];
+      }
       if (!Number.isFinite(Number(value)) || Number(value) === 0 || Number(value) === Number(input.defaultValue)) return [];
       return [`${t(input.label)} ${value}${t(input.suffix ?? "")}`];
     }).join(" · ");
