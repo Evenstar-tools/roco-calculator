@@ -1,6 +1,7 @@
 import { RULES_VERSION } from "./constants.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import { s6Response } from "./s6-card-traits.js";
+import { projectS6Sting } from "./s6-buffs.js";
 import {
   calculateDirection,
   selectedAttackForCounter,
@@ -45,9 +46,15 @@ export function calculateMatchup(snapshot, battleInput) {
   ]) {
     if (snapshot.meta?.seasonId === "S6") {
       const index = mode === "four" ? direction?.selectedSkillIndex ?? 0 : 0;
-      owner.selectedAction = resolveSkillEntity(skillEntriesForMode(side, mode)[index], indexes.skills);
+      const entry = skillEntriesForMode(side, mode)[index];
+      owner.selectedAction = resolveSkillEntity(entry, indexes.skills);
+      if (owner.selectedAction?.name === "追债") owner.s6ActionContext = { ...direction.context, ...entry?.context };
       const response = s6Response(owner.traits, direction?.context);
       if (response?.ready) owner.s6NextAction = response.name;
+      if (owner.traits.some(trait => trait.name === "飞身刺")) {
+        const incoming = owner === attacker ? directions.reverse : directions.forward;
+        owner.s6Sting = projectS6Sting(direction?.overrides, incoming?.overrides, owner.s6Turn);
+      }
     }
     // An on-field Ice Seal applies to the opponent, including zero-cost skills.
     // Recompute per slot before reductions so empty slots and unknown costs stay intact.

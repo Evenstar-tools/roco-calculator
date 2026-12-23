@@ -89,6 +89,8 @@ function NegativeStatusSettlement({ settlement, onRepeatChange, repeated }) {
           <div className="result-rail__status-row" data-status={entry.id} key={entry.id}>
             <span className="result-rail__status-name">
               {tc(STATUS_LABELS[entry.id])} ×{tc(entry.stacks)}
+              {entry.id === "poison" && settlement.poisonImmediate
+                ? tc(entry.triggerCount > 1 ? " · 破溃+回合末" : " · 破溃") : null}
               {entry.id === "electrified" && entry.triggered ? tc(" · 已触发") : tc("")}
             </span>
             <strong>
@@ -110,6 +112,12 @@ function NegativeStatusSettlement({ settlement, onRepeatChange, repeated }) {
           ) : null}
         </div>
       ) : null}
+      {settlement.poisonBenchHealing > 0 && (
+        <div className="result-rail__status-row">
+          <span>{tc("药毒同源 · 场下可回复")}</span>
+          <strong>+{tc(settlement.poisonBenchHealing)} HP</strong>
+        </div>
+      )}
       {Number(settlement.totalHealing) > 0 ? (
         <div className="result-rail__status-row">
           <span>{tc("来源回复")}</span>

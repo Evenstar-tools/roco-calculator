@@ -1,4 +1,5 @@
 import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
+import { guardHits, guardInputs, tigerInputs } from "./s6-tiger.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -101,8 +102,29 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
 });
 
 const RULES = Object.freeze({
+  虎啸: automatic("power_percent", -30, "携带技能威力", { editableEffect: false }),
+  定向保护: stack("damage_reduction_percent", 20, "同系已受击次数", "每次减伤", {
+    role: "defender", editableEffect: false, stackKey: "s6GuardHits", max: 4,
+  }),
   交叉步法: trigger("speed_flat", 50, "已使用两个不同的本系技能", "速度加成", {
     roles: ["attacker", "defender"], conditionKey: "s6CrossStepActive",
+  }),
+  飞身刺: stack("power_percent", 20, "无记录时填驱散层数", "每层威力", {
+    stackKey: "s6StingStacks", editableEffect: false, max: 99,
+  }),
+  孤岛放逐: stack("power_percent", 10, "敌方已失能量（按满 10）", "每点威力", { editableEffect: false, max: 10 }),
+  拖龙骨: stack("power_percent", 10, "行动时自身能量", "每点威力", { editableEffect: false, max: 10 }),
+  段折翼: trigger("speed_flat", 155, "上次后手 · 本次速度+155", "速度", {
+    roles: ["attacker", "defender"], conditionKey: "s6LateWing", editableEffect: false,
+  }),
+  菌丝领主: stack("attack_percent", 30, "双方光合印记累计回能", "每点魔攻", {
+    editableEffect: false, max: 99, categories: ["magical"],
+  }),
+  亡灵头纱: stack("attack_percent", 60, "双方降灵印记累计失能", "每点魔攻", {
+    editableEffect: false, max: 99, categories: ["magical"],
+  }),
+  共鸣拟态: trigger("damage_reduction_percent", 80, "本回合共鸣减伤", "减伤", {
+    conditionKey: "s6ResonantGuard", editableEffect: false, role: "defender",
   }),
   威慑: trigger(
     "attack_percent",
@@ -986,6 +1008,8 @@ function speedEffectKey(role) {
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
+  if (trait?.name === "虎啸") return role === "attacker" ? tigerInputs : [];
+  if (trait?.name === "定向保护") return role === "defender" ? guardInputs : [];
   const cardInputs = getS6CardInputs(trait, role);
   if (cardInputs !== null) return cardInputs;
   const previewInputs = getS5PreviewTraitInputs(trait, role);
@@ -1269,6 +1293,9 @@ export function resolveTraitEffectRule(trait, role, input) {
       getTraitEffectInputs(trait, role),
     ),
   };
+  if (trait?.name === "飞身刺" && input.attacker.s6Sting?.layers) {
+    input.context.s6StingStacks = input.attacker.s6Sting.layers;
+  }
   if (trait?.name === "得寸进尺" && input.context.rainWeather === true) {
     input.context.traitActivated = true;
   }
@@ -1314,7 +1341,13 @@ export function resolveTraitEffectRule(trait, role, input) {
   const triggered = rule.condition
     ? input.context[rule.condition.key] === true
     : true;
-  const rawStacks = rule.stack
+  if (trait.name === "孤岛放逐" && Number.isInteger(input.defender?.s6Turn?.energy)) {
+    input.context[rule.stack.key] = Math.max(0, 10 - input.defender.s6Turn.energy);
+  }
+  if (trait.name === "拖龙骨" && Number.isInteger(input.attacker?.s6Turn?.energy)) {
+    input.context[rule.stack.key] = input.attacker.s6Turn.energy;
+  }
+  const rawStacks = trait.name === "定向保护" ? guardHits(input.context, input.skill.type) : rule.stack
     ? rule.automaticStack
       ? (input.attacker.skillTypes ?? []).filter((type) =>
           rule.automaticStack.skillTypes.includes(type),
@@ -1329,7 +1362,7 @@ export function resolveTraitEffectRule(trait, role, input) {
     (isWeekendAttackWeekdayDefense || triggered) &&
     (!rule.stack || stacks > 0 || rule.kind === "decay_attack_percent");
   const skillSpecificEffect = rule.fixedPowerBySkillName?.[input.skill?.name];
-  const effect = Math.max(
+  const effect = rule.editableEffect === false && rule.effect < 0 ? rule.effect : Math.max(
     0,
     finiteNumber(
       skillSpecificEffect,

@@ -225,7 +225,13 @@ function addCandidates(snapshot, baseline, record) {
   for (const { name, group, types, key, stage } of candidates.values()) {
     let row = spirits.find(entry => entry.fullName === name);
     const family = forms.get(name)?.family;
-    const chain = family?.forms.map(form => form.name);
+    // 共用初阶但有多个二阶时，保留完整家族，退阶只经过图鉴上同一条支线。
+    const parent = forms.get(name)?.form.evolvesFrom;
+    if (parent && !family.forms.some(form => form.name === parent && form.stage === "二阶")) {
+      throw new Error("未匹配图鉴二阶形态：" + parent);
+    }
+    const chain = family?.forms.filter(form => !parent ||
+      form.stage === "一阶" || form.name === parent || form.name === name).map(form => form.name);
     const boss = stage === "首领" || (stage == null && group.includes("首领"));
     if (!row) {
       const id = "spirit_preview_s6_" + key;

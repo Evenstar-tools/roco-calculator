@@ -21,8 +21,13 @@ export function s6BlockedReason(user, skill, target) {
   return null;
 }
 
+export function flashFor(user, skill) {
+  return skill.type === "光" && ["physical", "magical", "dual"].includes(skill.category) &&
+    user?.traits?.some(t => t.name === "灵光一闪") ? user.s6Turn?.flash : null;
+}
+
 export function s6CostReduction(user, skill, context, controls) {
-  const discount = user.s6Turn?.discount ?? 0;
+  const discount = (user.s6Turn?.discount ?? 0) + (user.s6Turn?.fin ? 3 : 0) + (flashFor(user, skill) === "超导" ? 2 : 0);
   if (!skill.s6CardRule) return discount;
   if (skill.name === "毒液渗透") return discount + (context?.s6PoisonLayers ?? 0);
   const fields = projectTriggerContext(context, controls);
@@ -35,6 +40,10 @@ export function s6TrackedCost(skill, context, controls) {
   if (skill.id === "skill_preview_s6_full_impact") {
     const { s6ImpactUses } = projectTriggerContext(context, controls);
     return { ...skill, cost: skill.cost + 2 * Math.max(0, Math.trunc(Number(s6ImpactUses) || 0)) };
+  }
+  if (skill.s6CardRule && skill.name === "怨灵") {
+    const energy = projectTriggerContext(context, controls).enemyEnergy;
+    return { ...skill, cost: Number.isInteger(energy) ? Math.max(0, energy - 3) : null };
   }
   if (skill.cost != null || !skill.id?.startsWith("skill_preview_s6_")) return skill;
   const input = projectTriggerContext(context, controls).s6BaseCost;

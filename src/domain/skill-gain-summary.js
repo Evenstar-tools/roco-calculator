@@ -69,6 +69,7 @@ function effectLabel(source, opposite) {
     physicalAttackLevelStageAdd: `${prefix}物攻`,
     magicalAttackLevelStageAdd: `${prefix}魔攻`,
     defenseLevelStage: opposite ? "防御" : "敌方防御",
+    physicalDefenseLevelStageAdd: opposite ? "物防" : "敌方物防",
     magicalDefenseLevelStageAdd: opposite ? "魔防" : "敌方魔防",
     attackerSpeedFlat: `${prefix}速度`,
     hitCountAdd: `${prefix}连击`,
@@ -93,6 +94,13 @@ export function attachSkillGainSummaries(result, state, side, skills) {
     const record = records[skill.id];
     const ownSources = activeContributions(self, side, skill.id);
     const otherSources = activeContributions(opposite, side, skill.id);
+    // 仅物防的增益由公共防御层和等值魔防偏移表示，界面只展示实际变化。
+    const common = otherSources.find(item => item.field === "defenseLevelStage");
+    const offset = otherSources.findIndex(item => item.field === "magicalDefenseLevelStageAdd" && item.amount === -common?.amount);
+    if (common && offset >= 0) {
+      common.field = "physicalDefenseLevelStageAdd";
+      otherSources.splice(offset, 1);
+    }
     const effects = [...ownSources.map((source) => effectLabel(source, false)),
       ...otherSources.map((source) => effectLabel(source, true))].filter(Boolean);
     if (skill.name === "折射" && refractionEnergyReduction(self.overrides) > 0) {

@@ -1,4 +1,5 @@
 const POSITIVE_MARKS = [
+  { id: "grating", name: "光栅", summary: "每层抵消一层减益" },
   {
     id: "wet",
     name: "湿润",
@@ -119,6 +120,25 @@ export function resolveSkillMarkApplications(skill) {
     });
   }
   return applications;
+}
+
+// 只处理本次实际施加的能力减益。既有减益、异常状态和印记不变。
+export function absorbGrating(marks, deltas, operations) {
+  const mark = marks?.positive;
+  if (mark?.id !== "grating") return;
+  for (const [bucket, field, unit = 1] of [
+    [deltas, "targetAttack"], [operations, "targetPhysicalAttackStageAdd"], [operations, "targetMagicalAttackStageAdd"],
+    [deltas, "targetDefense"], [deltas, "targetSpeedFlat", 10],
+  ]) {
+    if (!(bucket[field] < 0)) continue;
+    const layers = Math.min(mark.stacks, Math.ceil(-bucket[field] / unit));
+    bucket[field] = Math.min(0, bucket[field] + layers * unit);
+    mark.stacks -= layers;
+    if (!mark.stacks) {
+      marks.positive = createEmptyMarkSlot();
+      break;
+    }
+  }
 }
 
 export function createEmptyMarkSlot() {

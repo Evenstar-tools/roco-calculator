@@ -38,7 +38,14 @@ function withAttackOrder(skill, attacker, defender, context, direction) {
   const opponent = defender.selectedAction;
   const boost = Number(attacker.s6NextAction === "野性感官") - Number(defender.s6NextAction === "野性感官");
   if (!(boost || skill?.s6CardRule || opponent?.s6CardRule) || !isDamageSkill(skill) || !isDamageSkill(opponent)) return context;
-  const priority = move => /^(?:造成[物魔][理法]?伤害?[。，])?先手\+1(?:[。，]|$)/u.test(move.description ?? "") ? 1 : 0;
+  const priority = move => {
+    if (move.s6CardRule && move.name === "龙之突进") return -1;
+    if (move.s6CardRule && move.name === "追债") {
+      const fields = move === skill ? { ...direction.context, ...context } : defender.s6ActionContext ?? {};
+      return Object.entries(fields).some(([key, selected]) => key.includes("enemyHealed") && selected === true) ? -1 : 0;
+    }
+    return /^(?:造成[物魔][理法]?伤害?[。，])?先手\+1(?:[。，]|$)/u.test(move.description ?? "") ? 1 : 0;
+  };
   const difference = priority(skill) - priority(opponent) + boost;
   if (!difference) return context;
   const saved = { ...direction.context, ...context };

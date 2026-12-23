@@ -22,6 +22,8 @@ function battle(name, ...skills) {
 }
 const calc = state => buildCalculatorViewModel({ state, snapshot, activeDirection: "forward" }).calculation;
 const result = (state, i) => calc(state).forward.results[i];
+const settlement = (state, i) => buildCalculatorViewModel({ state, snapshot, activeDirection: "forward" })
+  .result.results[i].negativeStatusSettlement;
 const activate = (state, skillIndex) => applyBattleActivation({
   state, snapshot, side: "attacker", skillIndex, calculation: calc(state),
 });
@@ -97,4 +99,49 @@ it("毒液渗透按出招前层数减费，鸩毒联动出招后的层数", () =
   state = s6TurnAction(state, snapshot, "defender", "poison", 0);
   expect(result(state, 1).linkedMoeConditions.enemyPoisonStacks).toBe(0);
   expect(result(state, 1).actualPower).toBe(75);
+});
+
+it("破溃只触发已有中毒，药毒同源按实际毒伤提示场下回复，开启回合末结算时再结一次", () => {
+  let state = battle("除病鸟", "破溃");
+  state.sides.defender.spiritId = snapshot.spirits.find(s => s.fullName === "不倒奇驹").id;
+  state.sides.attacker.skills.four[0].overrides = { powerOverride: { mode: "static", value: 30 } };
+  state = s6TurnAction(state, snapshot, "defender", "poison", 3);
+  const immediate = settlement(state, 0);
+  const tick = immediate.breakdown.find(row => row.id === "poison");
+  expect(tick.triggerCount).toBe(1);
+  expect(tick.damage).toBeGreaterThan(0);
+  expect(immediate).toMatchObject({ poisonBenchHealing: tick.damage, totalHealing: 0 });
+  expect(use(state, 0).negativeStatuses.defender.poison).toBe(3);
+  state.calculationOptions.includeNegativeStatusSettlement = true;
+  expect(settlement(state, 0).breakdown.find(row => row.id === "poison"))
+    .toMatchObject({ triggerCount: 2, damage: 2 * tick.damage });
+  state.directions.forward.currentHp = immediate.directDamage + 5;
+  expect(settlement(state, 0).poisonBenchHealing).toBe(5);
+  state.sides.defender.spiritId = snapshot.spirits.find(s => s.fullName === "罗卡德").id;
+  expect(settlement(state, 0).poisonBenchHealing).toBeUndefined();
+});
+
+it("花羽粉先手行动后才增加附加中毒，后续多段攻击只附加一次，状态技能只施加原有层数", () => {
+  let state = battle("紫花雀", "空气弹", "坏死");
+  state.sides.attacker.skills.four[0].overrides = { powerOverride: { mode: "static", value: 10 } };
+  state = s6TurnAction(state, snapshot, "attacker", "flowerFirst", true);
+  state = use(state, 0);
+  expect(state.negativeStatuses.defender.poison).toBe(0);
+  expect(state.sides.attacker.s6Turn).toMatchObject({ flowerFirst: false, flowerPoison: 1 });
+  expect(isValidS6Turn(state.sides.attacker.s6Turn)).toBe(true);
+  state.calculationOptions.includeNegativeStatusSettlement = true;
+  expect(settlement(state, 0).added.poison).toBe(1);
+  state = use(state, 0);
+  expect(state.negativeStatuses.defender.poison).toBe(1);
+  state = use(state, 1);
+  expect(state.negativeStatuses.defender.poison).toBe(4);
+});
+
+it("血与火之诗按已衰减总层数调整吸血，回调和清零保留其他吸血来源", () => {
+  let state = battle("猩红榴火", "复燃");
+  state.directions.forward.overrides.lifestealPercent = 10;
+  for (const layers of [3, 1, 0]) {
+    state = s6TurnAction(state, snapshot, "attacker", "burnDecay", layers);
+    expect(state.directions.forward.overrides.lifestealPercent).toBe(10 + layers * 20);
+  }
 });

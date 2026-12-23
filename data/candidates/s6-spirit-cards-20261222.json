@@ -1,5 +1,7 @@
 {
   "sources": {
+    "region1": "https://www.bilibili.com/opus/1284951996949856265",
+    "region2": "https://www.bilibili.com/opus/1284953285443190787",
     "world1223": "https://www.bilibili.com/opus/1284944265981460515",
     "atlas": "https://www.bilibili.com/opus/1284573180786114581",
     "encounters": "https://www.bilibili.com/opus/1284583488714965024"
@@ -375,6 +377,314 @@
           "stage": "三阶"
         }
       ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["武"],
+      "forms": [
+        {
+          "name": "蔷薇茧",
+          "key": "rose-bug",
+          "stage": "一阶"
+        },
+        {
+          "name": "具足秘剑",
+          "key": "secret-sword",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["萌"],
+      "forms": [
+        {
+          "name": "泡芙狸",
+          "key": "bubble-fox",
+          "stage": "一阶"
+        },
+        {
+          "name": "闪电泡狐",
+          "key": "flash-fox",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["毒", "翼"],
+      "forms": [
+        {
+          "name": "啄墓鸟",
+          "key": "grave-bird",
+          "stage": "一阶"
+        },
+        {
+          "name": "除病鸟",
+          "key": "funeral-bird",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["冰"],
+      "forms": [
+        {
+          "name": "冰虎宝",
+          "key": "ice-cub",
+          "stage": "一阶"
+        },
+        {
+          "name": "冰晶虎",
+          "key": "ice-tiger",
+          "stage": "二阶"
+        },
+        {
+          "name": "冰晶古齿虎",
+          "key": "ancient-tiger",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["机械"],
+      "forms": [
+        {
+          "name": "罗达械",
+          "key": "radar",
+          "stage": "一阶"
+        },
+        {
+          "name": "罗达战车",
+          "key": "radar-cart",
+          "stage": "二阶"
+        },
+        {
+          "name": "罗卡德",
+          "key": "radar-robot",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["幽", "草"],
+      "forms": [
+        {
+          "name": "藻龙骨",
+          "key": "algae-bone",
+          "stage": "一阶"
+        },
+        {
+          "name": "朽木船",
+          "key": "raft",
+          "stage": "二阶"
+        },
+        {
+          "name": "藻目舟",
+          "key": "sun-boat",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region1",
+      "types": ["幻"],
+      "forms": [
+        {
+          "name": "梦残卷",
+          "key": "dream-scroll",
+          "stage": "一阶"
+        },
+        {
+          "name": "曲率飞鱼",
+          "key": "song-fish",
+          "stage": "二阶",
+          "types": ["幻", "水"]
+        },
+        {
+          "name": "曲率龙卷",
+          "key": "song-bird",
+          "stage": "二阶",
+          "types": ["幻", "龙"]
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["虫", "恶"],
+      "forms": [
+        {
+          "name": "乌头蝇",
+          "key": "fly-bug",
+          "stage": "一阶"
+        },
+        {
+          "name": "乌蝇飞贼",
+          "key": "fly-hawk",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["虫", "武"],
+      "forms": [
+        {
+          "name": "小螂",
+          "key": "mantis",
+          "stage": "一阶"
+        },
+        {
+          "name": "兵螂",
+          "key": "mantis-guard",
+          "stage": "二阶"
+        },
+        {
+          "name": "飞天刀螂",
+          "key": "mantis-blade",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["翼", "毒"],
+      "forms": [
+        {
+          "name": "骨朵鸟",
+          "key": "bone-bird",
+          "stage": "一阶"
+        },
+        {
+          "name": "紫花雀",
+          "key": "flower-fin",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["火", "恶"],
+      "forms": [
+        {
+          "name": "火榴粒",
+          "key": "fire-seed",
+          "stage": "一阶"
+        },
+        {
+          "name": "猩红榴火",
+          "key": "red-fire",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["地"],
+      "forms": [
+        {
+          "name": "小钻鼠",
+          "key": "drill-rat",
+          "stage": "一阶"
+        },
+        {
+          "name": "钻钻鼠",
+          "key": "drill-mouse",
+          "stage": "二阶"
+        },
+        {
+          "name": "霹雳旋风鼠",
+          "key": "drill-storm",
+          "stage": "三阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["普通"],
+      "forms": [
+        {
+          "name": "菌宝",
+          "key": "mushroom",
+          "stage": "一阶"
+        },
+        {
+          "name": "竹笙仔",
+          "key": "bamboo-cap",
+          "stage": "二阶",
+          "types": ["草"]
+        },
+        {
+          "name": "鬼笔伯爵",
+          "key": "ghost-mushroom",
+          "stage": "三阶",
+          "types": ["草"],
+          "evolvesFrom": "竹笙仔"
+        },
+        {
+          "name": "小红侍",
+          "key": "red-cap",
+          "stage": "二阶",
+          "types": ["幽"]
+        },
+        {
+          "name": "绯纱魅影",
+          "key": "lace-mushroom",
+          "stage": "三阶",
+          "types": ["幽"],
+          "evolvesFrom": "小红侍"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["光", "电"],
+      "forms": [
+        {
+          "name": "钨思猴",
+          "key": "monkey",
+          "stage": "一阶"
+        },
+        {
+          "name": "狐光大师",
+          "key": "light-master",
+          "stage": "二阶"
+        }
+      ]
+    },
+    {
+      "group": "大世界",
+      "source": "region2",
+      "types": ["光"],
+      "forms": [
+        {
+          "name": "鹭灯",
+          "key": "frog-lamp",
+          "stage": "一阶"
+        },
+        {
+          "name": "光怪鹭",
+          "key": "lantern-heron",
+          "stage": "二阶"
+        }
+      ]
     }
   ],
   "presets": [
@@ -713,6 +1023,294 @@
       "skills": ["困兽", "超级糖果", "月光合奏", "跌落"],
       "natureId": "cheerful",
       "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "具足秘剑",
+      "raceStats": {
+        "hp": 122,
+        "physicalAttack": 109,
+        "magicalAttack": 49,
+        "physicalDefense": 108,
+        "magicalDefense": 67,
+        "speed": 100
+      },
+      "trait": "飞身刺",
+      "description": "攻击时驱散自己所有增益，每驱散1层，本次攻击威力+20%。",
+      "skills": ["敬礼", "玫瑰斩", "崩拳", "力量增效"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "闪电泡狐",
+      "raceStats": {
+        "hp": 95,
+        "physicalAttack": 89,
+        "magicalAttack": 87,
+        "physicalDefense": 81,
+        "magicalDefense": 111,
+        "speed": 120
+      },
+      "trait": "狐夹芙尾",
+      "description": "自己获得的属性增益和属性减益变为永久的。",
+      "skills": ["泡泡糖", "跃跃欲试", "赤子之心", "耍赖"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "除病鸟",
+      "raceStats": {
+        "hp": 121,
+        "physicalAttack": 85,
+        "magicalAttack": 81,
+        "physicalDefense": 123,
+        "magicalDefense": 119,
+        "speed": 85
+      },
+      "trait": "药毒同源",
+      "description": "在场时，若敌方受到中毒效果伤害，己方场下的随机精灵回复等量生命。",
+      "skills": ["破溃", "风寒", "连续毒针", "感染病"],
+      "natureId": "calm",
+      "maxIvs": ["hp", "physicalAttack", "magicalAttack"]
+    },
+    {
+      "name": "冰晶古齿虎",
+      "raceStats": {
+        "hp": 108,
+        "physicalAttack": 156,
+        "magicalAttack": 76,
+        "physicalDefense": 121,
+        "magicalDefense": 95,
+        "speed": 120
+      },
+      "trait": "虎啸",
+      "description": "攻击后会额外造成1次冰系物理伤害，威力为敌方携带技能能耗的6倍。自己携带技能威力-30%。",
+      "skills": ["雪迷", "冰之雾", "雪原狩猎", "瞬间零度"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "罗卡德",
+      "raceStats": {
+        "hp": 107,
+        "physicalAttack": 128,
+        "magicalAttack": 49,
+        "physicalDefense": 137,
+        "magicalDefense": 108,
+        "speed": 60
+      },
+      "trait": "定向保护",
+      "description": "每受到1次攻击，受击结束后获得对应系别20%攻击减伤（最多80%），受到不同系别攻击后重置。",
+      "skills": ["追踪弹", "力场护盾", "齿轮扭矩", "拖拉机"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "magicalDefense"]
+    },
+    {
+      "name": "朽木船",
+      "raceStats": {
+        "hp": 89,
+        "physicalAttack": 93,
+        "magicalAttack": 24,
+        "physicalDefense": 121,
+        "magicalDefense": 101,
+        "speed": 85
+      },
+      "trait": "孤岛放逐",
+      "description": "行动时，敌方每失去1能量（相较于10点），自己技能威力+10%。",
+      "skills": ["怨灵", "纤维化", "顶端优势", "惊吓盒子"],
+      "natureId": "adamant",
+      "maxIvs": ["hp", "physicalAttack", "magicalDefense"]
+    },
+    {
+      "name": "藻目舟",
+      "raceStats": {
+        "hp": 98,
+        "physicalAttack": 85,
+        "magicalAttack": 91,
+        "physicalDefense": 101,
+        "magicalDefense": 121,
+        "speed": 75
+      },
+      "trait": "拖龙骨",
+      "description": "行动时，自己每有1能量，技能威力+10%（最多+100%）。",
+      "skills": ["自体传播", "掠影", "根吸收", "灵媒"],
+      "natureId": "calm",
+      "maxIvs": ["hp", "physicalAttack", "magicalAttack"]
+    },
+    {
+      "name": "曲率飞鱼",
+      "raceStats": {
+        "hp": 99,
+        "physicalAttack": 121,
+        "magicalAttack": 118,
+        "physicalDefense": 117,
+        "magicalDefense": 127,
+        "speed": 65
+      },
+      "trait": "反折鳍",
+      "description": "若本回合使用技能的能耗高于敌方，下次行动能耗-3。",
+      "skills": ["占星术", "水炮", "大爆炸", "超维投射"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "曲率龙卷",
+      "raceStats": {
+        "hp": 93,
+        "physicalAttack": 122,
+        "magicalAttack": 119,
+        "physicalDefense": 117,
+        "magicalDefense": 127,
+        "speed": 60
+      },
+      "trait": "段折翼",
+      "description": "若本回合后于敌方行动，下次行动速度+155。",
+      "skills": ["龙之突进", "绵里藏针", "坍缩", "叠加态"],
+      "natureId": "calm",
+      "maxIvs": ["hp", "physicalAttack", "magicalAttack"]
+    },
+    {
+      "name": "乌蝇飞贼",
+      "raceStats": {
+        "hp": 80,
+        "physicalAttack": 121,
+        "magicalAttack": 38,
+        "physicalDefense": 91,
+        "magicalDefense": 80,
+        "speed": 105
+      },
+      "trait": "霸王餐",
+      "description": "使用能耗为小于等于1的技能时，敌方获得「激怒」技能的效果，持续3回合。激怒：敌方除本回合使用的技能，其他技能能耗+3，持续3回合。",
+      "skills": ["复利", "群飞", "啃咬", "恶意逃离"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "飞天刀螂",
+      "raceStats": {
+        "hp": 105,
+        "physicalAttack": 120,
+        "magicalAttack": 45,
+        "physicalDefense": 101,
+        "magicalDefense": 81,
+        "speed": 120
+      },
+      "trait": "伏击",
+      "description": "进入战斗后能量上限变为5，能耗为1的技能使用次数+1。",
+      "skills": ["下劈", "捕捉足", "预备势", "飞断"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "紫花雀",
+      "raceStats": {
+        "hp": 108,
+        "physicalAttack": 22,
+        "magicalAttack": 99,
+        "physicalDefense": 125,
+        "magicalDefense": 95,
+        "speed": 110
+      },
+      "trait": "花羽粉",
+      "description": "若先于敌方行动，行动后获得附加中毒1。",
+      "skills": ["空气弹", "坏死", "以毒攻毒", "飞羽"],
+      "natureId": "timid",
+      "maxIvs": ["hp", "magicalAttack", "speed"]
+    },
+    {
+      "name": "猩红榴火",
+      "raceStats": {
+        "hp": 109,
+        "physicalAttack": 66,
+        "magicalAttack": 127,
+        "physicalDefense": 72,
+        "magicalDefense": 125,
+        "speed": 100
+      },
+      "trait": "血与火之诗",
+      "description": "每层衰减的灼烧会使自己获得20%吸血。",
+      "skills": ["复燃", "追债", "野火", "高温回火"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "speed"]
+    },
+    {
+      "name": "霹雳旋风鼠",
+      "raceStats": {
+        "hp": 105,
+        "physicalAttack": 137,
+        "magicalAttack": 74,
+        "physicalDefense": 119,
+        "magicalDefense": 72,
+        "speed": 125
+      },
+      "trait": "转守为攻",
+      "description": "双方精灵获得物防增益时，将其改为本精灵获得相同层数的物攻增益。",
+      "skills": ["投石", "土壤液化", "泥浆铠甲", "地刺"],
+      "natureId": "cheerful",
+      "maxIvs": ["hp", "physicalAttack", "speed"]
+    },
+    {
+      "name": "鬼笔伯爵",
+      "raceStats": {
+        "hp": 98,
+        "physicalAttack": 49,
+        "magicalAttack": 122,
+        "physicalDefense": 85,
+        "magicalDefense": 114,
+        "speed": 100
+      },
+      "trait": "菌丝领主",
+      "description": "在场时，双方每因光合印记回复1能量，自己获得魔攻+30%。",
+      "skills": ["捕获叶", "光合作用", "纤维化", "养分回流"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "speed"]
+    },
+    {
+      "name": "绯纱魅影",
+      "raceStats": {
+        "hp": 104,
+        "physicalAttack": 41,
+        "magicalAttack": 114,
+        "physicalDefense": 97,
+        "magicalDefense": 118,
+        "speed": 95
+      },
+      "trait": "亡灵头纱",
+      "description": "在场时，双方每因降灵印记失去1能量，自己获得魔攻+60%。",
+      "skills": ["魂飞魄散", "降灵", "灵媒", "回收"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+    },
+    {
+      "name": "狐光大师",
+      "raceStats": {
+        "hp": 89,
+        "physicalAttack": 43,
+        "magicalAttack": 114,
+        "physicalDefense": 85,
+        "magicalDefense": 117,
+        "speed": 100
+      },
+      "trait": "灵光一闪",
+      "description": "入场后首回合，携带的光系攻击技能，随机获得1个携带技能的迸发效果。",
+      "skills": ["感光", "感应起电", "天光", "超导"],
+      "natureId": "timid",
+      "maxIvs": ["hp", "magicalAttack", "speed"]
+    },
+    {
+      "name": "光怪鹭",
+      "raceStats": {
+        "hp": 109,
+        "physicalAttack": 39,
+        "magicalAttack": 103,
+        "physicalDefense": 95,
+        "magicalDefense": 120,
+        "speed": 95
+      },
+      "trait": "共鸣拟态",
+      "description": "双方每使用1种不同的共鸣魔法，自己获得80%减伤，持续1回合。（场下触发时可储存）",
+      "skills": ["高能脉冲", "扫描", "分光", "折射"],
+      "natureId": "smart",
+      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
     }
   ],
   "skills": [
@@ -876,6 +1474,217 @@
       "type": "毒",
       "category": "status",
       "description": "敌方获得2层中毒，应对防御：改为获得2层中毒印记。"
+    },
+    {
+      "key": "salute",
+      "name": "敬礼",
+      "type": "武",
+      "category": "status",
+      "description": "自己获得物攻+80%，自己每成功应对1次，额外获得物攻+40%。"
+    },
+    {
+      "key": "rose_slash",
+      "name": "玫瑰斩",
+      "type": "武",
+      "category": "physical",
+      "description": "造成物伤，应对状态：额外再攻击1次。"
+    },
+    {
+      "key": "bubblegum",
+      "name": "泡泡糖",
+      "type": "萌",
+      "category": "physical",
+      "description": "对敌方精灵造成物理伤害。"
+    },
+    {
+      "key": "eager",
+      "name": "跃跃欲试",
+      "type": "萌",
+      "category": "status",
+      "description": "自己获得萌化：技能威力永久+10，应对防御：改为永久+40。"
+    },
+    {
+      "key": "ulcer",
+      "name": "破溃",
+      "type": "毒",
+      "category": "physical",
+      "description": "造成物伤，并触发1次敌方的中毒效果。"
+    },
+    {
+      "key": "wind_chill",
+      "name": "风寒",
+      "type": "翼",
+      "category": "status",
+      "description": "敌方获得速度-70，迅捷。"
+    },
+    {
+      "key": "snow_trap",
+      "name": "雪迷",
+      "type": "冰",
+      "category": "status",
+      "description": "敌方获得2层冻结，若敌方本回合先手更换精灵，改为获得8层冻结。"
+    },
+    {
+      "key": "ice_fog",
+      "name": "冰之雾",
+      "type": "冰",
+      "category": "physical",
+      "description": "对敌方精灵造成物理伤害。"
+    },
+    {
+      "key": "tracking_shot",
+      "name": "追踪弹",
+      "type": "机械",
+      "category": "physical",
+      "description": "对敌方精灵造成物理伤害。"
+    },
+    {
+      "key": "forcefield",
+      "name": "力场护盾",
+      "type": "机械",
+      "category": "defense",
+      "description": "减伤60%，应对攻击：下回合获得减伤60%，防御技能额外冷却1回合。"
+    },
+    {
+      "key": "wraith",
+      "name": "怨灵",
+      "type": "幽",
+      "category": "physical",
+      "description": "造成物伤，本技能能耗为敌方能量-3。"
+    },
+    {
+      "key": "self_spread",
+      "name": "自体传播",
+      "type": "草",
+      "category": "status",
+      "description": "行动时，自己的能量每比敌方高1点，敌方获得1层寄生。"
+    },
+    {
+      "key": "astrology",
+      "name": "占星术",
+      "type": "幻",
+      "category": "magical",
+      "description": "造成魔伤，本技能的能耗和威力会随机变化。"
+    },
+    {
+      "key": "dragon_rush",
+      "name": "龙之突进",
+      "type": "龙",
+      "category": "physical",
+      "description": "造成物伤，吸血50%，先手-1。"
+    },
+    {
+      "key": "interest",
+      "name": "复利",
+      "type": "恶",
+      "category": "physical",
+      "description": "造成物伤，若敌方有减益，本次技能威力+50。"
+    },
+    {
+      "key": "swarm",
+      "name": "群飞",
+      "type": "虫",
+      "category": "status",
+      "description": "使当前已有的奉献重新随机1次。"
+    },
+    {
+      "key": "chop",
+      "name": "下劈",
+      "type": "武",
+      "category": "physical",
+      "description": "造成物伤，本技能受到技能威力增益影响翻倍。"
+    },
+    {
+      "key": "catch_foot",
+      "name": "捕捉足",
+      "type": "虫",
+      "category": "physical",
+      "description": "造成物伤，本技能能耗固定为1。",
+      "cost": 1
+    },
+    {
+      "key": "air_bullet",
+      "name": "空气弹",
+      "type": "翼",
+      "category": "magical",
+      "description": "造成魔伤，4连击。"
+    },
+    {
+      "key": "necrosis",
+      "name": "坏死",
+      "type": "毒",
+      "category": "status",
+      "description": "敌方获得3层中毒，若敌方本回合先手更换精灵，入场的精灵会继承离场精灵的中毒层数。"
+    },
+    {
+      "key": "rekindle",
+      "name": "复燃",
+      "type": "火",
+      "category": "magical",
+      "description": "造成魔伤，应对状态：本技能威力永久+50。"
+    },
+    {
+      "key": "debt",
+      "name": "追债",
+      "type": "恶",
+      "category": "magical",
+      "description": "造成魔伤，若敌方本回合回复过生命，本次技能威力提升至3倍，先手-1。"
+    },
+    {
+      "key": "throw_stone",
+      "name": "投石",
+      "type": "地",
+      "category": "physical",
+      "description": "造成物伤，散射：威力-30。"
+    },
+    {
+      "key": "liquefy",
+      "name": "土壤液化",
+      "type": "地",
+      "category": "physical",
+      "description": "造成物伤，应对状态：敌方获得3回合禁足。"
+    },
+    {
+      "key": "trap_leaf",
+      "name": "捕获叶",
+      "type": "草",
+      "category": "magical",
+      "description": "造成魔伤，敌方每有1层寄生，本次技能威力+20%。"
+    },
+    {
+      "key": "soul_scatter",
+      "name": "魂飞魄散",
+      "type": "幽",
+      "category": "magical",
+      "description": "造成魔伤，散射：威力-20。"
+    },
+    {
+      "key": "exposure",
+      "name": "感光",
+      "type": "光",
+      "category": "status",
+      "description": "自己获得7层光栅印记。光栅印记：每层可抵消1层减益。"
+    },
+    {
+      "key": "induction",
+      "name": "感应起电",
+      "type": "电",
+      "category": "magical",
+      "description": "造成魔伤，迸发：敌方获得1层引电。"
+    },
+    {
+      "key": "pulse",
+      "name": "高能脉冲",
+      "type": "光",
+      "category": "magical",
+      "description": "造成魔伤，2连击，共鸣：本次技能连击数+2。"
+    },
+    {
+      "key": "scan",
+      "name": "扫描",
+      "type": "光",
+      "category": "magical",
+      "description": "造成魔伤，共鸣：本次技能威力+50。"
     }
   ]
 }

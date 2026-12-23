@@ -805,6 +805,9 @@ export function getSkillStatusEffect(skill) {
   if (skill?.s6CardRule && skill.name === "引力偏转") return {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
   };
+  if (skill?.s6CardRule && skill.name === "泥浆铠甲") return {
+    ...STATUS_EFFECTS.泥浆铠甲, inputs: [booleanInput("defenseCounterSucceeded", "应对防御成功")],
+  };
   if (skill?.s6CardRule && skill.name === "耍赖") return {
     defaultHitCount: 2, ownAttackPerHit: 1,
     inputs: [booleanInput("attackerDebuffed", "自身有减益")],

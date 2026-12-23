@@ -26,6 +26,14 @@ export const s6PoisonEffects = {
     operations: context => applyPoison(context.counterDefenseSucceeded || context.negativeStatusCounterDefense ? 8 : 3),
   },
   毒孢子: { operations: () => applyPoison(5) },
+  连续毒针: { operations: c => applyPoison(c.effectiveHitCount ?? 2) },
+  坏死: {
+    inputs: [
+      { key: "enemySwitchedThisTurn", type: "boolean", label: "敌方本回合先手更换精灵" },
+      { key: "s6PreviousPoison", type: "number", label: "离场精灵中毒层数", min: 0, max: 99, defaultValue: 0 },
+    ],
+    operations: c => applyPoison(3 + (c.enemySwitchedThisTurn ? (c.s6PreviousPoison ?? 0) : 0)),
+  },
   毒囊: {
     inputs: [statusCounter],
     operations: context => applyPoison(context.counterStateSucceeded || context.negativeStatusCounterState ? 6 : 2),

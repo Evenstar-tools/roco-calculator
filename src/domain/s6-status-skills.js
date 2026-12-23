@@ -24,7 +24,47 @@ const uncertainty = splitLayers(3, [
   ownFixedPower: power * 10, ownHitCountAdd: hits, s6Discount: cost,
 }));
 
+export const s6MoeGainInput = { key: "attackerMoeActive", type: "boolean", label: "本次成功获得萌化" };
+const defenseResponse = { key: "counterDefenseSucceeded", type: "boolean", label: "应对防御成功" };
+const stateResponse = { key: "counterStateSucceeded", type: "boolean", label: "应对状态成功" };
+const switched = { key: "enemySwitchedThisTurn", type: "boolean", label: "敌方本回合先手更换精灵" };
 export const s6NewStatusEffects = {
+  敬礼: {
+    ownAttackStat: "physical",
+    inputs: [{ key: "s6Responses", type: "number", label: "此前成功应对次数", min: 0, defaultValue: 0 }],
+    resolve: c => ({ ownAttack: 8 + Math.max(0, c.s6Responses || 0) * 4 }),
+  },
+  跃跃欲试: {
+    inputs: [s6MoeGainInput, defenseResponse],
+    resolve: c => ({ ownFixedPower: c.attackerMoeActive ? (c.counterDefenseSucceeded ? 40 : 10) : 0 }),
+    operations: c => c.attackerMoeActive ? { ownMoeLayers: 1 } : {},
+    pendingReason: "请确认本次是否获得萌化",
+  },
+  风寒: { resolve: () => ({ targetSpeedFlat: -70 }) },
+  雪迷: {
+    inputs: [switched],
+    operations: c => ({ targetFreezeStacks: c.enemySwitchedThisTurn ? 8 : 2 }),
+  },
+  力场护盾: {
+    inputs: [{ key: "defenseCounterSucceeded", type: "boolean", label: "应对攻击成功" }],
+  },
+  自体传播: {
+    inputs: [{ key: "s6EnergyLead", type: "number", label: "行动时己方多出的能量", min: 0, max: 10 }],
+    operations: c => ({ s6Parasites: c.s6EnergyLead ?? 0 }),
+    pendingReason: "己方能量高于对方时生效",
+  },
+  复燃: {
+    inputs: [stateResponse],
+    operations: c => ({ s6Rekindle: c.counterStateSucceeded, appliedNonDamageStatus: true }),
+  },
+  土壤液化: {
+    inputs: [stateResponse],
+    operations: c => ({ s6Immobilize: c.counterStateSucceeded, appliedNonDamageStatus: true }),
+  },
+  感应起电: {
+    inputs: [{ key: "burstTriggered", type: "boolean", label: "触发迸发" }],
+    operations: c => ({ s6Electrified: c.burstTriggered, appliedNonDamageStatus: true }),
+  },
   画地为牢: { operations: () => ({ s6BanTurns: 3 }) },
   测不准原理: {
     ...uncertainty,
@@ -42,7 +82,6 @@ export const s6NewStatusEffects = {
 };
 
 // 本次成功获得萌化，与使用技能前已有萌化分别记录。伤害和使用技能共用同一控件。
-export const s6MoeGainInput = { key: "attackerMoeActive", type: "boolean", label: "本次成功获得萌化" };
 const attackMoeGain = {
   inputs: [s6MoeGainInput],
   operations: context => context.attackerMoeActive ? { ownMoeLayers: 1 } : { appliedNonDamageStatus: true },

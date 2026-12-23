@@ -2,6 +2,7 @@ import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
 import { readS6Memory } from "../domain/s6-card-traits.js";
 import { s6PoisonEffects } from "../domain/s6-poison.js";
+import { burnDecayLayers } from "../domain/s6-burn-lifesteal.js";
 import "./s6-turn-panel.css";
 
 function field(value, max) {
@@ -21,19 +22,25 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
   });
   const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
-  const timer = rows.some(({ turn, pendingMoe }) => pendingMoe || turn.future?.length || turn.ban || turn.interrupted);
+  const timer = rows.some(({ turn, pendingMoe }) => pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted);
   const energy = rows.some(({ traits, skills, turn }) =>
-    traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
-    skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念"].includes(s)) ||
+    traits.some(t => ["致：未来", "甜味信息素", "交叉步法", "伏击"].includes(t)) ||
+    skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念", "怨灵", "自体传播"].includes(s)) ||
     turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
   const content = rows.map(({ key, label, turn, spirit, skills, traits, pendingMoe }) => {
     const pig = traits.includes("弹溜溜");
     const sugar = traits.includes("甜味信息素");
     const burn = traits.includes("膨化");
     const venom = traits.includes("饮鸩止渴");
+    const flower = traits.includes("花羽粉");
+    const blood = traits.includes("血与火之诗");
+    const decay = blood ? burnDecayLayers(state.directions[key === "attacker" ? "forward" : "reverse"].overrides) : 0;
     const cast = skills.includes("投毒");
-    const showPoison = rows.some(row => row.key !== key && row.skills.some(name =>
-      Object.hasOwn(s6PoisonEffects, name) || ["投毒", "鸩毒", "疫病吐息"].includes(name)));
+    const fin = traits.includes("反折鳍");
+    const flashes = traits.includes("灵光一闪") ? ["超导", "感应起电", "天旋地转", "电弧"].filter(s => skills.includes(s)) : [];
+    const limit = traits.includes("伏击") ? 5 : 10;
+    const showPoison = rows.some(row => row.key !== key && (row.traits.includes("花羽粉") || row.skills.some(name =>
+      Object.hasOwn(s6PoisonEffects, name) || ["投毒", "鸩毒", "疫病吐息", "破溃", "以毒攻毒"].includes(name))));
     const mark = state.marks?.[key]?.negative;
     const restore = skills.includes("糖酵解");
     const yarn = traits.some(t => t === "理毛线" || t === "团毛球");
@@ -43,7 +50,15 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       ? (memory.key === key ? "自身" : "敌方") : label;
     const stacks = state.negativeStatuses?.[key]?.burn;
     const showBurn = stacks && rows.some(row => row.traits.includes("膨化") || row.skills.includes("热失控"));
+    const grating = state.marks?.[key]?.positive;
+    const statuses = state.negativeStatuses?.[key];
     const flags = [
+      grating?.id === "grating" && "光栅 ×" + grating.stacks,
+      turn.anger && "激怒 · 除" + getSkill(snapshot, { skillId: turn.anger.skillId })?.name + "外能耗+3 · " + turn.anger.turns + "回合",
+      turn.grounded > 0 && "禁足 · " + turn.grounded + "回合",
+      statuses?.parasitism && rows.some(row => row.skills.includes("自体传播")) && "寄生 ×" + statuses.parasitism,
+      statuses?.freeze && rows.some(row => row.skills.includes("雪迷")) && "冻结 ×" + statuses.freeze,
+      statuses?.electrified && rows.some(row => row.skills.includes("感应起电")) && "引电 ×" + statuses.electrified,
       float && turn.moe > 0 && "自由飘 · 连击 +" + 3 * turn.moe,
       pendingMoe && !turn.egg && "回合末萌化 +1",
       showBurn && "灼烧 ×" + stacks,
@@ -62,18 +77,38 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       traits.includes("交叉步法") && turn.steps?.length === 1 && "交叉步法 1/2",
       turn.deltaEnergy && "能量变化 " + (turn.deltaEnergy > 0 ? "+" : "") + turn.deltaEnergy,
     ].filter(Boolean);
-    if (!(energy || moe || sugar || burn || cast || venom || showPoison || flags.length)) return null;
+    if (!(flashes.length || fin || energy || moe || sugar || burn || cast || venom || showPoison || flower || blood || flags.length)) return null;
     return <div className={"s6-turn-side s6-turn-" + key} key={key}>
       <strong>{label}</strong>
-      {energy && <label>能量<input type="number" inputMode="numeric" aria-label={label + "当前能量"} min="0" max="10" placeholder="—"
+      {flashes.length > 0 && <label title="按游戏内的随机结果选择，只作用于光系攻击技能">首回合迸发
+        <select aria-label={label + "灵光一闪"} value={turn.flash ?? ""} onChange={e => onAction(key, "flash", e.target.value)}>
+          <option value="">未触发</option>
+          {flashes.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>}
+      {fin && <label title="双方能耗已知时按已选技能比较，也可手动确认">
+        <input type="checkbox" checked={Boolean(turn.fin)} onChange={e => onAction(key, "fin", e.target.checked)} />反折鳍 · 本次能耗−3
+      </label>}
+      {energy && <label>能量<input type="number" inputMode="numeric" aria-label={label + "当前能量"} min="0" max={limit} placeholder={limit === 5 ? "≤5" : "—"}
         title="填写当前能量后按实际消耗扣除，留空可自由试算"
-        value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, 10))} /></label>}
+        value={turn.energy ?? ""} onChange={e => onAction(key, "energy", field(e.target.value, limit))} /></label>}
       {restore && <button type="button" onClick={() => onAction(key, "restore")}>回复 1 能量</button>}
       {cast && <label title="使敌方中毒至少两次后，投毒命中中毒目标时威力 +25。一次施加多层只计一次。">已施毒
         <input type="number" aria-label={label + "已施毒次数"} min="0" max="99" value={turn.poisonApplications ?? 0}
           onChange={e => onAction(key, "poisonApplications", field(e.target.value, 99) ?? 0)} />次</label>}
       {showPoison && <label>中毒<input type="number" aria-label={label + "中毒层数"} min="0" max="99"
         value={state.negativeStatuses?.[key]?.poison ?? 0} onChange={e => onAction(key, "poison", field(e.target.value, 99) ?? 0)} />层</label>}
+      {flower && <>
+        <label title="本次行动结束后获得附加中毒 1，后续攻击生效。">
+          <input type="checkbox" aria-label={label + "花羽粉本次先手"} checked={Boolean(turn.flowerFirst)}
+            onChange={e => onAction(key, "flowerFirst", e.target.checked)} />本次先手</label>
+        <label>附加中毒<input type="number" aria-label={label + "附加中毒层数"} min="0" max="99"
+          value={turn.flowerPoison ?? 0} onChange={e => onAction(key, "flowerPoison", field(e.target.value, 99) ?? 0)} />层</label>
+      </>}
+      {blood && <label title="填写实际衰减的灼烧层数，每层增加 20% 吸血。">灼烧已衰减
+        <input type="number" aria-label={label + "灼烧已衰减层数"} min="0" max="99" value={decay}
+          onChange={e => onAction(key, "burnDecay", field(e.target.value, 99) ?? 0)} />层
+        <span>吸血 +{decay * 20}%</span></label>}
       {venom && <label title="手动记录在场期间敌方因中毒损失的生命，每累计 100% 扣除 1 点敌方魔力。">敌方累计毒伤
         <input type="number" aria-label={label + "饮鸩止渴累计毒伤"} min="0" max="9999" value={turn.poisonLoss ?? 0}
           onChange={e => onAction(key, "poisonLoss", field(e.target.value, 9999) ?? 0)} />%</label>}

@@ -99,6 +99,7 @@ function negativeStatusContext(state, targetSideKey, enabled) {
   const targetNegativeMark = state.marks?.[targetSideKey]?.negative;
   return {
     ...linkedNegativeStatusContext(state, targetSideKey === "attacker" ? "defender" : "attacker"),
+    s6ParasiteLayers: state.negativeStatuses?.[targetSideKey]?.parasitism ?? 0,
     s6PoisonLayers: state.negativeStatuses?.[targetSideKey]?.poison ?? 0,
     targetPoisonMarkStacks:
       enabled && targetNegativeMark?.id === "poison"
@@ -421,6 +422,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
   const attackerStatusModifiers = resolveNegativeStatusModifiers(traits);
   const statusModifiers = {
     ...globalStatusModifiers,
+    poisonBenchHealing: traits.some(t => t.name === "药毒同源"),
     healFromBurn: attackerStatusModifiers.healFromBurn,
     healFromPoison: attackerStatusModifiers.healFromPoison,
   };
@@ -445,6 +447,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
         : selectedSkill;
     const context = {
       targetPoisonMarkStacks,
+      s6FlowerPoison: attackSide.s6Turn?.flowerPoison ?? 0,
       ...(directionState.context ?? {}),
       ...(entry && typeof entry === "object" ? entry.context ?? {} : {}),
     };
@@ -499,6 +502,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
           totalDamage: 0,
         }
       : rawResult;
+    const poisonImmediate = selectedSkill?.s6CardRule && selectedSkill.name === "破溃" && baselineStatuses?.poison > 0;
     const settlementInput = {
       applications: application.stacks,
       attacker: {
@@ -512,14 +516,16 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
         types: defender.types,
       },
       directDamage: resultForSettlement.totalDamage,
-      enabled: statusEnabled && resultForSettlement.status === "exact",
+      enabled: (statusEnabled || poisonImmediate) && resultForSettlement.status === "exact",
       modifiers: {
         ...statusModifiers,
+        poisonImmediate,
+        poisonImmediateOnly: !statusEnabled,
         burnImmediateTriggers:
           application.special === "double-burn-and-trigger" ? 1 : 0,
       },
-      statuses: baselineStatuses,
-      thunderWeather: context.weatherThunder === true,
+      statuses: statusEnabled ? baselineStatuses : { poison: baselineStatuses?.poison },
+      thunderWeather: statusEnabled && context.weatherThunder === true,
       typeChart: snapshot.typeChart,
     };
     const negativeStatusSettlement = calculateNegativeStatusSettlement(

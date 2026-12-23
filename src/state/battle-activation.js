@@ -1,4 +1,6 @@
+import { absorbGrating } from "../domain/marks.js";
 import { applyS6Dispel } from "../domain/s6-dispel.js";
+import { projectS6Sting, s6DefenseGain } from "../domain/s6-buffs.js";
 import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
 import { afterS6Action, needsS6Action, s6ActivationContext, s6EnergyShortfall, setS6Moe } from "./s6-turn.js";
 import { s6BlockedReason } from "../domain/s6-turn.js";
@@ -373,7 +375,7 @@ export function applyBattleActivation(input) {
   const result = calculation?.[direction]?.results?.[skillIndex];
   const missing = s6EnergyShortfall(state, side, result);
   if (missing) return { applied: false, reason: "还差 " + missing + " 点能量，请调整当前能量或留空试算", state };
-  const used = afterS6Action(applied.state, { ...args, result,
+  const used = afterS6Action(applied.state, { ...args, calculation, result,
     operations: applied.operations });
   let next = applyS6DefenseUse(used.state, args);
   if (used.clearEnemy) {
@@ -485,6 +487,16 @@ function activateSkill({
     : entry && typeof entry === "object"
       ? entry.statusTriggerCount
       : undefined;
+  const s6 = snapshot.meta?.seasonId === "S6";
+  const stingAttack = s6 && isDamageSkill(skill) && effectiveTraits.some(t => t.name === "飞身刺");
+  if (stingAttack) {
+    const sting = projectS6Sting(next.directions[selfDirection].overrides, next.directions[targetDirection].overrides, next.sides[side].s6Turn);
+    next.directions[selfDirection].overrides = sting.attack;
+    next.directions[targetDirection].overrides = sting.defense;
+    if (sting.turn) next.sides[side].s6Turn = sting.turn;
+    const input = getTraitView(snapshot, spirit, "attacker")?.inputs.find(item => item.contextKey === "s6StingStacks");
+    if (input) next = updateMirroredTraitContext(next, { direction: selfDirection, key: input.id, value: 0 }).state;
+  }
   const gainBaseline = clone(next);
   const traitName = effectiveTraits
     .map((trait) => trait?.displayName ?? trait?.name)
@@ -536,7 +548,8 @@ function activateSkill({
     rawPostAttackCurrentHp !== null &&
     Number.isFinite(postAttackCurrentHp);
 
-  if (!resolution) {
+  // 崩拳未应对时仍会攻击，消耗本次驱散，但不获得下一次的物攻。
+  if (!resolution || (stingAttack && skill.name === "崩拳" && !resolution.applied)) {
     const levelControl = getS5SkillBattleLevelControl(snapshot, next, side, skill);
     if (levelControl) {
       const previousLevel = resolveS5PreviewBattleLevel(snapshot, next, side);
@@ -600,16 +613,26 @@ function activateSkill({
   const selfOverrides = next.directions[selfDirection].overrides ?? {};
   const targetOverrides = next.directions[targetDirection].overrides ?? {};
   const { deltas, operations = {} } = resolution;
+  absorbGrating(next.marks?.[targetSide], deltas, operations);
   const doublePositive = (value) =>
     operations.doublePositiveOwnBuffs && value > 0 ? value * 2 : value;
+  const targetSpirit = getSpirit(snapshot, next.sides[targetSide]);
+  const ownShift = s6 && effectiveTraits.some(t => t.name === "转守为攻");
+  const enemyShift = s6 && getEffectiveTraits(snapshot, { ...next.sides[targetSide], spirit: targetSpirit })
+    .some(t => t.name === "转守为攻");
+  const defenseGain = (ownShift || enemyShift || (s6 && skill.s6CardRule)) && deltas.ownDefense
+    ? s6DefenseGain(skill, deltas.ownDefense, ownShift, enemyShift) : null;
   const ownAttackStages = applyAttackStageChanges(selfOverrides, {
     attack: deltas.ownAttack + postAttackStages.attack,
-    physical: Number(operations.ownPhysicalAttackStageAdd ?? 0) + postAttackStages.physical,
+    physical: Number(operations.ownPhysicalAttackStageAdd ?? 0) + postAttackStages.physical + (defenseGain?.ownAttack ?? 0),
     magical: operations.ownMagicalAttackStageAdd,
     doublePositive: operations.doublePositiveOwnBuffs,
   });
   const ownDefenseStage = clampStage(doublePositive(
-    Number(targetOverrides.defenseLevelStage ?? 0) + deltas.ownDefense,
+    Number(targetOverrides.defenseLevelStage ?? 0) + (defenseGain?.physical ?? deltas.ownDefense),
+  ));
+  const ownMagicalDefenseStage = defenseGain && clampStage(doublePositive(
+    Number(targetOverrides.defenseLevelStage ?? 0) + Number(targetOverrides.magicalDefenseLevelStageAdd ?? 0) + defenseGain.magical,
   ));
   const ownFixedPower = doublePositive(
     Number(selfOverrides.fixedPowerAdd ?? 0) + deltas.ownFixedPower,
@@ -706,7 +729,7 @@ function activateSkill({
     overrides: {
       ...applyAttackStageChanges(targetOverrides, {
         attack: deltas.targetAttack,
-        physical: operations.targetPhysicalAttackStageAdd,
+        physical: Number(operations.targetPhysicalAttackStageAdd ?? 0) + (defenseGain?.enemyAttack ?? 0),
         magical: operations.targetMagicalAttackStageAdd,
       }),
       attackerSpeedFlat:
@@ -714,6 +737,7 @@ function activateSkill({
         Number(deltas.targetSpeedFlat ?? 0),
       defenderSpeedFlat: ownSpeedFlat,
       defenseLevelStage: ownDefenseStage,
+      ...(defenseGain ? { magicalDefenseLevelStageAdd: ownMagicalDefenseStage - ownDefenseStage } : {}),
       fixedPowerAdd:
         Number(targetOverrides.fixedPowerAdd ?? 0) + deltas.targetFixedPower,
       hitCountAdd: Math.floor(
@@ -725,7 +749,6 @@ function activateSkill({
 
   applyS6Dispel(next, { operations, side });
   recordSkillAndPostAttackGains(gainBaseline, next, { kind: "skill", id: `${side}:${skill.id}`, name: skill.name, countDelta: resolution.triggerCount, transient: Number.isFinite(transientPowerPercent) && transientPowerPercent !== 0 }, { direction: selfDirection, effects: postAttackEffects });
-  const targetSpirit = getSpirit(snapshot, next.sides[targetSide]);
   if (
     hasFairPigeonBalance(targetSpirit) &&
     balanceIsTriggered(next, snapshot, targetSide)

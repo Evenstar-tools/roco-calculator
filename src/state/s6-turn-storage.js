@@ -6,9 +6,17 @@ export function isValidS6Turn(turn) {
     switch (key) {
       case "energy": return value === null || (count && value <= 10);
       case "deltaEnergy": return Number.isSafeInteger(value);
+      case "flash": return ["", "超导", "感应起电", "天旋地转", "电弧"].includes(value);
+      case "fin": return typeof value === "boolean";
+      case "grounded": return count && value <= 3;
+      case "anger": return value === null || (value && typeof value === "object" &&
+        Object.keys(value).every(field => ["turns", "skillId"].includes(field)) &&
+        [1, 2, 3].includes(value.turns) && typeof value.skillId === "string");
       case "spent": return count && value < 10;
       case "poisonApplications": return count && value <= 99;
       case "poisonLoss": return count && value <= 9999;
+      case "flowerFirst": return typeof value === "boolean";
+      case "flowerPoison": return count && value <= 99;
       case "venomExhausted": return typeof value === "boolean";
       case "ban": return count && value <= 3;
       case "discount": case "donations": case "moe": return count;

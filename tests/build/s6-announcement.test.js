@@ -215,10 +215,11 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
     "纸鸢儿", "不倒奇驹", "寄远舟", "爆米栗鼠", "蜜糖砂翁", "七珠猪",
   ]));
   for (const family of cards.families) {
-    for (const { name, key, stage } of family.forms) {
+    for (const { name, key, stage, evolvesFrom } of family.forms) {
       const row = owner(name);
       expect(row.stage).toBe(stage);
-      expect(row.evolutionChainIds ?? [row.id]).toEqual(family.forms.map(form => owner(form.name).id));
+      const chain = evolvesFrom ? [family.forms[0].name, evolvesFrom, name] : family.forms.map(form => form.name);
+      expect(row.evolutionChainIds ?? [row.id]).toEqual(chain.map(form => owner(form).id));
       expect(row.asset.localUrl).toBe("/assets/spirits/s6-" + key + ".png");
       expect(readFileSync("public" + row.asset.localUrl).toString("ascii", 1, 4)).toBe("PNG");
       const preset = cards.presets.find(item => item.name === name);

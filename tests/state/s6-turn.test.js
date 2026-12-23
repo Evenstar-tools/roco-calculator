@@ -341,3 +341,78 @@ it("振奋虫心只在使用攻击主动击败时加五次奉献，队伍只保�
   expect(next.sides.attacker.s6Turn.donations).toBe(5);
   expect(replace(next, "恶魔狼王").sides.attacker.s6Turn.donations).toBe(5);
 });
+
+it("共用初阶的菌宝按本支退阶，两条路线不混用二阶", () => {
+  for (const [last, middle] of [["鬼笔伯爵", "竹笙仔"], ["绯纱魅影", "小红侍"]]) {
+    const start = battle(last, "罗隐", []);
+    expect(getSpirit(snapshot, turn(start, "moe", 1).sides.attacker).moePending).toBe(middle);
+    expect(getSpirit(snapshot, turn(start, "moe", 2).sides.attacker).moePending).toBe("菌宝");
+  }
+});
+
+it("共鸣、散射、追债和复利按当次条件试算，未公开威力保持待定", () => {
+  const state = battle("光怪鹭", "罗隐", [entry("高能脉冲", { s6Resonance: true }, 50),
+    entry("扫描", { s6Resonance: true }, 70), entry("投石", { s6Scatter: true }, 80), entry("魂飞魄散")]);
+  expect(results(state)[0].hitCount).toBe(4);
+  expect(results(state)[1].actualPower).toBe(120);
+  expect(results(state)[2].actualPower).toBe(50);
+  expect(results(state)[3].totalDamage).toBeNull();
+  const other = battle("猩红榴火", "罗隐", [entry("复利", { enemyDebuffed: true }, 60),
+    entry("追债", { enemyHealed: true }, 50), entry("空气弹", {}, 40), entry("玫瑰斩", { counterStateSucceeded: true }, 50)]);
+  expect(results(other).map(row => row.actualPower)).toEqual([110, 150, 40, 50]);
+  expect(results(other).map(row => row.hitCount)).toEqual([1, 1, 4, 2]);
+});
+
+it("反折鳍按双方当次能耗比较，伏击能量上限 5，捕捉足固定 1 费", () => {
+  const start = battle("曲率飞鱼", "飞天刀螂", [entry("水炮"), entry("大爆炸")], [entry("捕捉足", {}, 30)]);
+  expect(turn(start, "energy", 9, "defender").sides.defender.s6Turn.energy).toBe(5);
+  expect(view(start).calculation.reverse.results[0].skillCost).toBe(1);
+  const pending = battle("飞天刀螂", "罗隐", [entry("捕捉足")]);
+  pending.sides.attacker.s6Turn = { discount: 2, anger: { turns: 2, skillId: "other" } };
+  expect(results(pending)[0].skillCost).toBe(1);
+  const after = use(start);
+  expect(after.sides.attacker.s6Turn.fin).toBe(true);
+  expect(results(after)[1].skillCost).toBe(Math.max(0, results(start)[1].skillCost - 3));
+});
+
+it("能量差在消耗前取值，带入怨灵、孤岛放逐和拖龙骨", () => {
+  const start = battle("朽木船", "藻目舟", [entry("怨灵", {}, 100)], [entry("自体传播"), entry("灵媒")]);
+  const ready = turn(turn(start, "energy", 4), "energy", 7, "defender");
+  expect(results(ready)[0]).toMatchObject({ skillCost: 4, actualPower: 130 });
+  expect(view(ready).calculation.reverse.results[1].actualPower).toBeCloseTo(view(start).calculation.reverse.results[1].actualPower * 1.7);
+  expect(use(ready, 0, "defender").negativeStatuses.attacker.parasitism).toBe(3);
+});
+
+it("应对复燃只强化自身下一次攻击，雪迷换人条件、风寒与感光落入双方对战记录", () => {
+  const start = battle("猩红榴火", "罗隐", [entry("复燃", { counterStateSucceeded: true }, 50),
+    entry("雪迷", { enemySwitchedThisTurn: true }), entry("感光"), entry("风寒")]);
+  expect(results(start)[0].actualPower).toBe(50);
+  const after = use(start);
+  expect(results(after)[0].actualPower).toBe(100);
+  expect(use(start, 1).negativeStatuses.defender.freeze).toBe(8);
+  expect(use(start, 2).marks.attacker.positive).toMatchObject({ id: "grating", stacks: 7 });
+  expect(use(start, 3).directions.reverse.overrides.attackerSpeedFlat).toBe(-70);
+});
+
+it("霸王餐以对方已选招为例外，三回合后其余招式恢复能耗", () => {
+  const state = battle("乌蝇飞贼", "罗隐", [entry("复利", { s6BaseCost: 1 }, 70)], [entry("水炮"), entry("大爆炸")]);
+  const costs = s => view(s).calculation.reverse.results.slice(0, 2).map(row => row.skillCost);
+  const [first, other] = costs(state);
+  let next = use(state);
+  expect(costs(next)).toEqual([first, other + 3]);
+  for (let i = 0; i < 3; i++) next = turn(next, "end");
+  expect(costs(next)).toEqual([first, other]);
+});
+
+it("感光抵消新增减益，灵光一闪按实际迸发结算并在回合结束时清除", () => {
+  const start = battle("狐光大师", "除病鸟", [entry("感光"), entry("感应起电", {}, 30),
+    entry("天光"), entry("超导")], [entry("风寒")]);
+  const protectedState = use(use(start), 0, "defender");
+  expect(protectedState.marks.attacker.positive.stacks).toBe(0);
+  expect(protectedState.directions.forward.overrides.attackerSpeedFlat).toBe(0);
+  const chosen = turn(start, "flash", "超导");
+  expect(results(chosen)[2].skillCost).toBe(results(start)[2].skillCost - 2);
+  expect(results(chosen)[3].skillCost).toBe(results(start)[3].skillCost);
+  expect(results(turn(chosen, "end"))[2].skillCost).toBe(results(start)[2].skillCost);
+  expect(use(turn(start, "flash", "感应起电"), 2).negativeStatuses.defender.electrified).toBe(1);
+});

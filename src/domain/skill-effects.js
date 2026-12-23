@@ -275,6 +275,24 @@ const thresholdHitCount = (
   },
 });
 
+const resonance = "本次触发共鸣";
+const regionRules = {
+  玫瑰斩: booleanHitCount("counterStateSucceeded", "应对状态成功", 1, { add: 1 }),
+  复燃: stackAdd("s6RekindleCount", "此前应对状态成功次数", 50, null),
+  复利: booleanAdd("enemyDebuffed", "敌方有减益", 50),
+  追债: {
+    inputs: [booleanInput("enemyHealed", "敌方本回合回复过生命")],
+    ruleId: "boolean_power_multiplier",
+    ruleParams: { contextKey: "enemyHealed", multiplier: 3, label: "敌方回复生命" },
+  },
+  空气弹: { inputs: [], ruleId: "hit_count_scaled", ruleParams: { baseHitCount: 4, perStack: 0, defaultValue: 0 } },
+  投石: booleanAdd("s6Scatter", "散射（多个目标）", -30),
+  魂飞魄散: booleanAdd("s6Scatter", "散射（多个目标）", -20),
+  高能脉冲: booleanHitCount("s6Resonance", resonance, 2, { add: 2 }),
+  扫描: booleanAdd("s6Resonance", resonance, 50),
+  捕获叶: { ...stackAdd("s6Parasite", "敌方寄生层数", 0.2, 99), ruleId: "s6_parasite" },
+};
+
 const REVIEWED_EFFECTS = Object.freeze({
   糖酵解: stackAdd("s6EnergyRestored", "累计回复能量", 15, null),
   嗅迹: stackAdd("s6OtherCheapUses", "其他能耗不超过 1 的技能使用次数", 30, null),
@@ -1075,6 +1093,9 @@ function s3MidseasonSkillEffect(skill) {
 export function getSkillEffectRule(skill) {
   if (!skill) return null;
   if (usesS3MidseasonRules(skill) && S5_OFFICIAL_VIDEO_RULE_NAMES.has(skill.name)) return null;
+  if (skill.s6CardRule && Object.hasOwn(regionRules, skill.name)) return {
+    ...regionRules[skill.name], source: "s6-region-card",
+  };
   const baselineEffect = s3MidseasonSkillEffect(skill);
   if (baselineEffect) return baselineEffect;
   if (skill.ruleId) {
@@ -1116,7 +1137,9 @@ export function getSkillEffectRule(skill) {
 }
 
 export function getSkillEffectInputs(skill) {
-  const inputs = skill?.id === "skill_preview_s6_full_impact" ? [
+  const inputs = skill?.s6CardRule && skill.name === "怨灵" ? [
+    numberInput("enemyEnergy", "敌方能量", 0, 10),
+  ] : skill?.id === "skill_preview_s6_full_impact" ? [
     numberInput("s6ImpactUses", "此前使用次数", 0, undefined, 0),
   ] : skill?.s6CardRule && ["巴掌", "超级糖果"].includes(skill.name) ? [
     s6MoeGainInput,
@@ -1125,7 +1148,7 @@ export function getSkillEffectInputs(skill) {
   ] : skill?.s6CardRule && skill.name === "投毒" ? [
     numberInput("s5PoisonPowerGrowthCount", "投毒此前已成长次数", 0, undefined, 0),
   ] : getSkillEffectRule(skill)?.inputs ?? [];
-  const pendingCost = skill?.id?.startsWith("skill_preview_s6_") && skill.cost == null;
+  const pendingCost = skill?.id?.startsWith("skill_preview_s6_") && skill.cost == null && skill.name !== "怨灵";
   const controls = normalizeTriggerControls(pendingCost
     ? [...inputs, numberInput("s6BaseCost", "基础能耗（选填）", 0, 99)] : inputs, {
     source: "skill",

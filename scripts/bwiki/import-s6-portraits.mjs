@@ -3,6 +3,8 @@
 // 官号原图 1–3 https://www.bilibili.com/opus/1284573180786114581
 // 官号原图 4–12 https://www.bilibili.com/opus/1284583488714965024
 // 官号原图 13–21 https://www.bilibili.com/opus/1284944265981460515
+// 官号原图 22–30 https://www.bilibili.com/opus/1284951996949856265
+// 官号原图 31–39 https://www.bilibili.com/opus/1284953285443190787
 // 每个形态给出海报序号、裁区 [左, 上, 右, 下) 和相对裁区的取样点。
 // seeds 也要覆盖独立悬浮部件，holes 仅标注被轮廓围住的背景。
 import { existsSync } from "node:fs";
@@ -18,6 +20,8 @@ const firstStage = [275, 510, 1120, 1300];
 const wideFirstStage = [275, 510, 1315, 1300];
 const evolved = [1350, 120, 2570, 1160];
 const skipNameplate = (_x, y, ink, low, range) => ink && !(y > 950 && low > 174 && range < 25);
+// 只在发光件的外缘收掉海报上的浅色光晕。内部高光仍由封闭轮廓保留。
+const skipGlow = (ink, low, range) => ink && (low < 140 || range > 101);
 const forms = [
   { key: "redcrest", page: 1, rect: [320, 665, 845, 1230], seeds: [[288, 251]] },
   {
@@ -188,6 +192,145 @@ const forms = [
     key: "rebel-bird", page: 21, rect: [1850, 362, 2940, 1275], seeds: [[422, 628]],
     holes: [[511, 572]],
   },
+  { key: "rose-bug", page: 22, rect: [424, 544, 1115, 1278], seeds: [[487, 427]] },
+  {
+    key: "secret-sword", page: 22, rect: [1355, 198, 2584, 1129], seeds: [[414, 529]],
+    holes: [[543, 238]],
+  },
+  { key: "bubble-fox", page: 23, rect: [353, 551, 1193, 1285], seeds: [[631, 432]] },
+  {
+    key: "flash-fox", page: 23, rect: [1638, 191, 2400, 1129], seeds: [[506, 409]],
+    adjust: (_x, y, ink, low, range) => ink && (y < 875 || low < 170 || range > 26),
+  },
+  {
+    key: "grave-bird", page: 24, rect: [445, 515, 1115, 1341], header: 38, seeds: [[260, 434]],
+    adjust: (_x, y, ink, low, range) => ink && (y < 765 || low < 170 || range > 26),
+  },
+  { key: "funeral-bird", page: 24, rect: [1560, 198, 2555, 1108], seeds: [[523, 507]] },
+  { key: "ice-cub", page: 25, rect: [247, 699, 889, 1285], seeds: [[456, 196]] },
+  { key: "ice-tiger", page: 25, rect: [1101, 431, 1920, 1080], seeds: [[227, 364]] },
+  {
+    key: "ancient-tiger", page: 25, rect: [1920, 289, 2795, 1292], seeds: [[782, 489]],
+    // 冰晶和技能图标同为蓝色，按晶体斜边裁开。
+    adjust(x, y, ink) {
+      if (x < 555 || y > 154) return ink;
+      const tip = 665 + 0.047 * (y - 30);
+      return x <= tip && y >= 32 + (665 - x) * 0.55 && (ink || (x > tip - 3 && y < 67));
+    },
+  },
+  {
+    key: "radar", page: 26, rect: [332, 635, 854, 1285], seeds: [[178, 362]],
+    adjust: (_x, y, ink, low, range) => y < 220 ? skipGlow(ink, low, range) : ink,
+  },
+  { key: "radar-cart", page: 26, rect: [1101, 431, 1849, 1031], seeds: [[381, 323]] },
+  {
+    key: "radar-robot", page: 26, rect: [1821, 282, 2972, 1292], seeds: [[225, 507]],
+    // 沿机械臂外沿分离两格技能图标。
+    adjust(x, y, ink, low, range) {
+      if (x < 771 && y < 301) return skipGlow(ink, low, range);
+      if (x < 814 || y > 456) return ink;
+      const edge = x < 906 ? 151 + (x - 828) * 0.36 : 185 + (x - 906) * 1.24;
+      return ink && y >= edge;
+    },
+  },
+  { key: "algae-bone", page: 27, rect: [395, 572, 1115, 1285], seeds: [[669, 365]] },
+  { key: "raft", page: 27, rect: [1348, 296, 2647, 1066], seeds: [[656, 515]] },
+  {
+    key: "sun-boat", page: 28, rect: [1398, 212, 2682, 1087], seeds: [[811, 617]],
+    adjust: (x, y, ink, low, range, r, b) => ink && (x < 1070 || y > 350 || (r > b + 14 && low < 112)),
+  },
+  { key: "dream-scroll", page: 29, rect: [353, 558, 1115, 1306], seeds: [[494, 505]] },
+  {
+    key: "song-fish", page: 29, rect: [1461, 162, 2605, 1066], seeds: [[325, 546], [864, 694], [77, 415]],
+  },
+  { key: "song-bird", page: 30, rect: [1447, 268, 2633, 1129], seeds: [[419, 512]] },
+  { key: "fly-bug", page: 31, rect: [459, 565, 1045, 1278], seeds: [[477, 316]] },
+  { key: "fly-hawk", page: 31, rect: [1447, 198, 2633, 1158], seeds: [[347, 353]] },
+  { key: "mantis", page: 32, rect: [268, 635, 904, 1278], seeds: [[376, 294]] },
+  {
+    key: "mantis-guard", page: 32, rect: [1031, 296, 1976, 1031], seeds: [[231, 436]],
+    holes: [[359, 446], [188, 277]],
+  },
+  {
+    key: "mantis-blade", page: 32, rect: [2005, 318, 2887, 1278], seeds: [[611, 264]],
+    holes: [[620, 333], [422, 616]],
+    // 前肢和背刃都与右上角技能图标重叠。
+    adjust(x, y, ink) {
+      if (x < 620 || y > 264) return ink;
+      if (y < 177 && x >= 658 + 0.37 * (y - 119) && x <= 666 + 0.46 * (y - 119) && y >= 119) return ink;
+      if (x >= 748 && y >= 244 && x < 760) return ink;
+      return ink && y >= 103 + (840 - x) * 0.47 && x <= 844 - Math.max(0, y - 110) * 0.66;
+    },
+  },
+  { key: "bone-bird", page: 33, rect: [424, 551, 1045, 1285], seeds: [[498, 340]] },
+  {
+    key: "flower-fin", page: 33, rect: [1518, 56, 2654, 1207], header: 156, seeds: [[525, 578]],
+    adjust: (_x, y, ink, low, range) => ink && (y < 1016 || low < 175 || range > 27),
+  },
+  { key: "fire-seed", page: 34, rect: [353, 565, 1115, 1369], seeds: [[448, 345]] },
+  {
+    key: "red-fire", page: 34, rect: [1687, 148, 2513, 1151], header: 68, seeds: [[363, 537]],
+    holes: [[208, 438]],
+    adjust: (_x, y, ink, low, range) => ink && (y < 920 || low < 175 || range > 27),
+  },
+  { key: "drill-rat", page: 35, rect: [240, 642, 932, 1271], seeds: [[414, 355]] },
+  {
+    key: "drill-mouse", page: 35, rect: [1115, 431, 1779, 1087], seeds: [[613, 387]],
+    holes: [[291, 343]],
+  },
+  {
+    key: "drill-storm", page: 35, rect: [1772, 304, 2922, 1282], seeds: [[768, 444]],
+    adjust: (x, y, ink, low, range) => ink && (x < 886 || (y >= 260 && y < 450) || low < 171 || range > 32),
+  },
+  { key: "mushroom", page: 36, rect: [275, 678, 896, 1285], seeds: [[295, 251]] },
+  {
+    key: "bamboo-cap", page: 36, rect: [1200, 311, 1821, 1038], seeds: [[207, 256]],
+    holes: [[478, 200], [304, 456]],
+  },
+  {
+    key: "ghost-mushroom", page: 36, rect: [1920, 325, 2958, 1285], seeds: [[454, 625]],
+    holes: [
+      [864, 552], [376, 533], [698, 459], [634, 414], [575, 433], [936, 549], [379, 485],
+      [794, 480], [516, 408], [476, 456], [746, 431], [669, 519], [747, 537],
+    ],
+    // 尾尖被技能框遮住，保留框前的可见部分。
+    adjust(x, y, ink) {
+      if (x < 597 || y > 188) return ink;
+      const tip = 709 - 0.0033 * (y - 104) ** 2;
+      return x <= tip && (ink || (x > tip - 3 && y >= 30 && y < 54));
+    },
+  },
+  {
+    key: "red-cap", page: 37, rect: [1108, 282, 1786, 1009], seeds: [[147, 292]],
+    holes: [[573, 166]],
+  },
+  {
+    key: "lace-mushroom", page: 37, rect: [1878, 254, 2993, 1350], seeds: [[731, 551]],
+    holes: [
+      [616, 421], [580, 212], [646, 275], [489, 197], [411, 746], [345, 310], [754, 732],
+      [675, 313], [552, 665], [776, 649], [638, 362], [281, 601],
+    ],
+    adjust: (_x, y, ink, low, range) => ink && (y < 1040 || low < 173 || range > 27),
+  },
+  {
+    key: "monkey", page: 38, rect: [339, 544, 1151, 1292], seeds: [[696, 505]],
+    holes: [[427, 190]],
+    adjust: (_x, y, ink, low, range) => y < 335 ? skipGlow(ink, low, range) : ink,
+  },
+  {
+    key: "light-master", page: 38, rect: [1666, 141, 2471, 1179], header: 61, seeds: [[467, 387]],
+    holes: [[241, 543], [508, 800], [499, 798], [472, 669]],
+    adjust: (_x, y, ink, low, range) => y > 728 ? skipGlow(ink, low, range) : ink,
+  },
+  {
+    key: "frog-lamp", page: 39, rect: [254, 579, 1165, 1285], seeds: [[782, 415]],
+    adjust: (x, y, ink, low, range) => x > 570 && y < 255 ? skipGlow(ink, low, range) : ink,
+  },
+  {
+    key: "lantern-heron", page: 39, rect: [1405, 212, 2675, 1052], seeds: [[344, 505]],
+    holes: [[507, 455]],
+    adjust: (x, y, ink, low, range) => x < 486 && y < 593 ? skipGlow(ink, low, range) : ink,
+  },
 ];
 
 // 确认主体用八连通，排除外部背景时用四连通，避免漏过斜向的单像素轮廓。
@@ -335,6 +478,37 @@ const tiles = [
   [12, "slap", 2612, 464, 14, 112],
   [13, "poison_cup", 2576.5, 269, 13.3, 110],
   [13, "flower_mist", 2784, 431, 14.4, 110],
+  [22, "salute", 2522, 315.5, 14, 114],
+  [22, "rose_slash", 2607, 492, 14, 114],
+  [23, "bubblegum", 2545, 293, 14, 114],
+  [23, "eager", 2639, 464, 14, 114],
+  [24, "ulcer", 2522, 328, 14, 114],
+  [24, "wind_chill", 2607, 486, 14, 114],
+  // 冰晶、机械臂和背刃分别遮住雪迷、力场护盾、捕捉足的边角，向图内收窄取样。
+  [25, "snow_trap", 2629, 275, 14, 101],
+  [25, "ice_fog", 2733.5, 443.5, 14, 109],
+  [26, "tracking_shot", 2576.5, 273.5, 14, 109],
+  [26, "forcefield", 2729, 404, 15, 79],
+  [27, "wraith", 2522, 305.5, 14, 114],
+  [28, "self_spread", 2522, 306, 14, 114],
+  [29, "astrology", 2521.5, 335.5, 13.7, 114],
+  [30, "dragon_rush", 2531, 318.5, 14, 114],
+  [31, "interest", 2522, 305.5, 14, 114],
+  [31, "swarm", 2607, 467, 14, 114],
+  [32, "chop", 2562.5, 273.5, 14, 109],
+  [32, "catch_foot", 2730, 406, 13.5, 89],
+  [33, "air_bullet", 2522, 280.5, 14, 114],
+  [33, "necrosis", 2607, 448, 14, 114],
+  [34, "rekindle", 2522, 305.5, 14, 114],
+  [34, "debt", 2607, 477, 14, 114],
+  [35, "throw_stone", 2662, 279.5, 15.5, 109],
+  [35, "liquefy", 2760.5, 439, 14, 109],
+  [36, "trap_leaf", 2576.5, 265.5, 14, 109],
+  [37, "soul_scatter", 2657, 279.5, 15.2, 109],
+  [38, "exposure", 2522, 315.5, 14, 114],
+  [38, "induction", 2606, 501.5, 14, 114],
+  [39, "pulse", 2521, 289.5, 14, 114],
+  [39, "scan", 2644, 496, 14, 114],
 ].map(([page, key, cx, cy, degrees, side]) => ({ page, key, cx, cy, degrees, side }));
 
 // 一次逆映射完成回正与取样。原图四边略鼓，蒙版按同一弧度向内裁去海报白框。
@@ -397,7 +571,7 @@ const posterFile = page => {
   return existsSync(png) ? png : path.join(source, `atlas-${page}.jpg`);
 };
 // 每批保留独立的原图目录。按 key 导入时只需对应页，整批导入时仍检查每一页。
-const firstPages = [1, 13];
+const firstPages = [1, 13, 22, 31];
 const present = firstPages.filter(page => existsSync(posterFile(page)));
 if (!keys.length && !present.length) throw new Error("未找到图鉴的首张原图");
 const batch = entries.filter(({ key, page }) => keys.length
@@ -438,5 +612,5 @@ for (const { key, icon } of skills) {
   await icon.write(path.join(skillDir, `skill_preview_s6_${key}.png`));
 }
 await saveReview(portraits, keys.length ? "sample.png" : "review.png", Math.min(8, portraits.length));
-await saveReview(skills, keys.length ? "sample-skills.png" : "skills.png");
+await saveReview(skills, keys.length ? "sample-skills.png" : "skills.png", Math.min(10, skills.length));
 console.log(`S6 原图导入完成，共 ${portraits.length} 个形态，${skills.length} 个技能。深浅底验收图保存在 ${archive}`);

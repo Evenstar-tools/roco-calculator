@@ -1189,6 +1189,14 @@ const RULES = new Map([
   ["hp_scaled", resolveHpScaled],
   ["energy_scaled", resolveEnergyScaled],
   ["stack_scaled", resolveStackScaled],
+  ["s6_parasite", (skill, context) => {
+    const layers = Math.min(99, Math.max(0, Math.trunc(context.s6Parasite || 0)));
+    const add = layers * 0.2;
+    return exact(skill.basePower, [{
+      label: "寄生层数", input: layers, before: skill.basePower,
+      after: skill.basePower * (1 + add), source: "s6-region-card",
+    }], { powerPercentAdds: [add] });
+  }],
   ["thunderstorm_burst", resolveThunderstormBurst],
   ["burst_cost_reduction", resolveBurstCostReduction],
   ["count_cost_reduction", resolveCountCostReduction],

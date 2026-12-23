@@ -125,6 +125,8 @@ const SKILL_READ_ONLY = [
 ];
 
 const TRAIT_APPLICATIONS = {
+  花羽粉: ({ context, skill }) => ["physical", "magical", "dual"].includes(skill?.category)
+    ? { poison: context.s6FlowerPoison ?? 0 } : {},
   电子音乐: ({ context, skill }) =>
     context.weatherThunder && skill?.type === "电" ? { electrified: 1 } : {},
   生物碱: ({ skill }) => (skill?.type === "草" ? { poison: 2 } : {}),
@@ -249,7 +251,7 @@ export function resolveNegativeStatusApplications({
   const rule = SKILL_RULES[skill?.name];
   const hits = Math.max(1, Math.floor(Number(effectiveHitCount ?? getDefaultHitCount(skill)) || 1));
   const skillStacks = isS6PoisonSkill(skill)
-    ? { poison: s6PoisonEffects[skill.name].operations(context).targetPoisonLayers ?? 0 }
+    ? { poison: s6PoisonEffects[skill.name].operations({ ...context, effectiveHitCount: hits }).targetPoisonLayers ?? 0 }
     : rule?.resolve?.(context, { baselineStatuses, effectiveHitCount: hits, selectedSkills }) ??
     rule?.stacks ??
     {};
