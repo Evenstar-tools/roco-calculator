@@ -11,6 +11,10 @@ function showError() {
 }
 
 try {
+  // 入口别名复用同一份 HTML。原地规范地址，保留分享内容和浏览器后退路径。
+  if (["/pre", "/pre/index.html", "/preview", "/preview/", "/preview/index.html"].includes(location.pathname)) {
+    history.replaceState(history.state, "", "/pre/" + location.search + location.hash);
+  }
   installPreviewStorage();
   void import("../src/main.jsx").catch(showError);
 } catch {

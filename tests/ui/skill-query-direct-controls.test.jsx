@@ -16,6 +16,36 @@ function add(name) {
   fireEvent.click(screen.getByRole("button", { name: `添加${name}` }));
 }
 
+test("S6 相关形态按家族展示，未收录的两个阶段能分别打开且不继承高阶技能", () => {
+  const names = ["水滴蛇", "水蛇锁", "游蛇魔使"];
+  const forms = names.map((baseName, index) => ({
+    id: baseName, fullName: baseName + "（永生的样子）", baseName, variantName: "永生的样子",
+    familyId: "蛇", stage: ["一阶", "二阶", "三阶"][index],
+  }));
+  const preview = { id: "S6", seasonAnnouncement: {}, spirits: forms, skills,
+    learnsets: names.map((spiritId, index) => ({ spiritId, skillIds: index === 2 ? ["甲"] : [] })) };
+  render(<BidirectionalQuery season={preview} skills={skills} spirits={[]} />);
+  fireEvent.click(screen.getByRole("button", { name: "查精灵技能" }));
+  fireEvent.change(screen.getByLabelText("搜索技能或精灵"), { target: { value: "游" } });
+  const family = () => within(screen.getByRole("region", { name: "水滴蛇家族" }));
+  const open = i => fireEvent.click(family().getByRole("button", { name: forms[i].fullName + " 查看技能" }));
+  expect(family().getAllByRole("button")).toHaveLength(3);
+  for (const i of [0, 1]) {
+    open(i);
+    expect(screen.getByRole("heading", { name: forms[i].fullName })).toBeInTheDocument();
+    expect(family().getByRole("button", { current: true })).toHaveAccessibleName(forms[i].fullName + " 查看技能");
+    expect(screen.getByText("该形态的可学技能暂未收录。")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "查甲的可学精灵" })).toBeNull();
+  }
+  open(2);
+  fireEvent.click(screen.getByRole("button", { name: "查甲的可学精灵" }));
+  expect(screen.getAllByRole("button", { name: / 查看技能$/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: forms[2].fullName + " 查看技能" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "返回" + forms[2].fullName + "技能" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回匹配结果" }));
+  expect(screen.getByLabelText("搜索技能或精灵")).toHaveValue("游");
+});
+
 test("布丁家族的各技能池都可直接进入，返回后仍保留全部分支", () => {
   const catalog = unpackCatalog(JSON.parse(readFileSync("public/data/skill-query/catalog.json", "utf8")));
   const current = catalog.seasons.find(item => item.id === catalog.currentSeason);
