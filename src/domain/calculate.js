@@ -1,3 +1,5 @@
+import { firstActionTraits, flashFor } from "./s6-turn.js";
+import { projectTriggerContext } from "./trigger-controls.js";
 import { getSkillEffectInputs } from "./skill-effects.js";
 import { getSkillStatusEffect } from "./skill-status-effects.js";
 import { applyBattleActivation } from "../state/battle-activation.js";
@@ -16,13 +18,15 @@ import { finiteNumber } from "./skill-result/numeric.js";
 import { attachSkillGainSummaries } from "./skill-gain-summary.js";
 import { assertCalculationEnvironment } from "./server-environment.js";
 
+const repeatSkills = new Set(["双联脉冲", "感电", "雷暴"]);
+
 export function calculateMatchup(snapshot, battleInput) {
   assertCalculationEnvironment(snapshot, battleInput);
   return calculatePass(snapshot, battleInput, true);
 }
 
-// 每个候选招式从同一个初始局面试算。第二次只跑基础计算，不再展开伏击。
-function calculatePass(snapshot, battleInput, allowAmbush) {
+// 各招从同一局面试算，追加施放只做单次计算，避免再次追加。
+function calculatePass(snapshot, battleInput, allowRepeats) {
   const mode = battleInput.mode === "four" ? "four" : "single";
   const sides = battleInput.sides ?? {
     attacker: battleInput.attacker,
@@ -68,10 +72,15 @@ function calculatePass(snapshot, battleInput, allowAmbush) {
     // An on-field Ice Seal applies to the opponent, including zero-cost skills.
     // Recompute per slot before reductions so empty slots and unknown costs stay intact.
     owner.skillCostIncrease = opponent.traits.some(trait => trait.name === "冰封") ? 1 : 0;
-    if (!owner.skillCostIncrease) continue;
     const options = { costIncrease: owner.skillCostIncrease, directionContext: direction?.context };
-    owner.totalSkillCost = carriedSkillTotalCost(side, mode, indexes.skills, direction?.overrides, options);
-    owner.confirmedTotalSkillCost = carriedSkillTotalCost(side, mode, indexes.skills, direction?.overrides, { ...options, requireKnown: true });
+    // 冰晶坠先加费，再触发虎啸。逐格重新算，固定费用和未知费用仍遵循各自的规则。
+    if (snapshot.meta?.seasonId === "S6" && opponent.traits.some(t => t.name === "虎啸")) {
+      owner.afterIceCost = carriedSkillTotalCost(owner, mode, indexes.skills, direction?.overrides,
+        { ...options, requireKnown: true, costIncrease: owner.skillCostIncrease + 1 });
+    }
+    if (!owner.skillCostIncrease) continue;
+    owner.totalSkillCost = carriedSkillTotalCost(owner, mode, indexes.skills, direction?.overrides, options);
+    owner.confirmedTotalSkillCost = carriedSkillTotalCost(owner, mode, indexes.skills, direction?.overrides, { ...options, requireKnown: true });
   }
   // A legacy global level changes the damage coefficient only. Explicit owner
   // levels also generate that owner's panel in resolveCombatant.
@@ -183,26 +192,31 @@ function calculatePass(snapshot, battleInput, allowAmbush) {
       rules: snapshot.meta.rulesVersion ?? RULES_VERSION,
     },
   };
-  if (allowAmbush && snapshot.meta?.seasonId === "S6") {
+  if (allowRepeats && snapshot.meta?.seasonId === "S6") {
     for (const [side, direction, user, target] of [
       ["attacker", "forward", attacker, defender], ["defender", "reverse", defender, attacker],
     ]) {
-      if (!user.traits.some(t => (t.displayName ?? t.name) === "伏击")) continue;
+      const opening = user.s6Turn?.firstAction && user.traits.some(t => firstActionTraits.includes(t.displayName ?? t.name));
+      const ambush = user.traits.some(t => (t.displayName ?? t.name) === "伏击");
       const row = calculation[direction];
-      const currentHp = finiteNumber(directions[direction]?.currentHp, target.currentHp, target.panelStats.hp);
+      if (!opening && !ambush && !user.s6Turn?.nextExtra && !user.flashEquipped &&
+          !row.results.some(r => repeatSkills.has(r.skillName))) continue;
+      const settings = directions[direction];
+      const currentHp = finiteNumber(settings?.currentHp, target.currentHp, target.panelStats.hp);
+      const entries = skillEntriesForMode(sides[side], mode);
       const results = row.results.map((first, skillIndex) => {
-        if (first.skillCost !== 1) return first;
-        const skill = indexes.skills[first.skillId];
-        const second = first.status === "exact" && battleInput.sides?.[side]?.skills?.four &&
-          battleInput.directions && needsAmbushProjection(user, target, directions[direction], skill, first)
-          ? projectSecondUse({ state: battleInput, calculation, snapshot, side, skillMode: mode, skillIndex }, direction, first)
-          : first;
-        const ambush = [first, second];
-        if (first.status !== "exact") return { ...first, ambush };
+        const skill = resolveSkillEntity(entries[skillIndex], indexes.skills);
+        if (!skill || !first.skillId) return first;
+        const extra = extraUses(user, skill, first, entries[skillIndex], settings, opening, ambush);
+        if (!extra) return first;
+        const input = { state: battleInput, calculation, snapshot, side, skillMode: mode, skillIndex };
+        const casts = projectCasts(input, direction, first, extra.count, user, target, skill);
+        if (casts.length < 2) return first;
+        if (first.status !== "exact") return { ...first, casts, castLabel: extra.label };
         return {
-          ...mergeSkillUses(ambush, target, currentHp),
-          hitDamages: ambush.flatMap(use => use.hitDamages ?? []),
-          ambush,
+          ...mergeSkillUses(casts, target, currentHp),
+          hitDamages: casts.flatMap(use => use.hitDamages ?? []),
+          casts, castLabel: extra.label,
         };
       });
       const selected = row.results.indexOf(row.selectedResult);
@@ -212,17 +226,54 @@ function calculatePass(snapshot, battleInput, allowAmbush) {
   return calculation;
 }
 
+// “使用次数 +1”按来源相加，使用次数和技能本身的连击数分别保留。
+function extraUses(user, skill, result, entry, direction, opening, ambush) {
+  const sources = [];
+  let count = 0;
+  function add(name, value = 1) {
+    if (!(value > 0)) return;
+    count += value;
+    sources.push(name);
+  }
+  if (ambush && result.skillCost === 1) add("伏击");
+  if (opening) add("首次行动");
+  add("下次出招", user.s6Turn?.nextExtra ?? 0);
+  if (flashFor(user, skill) === "双联脉冲") add("灵光一闪");
+  if (repeatSkills.has(skill.name)) {
+    const context = projectTriggerContext({
+      ...direction?.context, ...entry?.context, ...direction?.overrides?.context, ...entry?.overrides?.context,
+    }, getSkillEffectInputs(skill));
+    if (skill.name === "双联脉冲" && context.burstTriggered) add("迸发");
+    if (skill.name === "雷暴" && context.burstTriggered && context.burstSourceDoublePulse) add("双联脉冲");
+    if (skill.name === "感电") add("感电", Math.min(99, Math.max(0, Math.floor(Number(context.s6Exits) || 0))));
+  }
+  return count ? { count, label: sources.join(" + ") } : null;
+}
+
 // 普通伤害沿用第一次数值，避免在全精灵承伤排行里重复计算整个对局。
-function needsAmbushProjection(user, target, direction, skill, result) {
+function needsCastProjection(user, target, direction, skill, result) {
   return user.s6Turn?.web || user.s6Turn?.quench || user.s6Turn?.egg || target.s6Turn?.barrel ||
-    direction?.overrides?.activeDefenseStatus || target.traits.some(t => t.name === "定向保护") ||
+    direction?.overrides?.activeDefenseStatus || target.traits.some(t => t.name === "定向保护" || (t.name === "乌龟塔理论" && t.s6Adjusted)) ||
     result.postAttackEffects || getSkillStatusEffect(skill) || getSkillEffectInputs(skill).some(input =>
       input.contextKey === "skillUseCount" || input.contextKey === "s6ImpactUses");
 }
 
-function projectSecondUse(input, direction, first) {
-  const applied = applyBattleActivation({ ...input, preview: true });
-  if (!applied.skillUsed) return first;
-  const next = calculatePass(input.snapshot, applied.state, false)[direction].results[input.skillIndex];
-  return next?.skillId === first.skillId && next.status === "exact" ? next : first;
+function projectCasts(input, direction, first, count, user, target, skill) {
+  const { state, side, skillIndex, snapshot } = input;
+  if (first.status !== "exact" || !state.sides?.[side]?.skills?.four || !state.directions ||
+      !needsCastProjection(user, target, state.directions[direction], skill, first)) {
+    return Array(count + 1).fill(first);
+  }
+  const casts = [first];
+  let current = input;
+  for (let i = 0; i < count; i++) {
+    const applied = applyBattleActivation({ ...current, preview: true, projectedIndex: i });
+    if (!applied.skillUsed) break;
+    const calculation = calculatePass(snapshot, applied.state, false);
+    const next = calculation[direction].results[skillIndex];
+    if (next?.skillId !== first.skillId || next.status !== "exact") break;
+    casts.push(next);
+    current = { ...input, state: applied.state, calculation };
+  }
+  return casts;
 }

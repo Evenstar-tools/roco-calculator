@@ -6,9 +6,9 @@ const memory = "诞生时的记忆";
 const pencil = "魔法彩铅";
 const eraser = "修正擦除";
 
-// 伏击无需交互，说明保留在精灵卡上。精简版的彩铅选项跟随具体技能。
+// 被动效果及独立操作栏的说明保留在精灵卡上，精简版的彩铅选项跟随具体技能。
 export function showTraitPanel(trait, { compact = false } = {}) {
-  return Boolean(trait && trait.name !== "伏击" && (!compact || trait.name !== pencil));
+  return Boolean(trait && !["伏击", "噼啪！", "噼啪噼啪！", "膨化", "抓到你了", "灵光一闪", "乌龟塔理论"].includes(trait.name) && (!compact || trait.name !== pencil));
 }
 
 // 本次技能的“触发应对”与上次应对留下的增益分开，不把加成提前算进触发招。

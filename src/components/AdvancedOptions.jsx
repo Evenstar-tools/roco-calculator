@@ -299,7 +299,7 @@ export function FormulaAudit({ result }) {
     );
   }
 
-  const casts = result?.ambush;
+  const casts = result?.casts;
   const audit = buildFormulaAudit(casts?.[0] ?? result);
   if (!audit) {
     return (
@@ -475,10 +475,11 @@ export function FormulaAudit({ result }) {
         <Operator>=</Operator>
         <AuditChip label="结果" tone="result" value={displayNumber(total.value)} />
       </FormulaRow>}
-      {casts && <FormulaRow title="伏击合计" tone="total">
+      {casts && <FormulaRow title={result.castLabel === "伏击" ? "伏击合计" : "多次合计"} tone="total">
         <AuditChip label="第一次" tone="total" value={displayNumber(casts[0].totalDamage)} />
         <Operator>+</Operator>
-        <AuditChip label="第二次" tone="total" value={displayNumber(casts[1].totalDamage)} />
+        <AuditChip label={casts.length === 2 ? "第二次" : "后续 " + (casts.length - 1) + " 次"} tone="total"
+          value={displayNumber(result.totalDamage - casts[0].totalDamage)} />
         <Operator>=</Operator>
         <AuditChip label="结果" tone="result" value={displayNumber(result.totalDamage)} />
       </FormulaRow>}

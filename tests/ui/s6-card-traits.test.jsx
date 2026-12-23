@@ -188,6 +188,19 @@ test("双方共用一次回合结算，龙炎萌化与寄远舟回能同时推�
   expect(screen.queryByRole("button", { name: "结束回合" })).toBeNull();
 });
 
+test("首次行动与双联迸发分开勾选，实际使用后仅清首动", () => {
+  openBattle("four", "酷拉", "双联脉冲", "水灵");
+  const damage = () => Number(screen.getByTestId("primary-damage").textContent);
+  const base = damage();
+  const opening = screen.getByLabelText("攻击方首次行动");
+  fireEvent.click(opening);
+  fireEvent.click(screen.getByLabelText("攻击方技能1触发迸发"));
+  expect(damage()).toBe(3 * base);
+  fireEvent.click(screen.getByRole("button", { name: "攻击方技能1使用技能" }));
+  expect(opening).not.toBeChecked();
+  expect(damage()).toBe(2 * base);
+});
+
 test("精简版只在精灵卡片保留伏击说明，不重复显示空特性栏", () => {
   openBattle("four", "飞天刀螂", "球状闪电", "水灵", "compact");
   expect(screen.getAllByText("伏击")).toHaveLength(1);

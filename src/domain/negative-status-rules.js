@@ -125,8 +125,8 @@ const SKILL_READ_ONLY = [
 ];
 
 const TRAIT_APPLICATIONS = {
-  花羽粉: ({ context, skill }) => ["physical", "magical", "dual"].includes(skill?.category)
-    ? { poison: context.s6FlowerPoison ?? 0 } : {},
+  花羽粉: ({ context, skill, effectiveHitCount }) => ["physical", "magical", "dual"].includes(skill?.category)
+    ? { poison: (context.s6FlowerPoison ?? 0) * effectiveHitCount } : {},
   电子音乐: ({ context, skill }) =>
     context.weatherThunder && skill?.type === "电" ? { electrified: 1 } : {},
   生物碱: ({ skill }) => (skill?.type === "草" ? { poison: 2 } : {}),
@@ -272,7 +272,7 @@ export function resolveNegativeStatusApplications({
     const resolver = TRAIT_APPLICATIONS[trait?.name];
     if (!resolver) continue;
     const addition = resolver({
-      trait,
+      trait, effectiveHitCount: hits,
       baselineStatuses,
       context,
       freezeApplicationCount,

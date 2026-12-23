@@ -21,7 +21,11 @@ export function s6BlockedReason(user, skill, target) {
   return null;
 }
 
+export const flashChoices = ["超导", "感应起电", "天旋地转", "电弧", "引雷", "双联脉冲"];
+export const firstActionTraits = ["噼啪！", "噼啪噼啪！"];
+
 export function flashFor(user, skill) {
+  if (user?.flashEquipped === false) return null;
   return skill.type === "光" && ["physical", "magical", "dual"].includes(skill.category) &&
     user?.traits?.some(t => t.name === "灵光一闪") ? user.s6Turn?.flash : null;
 }

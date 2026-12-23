@@ -103,6 +103,7 @@ export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { r
     ? Boolean(entry) : Boolean(entry?.skill || entry?.skillId || entry?.id || entry?.category)).map(entry => {
     const skill = resolveSkillEntity(entry, skillsById);
     if (!skill) return null;
+    if (skill.s6CardRule && skill.name === "捕捉足") return 1;
     const inputs = getSkillEffectInputs(skill);
     const input = inputs.find(control => control.contextKey === "actualSkillCost");
     const details = entryDetails(entry);
@@ -111,7 +112,9 @@ export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { r
     if (manualCost !== undefined) return Math.min(input.max ?? Infinity, Math.max(0, manualCost));
     const { cost } = s6TrackedCost(skill, context, inputs);
     if (requireKnown && (!Number.isSafeInteger(cost) || cost < 0)) return null;
-    const reduced = reducedSkillCost(cost, costOverrides, costIncrease);
+    const anger = side.s6Turn?.anger;
+    const surcharge = (side.s6Turn?.costUp ?? 0) + (anger?.turns && anger.skillId !== skill.id ? 3 : 0);
+    const reduced = reducedSkillCost(cost, costOverrides, costIncrease + surcharge);
     return reduced == null ? null : Math.max(0, reduced - s6CostReduction(side, skill, context, inputs));
   });
   if (requireKnown && costs.includes(null)) return null;
@@ -148,6 +151,9 @@ export function resolveCombatant(
     });
   const traits = getEffectiveTraits(snapshot, { ...side, spirit });
   const carriedSkills = collectCarriedSkills(side, mode, indexes.skills);
+  const flashEquipped = Boolean(side.s6Turn?.flash) && skillEntriesForMode(side, mode)
+    .some(entry => resolveSkillEntity(entry, indexes.skills)?.name === side.s6Turn.flash);
+  const costOwner = flashEquipped ? { ...side, traits, flashEquipped } : side;
 
   return {
     ...side,
@@ -157,9 +163,10 @@ export function resolveCombatant(
     ...(spirit.moeEgg && !spirit.moePending ? { eggAttackStats: panelStats } : {}),
     panelStats: spirit.moeEgg && !spirit.moePending ? scaleEggStats(panelStats) : panelStats,
     traits,
+    flashEquipped,
     skillTypes: carriedSkills.map((skill) => skill.type).filter(Boolean),
-    totalSkillCost: carriedSkillTotalCost(side, mode, indexes.skills, costOverrides, { directionContext }),
-    confirmedTotalSkillCost: carriedSkillTotalCost(side, mode, indexes.skills, costOverrides, { requireKnown: true, directionContext }),
+    totalSkillCost: carriedSkillTotalCost(costOwner, mode, indexes.skills, costOverrides, { directionContext }),
+    confirmedTotalSkillCost: carriedSkillTotalCost(costOwner, mode, indexes.skills, costOverrides, { requireKnown: true, directionContext }),
   };
 }
 

@@ -148,7 +148,7 @@ export function calculateSkillResult({
   const shieldDiscount = attacker.s6NextAction === "思维之盾" ? 5 : 0;
   const anger = attacker.s6Turn?.anger;
   const enraged = anger?.turns && anger.skillId !== skill.id;
-  const costIncrease = (attacker.skillCostIncrease ?? 0) + (enraged ? 3 : 0);
+  const costIncrease = (attacker.skillCostIncrease ?? 0) + (attacker.s6Turn?.costUp ?? 0) + (enraged ? 3 : 0);
   const fixedOne = skill.s6CardRule && skill.name === "捕捉足";
   const pendingCost = () => fixedOne ? 1 : Math.max(0,
     skill.cost + costIncrease - shieldDiscount - s6CostReduction(attacker, skill, rawContext, skillControls));
@@ -494,7 +494,11 @@ export function calculateSkillResult({
     if (manualCost !== undefined) return [formulaStep("实际能耗（手动）", { reduction: 0 }, cost, manualCost, "manual-cost")];
     if (!hasCostAdjustment || reducedCost(cost) === undefined) return [];
     return [
-      ...(costIncrease > 0 ? [formulaStep(enraged ? "激怒等能耗增加" : "冰封·能耗+1", { increase: costIncrease }, cost, cost + costIncrease, enraged ? "trait:s6-anger" : "trait:ice-seal")] : []),
+      ...(costIncrease > 0 ? [formulaStep(
+        attacker.s6Turn?.costUp ? "全技能能耗+" + costIncrease : enraged ? "激怒等能耗增加" : "冰封·能耗+1",
+        { increase: costIncrease }, cost, cost + costIncrease,
+        attacker.s6Turn?.costUp ? "s6-region-card" : enraged ? "trait:s6-anger" : "trait:ice-seal",
+      )] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
         `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
           shieldDiscount > 0 ? "思维之盾" : null, cardDiscount > 0 ? "技能效果" : null,
@@ -732,7 +736,7 @@ export function calculateSkillResult({
   const chopFixed = chop ? Math.max(0, baseFixedPowerAdd) + Math.max(0, scopedFixedPowerAdd) : 0;
   const flash = flashFor(attacker, skill);
   const fixedPowerAdd = baseFixedPowerAdd + scopedFixedPowerAdd + chopFixed +
-    (flash === "天旋地转" ? 30 : flash === "电弧" ? 40 : 0);
+    (flash === "天旋地转" ? 30 : flash === "电弧" ? 40 : flash === "引雷" ? 20 : 0);
   const inheritedBurstFixedPowerAdd =
     finiteNumber(powerResolution.inheritedFixedPowerAdd) ?? 0;
   const markFixedPowerAdd = sourceMarkEffects.fixedPowerAdd;
@@ -1223,7 +1227,7 @@ export function calculateSkillResult({
     attackerBloodline.targetDefenseLevelBonusByCategory[category] +
     defenderContract.defenseLevelBonusByCategory[category] +
     attackerContract.targetDefenseLevelBonusByCategory[category];
-  const roarCost = mainDamage.total > 0 ? tigerCost(attacker, defender, context) : undefined;
+  const roarCost = mainDamage.total > 0 ? tigerCost(attacker, defender, context, skill) : undefined;
   const resolvedCost = effectiveCostInput ?? reducedCost(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost));
   if (roarCost === null) return unresolvedResult(skill, {
     status: "needs_input", reason: "虎啸 · 请补齐敌方技能能耗，或关闭自动能耗填写合计",

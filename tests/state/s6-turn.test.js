@@ -152,15 +152,16 @@ it("甜味信息素按实际能耗跨档结余，未知费用不会使嗅迹加�
   state = use(state, 3);
   expect(state.sides.attacker.s6Turn).toMatchObject({ spent: 4, donations: 6 });
 });
-it("膨化不误判本系，支持确认实际灼烧方", () => {
-  let state = battle("轮滑豆", "爆米栗鼠", [entry("能量轮"), entry("午夜噪音")]);
-  state = use(state);
-  expect(state.negativeStatuses?.attacker?.burn ?? 0).toBe(0);
-  state = use(state, 1);
-  expect(state.negativeStatuses.attacker.burn).toBe(8);
-  state = use(turn(state, "burnTarget", "holder", "defender"), 1);
-  expect(state.negativeStatuses.defender.burn).toBe(8);
+it("膨化改为在栗鼠一侧手动触发，敌方出招不会重复烧伤", () => {
+  const state = battle("轮滑豆", "爆米栗鼠", [entry("午夜噪音")]);
+  const hit = use(state);
+  expect(hit.negativeStatuses?.attacker?.burn ?? 0).toBe(0);
+  const once = turn(hit, "burnTrigger", null, "defender");
+  expect(once.negativeStatuses.attacker.burn).toBe(8);
+  expect(turn(once, "burnTrigger", null, "defender").negativeStatuses.attacker.burn).toBe(16);
+  expect(once.negativeStatuses.defender.burn).toBe(0);
 });
+
 it("交叉步法累计两个不同本系技能，重复不加速", () => {
   let state = battle("轮滑豆", "恶魔狼", [entry("能量轮", {}, 30), entry("刺藤")]);
   const speed = state => results(state)[1].combatPanel.attacker.speed;
@@ -387,7 +388,7 @@ it("伏击按最终能耗自动使用两次，保留每次威力和连击，双�
   expect(combo.hitCount).toBe(2);
   expect(combo.hitDamages).toEqual([32, 32, 32, 32]);
   expect(combo.totalDamage).toBe(128);
-  expect(chop.ambush).toBeUndefined();
+  expect(chop.casts).toBeUndefined();
   expect(ball.hpPercent).toBeCloseTo(248 / view(state).result.defenderHp * 100);
   state.directions.forward.currentHp = 200;
   expect(view(state).calculation.forward.selectedResult.lethal).toBe(true);
@@ -397,7 +398,7 @@ it("伏击按最终能耗自动使用两次，保留每次威力和连击，双�
   expect(results(guard)[0].hitDamages).toEqual([49, 39]);
   const ice = battle("飞天刀螂", "雪灵", [entry("球状闪电"), entry("捕捉足")]);
   expect(results(ice)[0].skillCost).toBe(2);
-  expect(results(ice)[0].ambush).toBeUndefined();
+  expect(results(ice)[0].casts).toBeUndefined();
   expect(results(ice)[1].hitDamages).toHaveLength(2);
   state.sides.attacker.s6Turn = { discount: 1 };
   expect(results(state)[0].skillCost).toBe(0);
@@ -428,6 +429,82 @@ it("伏击使预备势叠两次，防御不被第二次自动施放取消，手�
   expect(defended.directions.reverse.reduction).toBeCloseTo(0.3);
   expect(defended.directions.forward.overrides.skillActivations[entry("防御").skillId].count).toBe(2);
   expect(use(defended, 1).directions.reverse.reduction).toBe(1);
+});
+
+it("首次行动对四格独立试算，迸发与首动相加，离场次数不改变连击", () => {
+  const state = battle("风暴酷拉", "水灵", [
+    entry("球状闪电"), entry("双联脉冲", { burstTriggered: true }), entry("预备势"), entry("感电", { s6Exits: 2 }),
+  ]);
+  const counts = s => results(s).map(row => row.casts?.length ?? 1);
+  expect(counts(state)).toEqual([1, 2, 1, 3]);
+  const start = turn(state, "firstAction", true);
+  expect(counts(start)).toEqual([2, 3, 2, 4]);
+  expect(results(start)[3].hitCount).toBe(1);
+  const pulse = results(start)[1];
+  expect(pulse.totalDamage).toBe(3 * pulse.casts[0].totalDamage);
+  const used = use(turn(start, "energy", 4), 1);
+  expect(used.directions.forward.overrides.skillActivations[pulse.skillId].count).toBe(3);
+  expect(used.sides.attacker.s6Turn).toMatchObject({ firstAction: false, energy: 6 });
+  expect(counts(used)).toEqual([1, 2, 1, 3]);
+  expect(use(start, 2).directions.forward.overrides.physicalAttackLevelStageAdd).toBe(16);
+  const reverse = turn(battle("水灵", "拉特", [], [entry("水炮")]), "firstAction", true, "defender");
+  expect(view(reverse).calculation.reverse.results[0].casts).toHaveLength(2);
+});
+
+it("雷暴仅在触发迸发且明确选中双联脉冲时追加，手填种类数不推定来源", () => {
+  const state = battle("水灵", "水灵", [
+    entry("雷暴", { burstTriggered: true, burstSourceDoublePulse: true }),
+    entry("雷暴", { burstTriggered: false, burstSourceDoublePulse: true }),
+    entry("雷暴", { burstTriggered: true, activeBurstKinds: 1 }),
+  ]);
+  expect(results(state).slice(0, 3).map(r => r.casts?.length ?? 1)).toEqual([2, 1, 1]);
+});
+
+it("过载回路和应对成功的电磁偏转只给下次出招追加，失败或清除不追加", () => {
+  const start = battle("酷拉", "水灵", [entry("过载回路"), entry("电磁偏转"),
+    entry("电磁偏转", { defenseCounterSucceeded: true }), entry("球状闪电")]);
+  expect(results(use(start, 1))[3].casts).toBeUndefined();
+  for (const slot of [0, 2]) {
+    const ready = turn(use(start, slot), "end");
+    expect(results(ready)[3].casts).toHaveLength(2);
+    expect(results(use(ready, 3))[3].casts).toBeUndefined();
+    expect(results(turn(ready, "clearExtra"))[3].casts).toBeUndefined();
+  }
+});
+
+it("玳塔受四连击只反加两层星陨，独立使用两次则加四层", () => {
+  const state = battle("酷拉", "玳塔", [entry("空气弹"), entry("预备势")]);
+  expect(results(state)[0].hitCount).toBe(4);
+  expect(use(state).marks.attacker.negative).toEqual({ id: "starfall", stacks: 2 });
+  expect(use(turn(state, "firstAction", true)).marks.attacker.negative.stacks).toBe(4);
+  expect(use(state, 1).marks.attacker.negative.stacks).toBe(0);
+});
+
+it("冰晶坠本次虎啸按加费后的技能计算，冻结按钮可叠加，捕捉足始终一费", () => {
+  const state = battle("冰晶古齿虎", "飞天刀螂", [entry("先发制人"), entry("冰晶坠")],
+    [entry("捕捉足"), entry("水炮"), entry("防御"), entry("下劈")]);
+  const powers = s => results(s).slice(0, 2).map(row => row.traitSettlements[0].power);
+  expect(powers(state)).toEqual([60, 78]);
+  const hit = use(state, 1);
+  expect(powers(hit)).toEqual([78, 96]);
+  const ice = turn(replace(hit, "雪影冰灵"), "iceTrigger");
+  expect(ice.negativeStatuses.defender.freeze).toBe(1);
+  expect(view(ice).calculation.reverse.results.map(row => row.skillCost)).toEqual([1, 7, 3, 5]);
+  expect(turn(ice, "iceTrigger").negativeStatuses.defender.freeze).toBe(2);
+});
+
+it("灵光一闪只共享实际携带的一种迸发，换掉来源后不残留", () => {
+  const state = battle("狐光大师", "水灵", [entry("引雷"), entry("双联脉冲"), entry("天光"), entry("光球")]);
+  const plain = results(state);
+  const thunder = turn(state, "flash", "引雷");
+  expect(results(thunder).map(x => x.actualPower)).toEqual(plain.map((x, i) => x.actualPower + (i >= 2 ? 20 : 0)));
+  const twin = turn(thunder, "flash", "双联脉冲");
+  expect(results(twin).map(x => x.totalDamage)).toEqual(plain.map((x, i) => x.totalDamage * (i >= 2 ? 2 : 1)));
+  twin.sides.attacker.skills.four[1] = entry("感应起电");
+  expect(results(twin)[2].casts).toBeUndefined();
+  const zap = turn(twin, "flash", "感应起电");
+  zap.sides.attacker.skills.four[1] = null;
+  expect(use(zap, 2).negativeStatuses.defender.electrified).toBe(0);
 });
 
 it("反折鳍按双方当次能耗比较，伏击能量上限 5，捕捉足固定 1 费", () => {
