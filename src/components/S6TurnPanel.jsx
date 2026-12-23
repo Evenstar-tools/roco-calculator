@@ -24,7 +24,7 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
   const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
   const timer = rows.some(({ turn, pendingMoe }) => pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted);
   const energy = rows.some(({ traits, skills, turn }) =>
-    traits.some(t => ["致：未来", "甜味信息素", "交叉步法", "伏击"].includes(t)) ||
+    traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
     skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念", "怨灵", "自体传播"].includes(s)) ||
     turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
   const content = rows.map(({ key, label, turn, spirit, skills, traits, pendingMoe }) => {

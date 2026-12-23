@@ -299,7 +299,8 @@ export function FormulaAudit({ result }) {
     );
   }
 
-  const audit = buildFormulaAudit(result);
+  const casts = result?.ambush;
+  const audit = buildFormulaAudit(casts?.[0] ?? result);
   if (!audit) {
     return (
       <section className="formula-audit">
@@ -428,7 +429,7 @@ export function FormulaAudit({ result }) {
         <AuditChip label="结果" tone="result" value={displayNumber(oneHit.afterFloor)} />
       </FormulaRow>
 
-      {!redundantTotal && <FormulaRow title={tc("总伤害")} tone="total">
+      {!redundantTotal && <FormulaRow title={tc(casts ? "首次伤害" : "总伤害")} tone="total">
         <AuditChip label="每段" tone="total" value={displayNumber(oneHit.afterFloor)} />
         {Number(total.finalMultiplier) !== 1 ? (
           <>
@@ -473,6 +474,13 @@ export function FormulaAudit({ result }) {
         ) : null}
         <Operator>=</Operator>
         <AuditChip label="结果" tone="result" value={displayNumber(total.value)} />
+      </FormulaRow>}
+      {casts && <FormulaRow title="伏击合计" tone="total">
+        <AuditChip label="第一次" tone="total" value={displayNumber(casts[0].totalDamage)} />
+        <Operator>+</Operator>
+        <AuditChip label="第二次" tone="total" value={displayNumber(casts[1].totalDamage)} />
+        <Operator>=</Operator>
+        <AuditChip label="结果" tone="result" value={displayNumber(result.totalDamage)} />
       </FormulaRow>}
     </section>
   );

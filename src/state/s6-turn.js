@@ -1,5 +1,6 @@
 import { getSkill, getSpirit, getTraitView } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
+import { hasPersistentSkillProgression } from "../domain/choice-skill-sequence.js";
 import { getSkillEffectInputs } from "../domain/skill-effects.js";
 import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
 import { getNegativeStatusInputs } from "../domain/negative-status-rules.js";
@@ -223,7 +224,7 @@ function counterSucceeded(skill, context) {
     selected[contextKey] === true);
 }
 
-export function afterS6Action(state, { snapshot, calculation, side, skill, context, result, operations = {} }) {
+export function afterS6Action(state, { snapshot, calculation, side, skill, context, result, extraCast, operations = {} }) {
   const target = opposite(side);
   const user = state.sides[side], enemy = state.sides[target];
   const spirit = getSpirit(snapshot, user);
@@ -275,15 +276,10 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   if (operations.s6BanTurns) next = change(next, target, { ban: operations.s6BanTurns });
   if (operations.s6Discount) next = change(next, side, { discount: (turn.discount ?? 0) + operations.s6Discount });
   if (Number.isInteger(ownCost) && ownCost >= 0) {
-    if (Number.isInteger(turn.energy)) next = adjustEnergy(next, snapshot, side, -ownCost);
-    if (traits.includes("伏击") && ownCost === 1) {
-      const overrides = next.directions[direction].overrides;
-      const record = overrides.skillActivations?.[skill.id];
-      if (record) record.count += 1;
-      if (getSkillEffectInputs(skill).some(input => input.contextKey === "skillUseCount")) {
-        next = bumpControl(next, snapshot, side, "skillUseCount", 1, skill.id);
-      }
-      notices.push("伏击 · 本招使用次数 +1");
+    if (!extraCast && Number.isInteger(turn.energy)) next = adjustEnergy(next, snapshot, side, -ownCost);
+    if (traits.includes("伏击") && (ownCost === 1 || extraCast) && !hasPersistentSkillProgression(skill) &&
+        getSkillEffectInputs(skill).some(input => input.contextKey === "skillUseCount")) {
+      next = bumpControl(next, snapshot, side, "skillUseCount", 1, skill.id);
     }
     if (traits.includes("甜味信息素")) next = spend(next, side, ownCost);
     if (skill.name !== "嗅迹" && ownCost <= 1) next = bumpControl(next, snapshot, side, "s6OtherCheapUses", 1);

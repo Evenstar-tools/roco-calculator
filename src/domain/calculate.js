@@ -1,3 +1,7 @@
+import { getSkillEffectInputs } from "./skill-effects.js";
+import { getSkillStatusEffect } from "./skill-status-effects.js";
+import { applyBattleActivation } from "../state/battle-activation.js";
+import { mergeSkillUses } from "./skill-result/results.js";
 import { RULES_VERSION } from "./constants.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import { s6Response } from "./s6-card-traits.js";
@@ -14,6 +18,11 @@ import { assertCalculationEnvironment } from "./server-environment.js";
 
 export function calculateMatchup(snapshot, battleInput) {
   assertCalculationEnvironment(snapshot, battleInput);
+  return calculatePass(snapshot, battleInput, true);
+}
+
+// 每个候选招式从同一个初始局面试算。第二次只跑基础计算，不再展开伏击。
+function calculatePass(snapshot, battleInput, allowAmbush) {
   const mode = battleInput.mode === "four" ? "four" : "single";
   const sides = battleInput.sides ?? {
     attacker: battleInput.attacker,
@@ -166,7 +175,7 @@ export function calculateMatchup(snapshot, battleInput) {
     targetSide: "attacker",
   });
 
-  return {
+  const calculation = {
     forward: attachSkillGainSummaries(forward, { ...battleInput, directions, marks }, "attacker", snapshot.skills),
     reverse: attachSkillGainSummaries(reverse, { ...battleInput, directions, marks }, "defender", snapshot.skills),
     versions: {
@@ -174,4 +183,46 @@ export function calculateMatchup(snapshot, battleInput) {
       rules: snapshot.meta.rulesVersion ?? RULES_VERSION,
     },
   };
+  if (allowAmbush && snapshot.meta?.seasonId === "S6") {
+    for (const [side, direction, user, target] of [
+      ["attacker", "forward", attacker, defender], ["defender", "reverse", defender, attacker],
+    ]) {
+      if (!user.traits.some(t => (t.displayName ?? t.name) === "伏击")) continue;
+      const row = calculation[direction];
+      const currentHp = finiteNumber(directions[direction]?.currentHp, target.currentHp, target.panelStats.hp);
+      const results = row.results.map((first, skillIndex) => {
+        if (first.skillCost !== 1) return first;
+        const skill = indexes.skills[first.skillId];
+        const second = first.status === "exact" && battleInput.sides?.[side]?.skills?.four &&
+          battleInput.directions && needsAmbushProjection(user, target, directions[direction], skill, first)
+          ? projectSecondUse({ state: battleInput, calculation, snapshot, side, skillMode: mode, skillIndex }, direction, first)
+          : first;
+        const ambush = [first, second];
+        if (first.status !== "exact") return { ...first, ambush };
+        return {
+          ...mergeSkillUses(ambush, target, currentHp),
+          hitDamages: ambush.flatMap(use => use.hitDamages ?? []),
+          ambush,
+        };
+      });
+      const selected = row.results.indexOf(row.selectedResult);
+      calculation[direction] = { ...row, results, selectedResult: results[selected] ?? row.selectedResult };
+    }
+  }
+  return calculation;
+}
+
+// 普通伤害沿用第一次数值，避免在全精灵承伤排行里重复计算整个对局。
+function needsAmbushProjection(user, target, direction, skill, result) {
+  return user.s6Turn?.web || user.s6Turn?.quench || user.s6Turn?.egg || target.s6Turn?.barrel ||
+    direction?.overrides?.activeDefenseStatus || target.traits.some(t => t.name === "定向保护") ||
+    result.postAttackEffects || getSkillStatusEffect(skill) || getSkillEffectInputs(skill).some(input =>
+      input.contextKey === "skillUseCount" || input.contextKey === "s6ImpactUses");
+}
+
+function projectSecondUse(input, direction, first) {
+  const applied = applyBattleActivation({ ...input, preview: true });
+  if (!applied.skillUsed) return first;
+  const next = calculatePass(input.snapshot, applied.state, false)[direction].results[input.skillIndex];
+  return next?.skillId === first.skillId && next.status === "exact" ? next : first;
 }

@@ -1,4 +1,4 @@
-import { showPencilChoice } from "../domain/s6-card-traits.js";
+import { showPencilChoice, showTraitPanel } from "../domain/s6-card-traits.js";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { SkillUsageSummary, UsageCountActions } from "./SkillUsageSummary.jsx";
 import { CaretDown, CaretUp, Lightning, Shield, Sword } from "@phosphor-icons/react";
@@ -494,8 +494,8 @@ export function SingleSkillEditor({
     : 99;
   const attackPresentation = getS5PreviewTraitPresentation(attackerTrait, "attacker");
   const defensePresentation = getS5PreviewTraitPresentation(defenderTrait, "defender");
-  const showAttackerTrait = attackerTrait && attackPresentation?.visible !== false;
-  const showDefenderTrait = defenderTrait && defensePresentation?.visible !== false;
+  const showAttackerTrait = showTraitPanel(attackerTrait) && attackPresentation?.visible !== false;
+  const showDefenderTrait = showTraitPanel(defenderTrait) && defensePresentation?.visible !== false;
   const attackerTraitInputs = attackPresentation?.inputs ?? attackerTrait?.inputs ??
     (attackerTrait?.conditionKey
       ? [{

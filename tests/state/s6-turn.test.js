@@ -379,6 +379,57 @@ it("共鸣、散射、追债和复利按初始单段威力与当次条件试算"
   expect(results(other).map(row => row.hitCount)).toEqual([1, 1, 4, 2]);
 });
 
+it("伏击按最终能耗自动使用两次，保留每次威力和连击，双向和斩杀一起更新", () => {
+  const state = battle("飞天刀螂", "水灵", [entry("球状闪电"), entry("缠丝劲"), entry("下劈")]);
+  const [ball, combo, chop] = results(state);
+  expect(ball).toMatchObject({ skillCost: 1, staticPower: 60, hitCount: 1, mainDamage: 248, totalDamage: 248 });
+  expect(ball.hitDamages).toEqual([124, 124]);
+  expect(combo.hitCount).toBe(2);
+  expect(combo.hitDamages).toEqual([32, 32, 32, 32]);
+  expect(combo.totalDamage).toBe(128);
+  expect(chop.ambush).toBeUndefined();
+  expect(ball.hpPercent).toBeCloseTo(248 / view(state).result.defenderHp * 100);
+  state.directions.forward.currentHp = 200;
+  expect(view(state).calculation.forward.selectedResult.lethal).toBe(true);
+  const reverse = battle("水灵", "飞天刀螂", [], [entry("球状闪电")]);
+  expect(view(reverse).calculation.reverse.results[0].totalDamage).toBe(248);
+  const guard = battle("飞天刀螂", "罗卡德", [entry("球状闪电")]);
+  expect(results(guard)[0].hitDamages).toEqual([49, 39]);
+  const ice = battle("飞天刀螂", "雪灵", [entry("球状闪电"), entry("捕捉足")]);
+  expect(results(ice)[0].skillCost).toBe(2);
+  expect(results(ice)[0].ambush).toBeUndefined();
+  expect(results(ice)[1].hitDamages).toHaveLength(2);
+  state.sides.attacker.s6Turn = { discount: 1 };
+  expect(results(state)[0].skillCost).toBe(0);
+  expect(results(state)[0].totalDamage).toBe(124);
+});
+
+it("伏击第二次继承前一次的成长，试算不改存档，单次操作只扣一费", () => {
+  const state = battle("飞天刀螂", "水灵", [entry("乘胜追击")]);
+  state.sides.attacker.s6Turn = { discount: 1, energy: 1 };
+  const before = structuredClone(state);
+  const first = results(state)[0];
+  expect(first).toMatchObject({ skillCost: 1, hitCount: 1, hitDamages: [41, 41, 41], totalDamage: 123 });
+  expect(state).toEqual(before);
+  const after = use(state);
+  expect(after.sides.attacker.s6Turn.energy).toBe(0);
+  expect(after.directions.forward.overrides.skillActivations[first.skillId].count).toBe(2);
+  expect(results(after)[0].hitCount).toBe(3);
+  expect(results(after)[0].totalDamage).toBe(41 * (3 + 4));
+  expect(applyBattleActivation({ state: after, side: "attacker", skillIndex: 0, snapshot,
+    calculation: view(after).calculation })).toMatchObject({ applied: false, state: after });
+});
+
+it("伏击使预备势叠两次，防御不被第二次自动施放取消，手动仍可解除", () => {
+  const state = battle("飞天刀螂", "水灵", [entry("预备势"), entry("防御")]);
+  const boosted = use(state);
+  expect(boosted.directions.forward.overrides.physicalAttackLevelStageAdd).toBe(16);
+  const defended = use(state, 1);
+  expect(defended.directions.reverse.reduction).toBeCloseTo(0.3);
+  expect(defended.directions.forward.overrides.skillActivations[entry("防御").skillId].count).toBe(2);
+  expect(use(defended, 1).directions.reverse.reduction).toBe(1);
+});
+
 it("反折鳍按双方当次能耗比较，伏击能量上限 5，捕捉足固定 1 费", () => {
   const start = battle("曲率飞鱼", "飞天刀螂", [entry("水炮"), entry("大爆炸")], [entry("捕捉足")]);
   expect(turn(start, "energy", 9, "defender").sides.defender.s6Turn.energy).toBe(5);

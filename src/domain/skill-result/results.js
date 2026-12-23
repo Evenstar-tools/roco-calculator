@@ -58,10 +58,7 @@ export function mergeChoiceTraitResults(
     return results[0];
   }
   const [first, second] = results;
-  const totalDamage = results.reduce(
-    (total, result) => total + result.totalDamage,
-    0,
-  );
+  const merged = mergeSkillUses(results, defender, currentHp);
   const resultExecutions = results.map((result, index) => ({
     damage: result.totalDamage,
     label: index === 0 ? "第一段" : "第二段",
@@ -69,9 +66,27 @@ export function mergeChoiceTraitResults(
   }));
   const firstUsesResponse = executionPlan[0]?.responseTriggered === true;
   return {
-    ...first,
+    ...merged,
+    formulaSteps: results.flatMap((result, index) =>
+      result.formulaSteps.map((step) => ({
+        ...step,
+        label: `${index === 0 ? "第一段" : "第二段"} · ${step.label}`,
+      })),
+    ),
+    choiceTraitSequence: {
+      executions: resultExecutions,
+      text: `${traitName}：第一段 ${first.totalDamage} + 第二段 ${second.totalDamage} = ${merged.totalDamage}${firstUsesResponse ? "（仅第一段触发应对）" : ""}`,
+      traitName,
+    },
+  };
+}
+
+export function mergeSkillUses(results, defender, currentHp) {
+  const totalDamage = results.reduce((total, result) => total + result.totalDamage, 0);
+  return {
+    ...results[0],
     additionalDamage: results.reduce(
-      (total, result) => total + result.additionalDamage,
+      (total, result) => total + (result.additionalDamage ?? 0),
       0,
     ),
     reassemblyDamage: results.reduce(
@@ -82,21 +97,10 @@ export function mergeChoiceTraitResults(
       (total, result) => total + (Number(result.traitDamage) || 0),
       0,
     ),
-    choiceTraitSequence: {
-      executions: resultExecutions,
-      text: `${traitName}：第一段 ${first.totalDamage} + 第二段 ${second.totalDamage} = ${totalDamage}${firstUsesResponse ? "（仅第一段触发应对）" : ""}`,
-      traitName,
-    },
-    formulaSteps: results.flatMap((result, index) =>
-      result.formulaSteps.map((step) => ({
-        ...step,
-        label: `${index === 0 ? "第一段" : "第二段"} · ${step.label}`,
-      })),
-    ),
     hpPercent: (totalDamage / Math.max(1, defender.panelStats.hp)) * 100,
     lethal: currentHp <= totalDamage,
     mainDamage: results.reduce(
-      (total, result) => total + result.mainDamage,
+      (total, result) => total + (result.mainDamage ?? 0),
       0,
     ),
     markSettlements: results.flatMap(

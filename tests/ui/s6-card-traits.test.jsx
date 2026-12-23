@@ -188,6 +188,25 @@ test("双方共用一次回合结算，龙炎萌化与寄远舟回能同时推�
   expect(screen.queryByRole("button", { name: "结束回合" })).toBeNull();
 });
 
+test("精简版只在精灵卡片保留伏击说明，不重复显示空特性栏", () => {
+  openBattle("four", "飞天刀螂", "球状闪电", "水灵", "compact");
+  expect(screen.getAllByText("伏击")).toHaveLength(1);
+  expect(screen.queryByRole("spinbutton", { name: "攻击方当前能量" })).toBeNull();
+});
+
+test("伏击自动结算两次，不为飞天刀螂单独显示能量操作栏", () => {
+  openBattle("single", "飞天刀螂", "球状闪电", "水灵");
+  expect(screen.getAllByText("伏击")).toHaveLength(1);
+  expect(screen.queryByRole("spinbutton", { name: "攻击方当前能量" })).toBeNull();
+  expect(screen.getByTestId("primary-damage")).toHaveTextContent("248");
+  expect(screen.getByText("伏击 · 124 + 124")).toBeVisible();
+  expect(screen.queryByText("124 − 124 = 0")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "高级选项" }));
+  expect(screen.getByText("伏击合计").parentElement).toHaveTextContent(/第一次124.*第二次124.*结果248/);
+  fireEvent.click(screen.getByRole("button", { name: "使用技能" }));
+  expect(screen.getByText(/伏击.*使用两次/)).toBeVisible();
+});
+
 test("四技能耗列区分未知和免费，能量不足不扣费，补能后可以使用", () => {
   const skills = snapshot.skills.map(row => row.name === "未竟之念"
     ? { ...row, cost: null, calculationStatus: "pending-skill-data" } : row);
