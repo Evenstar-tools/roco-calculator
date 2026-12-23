@@ -59,10 +59,10 @@ export default defineConfig({
     ],
   },
   plugins: [react(), buildAttributionPlugin(), s5PreviewPresetsPlugin(), cnProductionPruningPlugin(), {
-    name: "preview-edgeone-redirects",
+    name: "preview-edgeone-routes",
     configurePreviewServer(server) {
-      // Match the deployment's exact, same-origin redirects before Vite's SPA fallback.
-      const { redirects, headers } = JSON.parse(readFileSync(new URL("../edgeone.json", import.meta.url), "utf8"));
+      // Match the deployment's exact, same-origin routes before Vite's SPA fallback.
+      const { redirects, rewrites = [], headers } = JSON.parse(readFileSync(new URL("../edgeone.json", import.meta.url), "utf8"));
       server.middlewares.use((request, response, next) => {
         if (!["GET", "HEAD"].includes(request.method)) return next();
         const url = new URL(request.url, "http://preview.local");
@@ -71,8 +71,13 @@ export default defineConfig({
         // Serve configured directory entries as files. Vite's SPA fallback
         // would replace their EdgeOne Cache-Control with no-cache.
         if (exact && url.pathname.endsWith("/")) request.url = url.pathname + "index.html" + url.search;
-        const rule = redirects.find(({ source, destination }) => source === url.pathname && destination.startsWith("/") && !destination.startsWith("//"));
-        if (!rule) return next();
+        const matches = ({ source, destination }) => source === url.pathname && destination.startsWith("/") && !destination.startsWith("//");
+        const rule = redirects.find(matches);
+        if (!rule) {
+          const rewrite = rewrites.find(matches);
+          if (rewrite) request.url = rewrite.destination + url.search;
+          return next();
+        }
         const destination = new URL(rule.destination, url);
         if (!destination.search) destination.search = url.search;
         response.writeHead(rule.statusCode, { Location: destination.pathname + destination.search + destination.hash });

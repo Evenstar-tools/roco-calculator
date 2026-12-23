@@ -44,11 +44,16 @@ describe("deployed Web resource verification", () => {
   test("a main site 200 cannot pass as an active preview", async () => {
     const entry = { type: "text/html", body: '<script src="/pre/assets/main.js"></script>' };
     const site = await fixture({ "/pre": { type: "text/html", status: 302, headers: { location: "/" } },
-      "/preview": { type: "text/html", status: 302, headers: { location: "/preview/" } }, "/preview/": entry, "/pre/": entry, "/pre/index.html": entry, "/pre/dianlu/": entry,
+      "/preview": entry, "/preview/": entry, "/preview/index.html": entry, "/pre/": entry, "/pre/index.html": entry, "/pre/dianlu/": entry,
       "/pre/assets/main.js": { type: "application/javascript", body: "export default 1" } });
     const result = await verifyDeployedWeb({ origin: site.origin, preview: true });
-    expect(result.failures).toHaveLength(1);
-    expect(result.failures[0].reason).toMatch(/preview was redirected/u);
+    expect(result.failures.map(({ url, reason }) => [new URL(url).pathname, reason]))
+      .toEqual([["/pre", expect.stringMatching(/preview was redirected/u)]]);
+    site.files["/pre"] = entry;
+    site.files["/preview/"] = { ...entry, body: entry.body.replace("main.js", "old.js") };
+    site.files["/pre/assets/old.js"] = site.files["/pre/assets/main.js"];
+    const split = await verifyDeployedWeb({ origin: site.origin, preview: true });
+    expect(split.failures.map(item => item.reason)).toEqual(["preview entry assets differ from /pre/"]);
   });
   test("follows all formal entries, static/dynamic imports, Vite CSS and CSS resources without crawling the portrait catalog", async () => {
     const site = await fixture();
