@@ -20,6 +20,7 @@ import { selectSpirit } from "../../src/state/calculator-session.js";
 import { createInitialState } from "../../src/state/defaults.js";
 import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { canRecommendSpirit } from "../../src/domain/spirit-discovery.js";
+import { previewFinalForms } from "../../src/features/skill-query/query-model.js";
 import { unpackCatalog, skillLearners } from "../../src/features/skill-query/catalog.js";
 import { withS5AnnouncementCatalog } from "../../src/features/skill-query/s5-announcement-catalog.js";
 
@@ -204,6 +205,7 @@ it("有完整官图配置的首领不能按普通终阶归类", () => {
   const boss = { ...form, stage: "首领", previewIdentity: { ...form.previewIdentity, kind: "boss" } };
   expect(resolveSpiritFormRole(boss).formRole).toBe("boss");
   expect(resolveSpiritFormRole(form).formRole).toBe("final");
+  expect(previewFinalForms({ ...current, spirits: [boss, form] })).toEqual([form]);
 });
 
 it("保留官图技能的零能耗和已知威力，缺少信息时不补零", () => {
@@ -220,6 +222,10 @@ it("保留官图技能的零能耗和已知威力，缺少信息时不补零", (
 });
 
 it("keeps card art, evolutions and suggested builds in S6 without changing the S5 hidden dragon", () => {
+  const gallery = previewFinalForms(current);
+  expect(gallery.map(row => row.fullName).sort()).toEqual(cards.presets.map(row => row.name).sort());
+  expect(new Set(gallery.map(row => row.id)).size).toBe(gallery.length);
+  expect(previewFinalForms(previous)).toEqual([]);
   const firstBatch = cards.families.filter(row => ["atlas", "encounters"].includes(row.source));
   expect(firstBatch).toHaveLength(11);
   expect(cards.presets.map(row => row.name)).toEqual(expect.arrayContaining([

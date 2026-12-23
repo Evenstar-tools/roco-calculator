@@ -1,3 +1,14 @@
+import { hasCompleteRaceStats } from "./stat.js";
+
+// 图鉴确认的是具体形态。分支的两个终阶都保留，不按进化链最后一个位置筛选。
+export function hasS6CardStats(spirit) {
+  const identity = spirit?.previewIdentity;
+  const card = identity?.cardEvidence;
+  return identity?.catalogId === "s6-announcement" && card?.kind === "official-image" &&
+    card.familyKey && /^https:\/\/www\.bilibili\.com\/opus\/\d+$/u.test(card.url) &&
+    spirit.previewDefaults && hasCompleteRaceStats(spirit.raceStats);
+}
+
 // Discovery rules never delete entities or saved configurations.
 export function isSpiritDiscoveryHidden(spirit) {
   return spirit?.catalogAvailable === false ||

@@ -1,4 +1,5 @@
 import { FORM_ROLE_MANIFEST } from "../../../data/form-role-manifest-v1.js";
+import { hasS6CardStats } from "../../../domain/spirit-discovery.js";
 import { hasCompleteRaceStats } from "../../../domain/stat.js";
 
 const CANDYMO_S5_FORM_IDS = new Map([
@@ -85,11 +86,8 @@ export function resolveSpiritFormRole(spirit, { spiritFilterRevision } = {}) {
       formRoleStatus: curated.formRoleStatus,
     };
   }
-  const card = spirit?.previewIdentity?.cardEvidence;
-  if (spirit?.previewIdentity?.catalogId === "s6-announcement" && card?.kind === "official-image" &&
-      card.familyKey && /^https:\/\/www\.bilibili\.com\/opus\/\d+$/u.test(card.url) &&
-      spirit.previewDefaults && hasCompleteRaceStats(spirit.raceStats)) {
-    // 分支进化的两个终阶都上榜，不按进化链最后一个位置筛选。
+  if (hasS6CardStats(spirit)) {
+    const card = spirit.previewIdentity.cardEvidence;
     const formRole = spirit.previewIdentity.kind === "boss" ? "boss" : "final";
     return { evolutionFamilyId: "s6-" + card.familyKey, formRole, formRoleStatus: "preview" };
   }

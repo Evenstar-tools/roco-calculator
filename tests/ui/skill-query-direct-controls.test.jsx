@@ -22,10 +22,28 @@ test("S6 相关形态按家族展示，未收录的两个阶段能分别打开�
     id: baseName, fullName: baseName + "（永生的样子）", baseName, variantName: "永生的样子",
     familyId: "蛇", stage: ["一阶", "二阶", "三阶"][index],
   }));
+  Object.assign(forms[2], {
+    sourceCategory: "S6任务", types: ["水", "毒"], previewDefaults: {},
+    raceStats: { hp: 100, physicalAttack: 80, physicalDefense: 80, magicalAttack: 100, magicalDefense: 90, speed: 90 },
+    previewIdentity: { catalogId: "s6-announcement", kind: "family",
+      cardEvidence: { kind: "official-image", familyKey: "蛇", url: "https://www.bilibili.com/opus/1" } },
+  });
   const preview = { id: "S6", seasonAnnouncement: {}, spirits: forms, skills,
     learnsets: names.map((spiritId, index) => ({ spiritId, skillIds: index === 2 ? ["甲"] : [] })) };
   render(<BidirectionalQuery season={preview} skills={skills} spirits={[]} />);
   fireEvent.click(screen.getByRole("button", { name: "查精灵技能" }));
+  const gallery = () => screen.getByRole("region", { name: "S6 新精灵" });
+  const card = within(gallery()).getByRole("button");
+  expect(card).toHaveAccessibleName(forms[2].fullName + " 查看技能");
+  expect(card).toHaveTextContent("1 招");
+  fireEvent.click(card);
+  expect(screen.getByRole("heading", { name: forms[2].fullName })).toBeVisible();
+  expect(screen.getByRole("button", { name: "查甲的可学精灵" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "返回新精灵" }));
+  fireEvent.change(screen.getByLabelText("搜索技能或精灵"), { target: { value: "游" } });
+  expect(screen.queryByRole("region", { name: "S6 新精灵" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "清空精灵搜索" }));
+  expect(gallery()).toBeVisible();
   fireEvent.change(screen.getByLabelText("搜索技能或精灵"), { target: { value: "游" } });
   const family = () => within(screen.getByRole("region", { name: "水滴蛇家族" }));
   const open = i => fireEvent.click(family().getByRole("button", { name: forms[i].fullName + " 查看技能" }));

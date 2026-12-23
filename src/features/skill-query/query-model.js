@@ -1,4 +1,24 @@
 import { createSpiritSearchIndex } from "../../data/search-index.js";
+import { canRecommendSpirit, hasS6CardStats } from "../../domain/spirit-discovery.js";
+
+// 优先展示图鉴已确认的最终形态。用家族键让分支相邻，不把同族不同形态的技能混在一起。
+const groupOrder = ["S6传说", "S6童心通行证", "S6奇遇", "S6大世界", "S6任务", "S6差异形态"];
+
+export function previewFinalForms(season) {
+  if (season.id !== "S6" || !season.seasonAnnouncement) return [];
+  const families = new Map();
+  for (const spirit of season.spirits) {
+    if (!hasS6CardStats(spirit) || spirit.previewIdentity.kind !== "family" || !canRecommendSpirit(spirit)) continue;
+    const key = spirit.previewIdentity.cardEvidence.familyKey;
+    if (!families.has(key)) families.set(key, []);
+    families.get(key).push(spirit);
+  }
+  const rank = ([spirit]) => {
+    const index = groupOrder.indexOf(spirit.sourceCategory);
+    return index < 0 ? groupOrder.length : index;
+  };
+  return [...families.values()].sort((a, b) => rank(a) - rank(b)).flat();
+}
 
 export function skillMatchesQuery(skill, query) {
   const searchable = [skill.name, skill.description, skill.searchText, ...(skill.aliases ?? [])].filter(Boolean).join(" ").toLowerCase();
