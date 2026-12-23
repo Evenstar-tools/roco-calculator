@@ -850,15 +850,21 @@ describe("repeat requests and cache failures", () => {
     expect(harness.cacheApi.put).toHaveBeenCalledTimes(1);
   });
 
-  test("serves cached stable images without touching the network", async () => {
+  test.each([
+    "/assets/spirits/spirit_0123456789abcdef.png",
+    "/assets/stats/physical-attack.png",
+    "/assets/elements/fire.png",
+    "/global-assets/assets/stats/hp.png",
+    "/global-assets/assets/elements/dark.png",
+  ])("serves cached %s without touching the network", async (url) => {
     const response = new Response("portrait", { headers: { "Content-Type": "image/png" } });
     const fetchImpl = vi.fn();
-    const url = "/assets/spirits/spirit_0123456789abcdef.png";
     const harness = createHarness({ cached: { [`https://calculator.test${url}`]: response }, fetchImpl });
     const event = dispatchFetch(harness.listeners.fetch, url);
     await expect((await event.responsePromise).text()).resolves.toBe("portrait");
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(harness.caches.open).toHaveBeenCalledWith("rock-calculator-images-__IMAGE_DIGEST__");
+    expect(harness.caches.open).toHaveBeenCalledWith(url.includes("/spirits/")
+      ? "rock-calculator-images-__IMAGE_DIGEST__" : "rock-calculator-images-icons-__ICON_DIGEST__");
   });
 
   test.each([
@@ -948,11 +954,11 @@ describe("repeat requests and cache failures", () => {
 
   test("activation keeps the current image cache across releases and removes older ones", async () => {
     const harness = createHarness();
-    for (const key of ["rock-calculator-images-__IMAGE_DIGEST__", "rock-calculator-images-oldversion"]) harness.stores.set(key, harness.cacheApi);
+    for (const key of ["rock-calculator-images-__IMAGE_DIGEST__", "rock-calculator-images-icons-__ICON_DIGEST__", "rock-calculator-images-oldversion", "rock-calculator-images-icons-old"]) harness.stores.set(key, harness.cacheApi);
     let activation;
     harness.listeners.activate({ waitUntil(value) { activation = value; } });
     await activation;
-    expect(harness.caches.delete.mock.calls).toEqual([["rock-calculator-images-oldversion"]]);
+    expect(harness.caches.delete.mock.calls).toEqual([["rock-calculator-images-oldversion"], ["rock-calculator-images-icons-old"]]);
   });
 
   test("lets build checks reach the server directly", () => {
