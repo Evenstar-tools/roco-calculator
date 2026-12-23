@@ -156,25 +156,6 @@ export function calculateSkillResult({
     slotOverrides.powerOverride ??
     details.powerOverride ??
     (mode === "single" ? directionOverrides.powerOverride : undefined);
-  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
-    const power = finiteNumber(pendingPowerOverride?.value, skill.basePower);
-    const defense = resolveTraitMultipliers({ defenderTraits: defender.traits, skill, attacker, defender, context: rawContext });
-    const reduction = Math.max(0, finiteNumber(direction.reduction) ?? 1) *
-      (defense.damageReductionMultiplier ?? 1) *
-      Math.max(0, finiteNumber(slotOverrides.damageReductionMultiplier, directionOverrides.damageReductionMultiplier) ?? 1);
-    const venom = venomFeathers(power, reduction);
-    return unresolvedResult(skill, {
-      status: venom ? "exact" : "unsupported",
-      reason: venom ? null : "请先填写万毒鸩羽的威力",
-    }, {
-      ...linkedInputs, venom, staticPower: power, panelPower: power,
-      skillCost: skill.cost == null ? null : pendingCost(),
-      ...(venom ? {
-        totalDamage: 0, hpPercent: 0, statusOnly: true,
-        venomHint: "不造成伤害 · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
-      } : {}),
-    });
-  }
   if (skill.s6CardRule && skill.name === "投毒" && poisonCastReady(attacker, rawContext.s6PoisonLayers)) {
     const input = skillControls.find(row => row.contextKey === "s5PoisonPowerGrowthCount");
     const count = projectTriggerContext(rawContext, skillControls)[input.contextKey] ?? 0;
@@ -868,6 +849,27 @@ export function calculateSkillResult({
   const actualPower = floorEffectiveSkillPower(
     settledPower(staticPowerOverride ? manualActualPower : automaticActualPower),
   );
+  const reductionWithTrait = (multiplier) =>
+    Math.max(0, finiteNumber(direction.reduction) ?? 1) *
+    multiplier *
+    Math.max(
+      0,
+      finiteNumber(
+        slotOverrides.damageReductionMultiplier,
+        directionOverrides.damageReductionMultiplier,
+      ) ?? 1,
+    );
+  const damageReductionMultiplier = reductionWithTrait(traitResolution.damageReductionMultiplier);
+  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
+    // 按技能本身的威力施毒。本系、克制、攻防等伤害倍率不参与换算。
+    const power = powerOverride.mode === "panel" ? powerOverride.value : actualPower;
+    const venom = venomFeathers(power, damageReductionMultiplier);
+    return unresolvedResult(skill, { status: "exact", reason: null }, {
+      ...linkedInputs, venom, staticPower, actualPower: power, panelPower: power,
+      skillCost: resolvedSkillCost, totalDamage: 0, hpPercent: 0, statusOnly: true,
+      venomHint: "不造成伤害 · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
+    });
+  }
   const traitAdjustedPower = actualPower;
 
   const baseCombatPanel = {
@@ -1037,17 +1039,6 @@ export function calculateSkillResult({
       ? powerAfterType * otherPowerMultiplier
       : automaticPanelPower;
   const displayedPower = panelPower;
-  const reductionWithTrait = (multiplier) =>
-    Math.max(0, finiteNumber(direction.reduction) ?? 1) *
-    multiplier *
-    Math.max(
-      0,
-      finiteNumber(
-        slotOverrides.damageReductionMultiplier,
-        directionOverrides.damageReductionMultiplier,
-      ) ?? 1,
-    );
-  const damageReductionMultiplier = reductionWithTrait(traitResolution.damageReductionMultiplier);
   const manualHitCount = finiteNumber(
     slotOverrides.hitCount,
     mode === "single" ? directionOverrides.hitCount : undefined,

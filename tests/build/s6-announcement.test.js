@@ -185,7 +185,7 @@ it("uses the normal-type skill card and increments its cost only for prior uses"
   expect(calc()).toMatchObject({ status: "exact", skillCost: 6, actualPower: 65 });
   expect(skill("全力撞击").type).toBe("普通");
   state.sides.attacker.skills.single = skill("万毒鸩羽").id;
-  expect(calc().status).toBe("unsupported");
+  expect(calc()).toMatchObject({ status: "exact", skillCost: 4, staticPower: 80, totalDamage: 0, venom: { layers: 8, marks: 0 } });
 });
 
 it("有完整官图配置的首领不能按普通终阶归类", () => {
@@ -256,7 +256,13 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
     }
   }
   expect(skill("投毒")).toMatchObject({ id: skill("投毒", previous).id, basePower: 90, cost: 3 });
-  expect(skill("万毒鸩羽")).toMatchObject({ type: "毒", category: null, cost: null, basePower: null });
+  expect(skill("万毒鸩羽")).toMatchObject({ type: "毒", category: "magical", cost: 4, basePower: 80 });
+  for (const [name, traitName] of [["藻龙骨", "拖龙骨"], ["菌宝", "菌丝领主"], ["梦残卷", "段折翼"]]) {
+    const row = owner(name);
+    expect(row).toMatchObject({ traitName, raceStats: null, calculationStatus: "pending-race-stats" });
+    expect(runtime.traits.find(t => t.id === row.traitIds[0]).name).toBe(traitName);
+    expect(owner(name, previous)?.traitName).not.toBe(traitName);
+  }
   expect(pool("厉毒鸩兽", current).acquisitions[skill("坏死").id]).toEqual(["技能石"]);
   expect(owner("幻晶龙炎", previous)).toMatchObject({ raceStats: null, calculationStatus: "pending-race-stats" });
   expect(pool("幻晶龙炎", previous).skillIds).toEqual([]);

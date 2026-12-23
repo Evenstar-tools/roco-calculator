@@ -2128,7 +2128,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const activeStatus = state.directions[direction].overrides?.activeDefenseStatus;
     const entry = state.sides[side].skills.four[index];
     const missingPower = skill?.introducedSeason === "S6" && skill.basePower == null &&
-      (["physical", "magical"].includes(skill.category) || skill.name === "万毒鸩羽");
+      ["physical", "magical"].includes(skill.category);
     const powerField = missingPower ? {
       value: (state.mode === "single" ? currentDirection.overrides : entry?.overrides)?.powerOverride?.value,
       onChange: value => {

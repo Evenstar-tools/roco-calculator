@@ -52,9 +52,14 @@ it.each([true, false])("中毒与毒印互斥，施毒次数只记录实际施�
   expect(isValidS6Turn(state.sides.attacker.s6Turn)).toBe(true);
 });
 
-it("万毒鸩羽无威力不执行，减伤后按实际威力分别向下取整，不造成伤害", () => {
+it("万毒鸩羽默认 4 费 80 威力，只按增益及减伤后的威力施毒，不造成伤害", () => {
   let state = battle("厉毒鸩兽", "万毒鸩羽");
-  expect(activate(state, 0).applied).toBe(false);
+  expect(result(state, 0)).toMatchObject({
+    status: "exact", skillCost: 4, staticPower: 80, panelPower: 80, totalDamage: 0, venom: { layers: 8, marks: 0 },
+  });
+  expect(use(state, 0).negativeStatuses.defender.poison).toBe(8);
+  state.sides.attacker.skills.four[0].overrides = { fixedPowerAdd: 20 };
+  expect(result(state, 0).venom).toEqual({ layers: 10, marks: 1 });
   const entry = state.sides.attacker.skills.four[0];
   entry.overrides = { powerOverride: { mode: "static", value: 499 } };
   state.sides.defender.skills.four[0] = { skillId: snapshot.skills.find(s => s.name === "泡沫幻影").id };

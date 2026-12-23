@@ -191,6 +191,11 @@ function applyPreviewLearnsets(snapshot, baseline, skill) {
       ? gameId(s) === row.gameId : s.previewIdentity?.catalogId === "s6-announcement"), row.name);
     const pool = pools.get(owner.id);
     if (!owner.raceStats && row.gameId == null) pool.defaultSkillIds ??= [];
+    // 只绑定技能池页直接展示的同名特性，保留缺失的六维和空配招。
+    if (row.trait) {
+      const trait = unique(snapshot.traits, t => t.introducedSeason === "S6" && t.name === row.trait, row.name + row.trait);
+      Object.assign(owner, { traitIds: [trait.id], traitName: trait.name, traitDescription: trait.description });
+    }
     const seen = new Set();
     function learn(name, method, element) {
       const ability = skill(name);
