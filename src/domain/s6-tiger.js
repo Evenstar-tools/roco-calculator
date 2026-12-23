@@ -22,11 +22,12 @@ export function nextGuard(context) {
   return { key: control.id, value: Math.min(control.max, s6GuardHits + 1) };
 }
 
-export function tigerCost(attacker, defender, context) {
+export function tigerCost(attacker, defender, context, skill) {
   const trait = attacker.traits.find(t => t.name === "虎啸");
   if (!trait) return undefined;
   const fields = projectTraitRuntimeContext(context, trait, tigerInputs);
   if (fields.enemyTotalSkillCostAuto === false) return Math.max(0, Math.trunc(Number(fields.enemyTotalSkillCost) || 0));
+  if (skill?.name === "冰晶坠" && defender.afterIceCost !== undefined) return defender.afterIceCost;
   return defender.confirmedTotalSkillCost === null ? null : defender.totalSkillCost;
 }
 

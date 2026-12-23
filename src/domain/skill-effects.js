@@ -1137,7 +1137,11 @@ export function getSkillEffectRule(skill) {
 }
 
 export function getSkillEffectInputs(skill) {
-  const inputs = skill?.s6CardRule && skill.name === "怨灵" ? [
+  const inputs = skill?.s6CardRule && skill.name === "感电" ? [
+    numberInput("s6Exits", "离场次数", 0, 99, 0),
+  ] : skill?.s6CardRule && skill.name === "双联脉冲" ? [
+    booleanInput("burstTriggered", "触发迸发"),
+  ] : skill?.s6CardRule && skill.name === "怨灵" ? [
     numberInput("enemyEnergy", "敌方能量", 0, 10),
   ] : skill?.id === "skill_preview_s6_full_impact" ? [
     numberInput("s6ImpactUses", "此前使用次数", 0, undefined, 0),

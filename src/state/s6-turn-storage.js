@@ -1,3 +1,5 @@
+import { flashChoices } from "../domain/s6-turn.js";
+
 // 仅允许已接入的对战字段。回合记录参与分享、撤销与本地会话，不写入队伍和配置库。
 export function isValidS6Turn(turn) {
   if (!turn || typeof turn !== "object" || Array.isArray(turn)) return false;
@@ -6,7 +8,9 @@ export function isValidS6Turn(turn) {
     switch (key) {
       case "energy": return value === null || (count && value <= 10);
       case "deltaEnergy": return Number.isSafeInteger(value);
-      case "flash": return ["", "超导", "感应起电", "天旋地转", "电弧"].includes(value);
+      case "flash": return value === "" || flashChoices.includes(value);
+      case "firstAction": return typeof value === "boolean";
+      case "nextExtra": case "costUp": return count && value <= 99;
       case "fin": return typeof value === "boolean";
       case "grounded": return count && value <= 3;
       case "anger": return value === null || (value && typeof value === "object" &&

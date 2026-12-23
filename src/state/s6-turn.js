@@ -1,5 +1,6 @@
 import { getSkill, getSpirit, getTraitView } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
+import { hasPersistentSkillProgression } from "../domain/choice-skill-sequence.js";
 import { getSkillEffectInputs } from "../domain/skill-effects.js";
 import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
 import { getNegativeStatusInputs } from "../domain/negative-status-rules.js";
@@ -7,7 +8,8 @@ import { projectTriggerContext } from "../domain/trigger-controls.js";
 import { normalizeNegativeStatusSide } from "../domain/negative-status.js";
 import { getYarnTransformation, memoryGainedKey, readS6Memory, s6Response } from "../domain/s6-card-traits.js";
 import { moeRoute } from "../domain/battle-form.js";
-import { s6TrackedCost } from "../domain/s6-turn.js";
+import { skillEntriesForMode } from "../domain/skill-result/loadout.js";
+import { firstActionTraits, flashChoices, s6TrackedCost } from "../domain/s6-turn.js";
 import { poisonCastReady } from "../domain/s6-poison.js";
 import { nextGuard } from "../domain/s6-tiger.js";
 import { withBurnDecay } from "../domain/s6-burn-lifesteal.js";
@@ -15,16 +17,23 @@ import { projectBattleLevelHealth, updateMirroredTraitContext } from "./calculat
 
 const opposite = side => side === "attacker" ? "defender" : "attacker";
 const outgoing = side => side === "attacker" ? "forward" : "reverse";
-const activeTraits = (state, snapshot, side) => {
+const traitsFor = (state, snapshot, side) => {
   const config = state.sides[side];
-  return getEffectiveTraits(snapshot, { ...config, spirit: getSpirit(snapshot, config) })
-    .map(trait => trait.displayName ?? trait.name);
+  return getEffectiveTraits(snapshot, { ...config, spirit: getSpirit(snapshot, config) });
 };
+const activeTraits = (state, snapshot, side) => traitsFor(state, snapshot, side).map(trait => trait.displayName ?? trait.name);
+export const hasStarfallDefense = (state, snapshot, side) =>
+  traitsFor(state, snapshot, side).some(t => t.name === "乌龟塔理论" && t.s6Adjusted);
+
+function hasFlashSource(state, snapshot, side, name) {
+  return skillEntriesForMode(state.sides[side], state.mode).some(entry => getSkill(snapshot, entry)?.name === name);
+}
 const both = ["attacker", "defender"];
 
 export function needsS6Action(state, snapshot, side, skill) {
   if (!skill || snapshot?.meta?.seasonId !== "S6") return false;
   if (skill.s6CardRule || skill.id?.startsWith("skill_preview_s6_")) return true;
+  if (hasStarfallDefense(state, snapshot, opposite(side))) return true;
   return both.some(key => {
     const config = state.sides[key];
     return config.s6Turn || getSpirit(snapshot, config)?.introducedSeason === "S6" ||
@@ -126,8 +135,33 @@ export function finishDragonTurn(state, snapshot, side) {
   return updateMirroredTraitContext(next, { direction, key: memoryGainedKey("attacker"), value: false }).state;
 }
 
+function addStatusLayers(state, side, key, amount) {
+  const statuses = normalizeNegativeStatusSide(state.negativeStatuses?.[side]);
+  return { ...state, negativeStatuses: { ...state.negativeStatuses, [side]: normalizeNegativeStatusSide({
+    ...statuses, [key]: statuses[key] + amount,
+  }) } };
+}
+
+function raiseCost(state, side) {
+  return change(state, side, { costUp: Math.min(99, (state.sides[side].s6Turn?.costUp ?? 0) + 1) });
+}
+
 export function s6TurnAction(state, snapshot, side, action, value) {
-  if (action === "flash") return change(state, side, { flash: value });
+  if (action === "firstAction" && activeTraits(state, snapshot, side).some(t => firstActionTraits.includes(t))) {
+    return change(state, side, { firstAction: Boolean(value) });
+  }
+  if (action === "clearExtra") return change(state, side, { nextExtra: 0 });
+  if (action === "burnTrigger" && activeTraits(state, snapshot, side).includes("膨化")) {
+    return addStatusLayers(state, opposite(side), "burn", 8);
+  }
+  if (action === "iceTrigger" && activeTraits(state, snapshot, side).includes("抓到你了")) {
+    const target = opposite(side);
+    return raiseCost(addStatusLayers(state, target, "freeze", 1), target);
+  }
+  if (action === "flash" && activeTraits(state, snapshot, side).includes("灵光一闪") &&
+      (!value || (flashChoices.includes(value) && hasFlashSource(state, snapshot, side, value)))) {
+    return change(state, side, { flash: value || "" });
+  }
   if (action === "fin") return change(state, side, { fin: value });
   if (action === "energy") {
     const limit = activeTraits(state, snapshot, side).includes("伏击") ? 5 : 10;
@@ -156,7 +190,6 @@ export function s6TurnAction(state, snapshot, side, action, value) {
       ...state.marks?.[side], negative: { id: "poison", stacks },
     } } }, side, { venomExhausted: true });
   }
-  if (action === "burnTarget") return change(state, side, { burnTarget: value });
   if (action !== "end") return state;
   let next = state;
   for (const key of both) {
@@ -223,7 +256,7 @@ function counterSucceeded(skill, context) {
     selected[contextKey] === true);
 }
 
-export function afterS6Action(state, { snapshot, calculation, side, skill, context, result, operations = {} }) {
+export function afterS6Action(state, { snapshot, calculation, side, skill, context, result, extraCast, firstAction, repeated, operations = {} }) {
   const target = opposite(side);
   const user = state.sides[side], enemy = state.sides[target];
   const spirit = getSpirit(snapshot, user);
@@ -236,6 +269,13 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   const ownCost = result?.skillCost ?? s6TrackedCost(skill, context, getSkillEffectInputs(skill)).cost;
   const notices = [];
   let next = state;
+  if (turn.firstAction) next = change(next, side, { firstAction: false });
+  if (turn.nextExtra && !extraCast) next = change(next, side, { nextExtra: 0 });
+  if (skill.name === "冰晶坠" && result?.mainDamage > 0) next = raiseCost(next, target);
+  if (skill.name === "过载回路" || (skill.name === "电磁偏转" && counterSucceeded(skill, context))) {
+    next = change(next, side, { nextExtra: Math.min(99, (next.sides[side].s6Turn?.nextExtra ?? 0) + 1) });
+    notices.push("下次出招次数 +1");
+  }
   if (turn.tailwind) next = change(next, side, { tailwind: false });
   if (isAttack && opposed.includes("定向保护") && result?.mainDamage > 0) {
     const direction = outgoing(side);
@@ -275,15 +315,10 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   if (operations.s6BanTurns) next = change(next, target, { ban: operations.s6BanTurns });
   if (operations.s6Discount) next = change(next, side, { discount: (turn.discount ?? 0) + operations.s6Discount });
   if (Number.isInteger(ownCost) && ownCost >= 0) {
-    if (Number.isInteger(turn.energy)) next = adjustEnergy(next, snapshot, side, -ownCost);
-    if (traits.includes("伏击") && ownCost === 1) {
-      const overrides = next.directions[direction].overrides;
-      const record = overrides.skillActivations?.[skill.id];
-      if (record) record.count += 1;
-      if (getSkillEffectInputs(skill).some(input => input.contextKey === "skillUseCount")) {
-        next = bumpControl(next, snapshot, side, "skillUseCount", 1, skill.id);
-      }
-      notices.push("伏击 · 本招使用次数 +1");
+    if (!extraCast && Number.isInteger(turn.energy)) next = adjustEnergy(next, snapshot, side, -ownCost);
+    if (repeated && !hasPersistentSkillProgression(skill) &&
+        getSkillEffectInputs(skill).some(input => input.contextKey === "skillUseCount")) {
+      next = bumpControl(next, snapshot, side, "skillUseCount", 1, skill.id);
     }
     if (traits.includes("甜味信息素")) next = spend(next, side, ownCost);
     if (skill.name !== "嗅迹" && ownCost <= 1) next = bumpControl(next, snapshot, side, "s6OtherCheapUses", 1);
@@ -297,6 +332,7 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
     next = change(next, side, { donations: (next.sides[side].s6Turn?.donations ?? 0) + grants });
     if (rallied) notices.push("振奋虫心 · 随机奉献 +5");
   }
+  if (firstAction && traits.includes("噼啪噼啪！")) next = adjustEnergy(next, snapshot, side, 2);
   if (operations.ownEnergyGain) next = adjustEnergy(next, snapshot, side, operations.ownEnergyGain);
   if (operations.s6StealEnergy) {
     const stolen = Math.min(operations.s6StealEnergy, enemy.s6Turn?.energy ?? operations.s6StealEnergy);
@@ -317,17 +353,15 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   }
 
   function addStatus(recipient, key, amount) {
-    const statuses = normalizeNegativeStatusSide(next.negativeStatuses?.[recipient]);
-    next = { ...next, negativeStatuses: { ...next.negativeStatuses, [recipient]: normalizeNegativeStatusSide({
-      ...statuses, [key]: statuses[key] + amount,
-    }) } };
+    next = addStatusLayers(next, recipient, key, amount);
     const label = { burn: "灼烧", poison: "中毒", parasitism: "寄生", electrified: "引电" }[key];
     notices.push((recipient === "attacker" ? "攻击方" : "防御方") + label + " +" + amount);
   }
   if (operations.s6Parasites) addStatus(target, "parasitism", operations.s6Parasites);
-  if (operations.s6Electrified || (traits.includes("灵光一闪") && turn.flash === "感应起电" && isAttack && skill.type === "光")) addStatus(target, "electrified", 1);
+  if (operations.s6Electrified || (traits.includes("灵光一闪") && turn.flash === "感应起电" &&
+      isAttack && skill.type === "光" && hasFlashSource(state, snapshot, side, turn.flash))) addStatus(target, "electrified", 1);
   const flower = traits.includes("花羽粉");
-  const appliedPoison = (operations.targetPoisonLayers ?? 0) + (isAttack && flower ? turn.flowerPoison ?? 0 : 0);
+  const appliedPoison = (operations.targetPoisonLayers ?? 0) + (isAttack && flower ? (turn.flowerPoison ?? 0) * (result?.hitCount ?? 1) : 0);
   if (appliedPoison > 0) {
     addStatus(target, "poison", appliedPoison);
     next = change(next, side, { poisonApplications: Math.min(99, (turn.poisonApplications ?? 0) + 1) });
@@ -343,9 +377,6 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
     next = bumpControl(next, snapshot, side, "s5PoisonPowerGrowthCount", 1);
   }
   if (skill.name === "热失控") addStatus(target, "burn", 20);
-  if (!sameType && skill.type && opposed.includes("膨化")) {
-    addStatus(enemy.s6Turn?.burnTarget === "holder" ? target : side, "burn", 8);
-  }
   const moe = enemy.s6Turn?.moe;
   if (isAttack && opposed.includes("弹溜溜") && moe > 0) {
     next = change(next, target, { moe: 0, egg: false, leave: true });

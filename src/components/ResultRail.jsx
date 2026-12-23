@@ -264,11 +264,15 @@ export function ResultRail({
         ) : null}
       </div>
 
+      {primary.casts && <p className="result-rail__coverage-detail">
+        {primary.castLabel} · {primary.status === "exact" && primary.casts.length <= 4
+          ? primary.casts.map(use => use.totalDamage).join(" + ") : "使用 " + primary.casts.length + " 次"}
+      </p>}
       {primary.venomHint && <p className="result-rail__coverage-detail">{tc(primary.venomHint)}</p>}
       {showPrimaryResult ? (
         <>
           <div className="result-rail__primary">
-            <p className="result-rail__damage-label">{presentation.statusDamage > 0 ? tc("本次合计伤害") : tc("单次伤害")}</p>
+            <p className="result-rail__damage-label">{presentation.statusDamage > 0 || primary.casts ? tc("本次合计伤害") : tc("单次伤害")}</p>
             <output className="result-rail__damage" data-testid="primary-damage">
               {isExact ? tc(presentation.damage) : tc("—")}
             </output>

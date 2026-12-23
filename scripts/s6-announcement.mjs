@@ -119,7 +119,8 @@ export function applyS6Announcement(snapshot) {
     }
   }
   applyCardPresets(snapshot, baseline, skill);
-  for (const name of ["退化", "反弹", "甜心续航", "捧杀", "转圈圈", "示弱", "撒娇"]) {
+  for (const name of ["退化", "反弹", "甜心续航", "捧杀", "转圈圈", "示弱", "撒娇",
+    "冰晶坠", "感电", "双联脉冲", "雷暴", "电磁偏转", "过载回路"]) {
     skill(name).s6CardRule = true;
   }
   function add(owner, ability, method = "公告新增，学习途径待确认") {

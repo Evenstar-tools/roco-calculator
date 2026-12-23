@@ -802,7 +802,7 @@ function stageDeltas(effect, multiplier, context) {
 
 export function getSkillStatusEffect(skill) {
   if (skill?.s6CardRule && Object.hasOwn(s6DispelEffects, skill.name)) return s6DispelEffects[skill.name];
-  if (skill?.s6CardRule && skill.name === "引力偏转") return {
+  if (skill?.s6CardRule && ["引力偏转", "电磁偏转"].includes(skill.name)) return {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
   };
   if (skill?.s6CardRule && skill.name === "泥浆铠甲") return {

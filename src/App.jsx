@@ -1,7 +1,7 @@
 import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
 import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
-import { showPencilChoice } from "./domain/s6-card-traits.js";
+import { showPencilChoice, showTraitPanel } from "./domain/s6-card-traits.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
 import { getS5PreviewTraitInputs } from "./domain/s5-preview-traits.js";
 import { canonicalTraitControlKey } from "./domain/trait-runtime.js";
@@ -1766,7 +1766,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const trait = spirit?.previewIdentity ? getTraitView(snapshot, spirit, "attacker") : null;
     const direction = side === "attacker" ? "forward" : "reverse";
     const context = linkedStarfallTraitContext(side, state.directions[direction].context);
-    const previewEditor = trait?.previewTraitEntity && trait.name !== "魔法彩铅" ? (
+    const previewEditor = trait?.previewTraitEntity && showTraitPanel(trait, { compact: true }) ? (
       <div className="four-skill-trait-controls s5-preview-trait-editor">
         <TraitHint name={trait.name} description={trait.description} />
         <TraitInputs inputs={trait.inputs} context={context}

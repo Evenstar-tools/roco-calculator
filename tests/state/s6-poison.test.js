@@ -138,7 +138,7 @@ it("破溃只触发已有中毒，药毒同源按实际毒伤提示场下回复�
   expect(settlement(state, 0).poisonBenchHealing).toBeUndefined();
 });
 
-it("花羽粉先手行动后才增加附加中毒，后续多段攻击只附加一次，状态技能只施加原有层数", () => {
+it("花羽粉先手行动后才增加附加中毒，后续多段攻击逐段附加，状态技能只施加原有层数", () => {
   let state = battle("紫花雀", "空气弹", "坏死");
   state.sides.attacker.skills.four[0].overrides = { powerOverride: { mode: "static", value: 10 } };
   state = s6TurnAction(state, snapshot, "attacker", "flowerFirst", true);
@@ -147,11 +147,11 @@ it("花羽粉先手行动后才增加附加中毒，后续多段攻击只附加�
   expect(state.sides.attacker.s6Turn).toMatchObject({ flowerFirst: false, flowerPoison: 1 });
   expect(isValidS6Turn(state.sides.attacker.s6Turn)).toBe(true);
   state.calculationOptions.includeNegativeStatusSettlement = true;
-  expect(settlement(state, 0).added.poison).toBe(1);
+  expect(settlement(state, 0).added.poison).toBe(4);
   state = use(state, 0);
-  expect(state.negativeStatuses.defender.poison).toBe(1);
-  state = use(state, 1);
   expect(state.negativeStatuses.defender.poison).toBe(4);
+  state = use(state, 1);
+  expect(state.negativeStatuses.defender.poison).toBe(7);
 });
 
 it("血与火之诗按已衰减总层数调整吸血，回调和清零保留其他吸血来源", () => {

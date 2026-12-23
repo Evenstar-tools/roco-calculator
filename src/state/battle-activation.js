@@ -2,7 +2,7 @@ import { absorbGrating } from "../domain/marks.js";
 import { applyS6Dispel } from "../domain/s6-dispel.js";
 import { projectS6Sting, s6DefenseGain } from "../domain/s6-buffs.js";
 import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
-import { afterS6Action, needsS6Action, s6ActivationContext, s6EnergyShortfall, setS6Moe } from "./s6-turn.js";
+import { afterS6Action, hasStarfallDefense, needsS6Action, s6ActivationContext, s6EnergyShortfall, setS6Moe } from "./s6-turn.js";
 import { s6BlockedReason } from "../domain/s6-turn.js";
 import { isS6PoisonSkill } from "../domain/s6-poison.js";
 import { getBattleFormChoices } from "../domain/battle-form.js";
@@ -346,12 +346,33 @@ export function applyS6MoeOperations(state, { operations, snapshot, side }) {
 }
 
 export function applyBattleActivation(input) {
+  const result = input.calculation?.[sideDirection(input.side)]?.results?.[input.skillIndex];
+  const casts = result?.casts ?? [result];
+  const firstAction = input.state.sides[input.side].s6Turn?.firstAction;
+  let state = input.state;
+  let applied;
+  const notices = [];
+  for (let i = 0; i < casts.length; i++) {
+    const step = applySkillOnce({ ...input, state }, casts[i], input.projectedIndex ?? i,
+      firstAction, input.preview || casts.length > 1);
+    if (!step.skillUsed) return applied ?? step;
+    applied = step;
+    state = step.state;
+    if (step.notice) notices.push(step.notice);
+  }
+  if (casts.length === 1) return applied;
+  const label = result.castLabel + (casts.length === 2 ? " · 使用两次" : " · 使用 " + casts.length + " 次");
+  return { ...applied, notice: [label, ...new Set(notices)].join(" · ") };
+}
+
+function applySkillOnce(input, result, castIndex, firstAction, repeated) {
+  const extraCast = castIndex > 0;
   const { snapshot, side, skillMode = "four", skillIndex, state, calculation } = input;
   const entry = skillEntryForMode(state, side, skillMode, skillIndex);
   const skill = getSkill(snapshot, entry);
   const tracked = needsS6Action(state, snapshot, side, skill);
   const followUp = skill && canUseS6DefenseFollowUp(state, side, skill, skillMode, skillIndex);
-  if (!tracked && !followUp) return activateSkill(input);
+  if (!tracked && !followUp) return activateSkill({ ...input, skillResult: result, castIndex });
   const direction = sideDirection(side);
   const context = skillMode === "single" ? state.directions[direction].context : skillContext(entry);
   const args = { snapshot, side, skill, skillMode, skillIndex, context };
@@ -359,7 +380,7 @@ export function applyBattleActivation(input) {
   const reason = s6BlockedReason({ ...config, types: config.types ?? getSpirit(snapshot, config).types }, skill, state.sides[oppositeSide(side)])
     ?? s6DefenseIssue(state, args);
   if (reason) return { applied: false, reason, state };
-  if (skill.s6CardRule && skill.name === "万毒鸩羽" && !calculation?.[direction]?.results?.[skillIndex]?.venom) {
+  if (skill.s6CardRule && skill.name === "万毒鸩羽" && !result?.venom) {
     return { applied: false, reason: "请先填写万毒鸩羽的威力", state };
   }
   if (skill.name === "充分燃烧" && !state.calculationOptions?.includeNegativeStatusSettlement) {
@@ -370,12 +391,15 @@ export function applyBattleActivation(input) {
   }
   const breakingEgg = config.s6Turn?.egg && isDamageSkill(skill);
   const actionState = breakingEgg ? setS6Moe(state, snapshot, side, config.s6Turn.moe - 1) : state;
-  const applied = activateSkill({ ...input, state: actionState, allowNoEffectUse: true });
+  const applied = activateSkill({ ...input, state: actionState, skillResult: result, castIndex, allowNoEffectUse: true });
   if (!applied.skillUsed) return breakingEgg ? { ...applied, state } : applied;
-  const result = calculation?.[direction]?.results?.[skillIndex];
-  const missing = s6EnergyShortfall(state, side, result);
+  const missing = !input.preview && !extraCast && s6EnergyShortfall(state, side, result);
   if (missing) return { applied: false, reason: "还差 " + missing + " 点能量，请调整当前能量或留空试算", state };
-  const used = afterS6Action(applied.state, { ...args, calculation, result,
+  // 受击按整招记一次，连击不逐段记，独立追加施放会再次触发。
+  if (result?.mainDamage > 0 && hasStarfallDefense(state, snapshot, oppositeSide(side))) {
+    applyMark(applied.state, side, { id: "starfall", polarity: "negative", stacks: 2 });
+  }
+  const used = afterS6Action(applied.state, { ...args, calculation, result, extraCast, firstAction, repeated,
     operations: applied.operations });
   let next = applyS6DefenseUse(used.state, args);
   if (used.clearEnemy) {
@@ -386,11 +410,12 @@ export function applyBattleActivation(input) {
 }
 
 function activateSkill({
-  calculation,
+  castIndex = 0,
   allowNoEffectUse = false,
   side,
   skillIndex,
   skillMode = "four",
+  skillResult,
   snapshot,
   state,
 }) {
@@ -407,7 +432,6 @@ function activateSkill({
   let negativeStatusCancelled = false;
   const spirit = getSpirit(snapshot, next.sides[side]);
   const effectiveTraits = getEffectiveTraits(snapshot, { ...next.sides[side], spirit });
-  const skillResult = calculation?.[selfDirection]?.results?.[skillIndex];
   const applicationContext = linkedNegativeStatusContext(next, side, {
     ...next.directions[selfDirection].context,
     ...(skillMode === "four" ? skillContext(entry) : {}),
@@ -428,7 +452,7 @@ function activateSkill({
       (hasNegativeStatusSkillApplication(skill) || negativeStatusApplication.sources.length > 0 || negativeStatusApplication.special)) {
     const counts = next.directions[selfDirection].context?.negativeStatusUseCountsBySlot ?? {};
     const key = skillMode === "single" ? "single" : String(skillIndex + 1);
-    const useCount = canToggleNegativeStatusActivation(skill, applicationContext, {
+    const useCount = castIndex ? castIndex + 1 : canToggleNegativeStatusActivation(skill, applicationContext, {
       negativeStatusEnabled: true,
       negativeStatusCanApply: negativeStatusApplication.sources.length > 0 || Boolean(negativeStatusApplication.special),
       postAttackEffects: skillResult?.postAttackEffects,
@@ -439,7 +463,7 @@ function activateSkill({
         ?.negativeStatusRepeatSkillsBySlot ?? {},
     } });
     negativeStatusCancelled = useCount === 0;
-    negativeStatusApplied = useCount === 1;
+    negativeStatusApplied = useCount > 0;
   }
   const previousReduction = Number(
     next.directions[targetDirection]?.reduction ?? 1,
@@ -464,7 +488,7 @@ function activateSkill({
     });
     expireTransientGainSources(next.directions[selfDirection].overrides);
     stateChanged = true;
-    if (activeStatus.skillId === skill.id && activeStatus.slotIndex === skillIndex &&
+    if (!castIndex && activeStatus.skillId === skill.id && activeStatus.slotIndex === skillIndex &&
       matchesSkillActivationContext(skill, activeStatus.contextSignature, context)) {
       if (response) next = updateMirroredTraitContext(next, {
         direction: selfDirection, key: response.key, value: Boolean(activeStatus.responseBefore),
@@ -520,8 +544,7 @@ function activateSkill({
     attackerHpPercent,
     carriedSkills: carriedSkills(next, snapshot, side),
     choiceTrait,
-    effectiveHitCount:
-      calculation?.[selfDirection]?.results?.[skillIndex]?.hitCount,
+    effectiveHitCount: skillResult?.hitCount,
     effectiveSkillCost: skillResult?.skillCost ?? skill.cost,
     sproutStacks,
     statusTriggerCount,
@@ -533,8 +556,7 @@ function activateSkill({
     sproutStacks,
     traitName,
   });
-  const postAttackEffects =
-    calculation?.[selfDirection]?.results?.[skillIndex]?.postAttackEffects;
+  const postAttackEffects = skillResult?.postAttackEffects;
   const postAttackStageAdd = Math.max(
     0,
     Math.floor(Number(postAttackEffects?.attackLevelStageAdd) || 0),
