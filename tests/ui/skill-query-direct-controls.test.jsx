@@ -38,6 +38,7 @@ test("S6 相关形态按家族展示，未收录的两个阶段能分别打开�
   expect(card).toHaveTextContent("1 招");
   fireEvent.click(card);
   expect(screen.getByRole("heading", { name: forms[2].fullName })).toBeVisible();
+  expect(screen.getByRole("button", { name: "显示效果说明" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "查甲的可学精灵" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "返回新精灵" }));
   fireEvent.change(screen.getByLabelText("搜索技能或精灵"), { target: { value: "游" } });

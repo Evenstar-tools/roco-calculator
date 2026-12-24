@@ -55,6 +55,22 @@ test("属性查询直接打开指定精灵，返回源面板；切换查询标�
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+test("关闭重开技能检索，两种显示方式都沿用上次选择", ({ onTestFinished }) => {
+  const key = "rock-calculator.servers.cn.settings.skill-query-compact.v1";
+  onTestFinished(() => localStorage.removeItem(key));
+  const open = () => render(<SkillQueryPanel initialSpiritId="cat" onClose={vi.fn()} />);
+  const first = open();
+  fireEvent.click(screen.getByRole("button", { name: "隐藏效果说明" }));
+  first.unmount();
+  const second = open();
+  expect(screen.queryByText("减少伤害")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "显示效果说明" }));
+  second.unmount();
+  open();
+  expect(screen.getByText("减少伤害")).toBeVisible();
+  expect(localStorage.getItem(key)).toBe("0");
+});
+
 test("赛季新技能显示图标，新技能学习面可双向跳转且排除新精灵的旧技能", () => {
   const iconUrl = "/assets/skills/skill_1234567890abcdef.png";
   render(<SkillQueryPanel onClose={vi.fn()} skills={[{ id: "guard", iconUrl }]} />);

@@ -15,6 +15,9 @@ import { createPlaceholderQueryCatalog } from "./placeholder-catalog.js";
 import { EntityChangeHint, hasEntityChanges } from "../../components/EntityChangeHint.jsx";
 import { querySeasonChangeInfo } from "./s5-announcement-catalog.js";
 import { skillMatchesQuery } from "./query-model.js";
+import { createServerStorage } from "../../state/server-storage.js";
+
+const COMPACT_SETTING = "rock-calculator.settings.skill-query-compact.v1";
 
 export default function SkillQueryPanel(props) {
   const { release, serverId } = useRuntime();
@@ -53,7 +56,22 @@ function VerifiedSkillQueryPanel({ onClose, skills = [], spirits = [], snapshot,
   const [type, setType] = useState("");
   const [category, setCategory] = useState("");
   const [entry, setEntry] = useState(null);
-  const [hideEffects, setHideEffects] = useState(false);
+  const [hideEffects, setHideEffects] = useState(() => {
+    try {
+      const saved = createServerStorage(serverId).getItem(COMPACT_SETTING);
+      return saved === "1" || saved === "0" ? saved === "1" : null;
+    } catch {
+      return null;
+    }
+  });
+  const changeHideEffects = (hidden) => {
+    setHideEffects(hidden);
+    try {
+      createServerStorage(serverId).setItem(COMPACT_SETTING, hidden ? "1" : "0");
+    } catch {
+      // 存储不可用时，本次查询仍能切换显示方式。
+    }
+  };
   const [learningFilters, setLearningFilters] = useState({});
   const root = useRef(null);
   const close = useRef(onClose);
@@ -103,13 +121,13 @@ function VerifiedSkillQueryPanel({ onClose, skills = [], spirits = [], snapshot,
     <div className="skill-query__tabs" role="tablist" aria-label={t("技能查询视图")}>{[["all", "查询"], ["new", "赛季新技能"], ["gains", "赛季学习更新"], ...(canonicalData !== catalog ? [["changes", "赛季技能调整"]] : [])].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => changeView(id)}>{t(label)}</button>)}</div>
     {error ? <div role="alert" className="skill-query__empty">{t(error)}<button onClick={() => { setError(""); setAttempt((value) => value + 1); }}>{t("重试")}</button></div> : !data ? <p role="status" className="skill-query__empty">{t("正在加载技能资料…")}</p> : <>
       {view === "all" && entry && <p className="skill-query__context">{season.id}{" "}{t("资料")}{" "}<button onClick={() => { setView(entry.fromView); setSeasonId(season.id); }}>{t("返回赛季查询")}</button></p>}
-      {view === "all" ? <BidirectionalQuery key={`${season.id}-${entry?.spiritId ?? initialSpiritId ?? ""}-${entry?.skillId ?? ""}`} season={season} skills={skills} spirits={spirits} initialSpiritId={entry ? entry.spiritId : (season.spirits.some(spirit => spirit.id === initialSpiritId) ? initialSpiritId : undefined)} onBackToSource={onBackToSource} initialSkillId={entry?.skillId} gains={changes?.gains} hideEffects={hideEffects} onHideEffectsChange={setHideEffects} /> : view === "gains" ? <LearningUpdates key={season.id} season={season} previous={previous} changes={changes} spirits={spirits} skills={skills} onOpen={openQuery} filters={learningFilters} onFiltersChange={setLearningFilters} /> : view === "changes" ? <>
+      {view === "all" ? <BidirectionalQuery key={`${season.id}-${entry?.spiritId ?? initialSpiritId ?? ""}-${entry?.skillId ?? ""}`} season={season} skills={skills} spirits={spirits} initialSpiritId={entry ? entry.spiritId : (season.spirits.some(spirit => spirit.id === initialSpiritId) ? initialSpiritId : undefined)} onBackToSource={onBackToSource} initialSkillId={entry?.skillId} gains={changes?.gains} hideEffects={hideEffects} onHideEffectsChange={changeHideEffects} /> : view === "gains" ? <LearningUpdates key={season.id} season={season} previous={previous} changes={changes} spirits={spirits} skills={skills} onOpen={openQuery} filters={learningFilters} onFiltersChange={setLearningFilters} /> : view === "changes" ? <>
         {filters}
         <div className="skill-query__gains skill-query__adjustments">{filtered.length ? filtered.map((skill, index) => <article key={skill.id}><h3><button onClick={() => openQuery({ skillId: skill.id })}><SkillIcon skill={{ ...skill, iconUrl: skillMap.get(skill.id)?.iconUrl }} size={32} loading={index < 12 ? "eager" : "lazy"} />{t(skill.name)}</button><EntityChangeHint changeInfo={querySeasonChangeInfo(season, skill.changeInfo)} /></h3><p>{skill.type ? typeName(skill.type) : t("系别待确认")} · {skill.category ? t(categoryNames[skill.category] ?? skill.category) : t("种类待确认")}{" "}{t("· 威力")}{" "}{skill.basePower ?? "—"}{" "}{t("· 能耗")}{" "}{skill.cost ?? "—"}</p><p>{t(skill.description)}</p></article>) : <p className="skill-query__empty">{t("当前赛季没有符合条件的技能调整。")}</p>}</div>
       </> : <div className="skill-query__body">
         <div className="skill-query__browser skill-query__browser--cards">
           {filters}
-          <div className="skill-query__list" aria-label={t("技能列表")}><p>{filtered.length}{" "}{t("个技能")}</p><button className="skill-query__visibility" aria-label={hideEffects ? t("显示效果说明") : t("隐藏效果说明")} title={hideEffects ? t("显示效果说明") : t("隐藏效果说明")} aria-pressed={hideEffects} onClick={() => setHideEffects(value => !value)}>{hideEffects ? <Eye size={20} /> : <EyeSlash size={20} />}</button><div className="skill-query__cards">{filtered.length ? filtered.map((entry, index) => <button key={entry.id} onClick={() => openQuery({ skillId: entry.id })}><span className="sq-card-heading"><SkillIcon skill={{ ...entry, iconUrl: skillMap.get(entry.id)?.iconUrl }} size={48} loading={index < 12 ? "eager" : "lazy"} /><span><strong>{t(entry.name)}</strong><small><ElementIcon type={entry.type} size={16} />{entry.type ? typeName(entry.type) : t("系别待确认")} · {entry.category ? t(categoryNames[entry.category] ?? entry.category) : t("种类待确认")}</small></span></span><span className="sq-card-values"><span>{t("威力")}{" "}<b>{entry.basePower ?? "—"}</b></span><span>{t("能耗")}{" "}<b>{entry.cost ?? "—"}</b></span></span>{!hideEffects && <span className="sq-card-description">{t(entry.description || t("技能效果待补充"))}</span>}<small className="skill-query__card-link">{t("查看可学家族 →")}</small></button>) : <p className="skill-query__empty">{announcementWithoutNewSkills && view === "new" ? t("本次公告未公布 S5 新增技能。") : t("没有找到符合条件的技能。")}</p>}</div></div>
+          <div className="skill-query__list" aria-label={t("技能列表")}><p>{filtered.length}{" "}{t("个技能")}</p><button className="skill-query__visibility" aria-label={hideEffects ? t("显示效果说明") : t("隐藏效果说明")} title={hideEffects ? t("显示效果说明") : t("隐藏效果说明")} aria-pressed={Boolean(hideEffects)} onClick={() => changeHideEffects(!hideEffects)}>{hideEffects ? <Eye size={20} /> : <EyeSlash size={20} />}</button><div className="skill-query__cards">{filtered.length ? filtered.map((entry, index) => <button key={entry.id} onClick={() => openQuery({ skillId: entry.id })}><span className="sq-card-heading"><SkillIcon skill={{ ...entry, iconUrl: skillMap.get(entry.id)?.iconUrl }} size={48} loading={index < 12 ? "eager" : "lazy"} /><span><strong>{t(entry.name)}</strong><small><ElementIcon type={entry.type} size={16} />{entry.type ? typeName(entry.type) : t("系别待确认")} · {entry.category ? t(categoryNames[entry.category] ?? entry.category) : t("种类待确认")}</small></span></span><span className="sq-card-values"><span>{t("威力")}{" "}<b>{entry.basePower ?? "—"}</b></span><span>{t("能耗")}{" "}<b>{entry.cost ?? "—"}</b></span></span>{!hideEffects && <span className="sq-card-description">{t(entry.description || t("技能效果待补充"))}</span>}<small className="skill-query__card-link">{t("查看可学家族 →")}</small></button>) : <p className="skill-query__empty">{announcementWithoutNewSkills && view === "new" ? t("本次公告未公布 S5 新增技能。") : t("没有找到符合条件的技能。")}</p>}</div></div>
         </div>
       </div>}
     </>}

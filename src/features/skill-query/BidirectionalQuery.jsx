@@ -118,8 +118,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const [query, setQuery] = useState(() => season.skills.find(skill => skill.id === initialSkillId)?.name ?? "");
   const [selected, setSelected] = useState(initialSkillId ? [initialSkillId] : []);
   const [spiritId, setSpiritId] = useState(initialSpiritId ?? null);
-  const [localHideEffects, setHideEffects] = useState(false);
-  const hideEffects = sharedHideEffects ?? localHideEffects;
+  const [localHideEffects, setHideEffects] = useState(null);
   const [source, setSource] = useState("");
   const [type, setType] = useState("");
   const [category, setCategory] = useState("");
@@ -178,6 +177,8 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const pools = families.flatMap(family => family.pools);
   const learnset = useMemo(() => spiritSkills(season, spiritId), [season, spiritId]);
   const preview = season.id === "S6" && Boolean(season.seasonAnnouncement);
+  // 未手动选择时仅精灵详情默认缩略。切换后，检索各入口沿用同一偏好。
+  const hideEffects = sharedHideEffects ?? localHideEffects ?? (preview && Boolean(spirit));
   const showFamilyForms = preview && direction === "spirit";
   const [newGroup, setNewGroup] = useState("");
   const newForms = useMemo(() => showFamilyForms ? previewFinalForms(season) : [], [showFamilyForms, season]);
