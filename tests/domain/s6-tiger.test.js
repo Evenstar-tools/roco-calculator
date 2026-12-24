@@ -16,7 +16,7 @@ const snapshot = {
   skills: [
     { id: "fire", name: "火物伤", type: "火", category: "physical", cost: 1, basePower: 100 },
     { id: "water", name: "水魔伤", type: "水", category: "magical", cost: 2, basePower: 100 },
-    { id: "ice", name: "冰物伤", type: "冰", category: "physical", cost: 3, basePower: 100 },
+    { id: "ice", name: "冰物伤", type: "冰", category: "physical", cost: 3, basePower: 55 },
     { id: "status", name: "状态招", type: "火", category: "status", cost: 4 },
     { id: "pending", name: "未定能耗", type: "火", category: "status", cost: null },
   ],
@@ -51,6 +51,26 @@ it("虎啸只降主招威力，魔法多段命中后也只追加一次冰系物�
   expect(status.traitDamage ?? 0).toBe(0);
   state.directions.forward.reduction = 0;
   expect(results(state)[1].totalDamage).toBe(0);
+});
+
+it("蓄势与虎啸的 -30% 只结算在本招，首领逐次计算两次冰系附伤", () => {
+  const state = battle();
+  const trial = getTraitEffectInputs({ name: "虎啸" }).find(field => field.key === "s6TigerBoss");
+  const ice = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 60 * 1.25 * 2 }).total;
+  for (const [stacks, actualPower] of [70, 100, 130, 160, 190].entries()) {
+    state.marks = { attacker: { positive: { id: "momentum", stacks } } };
+    state.directions.forward.context = { [trial.id]: false };
+    const [normal, , lowPower] = results(state);
+    expect(lowPower.actualPower).toBe(Math.floor(55 * (70 + 30 * stacks) / 100));
+    expect(normal).toMatchObject({ actualPower, traitDamage: ice, hitCount: 1 });
+    expect(normal.traitSettlements[0].hitDamages).toEqual([ice]);
+    state.directions.forward.context[trial.id] = true;
+    const [boss, , , status] = results(state);
+    expect(boss).toMatchObject({ actualPower, mainDamage: normal.mainDamage, traitDamage: ice * 2, hitCount: 1 });
+    expect(boss.traitSettlements[0].hitDamages).toEqual([ice, ice]);
+    expect(boss.totalDamage).toBe(normal.totalDamage + ice);
+    expect(status.traitDamage ?? 0).toBe(0);
+  }
 });
 
 it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", () => {

@@ -301,11 +301,19 @@ function addCandidates(snapshot, baseline, record) {
     }
     row.sourceCategory = "S6" + group;
     if (chain) row.evolutionChainNames = chain;
-    const preset = presets.get(name);
+    // 玩家确认了古齿帝牙的虎啸机制。六维、推荐配招和学习面仍等独立资料。
+    const bossRoar = key === "ancient-fang" && boss;
+    const preset = presets.get(name) ?? (bossRoar ? {
+      trait: "虎啸",
+      description: "攻击后会额外造成2次冰系物理伤害，每次威力为敌方携带技能能耗的6倍。自己携带技能威力-30%。",
+    } : null);
     if (preset) {
       const { trait: title, description } = preset;
       const id = "trait_preview_s6_" + key;
-      traits.push({ id, name: title, description, introducedSeason: "S6" });
+      if (bossRoar && row.previewIdentity.unknowns) {
+        row.previewIdentity.unknowns = row.previewIdentity.unknowns.filter(item => item !== "特性内容及机制");
+      }
+      traits.push({ id, name: title, description, introducedSeason: "S6", ...(bossRoar ? { tigerHits: 2 } : {}) });
       Object.assign(row, { traitName: title, traitDescription: description, traitIds: [id] });
     }
     record(row, [{ kind: "new", label: family ? "S6 官方图鉴" : "S6 公告", after: group }], true);

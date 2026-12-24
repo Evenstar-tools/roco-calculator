@@ -12,7 +12,8 @@ import { getDefenseSkillReductionPercent, getSkillStatusEffect, resolveSkillStat
 import { applyBattleActivation } from "../../src/state/battle-activation.js";
 import { carriedSkillTotalCost } from "../../src/domain/skill-result/loadout.js";
 import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill-effects.js";
-import { getTraitEffectRule } from "../../src/domain/trait-effects.js";
+import { getTraitEffectInputs, getTraitEffectRule } from "../../src/domain/trait-effects.js";
+import { tigerAttack } from "../../src/domain/s6-tiger.js";
 import { resolveSkillPower } from "../../src/domain/skill-rules.js";
 import { chooseDefaultSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
 import { buildCalculatorViewModel, getTraitView } from "../../src/domain/calculator-view-model.js";
@@ -71,6 +72,21 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(owner("圣火迪莫").changeInfo.patch.seasonId).toBe("S4");
   expect(owner("呼呼猪").traitDescription).toContain("10%");
   expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
+});
+
+it("首领古齿帝牙只补双次虎啸，不借用普通冰虎的数值或学习面", () => {
+  const boss = owner("古齿帝牙");
+  expect(boss.traitName).toBe("虎啸");
+  expect(boss.previewIdentity.unknowns).not.toContain("特性内容及机制");
+  expect(boss.raceStats).toBeNull();
+  expect(pool(boss.fullName, runtime).skillIds).toEqual([]);
+  const nativeTrait = spirit => runtime.traits.find(trait => trait.id === spirit.traitIds[0]);
+  const strikes = spirit => tigerAttack({ traits: [nativeTrait(spirit)] }, { totalSkillCost: 8 }, {}).hits;
+  expect(strikes(boss)).toBe(2);
+  expect(strikes(owner("冰晶古齿虎"))).toBe(1);
+  expect(getTraitEffectInputs(nativeTrait(boss)).map(control => control.key))
+    .toEqual(["enemyTotalSkillCostAuto", "enemyTotalSkillCost"]);
+  expect(owner(boss.fullName, previous)?.traitName).not.toBe("虎啸");
 });
 
 it("keeps S6 popular and fresh loadouts playable without changing unbanned presets or S5", () => {

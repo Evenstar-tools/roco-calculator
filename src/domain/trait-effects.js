@@ -1008,7 +1008,7 @@ function speedEffectKey(role) {
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
-  if (trait?.name === "虎啸") return role === "attacker" ? tigerInputs : [];
+  if (trait?.name === "虎啸") return role === "attacker" ? tigerInputs(trait) : [];
   if (trait?.name === "定向保护") return role === "defender" ? guardInputs : [];
   const cardInputs = getS6CardInputs(trait, role);
   if (cardInputs !== null) return cardInputs;

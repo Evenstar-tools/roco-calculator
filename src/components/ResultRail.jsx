@@ -3,7 +3,7 @@ import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { damageTone } from "./damageTone.js";
 import { HealthInput } from "./HealthInput.jsx";
 import { TypeCoveragePanel } from "./TypeCoveragePanel.jsx";
-import { damagePresentation, DamageSegments } from "./damagePresentation.jsx";
+import { damagePresentation, DamageSegments, tigerDamageParts } from "./damagePresentation.jsx";
 import { compactStatusSummary, hasBurnPreview, statusLossText } from "../domain/result-presentation.js";
 
 const STATUS_LABELS = {
@@ -229,6 +229,7 @@ export function ResultRail({
     Number.isFinite(primary.hpPercent);
   const isStatusOnly = isExact && primary.statusOnly === true;
   const presentation = damagePresentation(primary);
+  const tiger = isExact && tigerDamageParts(primary);
   const showPrimaryResult = !isStatusOnly || presentation.statusDamage > 0;
   const percentText = isExact ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}` : primary.reason === "非伤害技能不计算伤害" ? "非伤害技能" : "待补充条件";
   const outcomeText = isExact
@@ -272,10 +273,16 @@ export function ResultRail({
       {showPrimaryResult ? (
         <>
           <div className="result-rail__primary">
-            <p className="result-rail__damage-label">{presentation.statusDamage > 0 || primary.casts ? tc("本次合计伤害") : tc("单次伤害")}</p>
+            <p className="result-rail__damage-label">{presentation.statusDamage > 0 || primary.casts || tiger ? tc("本次合计伤害") : tc("单次伤害")}</p>
             <output className="result-rail__damage" data-testid="primary-damage">
               {isExact ? tc(presentation.damage) : tc("—")}
             </output>
+            {tiger && <p className="result-rail__damage-parts" aria-label={tc("伤害构成")}>
+              <span>{tc("技能伤害")} <strong>{tiger.skill}</strong></span>
+              <span>+ {tc("特性附伤")} <strong>{tiger.trait}</strong></span>
+              {tiger.other > 0 && <span>+ {tc("其他伤害")} <strong>{tiger.other}</strong></span>}
+              {presentation.statusDamage > 0 && <span>+ {tc("异常伤害")} <strong>{presentation.statusDamage}</strong></span>}
+            </p>}
             <p className="result-rail__percent" data-status={primary.reason}>{tc(percentText)}</p>
             <p className="result-rail__lethal">
               {tc(outcomeText)}

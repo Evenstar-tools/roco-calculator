@@ -16,6 +16,7 @@ import "./bidirectional-query.css";
 
 const SOURCES = [["", "全部来源"], ["default", "自学"], ["技能石", "技能石"], ["血脉", "血脉"]];
 const LIBRARY_BATCH_SIZE = 36;
+const seasonNumber = skill => Number(skill.introducedSeason?.slice(1)) || 0;
 const phoneQuery = "(max-width: 650px)";
 const isPhone = () => window.matchMedia?.(phoneQuery).matches ?? false;
 function subscribePhone(callback) {
@@ -150,10 +151,15 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const spirit = season.spirits.find(({ id }) => id === spiritId);
   const traitMap = useMemo(() => new Map((season.traits ?? []).map(trait => [trait.id, trait])), [season.traits]);
   const spiritTraits = spirit?.traitIds?.map(id => traitMap.get(id)).filter(Boolean) ?? spirit?.reference?.traits ?? [];
-  const filtered = useMemo(() => season.skills.filter((skill) =>
+  const newestFirst = useMemo(() => [...season.skills].sort((a, b) => seasonNumber(b) - seasonNumber(a)), [season.skills]);
+  const searching = Boolean(query.trim());
+  const activeSeason = searching ? "" : introduced;
+  const librarySkills = searching ? season.skills : newestFirst;
+  const filtered = useMemo(() => librarySkills.filter((skill) =>
     skillMatchesQuery(skill, query) &&
-    (!type || skill.type === type) && (!category || skill.category === category) && (!introduced || skill.introducedSeason === introduced)), [season, query, type, category, introduced]);
-  const libraryKey = JSON.stringify([query.trim().toLowerCase(), type, category, introduced]);
+    (!type || skill.type === type) && (!category || skill.category === category) &&
+    (!activeSeason || skill.introducedSeason === activeSeason)), [librarySkills, query, type, category, activeSeason]);
+  const libraryKey = JSON.stringify([query.trim().toLowerCase(), type, category, activeSeason]);
   const visibleCount = libraryBatch.key === libraryKey ? libraryBatch.count : LIBRARY_BATCH_SIZE;
   const visibleSkills = filtered.slice(0, visibleCount);
   const showMoreSkills = useCallback(() => setLibraryBatch((previous) => ({
@@ -300,7 +306,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
         <label className="sq-search-label" htmlFor="sq-search">{t(direction === "skill" ? "搜索并添加技能" : "搜索精灵")}</label>
         <div className="sq-search"><MagnifyingGlass size={18} /><input ref={searchInput} data-search id="sq-search" aria-label={t("搜索技能或精灵")} placeholder={t(direction === "skill" ? "搜索技能名称或效果" : serverId === "global" ? "名称、图鉴号或别名" : "名称、图鉴号、拼音或别名")} value={query} onChange={(event) => { setQuery(event.target.value); resetLibraryBatch(); }} />{showFamilyForms && query && <button type="button" className="sq-clear-name" aria-label={t("清空精灵搜索")} onClick={() => { setQuery(""); searchInput.current?.focus(); }}><X size={16} /></button>}{phone && direction === "skill" && !spirit && effectToggle}</div>
         {direction === "skill" && <>
-          <div className="sq-filter-fields" aria-label={t("技能筛选")}>{typeSelect(type, (value) => { setType(value); resetLibraryBatch(); }, "技能属性")}{categorySelect(category, (value) => { setCategory(value); resetLibraryBatch(); }, "技能种类")}{!placeholder && <select aria-label={t("技能所属赛季")} value={introduced} onChange={(event) => { setIntroduced(event.target.value); resetLibraryBatch(); }}><option value="">{t("全部赛季")}</option>{[...new Set(season.skills.map((skill) => skill.introducedSeason))].filter(Boolean).sort().map((id) => <option key={id} value={id}>{t("{id} 技能", { id })}</option>)}</select>}</div>
+          <div className="sq-filter-fields" aria-label={t("技能筛选")}>{typeSelect(type, (value) => { setType(value); resetLibraryBatch(); }, "技能属性")}{categorySelect(category, (value) => { setCategory(value); resetLibraryBatch(); }, "技能种类")}{!placeholder && <select aria-label={t("技能所属赛季")} value={activeSeason} disabled={searching} title={searching ? t("搜索时匹配全部赛季，清空搜索后恢复筛选") : undefined} onChange={(event) => { setIntroduced(event.target.value); resetLibraryBatch(); }}><option value="">{t("全部赛季")}</option>{[...new Set(newestFirst.map((skill) => skill.introducedSeason))].filter(Boolean).map((id) => <option key={id} value={id}>{t("{id} 技能", { id })}</option>)}</select>}</div>
           {hasQueryFilters && <button className="sq-clear-filters" aria-label={t("清除技能筛选")} onClick={clearQueryFilters}>{t("清除筛选")}</button>}
         </>}
       </div>

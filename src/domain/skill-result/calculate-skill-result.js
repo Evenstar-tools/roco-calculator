@@ -1,7 +1,7 @@
 import { flashFor, s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
 import { resolveS6DamageType, resolveS6Memory } from "../s6-card-traits.js";
 import { poisonCastReady, venomFeathers } from "../s6-poison.js";
-import { tigerCost, tigerStrike } from "../s6-tiger.js";
+import { tigerAttack, tigerStrike } from "../s6-tiger.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -807,8 +807,9 @@ export function calculateSkillResult({
   const contractFixedPowerAdd = attackerContract.fixedPowerAdd;
   const powerAfterContractFixed =
     powerAfterBloodlineFixed + contractFixedPowerAdd;
-  // 90 × 1.4 等整值可能落在整数下沿，先去掉新增叠层计算的浮点尾差再向下取整。
-  const settledPower = value => chop || sting ? Number(value.toFixed(9)) : value;
+  const tiger = tigerAttack(attacker, defender, context, skill);
+  // 例如虎啸叠三层蓄势，55 × (1 - 0.3 + 0.9) 应为 88。先消除浮点尾差，再向下取整。
+  const settledPower = value => chop || sting || tiger ? Number(value.toFixed(9)) : value;
   const automaticActualPower =
     powerAfterContractFixed *
     (1 + percentageAdds.reduce((sum, value) => sum + (Number(value) || 0), 0));
@@ -1227,13 +1228,13 @@ export function calculateSkillResult({
     attackerBloodline.targetDefenseLevelBonusByCategory[category] +
     defenderContract.defenseLevelBonusByCategory[category] +
     attackerContract.targetDefenseLevelBonusByCategory[category];
-  const roarCost = mainDamage.total > 0 ? tigerCost(attacker, defender, context, skill) : undefined;
+  const triggeredTiger = mainDamage.total > 0 ? tiger : undefined;
   const resolvedCost = effectiveCostInput ?? reducedCost(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost));
-  if (roarCost === null) return unresolvedResult(skill, {
+  if (triggeredTiger?.cost === null) return unresolvedResult(skill, {
     status: "needs_input", reason: "虎啸 · 请补齐敌方技能能耗，或关闭自动能耗填写合计",
   }, { ...linkedInputs, skillCost: resolvedCost, combatPanel: baseCombatPanel });
-  const roar = roarCost === undefined ? null : tigerStrike({
-    cost: roarCost, attacker, defender, context, typeChart: snapshot.typeChart, level,
+  const roar = !triggeredTiger ? null : tigerStrike({
+    ...triggeredTiger, attacker, defender, context, typeChart: snapshot.typeChart, level,
     attackerStat: Math.floor(abilityAdjustedStat(attacker.panelStats.physicalAttack, attackStageForCategory("physical"))),
     defenderDefense: defenseStatForDamage(defender.panelStats.physicalDefense, defenseStageFor("physical")),
     reduction: reductionWithTrait(1), finalMultiplier: externalFinalMultiplier, resolveDefense: resolveTraitMultipliers,
@@ -1293,10 +1294,13 @@ export function calculateSkillResult({
   if (clownTrick.settlement) {
     traitSettlements.push(clownTrick.settlement);
   }
-  if (roar) traitSettlements.push({
-    ...roar, name: "虎啸", status: "applied", side: sourceSide,
-    text: `虎啸 · 敌方总能耗 ${roar.cost} × 6 = ${roar.power} 威力 · 追加冰系物伤 ${roar.damage}`,
-  });
+  if (roar) {
+    const lines = [
+      `虎啸 · 敌方总能耗 ${roar.cost} × 6 = ${roar.power} 威力`,
+      `追加冰系物伤 ${roar.hitDamages.join(" + ")}`,
+    ];
+    traitSettlements.push({ ...roar, name: "虎啸", status: "applied", side: sourceSide, lines, text: lines.join(" · ") });
+  }
   if (baronGreed.settlement) {
     traitSettlements.push(baronGreed.settlement);
   }

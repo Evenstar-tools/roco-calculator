@@ -89,6 +89,23 @@
   line-height: 1;
 }
 
+.result-rail__damage-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-rail__damage-parts strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
 .result-rail__percent {
   margin: 7px 0 0;
   color: var(--attack);

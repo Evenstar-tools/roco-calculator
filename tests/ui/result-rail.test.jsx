@@ -32,6 +32,26 @@ const result = {
   ],
 };
 
+test("虎啸标记为合计伤害，区分本招与每次附伤，只有相同的附伤才折叠次数", () => {
+  const show = (hitDamages) => <ResultRail result={{ ...result, selectedResult: {
+    ...result.selectedResult, mainDamage: 30, totalDamage: 30 + hitDamages.reduce((sum, hit) => sum + hit, 0),
+    traitSettlements: [{ name: "虎啸", hitDamages }],
+  } }} />;
+  const { rerender } = render(show([190]));
+  expect(screen.getByText("本次合计伤害")).toBeVisible();
+  expect(screen.getByTestId("primary-damage")).toHaveTextContent("220");
+  const parts = () => screen.getByLabelText("伤害构成");
+  expect(parts()).toHaveTextContent("技能伤害 30+ 特性附伤 190");
+  rerender(show([190, 190]));
+  expect(parts()).toHaveTextContent("特性附伤 190 × 2");
+  expect(screen.getByTestId("primary-damage")).toHaveTextContent("410");
+  rerender(show([190, 152]));
+  expect(parts()).toHaveTextContent("特性附伤 190 + 152");
+  rerender(<ResultRail result={result} />);
+  expect(screen.getByText("单次伤害")).toBeVisible();
+  expect(screen.queryByLabelText("伤害构成")).toBeNull();
+});
+
 test("等级对比按当前技能展示双60基准，可展开且支持负变化", () => {
   const { rerender } = render(<ResultRail result={{ ...result, levelComparison: {
     status: "ready", attackerLevel: 80, defenderLevel: 99,

@@ -4,7 +4,7 @@ import { useRuntime } from "../runtime/RuntimeContext.jsx";
 import { X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { ResultRail } from "./ResultRail.jsx";
-import { damagePresentation } from "./damagePresentation.jsx";
+import { damagePresentation, tigerDamageParts } from "./damagePresentation.jsx";
 import { recoverableLazy } from "../runtime/chunk-recovery.js";
 import { FeatureBoundary } from "../runtime/FeatureBoundary.jsx";
 import { ConfigLibraryDialog } from "./ConfigLibraryDialog.jsx";
@@ -63,6 +63,7 @@ export function WorkspaceOverlays({
   const shareRefs = share.refs ?? {};
   const displaySettingsRef = useRef(null);
   const mobilePresentation = damagePresentation(mobileResult.result?.selectedResult);
+  const tiger = tigerDamageParts(mobileResult.result?.selectedResult);
 
   useEffect(() => {
     if (!mobileResult.open) return undefined;
@@ -281,6 +282,10 @@ export function WorkspaceOverlays({
           </span>
           <span className="mobile-result-bar__skill">
             {tc(mobileResult.result.selectedSkillName)}
+            {tiger && <> {tiger.skill} + {tc("虎啸")} {tiger.trait}
+              {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
+              {mobilePresentation.statusDamage > 0 && <> + {tc("异常")} {mobilePresentation.statusDamage}</>}
+            </>}
           </span>
           <strong className="mobile-result-bar__damage">
             {mobilePresentation.damage ?? "—"}

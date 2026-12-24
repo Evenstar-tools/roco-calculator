@@ -15,10 +15,18 @@ vi.mock("../../src/features/skill-query/load-catalog.js", () => {
 test("查询条件保持，家族进入完整学习面，技能反查可返回原详情", async () => {
   render(<SkillQueryPanel onClose={vi.fn()} />);
   const search = screen.getByLabelText("搜索技能或精灵");
+  const season = screen.getByLabelText("技能所属赛季");
+  const choices = () => screen.getAllByRole("button", { name: /^添加/ }).map(button => button.getAttribute("aria-label"));
+  expect(choices()).toEqual(["添加防御", "添加抓挠"]);
+  fireEvent.change(season, { target: { value: "S4" } });
+  expect(choices()).toEqual(["添加防御"]);
+  fireEvent.change(search, { target: { value: "伤害" } });
+  expect(choices()).toEqual(["添加抓挠", "添加防御"]);
+  expect(season).toBeDisabled();
+  expect(season).toHaveValue("");
   fireEvent.change(search, { target: { value: "抓挠" } });
   fireEvent.change(screen.getByLabelText("技能属性"), { target: { value: "普通" } });
   fireEvent.change(screen.getByLabelText("技能种类"), { target: { value: "physical" } });
-  fireEvent.change(screen.getByLabelText("技能所属赛季"), { target: { value: "S1" } });
   fireEvent.click(screen.getByRole("button", { name: "添加抓挠" }));
   const learning = await screen.findByLabelText("筛选学习精灵");
   expect(search.closest(".sq-query")).not.toBeNull();
@@ -34,7 +42,9 @@ test("查询条件保持，家族进入完整学习面，技能反查可返回�
   expect(search).toHaveValue("抓挠");
   expect(screen.getByLabelText("技能属性")).toHaveValue("普通");
   expect(screen.getByLabelText("技能种类")).toHaveValue("physical");
-  expect(screen.getByLabelText("技能所属赛季")).toHaveValue("S1");
+  fireEvent.change(search, { target: { value: "" } });
+  expect(season).toBeEnabled();
+  expect(season).toHaveValue("S4");
   fireEvent.click(screen.getByRole("tab", { name: "赛季学习更新" }));
   expect(within(screen.getByRole("dialog")).getAllByLabelText("搜索技能或精灵")).toHaveLength(1);
   expect(screen.getByLabelText("搜索技能或精灵").closest(".sq-query")).toBeNull();
