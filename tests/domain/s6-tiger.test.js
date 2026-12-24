@@ -73,6 +73,38 @@ it("蓄势与虎啸的 -30% 只结算在本招，首领逐次计算两次冰系�
   }
 });
 
+it("首领可试算蓄势附伤，两段分别按修正后的威力结算，取消首领或换印记后不沿用加成", () => {
+  const state = battle();
+  const controls = Object.fromEntries(getTraitEffectInputs({ name: "虎啸" }).map(field => [field.key, field.id]));
+  const context = state.directions.forward.context = {
+    [controls.enemyTotalSkillCostAuto]: false, [controls.enemyTotalSkillCost]: 8,
+    [controls.s6TigerBoss]: true, [controls.s6TigerMomentum]: true,
+  };
+  const ice = power => calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: power * 1.25 * 2 }).total;
+  for (const [stacks, power] of [48, 62, 76, 91].entries()) {
+    state.marks = { attacker: { positive: { id: "momentum", stacks } } };
+    context[controls.s6TigerMomentum] = false;
+    const [plain] = results(state);
+    expect(plain.traitDamage).toBe(2 * ice(48));
+    context[controls.s6TigerMomentum] = true;
+    const [boosted] = results(state);
+    expect(boosted.mainDamage).toBe(plain.mainDamage);
+    expect(boosted.traitSettlements[0]).toMatchObject({
+      basePower: 48, power, momentumPercent: stacks * 30, hitDamages: [ice(power), ice(power)],
+    });
+    expect(boosted.totalDamage).toBe(plain.mainDamage + 2 * ice(power));
+  }
+  // 刚切换到手动模式，输入框初值为 0，不应回落到敌方实际总能耗。
+  delete context[controls.enemyTotalSkillCost];
+  expect(results(state)[0].traitDamage).toBe(0);
+  context[controls.enemyTotalSkillCost] = 8;
+  context[controls.s6TigerBoss] = false;
+  expect(results(state)[0].traitDamage).toBe(ice(48));
+  context[controls.s6TigerBoss] = true;
+  state.marks.attacker.positive = { id: "attack", stacks: 3 };
+  expect(results(state)[0].traitDamage).toBe(2 * ice(48));
+});
+
 it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", () => {
   const state = battle();
   state.sides.defender.skills.four[3] = "pending";

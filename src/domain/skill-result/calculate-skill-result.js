@@ -807,7 +807,8 @@ export function calculateSkillResult({
   const contractFixedPowerAdd = attackerContract.fixedPowerAdd;
   const powerAfterContractFixed =
     powerAfterBloodlineFixed + contractFixedPowerAdd;
-  const tiger = tigerAttack(attacker, defender, context, skill);
+  // 虎啸按需读取对方能耗，手动模式不能把派生的 enemyTotalSkillCost 当作输入值。
+  const tiger = tigerAttack(attacker, defender, rawContext, skill, sourceMarkEffects.momentumPowerPercent);
   // 例如虎啸叠三层蓄势，55 × (1 - 0.3 + 0.9) 应为 88。先消除浮点尾差，再向下取整。
   const settledPower = value => chop || sting || tiger ? Number(value.toFixed(9)) : value;
   const automaticActualPower =
@@ -1296,7 +1297,8 @@ export function calculateSkillResult({
   }
   if (roar) {
     const lines = [
-      `虎啸 · 敌方总能耗 ${roar.cost} × 6 = ${roar.power} 威力`,
+      `虎啸 · 敌方总能耗 ${roar.cost} × 6 = ${roar.basePower} 威力`,
+      ...(roar.momentumPercent ? [`蓄势试算 +${roar.momentumPercent}% · 每次威力 ${roar.power}`] : []),
       `追加冰系物伤 ${roar.hitDamages.join(" + ")}`,
     ];
     traitSettlements.push({ ...roar, name: "虎啸", status: "applied", side: sourceSide, lines, text: lines.join(" · ") });
