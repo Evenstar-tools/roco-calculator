@@ -1,5 +1,38 @@
 # S6 抢先版大世界技能学习面核对
 
+## 12 月 25 日学习面勘误
+
+按 [Ungrav《S6 新精灵技能学习面勘误》](https://www.bilibili.com/video/BV1zkS8zfEQw/) 逐页核对变更和调整后的完整技能池。[查看本批源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/ab5172273eb83e53f6dc98a20996af50c5a27385...0b9f86626e020d81f609314afee1b7326b631fc6)。
+
+9 个形态共 413 个可学组合，更换 4 处等级技能、34 处技能石和 2 处火系血脉。按形态和技能去重，新增与撤下各 39 个组合。幻晶龙炎仍可学火爪，途径改为技能石。各形态默认四招保持可学。左侧进化链仅用于辨认形态，低阶与其他分支保留原记录。下文为 12 月 23 日的初次录入记录，涉及更正的条目以本节为准。
+
+### 等级技能与血脉
+
+| 形态 | 途径 | 原技能 | 调整后 | 视频 |
+| --- | --- | --- | --- | --- |
+| 幻晶龙炎 | 23 级 | 架势 | 怨力打击 | [00:14](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=14) |
+| 幻晶龙炎 | 火系血脉 | 火爪 | 火焰冲锋 | [00:22](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=22) |
+| 冰晶古齿虎 | 38 级 | 冰裂 | 暴风雪 | [00:46](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=46) |
+| 光怪鹭 | 21 级 | 过曝 | 乱打 | [01:18](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=78) |
+| 恶魔红钻（毒花的样子） | 8 级 | 锐利眼神 | 有效预防 | [01:46](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=106) |
+| 不倒奇驹 | 火系血脉 | 火爪 | 引燃 | [02:30](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=150) |
+
+### 技能石
+
+| 形态 | 移出技能石列表 | 加入技能石列表 | 视频 |
+| --- | --- | --- | --- |
+| 幻晶龙炎 | 持续高温、易燃物质 | 火爪、流火 | [00:17](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=17) |
+| 冰晶古齿虎 | 先发制人、见招拆招、丢冰块 | 全力撞击、崩拳、影袭 | [00:54](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=54) |
+| 光怪鹭 | 友谊满溢、突袭、阻断、汲取、感电 | 快速移动、魔法增效、许愿星、果粒、超导 | [01:26](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=86) |
+| 恶魔红钻（毒花的样子） | 蛰针、提气、斩断 | 食腐、预备势、影袭 | [01:58](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=118) |
+| 不倒奇驹 | 先发制人、友谊满溢、传感器、绞轮、六自由度、落石、震击、粒子对撞、汲取 | 偷袭、追打、主轴、蒸汽进行曲、铁蒺藜、热砂、泥浆铠甲、量子涨落、养分回流 | [02:22](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=142) |
+| 紫花雀 | 陨石、沙石阵、热砂 | 恐吓、魔镜、嘲弄 | [02:49](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=169) |
+| 轮滑豆 | 跺地、热砂、沙石阵 | 风起、风矢、远行 | [03:10](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=190) |
+| 闪电泡狐 | 跺地、热砂、沙石阵 | 超导加速、电弧、闪光弹 | [03:34](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=214) |
+| 抹抹擦 | 跺地、遁地、硬化 | 潮涌、水环、清洗 | [03:54](https://www.bilibili.com/video/BV1zkS8zfEQw/?t=234) |
+
+## 12 月 23 日录入范围
+
 取自 [Ungrav《「共绘祈愿」S6 大世界精灵及新技能下发》](https://www.bilibili.com/video/BV1cSUDzQEHY/)。对照 [#35](https://github.com/Evenstar-tools/roco-calculator/pull/35) 中的小红帽预览和图鉴，按完整形态名、技能和途径去重。[查看预览源差异](https://github.com/Evenstar-tools/roco-calculator/compare/dba96c39dacc52b5c7f70a74b103b6e4855ab4fa...9bddfbf4f3af8639e186bbc9770ec17223456903)。
 
 共核对 1,518 条，其中已有 223 条，新增 1,220 条，另为 75 条图鉴配招补上学习途径。未修改 S5、默认配招、排位限制或技能数值。
