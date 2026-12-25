@@ -1,5 +1,5 @@
 import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
-import { guardInputs, tigerInputs } from "./s6-tiger.js";
+import { guardInputs, isTigerTrait, tigerInputs } from "./s6-tiger.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -101,6 +101,7 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
   ...extra,
 });
 
+const matchingRule = { 骑士誓言: "虎啸", 同调拟态: "共鸣拟态", 向心加速度: "向心力" };
 const RULES = Object.freeze({
   虎啸: automatic("power_percent", -30, "携带技能威力", { editableEffect: false }),
   定向保护: stack("damage_reduction_percent", 20, "减伤比例", "每次减伤", {
@@ -933,7 +934,7 @@ export function getTraitEffectRule(trait, role = "attacker") {
   }
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return null;
   if (getS5PreviewTraitInputs(trait, role) !== null) return null;
-  const named = RULES[trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
+  const named = RULES[matchingRule[trait?.name] ?? trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
   // 图鉴中仅标注造成物伤或魔伤的攻击不需要玩家再逐格勾选。
   if (trait?.introducedSeason === "S6" && trait.name === "不移" && role === "attacker") {
     return automatic("power_percent", 30, "威力加成", {
@@ -984,7 +985,7 @@ export function getTraitAutomaticStack(trait, role = "attacker", skills = []) {
 
 export function hasNamedTraitEffectRule(trait, role = "attacker") {
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return false;
-  const named = RULES[trait?.name];
+  const named = RULES[matchingRule[trait?.name] ?? trait?.name];
   return Boolean(
     named &&
       (named.roles ?? [named.role ?? "attacker"]).includes(role),
@@ -1008,7 +1009,7 @@ function speedEffectKey(role) {
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
-  if (trait?.name === "虎啸") return role === "attacker" ? tigerInputs(trait) : [];
+  if (isTigerTrait(trait)) return role === "attacker" ? tigerInputs(trait) : [];
   if (trait?.name === "定向保护") return role === "defender" ? guardInputs : [];
   const cardInputs = getS6CardInputs(trait, role);
   if (cardInputs !== null) return cardInputs;

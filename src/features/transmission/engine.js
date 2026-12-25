@@ -1,6 +1,6 @@
 import { buildChoiceSkillSequence } from "../../domain/choice-skill-sequence.js";
 
-export const POSITION_TRAITS = ["向心力", "翼轴", "贪心算法", "盲拧", "机械变式", "风速仪", "有求必应", "一意孤行", "猫精灵的礼物", "翻垃圾桶", "裁决", "滋养", "点燃", "净化", "夺目"];
+export const POSITION_TRAITS = ["向心力", "向心加速度", "翼轴", "贪心算法", "盲拧", "机械变式", "风速仪", "有求必应", "一意孤行", "猫精灵的礼物", "翻垃圾桶", "裁决", "滋养", "点燃", "净化", "夺目"];
 const REPLACEMENT_SKILLS = ["借用", "取念", "复写", "镜像反射", "隐藏条款", "过山车"];
 export const isFixed = (skill) => /此技能位置不会改变/.test(skill?.description ?? "");
 export const baseDrive = (skill) => Number(skill?.description?.match(/传动(\d+)/)?.[1] ?? 0);
@@ -45,7 +45,7 @@ export function slotDriveLayers(slots, traitName = "") {
     if (!skill) return 0;
     const own = baseDrive(skill);
     const extra =
-      (traitName === "向心力" && index < 2) ||
+      (["向心力", "向心加速度"].includes(traitName) && index < 2) ||
       (["翼轴", "贪心算法"].includes(traitName) && index === 0)
         ? 1
         : 0;
@@ -67,7 +67,7 @@ export function startRound(slots, traitName = "", bonusLayers = []) {
   if (["裁决", "滋养", "点燃", "净化", "夺目"].includes(traitName)) return { issue: "该特性会替换或新增技能，需记录触发条件与实际技能身份；当前仅支持重新配置后的四槽推演。" };
   const sources = slots.map((skill, i) => {
     const own = baseDrive(skill);
-    const extra = (traitName === "向心力" && i < 2) || (["翼轴", "贪心算法"].includes(traitName) && i === 0) ? 1 : 0;
+    const extra = (["向心力", "向心加速度"].includes(traitName) && i < 2) || (["翼轴", "贪心算法"].includes(traitName) && i === 0) ? 1 : 0;
     const bonus = bonusLayers[i] ?? 0;
     return { name: skill.name, own, extra, bonus, fixed: isFixed(skill), total: isFixed(skill) ? 0 : own + extra + bonus };
   });

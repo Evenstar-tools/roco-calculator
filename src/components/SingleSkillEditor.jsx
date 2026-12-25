@@ -528,9 +528,9 @@ export function SingleSkillEditor({
     defenderTraitInputs.some(
       (input) => dynamicInputContextKey(input) === "defenderHpPercent",
     );
-  const positionTraitStep = result?.formulaSteps?.find((step) => step.label === "向心力");
+  const positionTraitStep = result?.formulaSteps?.find((step) => ["向心力", "向心加速度"].includes(step.label));
   const resolutionSummary = describeResolution(result) ||
-    (positionTraitStep ? `向心力：威力 +${positionTraitStep.after}` : "");
+    (positionTraitStep ? `${positionTraitStep.label}：威力 +${positionTraitStep.after}` : "");
   const effectiveAttackerTraits = attackerTraits.length > 0
     ? attackerTraits
     : attackerTrait

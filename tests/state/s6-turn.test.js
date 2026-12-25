@@ -125,13 +125,13 @@ it("致：未来连续两次分开结算，回能跟随换入者，按上限计�
   state = use(turn(state, "end"));
   expect(state.sides.attacker.s6Turn.future).toEqual([1, 2]);
   state = replace(state, "轮滑豆");
-  state.sides.attacker.skills.four = [entry("糖酵解", {}, 40), null, null, null];
+  state.sides.attacker.skills.four = [entry("糖酵解"), null, null, null];
   state = turn(turn(state, "energy", 6), "end");
   expect(state.sides.attacker.s6Turn.energy).toBe(9);
-  expect(results(state)[0].actualPower).toBe(85);
+  expect(results(state)[0].actualPower).toBe(45);
   state = turn(turn(state, "end"), "end");
   expect(state.sides.attacker.s6Turn.energy).toBe(10);
-  expect(results(state)[0].actualPower).toBe(100);
+  expect(results(state)[0].actualPower).toBe(60);
 });
 it("画地为牢只禁非本系，计算与使用都限制，三回合后恢复", () => {
   let state = battle("恶魔狼", "彩尖猬", [entry("全力撞击")], [entry("画地为牢")]);
@@ -478,6 +478,79 @@ it("玳塔受四连击只反加两层星陨，独立使用两次则加四层", (
   expect(use(state).marks.attacker.negative).toEqual({ id: "starfall", stacks: 2 });
   expect(use(turn(state, "firstAction", true)).marks.attacker.negative.stacks).toBe(4);
   expect(use(state, 1).marks.attacker.negative.stacks).toBe(0);
+});
+
+it("首领化当回合鲸涛使天洪从7降到1，骑士誓言逐格读取减费与冰晶坠的加费", () => {
+  const state = battle("领海至尊", "古齿帝牙", [entry("天洪"), null, entry("捕捉足")], [entry("全力撞击"), entry("冰晶坠")]);
+  const whale = getSpirit(snapshot, state.sides.attacker);
+  const input = getTraitView(snapshot, whale, "attacker").inputs.find(c => c.contextKey === "s6WhaleAscended");
+  expect(results(state)[0].skillCost).toBe(7);
+  state.directions.forward.context[input.id] = true;
+  const match = view(state).calculation;
+  expect(match.forward.results[0].skillCost).toBe(1);
+  const [normal, ice] = match.reverse.results.map(row => row.traitSettlements?.[0]);
+  expect(normal).toMatchObject({ name: "骑士誓言", cost: 2, power: 8 });
+  expect(ice).toMatchObject({ name: "骑士誓言", cost: 4, power: 16 });
+  expect(ice.hitDamages).toHaveLength(2);
+  const lower = turn(state, "moe", 1);
+  expect(getSpirit(snapshot, lower.sides.attacker)).toMatchObject({ fullName: "深蓝鲸", traitName: "鲸涛" });
+  expect(results(lower)[0].skillCost).toBe(1);
+  expect(results(turn(lower, "end"))[0].skillCost).toBe(7);
+});
+
+it("向心加速度按真实位置结算，空位不改变后两格减费或对方读取的总费", () => {
+  const state = battle("超导缇塔", "冰晶古齿虎", [entry("全力撞击"), null, entry("全力撞击"), entry("防御")], [entry("抓挠")]);
+  const { forward, reverse } = view(state).calculation;
+  expect(forward.results[0]).toMatchObject({ actualPower: 95, skillCost: 2 });
+  expect(forward.results[2]).toMatchObject({ actualPower: 65, skillCost: 1 });
+  expect(forward.results[3].skillCost).toBe(0);
+  expect(reverse.results[0].traitSettlements[0].cost).toBe(3);
+  const lower = turn(state, "moe", 1);
+  expect(getSpirit(snapshot, lower.sides.attacker)).toMatchObject({ fullName: "声波缇塔", traitName: "向心加速度" });
+  expect(results(lower)[2].skillCost).toBe(1);
+});
+
+it("失光迷鹭萌化后沿用同调拟态，仍可勾选本回合减伤", () => {
+  const lower = turn(battle("罗隐", "失光迷鹭", [entry("全力撞击")]), "moe", 1, "defender");
+  const heron = getSpirit(snapshot, lower.sides.defender);
+  expect(heron).toMatchObject({ fullName: "光怪鹭", traitName: "同调拟态" });
+  const input = getTraitView(snapshot, heron, "defender").inputs.find(c => c.contextKey === "s6ResonantGuard");
+  lower.directions.forward.context[input.id] = true;
+  expect(results(lower)[0].damageReductionMultiplier).toBeCloseTo(0.2);
+});
+
+it("两种恶魔红钻只切换到各自的伊莎贝拉，虫群替换不覆盖原配招", () => {
+  for (const suffix of ["", "（毒花的样子）"]) {
+    const state = battle("恶魔红钻" + suffix, "立方人", [entry("水炮")]);
+    const boss = switchBattleForm(state, { snapshot, side: "attacker", spiritId: spirit("伊莎贝拉" + suffix) }).state;
+    expect(getSpirit(snapshot, boss.sides.attacker).traitName).toBe("网布窥天");
+    expect(results(boss)[0]).toMatchObject({ skillCost: 7, staticPower: 20 });
+    boss.directions.forward.currentHp = 1;
+    const after = use(boss);
+    expect(after.sides.attacker.s6Turn.donations).toBe(5);
+    expect(after.sides.attacker.skills.four[0].skillId).toBe(entry("水炮").skillId);
+    const lower = switchBattleForm(after, { snapshot, side: "attacker", spiritId: spirit("恶魔红钻" + suffix) }).state;
+    expect(getSpirit(snapshot, lower.sides.attacker)).toMatchObject({
+      fullName: "恶魔红钻" + suffix, traitName: "网布窥天", battleFormTraitRetained: true,
+    });
+    expect(results(lower)[0]).toMatchObject({ skillCost: 7, staticPower: 20 });
+    const fresh = replace(lower, "恶魔红钻" + suffix);
+    expect(getSpirit(snapshot, fresh.sides.attacker).traitName).toBe("振奋虫心");
+    expect(fresh.sides.attacker.s6Turn?.moe ?? 0).toBe(0);
+  }
+});
+
+it("古齿帝牙萌化只换六维，退回普通冰虎仍按骑士誓言追加两次", () => {
+  const state = battle("古齿帝牙", "立方人", [entry("全力撞击")], [entry("水炮")]);
+  const lower = turn(state, "moe", 1);
+  expect(getSpirit(snapshot, lower.sides.attacker)).toMatchObject({
+    fullName: "冰晶古齿虎", traitName: "骑士誓言", raceStats: { physicalAttack: 156, speed: 120 },
+  });
+  const strike = results(lower)[0].traitSettlements[0];
+  expect(strike).toMatchObject({ name: "骑士誓言", factor: 4 });
+  expect(strike.hitDamages).toHaveLength(2);
+  const regular = replace(lower, "冰晶古齿虎");
+  expect(results(regular)[1].traitSettlements[0].hitDamages).toHaveLength(1);
 });
 
 it("冰晶坠本次虎啸按加费后的技能计算，冻结按钮可叠加，捕捉足始终一费", () => {

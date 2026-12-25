@@ -2,8 +2,13 @@ import { getYarnTransformation } from "./s6-card-traits.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import { hasCompleteRaceStats } from "./stat.js";
 
+function bossPath(boss, member) {
+  return boss.previewIdentity?.cardEvidence?.kind === "boss-video" && boss.evolutionChainIds?.includes(member.id);
+}
+
 function samePath(left, right) {
   return Boolean(left && right && (left.id === right.id ||
+    bossPath(left, right) || bossPath(right, left) ||
     left.evolutionChainIds?.includes(right.id) && right.evolutionChainIds?.includes(left.id)));
 }
 
@@ -34,6 +39,9 @@ function selectedBattleSpirit(snapshot, side) {
   if (!source || !side.battleForm) return source;
   if (!isValidBattleForm(snapshot, side)) throw new TypeError("本场形态不属于当前精灵分支");
   const form = spirits[side.battleForm.spiritId];
+  if (form.previewIdentity?.cardEvidence?.kind === "boss-video") {
+    return { ...form, battleFormTraitRetained: false };
+  }
   // 毛线虫的两条同阶路线通过特性互变，当前形态决定系别和特性。
   const yarn = getYarnTransformation(source.traitName);
   if (yarn && yarn.target === form.fullName && yarn.nextTrait === form.traitName) {
@@ -52,6 +60,25 @@ function selectedBattleSpirit(snapshot, side) {
   };
 }
 
+// 伊莎贝拉只替换战斗中的一号位，不覆盖原配招、原技能的状态或收藏。
+export function withS6BossSkills(snapshot, state) {
+  if (snapshot?.meta?.seasonId !== "S6" || !state?.sides) return state;
+  let sides = state.sides;
+  for (const key of ["attacker", "defender"]) {
+    const side = sides[key];
+    if (!side?.skills?.four || side.ignoreTraits) continue;
+    const form = selectedBattleSpirit(snapshot, side);
+    const forced = (form?.traitSourceSpirit ?? form)?.previewDefaults?.forcedSkillId;
+    if (!forced) continue;
+    const [first, ...others] = side.skills.four;
+    if (first?.fixedSlotSource === form.traitName) continue;
+    const skill = first?.skillId === forced ? first : { skillId: forced };
+    const four = [{ ...skill, fixedSlotSource: form.traitName }, ...others];
+    sides = { ...sides, [key]: { ...side, skills: { ...side.skills, four } } };
+  }
+  return sides === state.sides ? state : { ...state, sides };
+}
+
 const stages = ["一阶", "二阶", "三阶", "首领"];
 
 // 进化链的第一个元素可能是当前形态。只沿本分支逐阶回退，同阶互变由特性处理。
@@ -59,7 +86,7 @@ export function moeRoute(snapshot, side) {
   const source = selectedBattleSpirit(snapshot, side);
   if (!source) return [];
   const index = getSnapshotIndexes(snapshot).spirits;
-  const branch = index[side.battleForm?.branchId] ?? source;
+  const branch = source.previewIdentity?.cardEvidence?.kind === "boss-video" ? source : index[side.battleForm?.branchId] ?? source;
   const route = [source];
   for (const stage of stages.slice(0, Math.max(0, stages.indexOf(source.stage))).reverse()) {
     const candidates = (branch.evolutionChainIds ?? []).map(id => index[id])

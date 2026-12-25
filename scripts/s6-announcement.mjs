@@ -8,6 +8,7 @@ const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-anno
 const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
 const study = JSON.parse(readFileSync(new URL("../data/candidates/s6-learnsets-20261223.json", import.meta.url), "utf8"));
 const ungrav = JSON.parse(readFileSync(new URL("../data/candidates/s6-ungrav-learnsets-20261223.json", import.meta.url), "utf8"));
+const bosses = JSON.parse(readFileSync(new URL("../data/candidates/s6-bosses-20261225.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
   magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
@@ -105,6 +106,10 @@ export function applyS6Announcement(snapshot) {
     record(row, [{ kind: "wording", field: "description", label: "技能效果", before, after: row.description, note: "说明调整" }]);
   }
 
+  // 倾轧与鲸涛复用相同的能耗变化规则，仅在 S6 快照启用。
+  const crush = unique(traits, trait => trait.name === "倾轧", "倾轧");
+  keep("traits", crush, ["s6Adjusted"]);
+  crush.s6Adjusted = true;
   addCandidates(snapshot, baseline, record);
   for (const row of announcement.newSkills) {
     if (skills.some(item => item.name === row.name || item.id === row.id)) throw new Error("S6 新技能重复：" + row.name);
@@ -180,6 +185,16 @@ export function applyS6Announcement(snapshot) {
     if (revised.natureId) owner.previewDefaults.natureId = revised.natureId;
   }
   applyPreviewLearnsets(snapshot, baseline, skill);
+  // 首领沿用对应普通形态的试算配招，仅展示在计算器，不写进学习面或反查。
+  for (const form of bosses.forms) {
+    const boss = unique(spirits, row => row.fullName === form.name, form.name);
+    const parent = unique(spirits, row => row.fullName === form.from, form.from);
+    const ids = chooseDefaultSkillIds(snapshot, parent.id);
+    const forcedSkillId = boss.traitName === "网布窥天" ? skill("虫群").id : null;
+    if (forcedSkillId) ids[0] = forcedSkillId;
+    if (boss.traitName === "鲸涛") ids[0] = skill("天洪").id;
+    boss.previewDefaults = { ...parent.previewDefaults, authority: "boss-trial", skillIds: ids, forcedSkillId };
+  }
   snapshot.s6Baseline = baseline;
   return snapshot;
 }
@@ -259,6 +274,19 @@ function addCandidates(snapshot, baseline, record) {
     if (previous) expectValue(form.key, previous.key, name);
     candidates.set(name, { ...previous, ...form, types: form.types ?? family.types, group: family.group });
   }
+  const bossForms = new Map();
+  const traitIcons = new Map();
+  for (const form of bosses.forms) {
+    const shared = form.sameBossAs ? unique(bosses.forms, row => row.name === form.sameBossAs, form.sameBossAs) : form;
+    const candidate = candidates.get(shared.name);
+    expectValue(candidate?.key, shared.key, shared.name);
+    // 先建普通形态，再按完整名称关联对应的首领。
+    candidates.delete(form.name);
+    candidates.set(form.name, { ...candidate, name: form.name, key: form.key, stage: "首领" });
+    bossForms.set(form.name, { ...shared, ...form, assetKey: shared.key });
+    traitIcons.set(form.from, shared.icon);
+    traitIcons.set(form.name, shared.icon);
+  }
   const keys = new Set();
   for (const { key, name } of candidates.values()) {
     if (!key || keys.has(key)) throw new Error("S6 图鉴形态标识缺失或重复：" + name);
@@ -267,6 +295,7 @@ function addCandidates(snapshot, baseline, record) {
   for (const { name, group, types, key, stage } of candidates.values()) {
     let row = spirits.find(entry => entry.fullName === name);
     const family = forms.get(name)?.family;
+    const leader = bossForms.get(name);
     // 共用初阶但有多个二阶时，保留完整家族，退阶只经过图鉴上同一条支线。
     const parent = forms.get(name)?.form.evolvesFrom;
     if (parent && !family.forms.some(form => form.name === parent && form.stage === "二阶")) {
@@ -289,8 +318,8 @@ function addCandidates(snapshot, baseline, record) {
       expectValue(row.calculationStatus, "pending-race-stats", name);
       baseline.spirits[row.id] = { sourceCategory: row.sourceCategory, evolutionChainNames: row.evolutionChainNames ?? null, traitIds: row.traitIds,
         traitDescription: row.traitDescription, traitName: row.traitName, previewIdentity: row.previewIdentity,
-        ...(family ? { asset: row.asset, raceStats: null, calculationStatus: row.calculationStatus, previewDefaults: null } : {}) };
-      row.previewIdentity = family ? { catalogId: "s6-announcement", formalIdPending: true, key, kind: boss ? "boss" : "family" }
+        ...(family || leader ? { types: row.types, asset: row.asset, raceStats: null, calculationStatus: row.calculationStatus, previewDefaults: null } : {}) };
+      row.previewIdentity = family || leader ? { catalogId: "s6-announcement", formalIdPending: true, key, kind: boss ? "boss" : "family" }
         : { ...row.previewIdentity, catalogId: "s6-announcement" };
     }
     if (family) {
@@ -301,22 +330,32 @@ function addCandidates(snapshot, baseline, record) {
     }
     row.sourceCategory = "S6" + group;
     if (chain) row.evolutionChainNames = chain;
-    // 玩家确认了古齿帝牙的虎啸机制。六维、推荐配招和学习面仍等独立资料。
-    const bossRoar = key === "ancient-fang" && boss;
-    const preset = presets.get(name) ?? (bossRoar ? {
-      trait: "虎啸",
-      description: "攻击后会额外造成2次冰系物理伤害，每次威力为敌方携带技能能耗的6倍。自己携带技能威力-30%。",
-    } : null);
+    if (leader) {
+      const base = unique(spirits, spirit => spirit.fullName === leader.from, leader.from);
+      if (leader.stats.length !== 6 || leader.stats.some(value => !Number.isSafeInteger(value) || value < 1)) {
+        throw new Error("首领种族值不完整：" + name);
+      }
+      row.raceStats = Object.fromEntries(bosses.statOrder.map((stat, index) => [stat, leader.stats[index]]));
+      row.raceStats.total = leader.stats.reduce((sum, value) => sum + value, 0);
+      row.calculationStatus = null;
+      row.types = [...base.types];
+      row.evolutionChainNames = [...new Set([...(base.evolutionChainNames ?? []), base.fullName, name])];
+      row.asset = { localUrl: "/assets/spirits/s6-" + leader.assetKey + ".png" };
+      row.previewIdentity.cardEvidence = { kind: "boss-video", parentId: base.id,
+        familyKey: base.previewIdentity?.cardEvidence?.familyKey ?? base.id,
+        url: bosses.comparison + "?t=" + leader.statsAt, traitUrl: bosses.official + "?t=" + leader.officialAt };
+      row.previewIdentity.unknowns = ["正式编号", "技能学习面"];
+    }
+    const preset = presets.get(name) ?? leader;
     if (preset) {
       const { trait: title, description } = preset;
       const id = "trait_preview_s6_" + key;
-      if (bossRoar && row.previewIdentity.unknowns) {
-        row.previewIdentity.unknowns = row.previewIdentity.unknowns.filter(item => item !== "特性内容及机制");
-      }
-      traits.push({ id, name: title, description, introducedSeason: "S6", ...(bossRoar ? { tigerHits: 2 } : {}) });
+      const icon = traitIcons.get(name);
+      traits.push({ id, name: title, description, introducedSeason: "S6",
+        ...(icon ? { iconUrl: "/assets/traits/" + icon } : {}) });
       Object.assign(row, { traitName: title, traitDescription: description, traitIds: [id] });
     }
-    record(row, [{ kind: "new", label: family ? "S6 官方图鉴" : "S6 公告", after: group }], true);
+    record(row, [{ kind: "new", label: leader ? "S6 首领化" : family ? "S6 官方图鉴" : "S6 公告", after: group }], true);
   }
   for (const card of cards.skills) {
     const row = buildCardSkill(card);

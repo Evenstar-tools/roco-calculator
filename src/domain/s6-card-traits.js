@@ -67,7 +67,24 @@ function memoryInputs(role) {
 
 const memoryControls = { attacker: memoryInputs("attacker"), defender: memoryInputs("defender") };
 
+const whaleInputs = normalizeTriggerControls([{
+  key: "s6WhaleAscended", type: "boolean", label: "首领化当回合", defaultValue: false,
+}], { source: "attackerTrait" });
+
+export const whaleTurnControl = whaleInputs[0].id;
+
+// 官片中首领化当回合的天洪为 1 费。鲸涛自身的 -3 也参与翻倍。
+export function s6SlotCost(user, position, context) {
+  const whale = user.traits?.find(trait => trait.name === "鲸涛");
+  const ascended = whale && projectTraitRuntimeContext(context, whale, whaleInputs).s6WhaleAscended;
+  const accelerated = (position === 3 || position === 4) && user.traits?.some(t => t.name === "向心加速度");
+  const doubled = whale || user.traits?.some(t => t.name === "倾轧" && t.s6Adjusted);
+  return { factor: doubled ? 2 : 1, discount: (ascended ? 3 : 0) + (accelerated ? 1 : 0),
+    source: whale ? "鲸涛" : doubled ? "倾轧" : accelerated ? "向心加速度" : null };
+}
+
 export function getS6CardInputs(trait, role) {
+  if (trait?.name === "鲸涛") return role === "attacker" ? whaleInputs : [];
   if (isResponseTrait(trait)) return role === "attacker" ? normalizeTriggerControls([{
     key: "s6CounterReady", type: "boolean", label: responseLabels[trait.name], scope: "battle",
   }], { source: "attackerTrait" }) : [];

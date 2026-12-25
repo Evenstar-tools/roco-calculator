@@ -1,6 +1,6 @@
 import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
-import { readS6Memory } from "../domain/s6-card-traits.js";
+import { readS6Memory, whaleTurnControl } from "../domain/s6-card-traits.js";
 import { firstActionTraits, flashChoices } from "../domain/s6-turn.js";
 import { s6PoisonEffects } from "../domain/s6-poison.js";
 import { burnDecayLayers } from "../domain/s6-burn-lifesteal.js";
@@ -19,16 +19,16 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
     const direction = key === "attacker" ? "forward" : "reverse";
     const pendingMoe = traits.includes("诞生时的记忆") && readS6Memory("attacker", state.directions[direction].context).gained;
     return { key, spirit, turn: row.s6Turn ?? {}, label: key === "attacker" ? "攻击方" : "防御方",
-      traits, pendingMoe,
+      traits, pendingMoe, whale: traits.includes("鲸涛") && state.directions[direction].context?.[whaleTurnControl],
       skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
   });
   const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
-  const timer = rows.some(({ turn, pendingMoe }) => pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted);
+  const timer = rows.some(({ turn, pendingMoe, whale }) => whale || pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted);
   const energy = rows.some(({ traits, skills, turn }) =>
     traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
     skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念", "怨灵", "自体传播"].includes(s)) ||
     turn.future?.length || turn.deltaEnergy || Number.isInteger(turn.energy));
-  const content = rows.map(({ key, label, turn, spirit, skills, traits, pendingMoe }) => {
+  const content = rows.map(({ key, label, turn, spirit, skills, traits, pendingMoe, whale }) => {
     const pig = traits.includes("弹溜溜");
     const sugar = traits.includes("甜味信息素");
     const burn = traits.includes("膨化");
@@ -66,6 +66,7 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       statuses?.electrified && rows.some(row => row.skills.includes("感应起电")) && "引电 ×" + statuses.electrified,
       float && turn.moe > 0 && "自由飘 · 连击 +" + 3 * turn.moe,
       pendingMoe && !turn.egg && "回合末萌化 +1",
+      whale && "鲸涛 · 本回合全技能能耗 −6",
       showBurn && "灼烧 ×" + stacks,
       (venom || showPoison) && mark?.id === "poison" && mark.stacks > 0 && "中毒印记 ×" + mark.stacks,
       venom && turn.poisonLoss >= 100 && "敌方魔力 −" + Math.floor(turn.poisonLoss / 100),

@@ -6,7 +6,7 @@ import { getSkillStatusEffectInputs } from "../domain/skill-status-effects.js";
 import { getNegativeStatusInputs } from "../domain/negative-status-rules.js";
 import { projectTriggerContext } from "../domain/trigger-controls.js";
 import { normalizeNegativeStatusSide } from "../domain/negative-status.js";
-import { getYarnTransformation, memoryGainedKey, readS6Memory, s6Response } from "../domain/s6-card-traits.js";
+import { getYarnTransformation, memoryGainedKey, readS6Memory, s6Response, whaleTurnControl } from "../domain/s6-card-traits.js";
 import { moeRoute } from "../domain/battle-form.js";
 import { skillEntriesForMode } from "../domain/skill-result/loadout.js";
 import { firstActionTraits, flashChoices, s6TrackedCost } from "../domain/s6-turn.js";
@@ -194,6 +194,9 @@ export function s6TurnAction(state, snapshot, side, action, value) {
   let next = state;
   for (const key of both) {
     next = finishDragonTurn(next, snapshot, key);
+    if (next.directions[outgoing(key)].context?.[whaleTurnControl]) {
+      next = updateMirroredTraitContext(next, { direction: outgoing(key), key: whaleTurnControl, value: false }).state;
+    }
     const turn = next.sides[key].s6Turn;
     if (turn?.flash) next = change(next, key, { flash: "" });
     if (turn?.grounded) next = change(next, key, { grounded: turn.grounded - 1 });
@@ -326,11 +329,11 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
     notices.push("能耗待填，未扣除或累计");
   }
   const defeated = isAttack && result?.status === "exact" && result.lethal && result.totalDamage > 0;
-  const rallied = defeated && traits.includes("振奋虫心");
+  const rallied = defeated && traits.find(name => name === "振奋虫心" || name === "网布窥天");
   const grants = (operations.s6Donations ?? 0) + (rallied ? 5 : 0);
   if (grants) {
     next = change(next, side, { donations: (next.sides[side].s6Turn?.donations ?? 0) + grants });
-    if (rallied) notices.push("振奋虫心 · 随机奉献 +5");
+    if (rallied) notices.push(rallied + " · 随机奉献 +5");
   }
   if (firstAction && traits.includes("噼啪噼啪！")) next = adjustEnergy(next, snapshot, side, 2);
   if (operations.ownEnergyGain) next = adjustEnergy(next, snapshot, side, operations.ownEnergyGain);

@@ -1,5 +1,5 @@
 import { flashFor, s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
-import { resolveS6DamageType, resolveS6Memory } from "../s6-card-traits.js";
+import { resolveS6DamageType, resolveS6Memory, s6SlotCost } from "../s6-card-traits.js";
 import { poisonCastReady, venomFeathers } from "../s6-poison.js";
 import { tigerAttack, tigerStrike } from "../s6-tiger.js";
 import {
@@ -22,7 +22,7 @@ import {
   starfallStacksFromMarkSlot,
   targetNegativeMarkSettlement,
 } from "../marks.js";
-import { buildRefractionHint, reducedSkillCost, refractionEnergyReduction } from "../refraction.js";
+import { buildRefractionHint, refractionEnergyReduction } from "../refraction.js";
 import { getS5PreviewDiceSkillModifiers, getS5PreviewSkillCostReduction, getS5PreviewTraitEvaluation } from "../s5-preview-traits.js";
 import { readSilverEnergySpent } from "../../features/s5-preview/energy-input-migration.js";
 import { gainSourcesFor, limitGainSources, summarizeGains } from "../gain-provenance.js";
@@ -148,10 +148,13 @@ export function calculateSkillResult({
   const shieldDiscount = attacker.s6NextAction === "思维之盾" ? 5 : 0;
   const anger = attacker.s6Turn?.anger;
   const enraged = anger?.turns && anger.skillId !== skill.id;
-  const costIncrease = (attacker.skillCostIncrease ?? 0) + (attacker.s6Turn?.costUp ?? 0) + (enraged ? 3 : 0);
+  const surcharge = (attacker.skillCostIncrease ?? 0) + (attacker.s6Turn?.costUp ?? 0) + (enraged ? 3 : 0);
   const fixedOne = skill.s6CardRule && skill.name === "捕捉足";
-  const pendingCost = () => fixedOne ? 1 : Math.max(0,
-    skill.cost + costIncrease - shieldDiscount - s6CostReduction(attacker, skill, rawContext, skillControls));
+  const pendingCost = () => {
+    const { factor, discount } = s6SlotCost(attacker, skillPosition ?? rawContext.skillPosition, rawContext);
+    return fixedOne ? 1 : Math.max(0, skill.cost +
+      (surcharge - shieldDiscount - discount - s6CostReduction(attacker, skill, rawContext, skillControls)) * factor);
+  };
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
@@ -246,15 +249,15 @@ export function calculateSkillResult({
   );
   rawContext.skillPosition = resolvedPosition;
   if (positionControl) rawContext[positionControl.id] = resolvedPosition;
-  const positionInputs = mode === "single" &&
-    skill.category !== "status" && skill.category !== "defense" &&
-    attacker.traits.some((trait) => trait.name === "向心力")
+  const positionTrait = mode === "single" && attacker.traits.find(trait =>
+    trait.name === "向心加速度" || (trait.name === "向心力" && skill.category !== "status" && skill.category !== "defense"));
+  const positionInputs = positionTrait
     ? [{ key: "skillPosition", label: "技能位置", type: "number", min: 1, max: 4 }]
     : [];
   if (positionInputs.length > 0 && finiteNumber(rawContext.skillPosition) === undefined) {
     return unresolvedResult(skill, {
       status: "needs_input",
-      reason: "向心力需要技能位置才能确定威力加成",
+      reason: positionTrait.name + "需要技能位置才能确定加成",
       inputs: positionInputs,
     });
   }
@@ -471,14 +474,16 @@ export function calculateSkillResult({
       ),
     );
   const crabCostReduction = getS5PreviewSkillCostReduction(attacker.traits, context, skill);
+  const slotCost = s6SlotCost(attacker, resolvedPosition, rawContext);
+  const costIncrease = surcharge * slotCost.factor;
   const cardDiscount = s6CostReduction(attacker, skill, rawContext, skillControls);
-  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount + shieldDiscount;
-  const totalCostReduction = refractionEnergyReduction(directionOverrides) + traitCostReduction;
+  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount + shieldDiscount + slotCost.discount;
+  const totalCostReduction = (refractionEnergyReduction(directionOverrides) + traitCostReduction) * slotCost.factor;
   const sandstormCostApplies = context.weatherSandstorm === true && skill.type === "地";
   const hasCostAdjustment = totalCostReduction > 0 || sandstormCostApplies || costIncrease > 0;
   const fixedReducedCost = (cost) => {
-    const reduced = reducedSkillCost(cost, directionOverrides, costIncrease);
-    return reduced === undefined ? undefined : Math.max(0, reduced - traitCostReduction);
+    if (finiteNumber(cost) === undefined) return undefined;
+    return Math.max(0, Number(cost) + costIncrease - totalCostReduction);
   };
   // Resolve a skill's own dynamic cost and fixed reductions first. Sandstorm
   // halves the remaining Earth cost once; an explicit actual cost is final.
@@ -495,12 +500,12 @@ export function calculateSkillResult({
     if (!hasCostAdjustment || reducedCost(cost) === undefined) return [];
     return [
       ...(costIncrease > 0 ? [formulaStep(
-        attacker.s6Turn?.costUp ? "全技能能耗+" + costIncrease : enraged ? "激怒等能耗增加" : "冰封·能耗+1",
+        slotCost.factor === 2 ? slotCost.source + "·能耗+" + costIncrease : attacker.s6Turn?.costUp ? "全技能能耗+" + costIncrease : enraged ? "激怒等能耗增加" : "冰封·能耗+1",
         { increase: costIncrease }, cost, cost + costIncrease,
         attacker.s6Turn?.costUp ? "s6-region-card" : enraged ? "trait:s6-anger" : "trait:ice-seal",
       )] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
-        `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
+        `能耗减免（${[slotCost.source, refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
           shieldDiscount > 0 ? "思维之盾" : null, cardDiscount > 0 ? "技能效果" : null,
           crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
         { reduction: totalCostReduction }, cost + costIncrease, fixedReducedCost(cost),
@@ -1232,7 +1237,7 @@ export function calculateSkillResult({
   const triggeredTiger = mainDamage.total > 0 ? tiger : undefined;
   const resolvedCost = effectiveCostInput ?? reducedCost(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost));
   if (triggeredTiger?.cost === null) return unresolvedResult(skill, {
-    status: "needs_input", reason: "虎啸 · 请补齐敌方技能能耗，或关闭自动能耗填写合计",
+    status: "needs_input", reason: triggeredTiger.name + " · 请补齐敌方技能能耗，或关闭自动能耗填写合计",
   }, { ...linkedInputs, skillCost: resolvedCost, combatPanel: baseCombatPanel });
   const roar = !triggeredTiger ? null : tigerStrike({
     ...triggeredTiger, attacker, defender, context, typeChart: snapshot.typeChart, level,
@@ -1297,11 +1302,11 @@ export function calculateSkillResult({
   }
   if (roar) {
     const lines = [
-      `虎啸 · 敌方总能耗 ${roar.cost} × 6 = ${roar.basePower} 威力`,
+      `${roar.name} · 敌方总能耗 ${roar.cost} × ${roar.factor} = ${roar.basePower} 威力`,
       ...(roar.momentumPercent ? [`蓄势试算 +${roar.momentumPercent}% · 每次威力 ${roar.power}`] : []),
       `追加冰系物伤 ${roar.hitDamages.join(" + ")}`,
     ];
-    traitSettlements.push({ ...roar, name: "虎啸", status: "applied", side: sourceSide, lines, text: lines.join(" · ") });
+    traitSettlements.push({ ...roar, status: "applied", side: sourceSide, lines, text: lines.join(" · ") });
   }
   if (baronGreed.settlement) {
     traitSettlements.push(baronGreed.settlement);
@@ -1595,7 +1600,7 @@ export function calculateSkillResult({
           ),
         ]
       : []),
-    ...(roar ? [formulaStep("虎啸追加冰系物伤", roar, mainDamage.total, roar.damage, "reviewed-trait:s6-tiger")] : []),
+    ...(roar ? [formulaStep(roar.name + "追加冰系物伤", roar, mainDamage.total, roar.damage, "reviewed-trait:s6-tiger")] : []),
     ...(clownTrick.active
       ? [
           formulaStep(

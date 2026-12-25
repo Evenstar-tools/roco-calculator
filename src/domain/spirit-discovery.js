@@ -4,6 +4,11 @@ import { hasCompleteRaceStats } from "./stat.js";
 export function hasS6CardStats(spirit) {
   const identity = spirit?.previewIdentity;
   const card = identity?.cardEvidence;
+  if (identity?.catalogId === "s6-announcement" && identity.kind === "boss" && card?.kind === "boss-video") {
+    return Boolean(card.familyKey && card.parentId && spirit.stage === "首领" &&
+      /^https:\/\/www\.bilibili\.com\/video\/BV[\da-z]+\/\?t=\d+$/iu.test(card.url) &&
+      hasCompleteRaceStats(spirit.raceStats));
+  }
   return identity?.catalogId === "s6-announcement" && card?.kind === "official-image" &&
     card.familyKey && /^https:\/\/www\.bilibili\.com\/opus\/\d+$/u.test(card.url) &&
     spirit.previewDefaults && hasCompleteRaceStats(spirit.raceStats);

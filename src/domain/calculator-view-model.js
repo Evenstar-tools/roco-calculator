@@ -1,3 +1,4 @@
+import { withS6BossSkills } from "./battle-form.js";
 import { getServerRelease } from "./server-environment.js";
 import { withS5PreviewBattleLevels } from "./battle-level.js";
 import { resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
@@ -87,6 +88,7 @@ export function getSkillSlotView(snapshot, entry) {
   if (!entry || typeof entry !== "object") return skill;
   return {
     ...skill,
+    ...(entry.fixedSlotSource ? { fixedSlotSource: entry.fixedSlotSource } : {}),
     slotContext: entry.context ?? {},
     slotHitCount: entry.hitCount,
     slotPowerOverride: entry.overrides?.powerOverride ?? null,
@@ -259,7 +261,9 @@ function previewPanelForSide(snapshot, state, sideKey, panelStats) {
   const incoming = state.directions[sideKey === "attacker" ? "reverse" : "forward"];
   const opponentKey = sideKey === "attacker" ? "defender" : "attacker";
   const ownTraits = getEffectiveTraits(snapshot, { ...side, spirit: getSpirit(snapshot, side) });
-  const opponentCost = carriedSkillTotalCost(state.sides[opponentKey], state.mode,
+  const costSide = state.sides[opponentKey];
+  const opponentCost = carriedSkillTotalCost({ ...costSide, traits: getEffectiveTraits(snapshot,
+    { ...costSide, spirit: getSpirit(snapshot, costSide) }) }, state.mode,
     getSnapshotIndexes(snapshot).skills, state.directions[opponentKey === "attacker" ? "forward" : "reverse"].overrides,
     { requireKnown: true, costIncrease: ownTraits.some(trait => trait.name === "冰封") ? 1 : 0,
       directionContext: state.directions[opponentKey === "attacker" ? "forward" : "reverse"].context });
@@ -733,7 +737,7 @@ export function buildCalculatorViewModel({
   serverId = snapshot?.meta?.serverId ?? snapshot?.serverId ?? "cn",
 }) {
   // Owner levels are derived for this evaluation only; the saved session stays unchanged.
-  state = withS5PreviewBattleLevels(snapshot, state);
+  state = withS5PreviewBattleLevels(snapshot, withS6BossSkills(snapshot, state));
   const spirits = spiritIndex?.values?.() ?? snapshot.spirits;
   const selectableSpirits = spirits.map((spirit) => ({
     ...getSpiritCardView(snapshot, spirit),

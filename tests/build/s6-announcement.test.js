@@ -55,7 +55,7 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(fields).toBe(93);
   for (const { name } of changes.spiritCandidates) {
     const row = owner(name);
-    if (cards.presets.some(preset => preset.name === name)) continue;
+    if (cards.presets.some(preset => preset.name === name) || row.stage === "首领") continue;
     expect(canRecommendSpirit(row)).toBe(false);
     expect(row.calculationStatus).toBe("pending-race-stats");
   }
@@ -74,11 +74,32 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
 });
 
-it("首领古齿帝牙只补双次虎啸，不借用普通冰虎的数值或学习面", () => {
+it("首领逐形态绑定六维，试算配招不计入正反查，也不覆盖 S5", () => {
+  const forms = read("data/candidates/s6-bosses-20261225.json").forms;
+  expect(forms.map(({ name }) => owner(name).raceStats.total)).toEqual([692, 577, 647, 601, 706, 714]);
+  for (const { name, from, stats } of forms) {
+    const row = owner(name);
+    expect(row.evolutionChainIds).toContain(owner(from).id);
+    expect(row.previewIdentity.cardEvidence.parentId).toBe(owner(from).id);
+    expect(row.types).toEqual(owner(from).types);
+    expect(["hp", "physicalAttack", "magicalAttack", "physicalDefense", "magicalDefense", "speed"]
+      .map(key => owner(name, current).raceStats[key])).toEqual(stats);
+    expect(canRecommendSpirit(row)).toBe(true);
+    expect(resolveSpiritFormRole(row).formRole).toBe("boss");
+    expect(owner(name, previous)?.raceStats ?? null).toBeNull();
+    expect(pool(name, current).skillIds).toEqual([]);
+    const ids = chooseDefaultSkillIds(runtime, row.id);
+    expect(ids.filter(Boolean)).toHaveLength(4);
+    expect(skillLearners(current, ids[0]).some(s => s.id === row.id)).toBe(false);
+    expect(owner(name, current).familyId).toBe(owner(from, current).familyId);
+  }
+});
+
+it("古齿帝牙的骑士誓言每次按四倍能耗，蓄势默认不影响附伤", () => {
   const boss = owner("古齿帝牙");
-  expect(boss.traitName).toBe("虎啸");
+  expect(boss.traitName).toBe("骑士誓言");
   expect(boss.previewIdentity.unknowns).not.toContain("特性内容及机制");
-  expect(boss.raceStats).toBeNull();
+  expect(boss.raceStats).toMatchObject({ physicalAttack: 160, speed: 130 });
   expect(pool(boss.fullName, runtime).skillIds).toEqual([]);
   const nativeTrait = spirit => runtime.traits.find(trait => trait.id === spirit.traitIds[0]);
   const strikes = spirit => tigerAttack({ traits: [nativeTrait(spirit)] }, { totalSkillCost: 8 }, {}).hits;
@@ -89,9 +110,9 @@ it("首领古齿帝牙只补双次虎啸，不借用普通冰虎的数值或学�
     .toEqual(["enemyTotalSkillCostAuto", "enemyTotalSkillCost", "s6TigerMomentum"]);
   const momentum = controls.find(control => control.key === "s6TigerMomentum");
   const roar = context => tigerAttack({ traits: [nativeTrait(boss)] }, { totalSkillCost: 8 }, context, null, 30);
-  expect(roar({})).toMatchObject({ hits: 2, momentumPercent: 0 });
+  expect(roar({})).toMatchObject({ hits: 2, factor: 4, momentumPercent: 0 });
   expect(roar({ [momentum.id]: true })).toMatchObject({ hits: 2, momentumPercent: 30 });
-  expect(owner(boss.fullName, previous)?.traitName).not.toBe("虎啸");
+  expect(owner(boss.fullName, previous)?.traitName).not.toBe("骑士誓言");
 });
 
 it("keeps S6 popular and fresh loadouts playable without changing unbanned presets or S5", () => {
@@ -364,6 +385,8 @@ it("keeps unknown attack power blank and applies card conditions to a supplied b
   expect(power("火龙卷", { s6EnemyBurning: true }).hitCount).toBe(5);
   expect(power("火龙卷", { s6EnemyBurning: false }).hitCount).toBe(2);
   expect(power("挠场").hitCount).toBe(2);
+  expect(skill("糖酵解")).toMatchObject({ cost: 4, basePower: 0 });
+  expect(resolveSkillPower(skill("糖酵解"), { s6EnergyRestored: 3 }).value).toBe(45);
   expect(power("糖酵解", { s6EnergyRestored: 3 }).value).toBe(95);
   expect(power("嗅迹", { s6OtherCheapUses: 2 }).value).toBe(110);
 });
@@ -532,7 +555,8 @@ it("includes both yarn evolutions in each ranking and only adds the skate bonus 
   const bulk = createDurabilityRanking(runtime).rows;
   for (const list of [speed, bulk]) {
     const ids = list.filter(item => item.spirit.previewIdentity?.catalogId === "s6-announcement").map(row => row.spiritId);
-    expect(ids.sort()).toEqual(cards.presets.map(row => owner(row.name).id).sort());
+    const bosses = read("data/candidates/s6-bosses-20261225.json").forms;
+    expect(ids.sort()).toEqual([...cards.presets, ...bosses].map(row => owner(row.name).id).sort());
   }
   const skate = speed.find(row => row.name === "轮滑豆");
   const extra = createSpeedSpecialTargets({ snapshot: runtime }).find(row => row.spiritId === skate.spiritId);

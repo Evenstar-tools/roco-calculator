@@ -12,6 +12,7 @@ describe("传动公开示例逐项对照", () => {
   test("逐层携带剩余层数，不在新位置重复领取特性", () => {
     const slots = ["齿轮切开", "金属噪音", "啮合传递", "齿轮扭矩"].map(named);
     const result = startRound(slots, "向心力");
+    expect(startRound(slots, "向心加速度")).toEqual(result);
     expect(result.sources.map((source) => source.total)).toEqual([2, 1, 1, 0]);
     expect(result.steps.map((step) => step.slots.map((skill) => skill.name))).toEqual([
       ["齿轮扭矩", "齿轮切开", "金属噪音", "啮合传递"],

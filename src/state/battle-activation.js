@@ -5,7 +5,7 @@ import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6
 import { afterS6Action, hasStarfallDefense, needsS6Action, s6ActivationContext, s6EnergyShortfall, setS6Moe } from "./s6-turn.js";
 import { s6BlockedReason } from "../domain/s6-turn.js";
 import { isS6PoisonSkill } from "../domain/s6-poison.js";
-import { getBattleFormChoices } from "../domain/battle-form.js";
+import { getBattleFormChoices, withS6BossSkills } from "../domain/battle-form.js";
 import { isDamageSkill } from "../domain/wing-extension.js";
 import { getYarnTransformation, s6Response } from "../domain/s6-card-traits.js";
 import {
@@ -346,6 +346,22 @@ export function applyS6MoeOperations(state, { operations, snapshot, side }) {
 }
 
 export function applyBattleActivation(input) {
+  const projected = withS6BossSkills(input.snapshot, input.state);
+  if (projected === input.state) return applyCasts(input);
+  const outcome = applyCasts({ ...input, state: projected });
+  if (!outcome.state || outcome.state === projected) return { ...outcome, state: input.state };
+  // 只把被临时替换的格子还原。其余格子的实际出招记录继续保留。
+  const sides = { ...outcome.state.sides };
+  for (const key of ["attacker", "defender"]) {
+    if (projected.sides[key] === input.state.sides[key]) continue;
+    const { skills } = sides[key];
+    const original = input.state.sides[key].skills.four[0];
+    sides[key] = { ...sides[key], skills: { ...skills, four: [original, ...skills.four.slice(1)] } };
+  }
+  return { ...outcome, state: { ...outcome.state, sides } };
+}
+
+function applyCasts(input) {
   const result = input.calculation?.[sideDirection(input.side)]?.results?.[input.skillIndex];
   const casts = result?.casts ?? [result];
   const firstAction = input.state.sides[input.side].s6Turn?.firstAction;

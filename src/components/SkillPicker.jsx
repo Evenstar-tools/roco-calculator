@@ -288,6 +288,13 @@ export function SkillPicker({
     );
   }
 
+  if (selected?.fixedSlotSource) return (
+    <div className={`skill-picker ${className}`} title={selected.fixedSlotSource + " · 1号位固定"}>
+      <SkillIcon className="skill-picker__selected-icon" skill={selected} size={24} />
+      <input readOnly aria-label={ariaLabel} value={selected.name} />
+      <small className="skill-picker__option-meta">{t("特性")}</small>
+    </div>
+  );
   return (
     <div
       className={`skill-picker ${readable ? "skill-picker--readable" : ""} ${className}`.trim()}
@@ -451,7 +458,7 @@ export function SkillPicker({
                             : skill.bloodlineSkill ? "is-bloodline" : "is-learnable"
                         }
                       >
-                        {t(skill.rankedBanned ? "排位禁用" : skill.learnable === false ? "不可学习" : skill.bloodlineSkill ? "血脉技能" : "可学习")}
+                        {t(skill.rankedBanned ? "排位禁用" : skill.pendingLearnset ? "待确认" : skill.learnable === false ? "不可学习" : skill.bloodlineSkill ? "血脉技能" : "可学习")}
                       </small>
                     </span>}
                   </li>

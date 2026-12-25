@@ -1386,7 +1386,8 @@
       "type": "草",
       "category": "physical",
       "description": "造成物伤，自己每回复1点能量，本技能威力永久+15。",
-      "cost": 4
+      "cost": 4,
+      "basePower": 0
     },
     {
       "key": "wheel",

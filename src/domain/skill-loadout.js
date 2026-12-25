@@ -52,6 +52,7 @@ export function getSkillChoices(snapshot, spiritId) {
   const { skills: byId, spirits, learnsets } = getSnapshotIndexes(snapshot);
   const bloodlineIds = new Set(getBloodlineSkillIds(learnsets[spiritId]));
   const rankedBans = new Set(spirits[spiritId]?.rankedBannedSkillIds);
+  const bossTrial = spirits[spiritId]?.previewDefaults?.authority === "boss-trial";
   const legal = legalIds
     .map((id) => byId[id])
     .filter(Boolean)
@@ -59,16 +60,18 @@ export function getSkillChoices(snapshot, spiritId) {
       ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const other = Object.values(byId)
     .filter((skill) => !legalSet.has(skill.id))
-    .map((skill) => ({ ...skill, learnable: false, ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
+    .map((skill) => ({ ...skill, learnable: false, ...(bossTrial ? { pendingLearnset: true } : {}), ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const choices = [...legal, ...other];
   choicesBySpirit.set(spiritId, choices);
   return choices;
 }
 
-/** Explicit CN placeholder configuration does not assert a learnable relation. */
+/** Explicit trial configurations do not assert a learnable relation. */
 export function getUserPreviewDefaultSkillIds(snapshot, spiritId) {
   const spirit = getSnapshotIndexes(snapshot).spirits[spiritId];
   const defaults = spirit?.previewDefaults;
+  if (snapshot.meta?.seasonId === "S6" && spirit?.previewIdentity?.kind === "boss" &&
+      defaults?.authority === "boss-trial") return defaults.skillIds;
   return (snapshot.meta?.serverId ?? snapshot.serverId ?? "cn") === "cn" &&
     /^s5(?:[-_:]|$)/iu.test(spirit?.previewIdentity?.catalogId ?? "") &&
     spirit.previewIdentity.formalIdPending === true && defaults?.authority === "user" &&

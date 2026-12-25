@@ -10,16 +10,15 @@ const costInputs = normalizeTriggerControls([
     visibleWhen: { contextKey: "enemyTotalSkillCostAuto", equals: false, defaultValue: true } },
 ], { source: "attackerTrait" });
 
-// 首领附伤是否计入蓄势待实测，原生首领和普通冰虎的首领试算都默认关闭。
-const momentumInput = { key: "s6TigerMomentum", type: "boolean", label: "附伤计入蓄势（试算）", defaultValue: false };
-const bossInputs = [...costInputs, ...normalizeTriggerControls([momentumInput], { source: "attackerTrait" })];
-const trialInputs = [...costInputs, ...normalizeTriggerControls([
-  { key: "s6TigerBoss", type: "boolean", label: "首领试算（附伤 ×2）", defaultValue: false },
-  { ...momentumInput, visibleWhen: { contextKey: "s6TigerBoss", equals: true, defaultValue: false } },
+// 仅骑士誓言保留待实测的蓄势选项。普通虎啸始终只追加一次。
+const bossInputs = [...costInputs, ...normalizeTriggerControls([
+  { key: "s6TigerMomentum", type: "boolean", label: "附伤计入蓄势（试算）", defaultValue: false },
 ], { source: "attackerTrait" })];
 
+export const isTigerTrait = trait => trait?.name === "虎啸" || trait?.name === "骑士誓言";
+
 export function tigerInputs(trait) {
-  return trait.tigerHits === 2 ? bossInputs : trialInputs;
+  return trait.name === "骑士誓言" ? bossInputs : costInputs;
 }
 
 // 保留原受击计数，界面按百分比选档。主段和追加段共用同一档，换系由玩家调整。
@@ -35,22 +34,23 @@ export function nextGuard(context) {
 }
 
 export function tigerAttack(attacker, defender, context, skill, momentumPercent = 0) {
-  const trait = attacker.traits.find(t => t.name === "虎啸");
+  const trait = attacker.traits.find(isTigerTrait);
   if (!trait) return undefined;
   const fields = projectTraitRuntimeContext(context, trait, tigerInputs(trait));
   let cost = defender.confirmedTotalSkillCost === null ? null : defender.totalSkillCost;
   if (fields.enemyTotalSkillCostAuto === false) cost = Math.max(0, Math.trunc(Number(fields.enemyTotalSkillCost) || 0));
   else if (skill?.name === "冰晶坠" && defender.afterIceCost !== undefined) cost = defender.afterIceCost;
-  const boss = trait.tigerHits === 2 || fields.s6TigerBoss;
-  return { cost, hits: boss ? 2 : 1, momentumPercent: boss && fields.s6TigerMomentum ? momentumPercent : 0 };
+  const boss = trait.name === "骑士誓言";
+  return { name: trait.name, factor: boss ? 4 : 6, cost, hits: boss ? 2 : 1,
+    momentumPercent: boss && fields.s6TigerMomentum ? momentumPercent : 0 };
 }
 
 // 附伤只按选定的蓄势加成修正威力，不继承携带技能的 -30%、其他增幅或连击。
-export function tigerStrike({ cost, hits, momentumPercent = 0, attacker, defender, context, typeChart, level, attackerStat,
+export function tigerStrike({ name, factor, cost, hits, momentumPercent = 0, attacker, defender, context, typeChart, level, attackerStat,
   defenderDefense, reduction, finalMultiplier, resolveDefense }) {
-  const basePower = cost * 6;
+  const basePower = cost * factor;
   const power = momentumPercent ? Math.floor(basePower * (100 + momentumPercent) / 100) : basePower;
-  const skill = { name: "虎啸", type: "冰", category: "physical", basePower: power };
+  const skill = { name, type: "冰", category: "physical", basePower: power };
   const defense = resolveDefense({ attacker, defender, skill, defenderTraits: defender.traits, context });
   const { type } = resolveS6DamageType(attacker, defender, skill, context);
   const typeMultiplier = getTypeMultiplier(type, defender.types, typeChart);
@@ -62,5 +62,5 @@ export function tigerStrike({ cost, hits, momentumPercent = 0, attacker, defende
     finalDamageMultiplier: finalMultiplier * (defense.finalDamageMultiplier ?? 1),
   }).total);
   const damage = hitDamages.reduce((sum, amount) => sum + amount, 0);
-  return { cost, basePower, momentumPercent, power, typeMultiplier, stab, attackerStat, defenderDefense, hitDamages, damage };
+  return { name, factor, cost, basePower, momentumPercent, power, typeMultiplier, stab, attackerStat, defenderDefense, hitDamages, damage };
 }

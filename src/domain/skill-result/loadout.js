@@ -1,6 +1,7 @@
 import { calculateAllPanelStats, scaleEggStats } from "../stat.js";
 import { resolveBattleSpirit } from "../battle-form.js";
-import { reducedSkillCost } from "../refraction.js";
+import { s6SlotCost } from "../s6-card-traits.js";
+import { refractionEnergyReduction } from "../refraction.js";
 import { getEffectiveTraits } from "../effective-traits.js";
 import { pressureValveUseCount } from "../skill-status-effects.js";
 import { getSkillEffectInputs } from "../skill-effects.js";
@@ -99,8 +100,9 @@ function collectCarriedSkills(side, mode, skillsById) {
 }
 
 export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { requireKnown = false, costIncrease = 0, directionContext } = {}) {
-  const costs = carriedSkillEntries(side, mode).filter(entry => typeof entry === "string"
-    ? Boolean(entry) : Boolean(entry?.skill || entry?.skillId || entry?.id || entry?.category)).map(entry => {
+  const costs = carriedSkillEntries(side, mode).map((entry, index) => {
+    // 空位不计费，保留原槽号用于向心加速度。
+    if (typeof entry === "string" ? !entry : !(entry?.skill || entry?.skillId || entry?.id || entry?.category)) return 0;
     const skill = resolveSkillEntity(entry, skillsById);
     if (!skill) return null;
     if (skill.s6CardRule && skill.name === "捕捉足") return 1;
@@ -111,11 +113,13 @@ export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { r
     const manualCost = input ? finiteNumber(context[input.id], context.actualSkillCost) : undefined;
     if (manualCost !== undefined) return Math.min(input.max ?? Infinity, Math.max(0, manualCost));
     const { cost } = s6TrackedCost(skill, context, inputs);
+    if (cost == null || cost === "" || !Number.isFinite(Number(cost))) return null;
     if (requireKnown && (!Number.isSafeInteger(cost) || cost < 0)) return null;
     const anger = side.s6Turn?.anger;
     const surcharge = (side.s6Turn?.costUp ?? 0) + (anger?.turns && anger.skillId !== skill.id ? 3 : 0);
-    const reduced = reducedSkillCost(cost, costOverrides, costIncrease + surcharge);
-    return reduced == null ? null : Math.max(0, reduced - s6CostReduction(side, skill, context, inputs));
+    const slot = s6SlotCost(side, index + 1, context);
+    const discount = refractionEnergyReduction(costOverrides) + s6CostReduction(side, skill, context, inputs) + slot.discount;
+    return Math.max(0, Number(cost) + (costIncrease + surcharge - discount) * slot.factor);
   });
   if (requireKnown && costs.includes(null)) return null;
   return costs.reduce((total, cost) => total + (cost ?? 0), 0);
@@ -153,7 +157,7 @@ export function resolveCombatant(
   const carriedSkills = collectCarriedSkills(side, mode, indexes.skills);
   const flashEquipped = Boolean(side.s6Turn?.flash) && skillEntriesForMode(side, mode)
     .some(entry => resolveSkillEntity(entry, indexes.skills)?.name === side.s6Turn.flash);
-  const costOwner = flashEquipped ? { ...side, traits, flashEquipped } : side;
+  const costOwner = { ...side, traits, flashEquipped };
 
   return {
     ...side,

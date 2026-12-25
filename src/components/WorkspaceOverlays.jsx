@@ -282,7 +282,7 @@ export function WorkspaceOverlays({
           </span>
           <span className="mobile-result-bar__skill">
             {tc(mobileResult.result.selectedSkillName)}
-            {tiger && <> {tiger.skill} + {tc("虎啸")} {tiger.trait}
+            {tiger && <> {tiger.skill} + {tc(tiger.name)} {tiger.trait}
               {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
               {mobilePresentation.statusDamage > 0 && <> + {tc("异常")} {mobilePresentation.statusDamage}</>}
             </>}

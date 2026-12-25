@@ -1,0 +1,77 @@
+{
+  "official": "https://www.bilibili.com/video/BV1CvS8zeExv/",
+  "comparison": "https://www.bilibili.com/video/BV1zgSezMEUU/",
+  "statOrder": [
+    "hp",
+    "physicalAttack",
+    "magicalAttack",
+    "physicalDefense",
+    "magicalDefense",
+    "speed"
+  ],
+  "forms": [
+    {
+      "key": "ancient-fang",
+      "name": "古齿帝牙",
+      "from": "冰晶古齿虎",
+      "officialAt": 337,
+      "statsAt": 12,
+      "stats": [108, 160, 78, 121, 95, 130],
+      "icon": "s6-ancient-fang.png",
+      "trait": "骑士誓言",
+      "description": "攻击后会额外造成2次冰系物理伤害，威力为敌方携带技能能耗的4倍。自己携带技能威力-30%。"
+    },
+    {
+      "key": "heron",
+      "name": "失光迷鹭",
+      "from": "光怪鹭",
+      "officialAt": 319,
+      "statsAt": 27,
+      "stats": [116, 39, 103, 99, 125, 95],
+      "icon": "s6-heron.png",
+      "trait": "同调拟态",
+      "description": "双方每使用1种不同的共鸣魔法，自己获得80%减伤，持续2回合。（场下触发时可储存）"
+    },
+    {
+      "key": "overlord",
+      "name": "领海至尊",
+      "from": "深蓝鲸",
+      "officialAt": 265,
+      "statsAt": 42,
+      "stats": [137, 55, 139, 125, 141, 50],
+      "icon": "Feature_200112.webp",
+      "trait": "鲸涛",
+      "description": "携带的技能受能耗变化效果的影响翻倍，首领化的当回合全技能能耗-3。"
+    },
+    {
+      "key": "tita",
+      "name": "超导缇塔",
+      "from": "声波缇塔",
+      "officialAt": 243,
+      "statsAt": 57,
+      "stats": [100, 132, 53, 120, 91, 105],
+      "icon": "Feature_200228.webp",
+      "trait": "向心加速度",
+      "description": "1号和2号位技能获得传动1和威力+30，3号和4号位获得能耗-1。"
+    },
+    {
+      "key": "isabella",
+      "name": "伊莎贝拉",
+      "from": "恶魔红钻",
+      "officialAt": 295,
+      "statsAt": 69,
+      "stats": [100, 147, 137, 108, 89, 125],
+      "icon": "Feature_200133.webp",
+      "trait": "网布窥天",
+      "description": "1号位技能替换为「虫群」；主动击败敌方后，己方队伍获得5次随机奉献。"
+    },
+    {
+      "key": "isabella-flower",
+      "name": "伊莎贝拉（毒花的样子）",
+      "from": "恶魔红钻（毒花的样子）",
+      "sameBossAs": "伊莎贝拉",
+      "statsAt": 82,
+      "stats": [92, 155, 145, 108, 89, 125]
+    }
+  ]
+}

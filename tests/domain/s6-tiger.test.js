@@ -12,6 +12,7 @@ const snapshot = {
   spirits: [
     { id: "ice", fullName: "测试冰系", types: ["冰"], traitName: "虎啸", introducedSeason: "S6", raceStats },
     { id: "dragon", fullName: "测试龙系", types: ["龙"], traitName: "定向保护", introducedSeason: "S6", raceStats },
+    { id: "boss", fullName: "测试首领", types: ["冰"], traitName: "骑士誓言", introducedSeason: "S6", raceStats },
   ],
   skills: [
     { id: "fire", name: "火物伤", type: "火", category: "physical", cost: 1, basePower: 100 },
@@ -55,42 +56,48 @@ it("虎啸只降主招威力，魔法多段命中后也只追加一次冰系物�
 
 it("蓄势与虎啸的 -30% 只结算在本招，首领逐次计算两次冰系附伤", () => {
   const state = battle();
-  const trial = getTraitEffectInputs({ name: "虎啸" }).find(field => field.key === "s6TigerBoss");
+  expect(getTraitEffectInputs({ name: "虎啸" }).map(control => control.key))
+    .toEqual(["enemyTotalSkillCostAuto", "enemyTotalSkillCost"]);
+  // 旧配置中保存的首领试算不能改变普通虎啸。
+  state.directions.forward.context = { "attackerTrait.s6TigerBoss": true, "attackerTrait.s6TigerMomentum": true };
   const ice = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 60 * 1.25 * 2 }).total;
+  const leader = battle();
+  leader.sides.attacker.spiritId = "boss";
+  const strike = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 40 * 1.25 * 2 }).total;
   for (const [stacks, actualPower] of [70, 100, 130, 160, 190].entries()) {
     state.marks = { attacker: { positive: { id: "momentum", stacks } } };
-    state.directions.forward.context = { [trial.id]: false };
     const [normal, , lowPower] = results(state);
     expect(lowPower.actualPower).toBe(Math.floor(55 * (70 + 30 * stacks) / 100));
     expect(normal).toMatchObject({ actualPower, traitDamage: ice, hitCount: 1 });
     expect(normal.traitSettlements[0].hitDamages).toEqual([ice]);
-    state.directions.forward.context[trial.id] = true;
-    const [boss, , , status] = results(state);
-    expect(boss).toMatchObject({ actualPower, mainDamage: normal.mainDamage, traitDamage: ice * 2, hitCount: 1 });
-    expect(boss.traitSettlements[0].hitDamages).toEqual([ice, ice]);
-    expect(boss.totalDamage).toBe(normal.totalDamage + ice);
+    leader.marks = state.marks;
+    const [boss, , , status] = results(leader);
+    expect(boss).toMatchObject({ actualPower, mainDamage: normal.mainDamage, traitDamage: strike * 2, hitCount: 1 });
+    expect(boss.traitSettlements[0].hitDamages).toEqual([strike, strike]);
+    expect(boss.totalDamage).toBe(normal.mainDamage + 2 * strike);
     expect(status.traitDamage ?? 0).toBe(0);
   }
 });
 
-it("首领可试算蓄势附伤，两段分别按修正后的威力结算，取消首领或换印记后不沿用加成", () => {
+it("首领可试算蓄势附伤，两段分别按修正后的威力结算，切回普通冰虎或换印记后不沿用加成", () => {
   const state = battle();
-  const controls = Object.fromEntries(getTraitEffectInputs({ name: "虎啸" }).map(field => [field.key, field.id]));
+  state.sides.attacker.spiritId = "boss";
+  const controls = Object.fromEntries(getTraitEffectInputs({ name: "骑士誓言" }).map(field => [field.key, field.id]));
   const context = state.directions.forward.context = {
     [controls.enemyTotalSkillCostAuto]: false, [controls.enemyTotalSkillCost]: 8,
-    [controls.s6TigerBoss]: true, [controls.s6TigerMomentum]: true,
+    [controls.s6TigerMomentum]: true,
   };
   const ice = power => calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: power * 1.25 * 2 }).total;
-  for (const [stacks, power] of [48, 62, 76, 91].entries()) {
+  for (const [stacks, power] of [32, 41, 51, 60].entries()) {
     state.marks = { attacker: { positive: { id: "momentum", stacks } } };
     context[controls.s6TigerMomentum] = false;
     const [plain] = results(state);
-    expect(plain.traitDamage).toBe(2 * ice(48));
+    expect(plain.traitDamage).toBe(2 * ice(32));
     context[controls.s6TigerMomentum] = true;
     const [boosted] = results(state);
     expect(boosted.mainDamage).toBe(plain.mainDamage);
     expect(boosted.traitSettlements[0]).toMatchObject({
-      basePower: 48, power, momentumPercent: stacks * 30, hitDamages: [ice(power), ice(power)],
+      basePower: 32, power, momentumPercent: stacks * 30, hitDamages: [ice(power), ice(power)],
     });
     expect(boosted.totalDamage).toBe(plain.mainDamage + 2 * ice(power));
   }
@@ -98,11 +105,11 @@ it("首领可试算蓄势附伤，两段分别按修正后的威力结算，取�
   delete context[controls.enemyTotalSkillCost];
   expect(results(state)[0].traitDamage).toBe(0);
   context[controls.enemyTotalSkillCost] = 8;
-  context[controls.s6TigerBoss] = false;
+  state.sides.attacker.spiritId = "ice";
   expect(results(state)[0].traitDamage).toBe(ice(48));
-  context[controls.s6TigerBoss] = true;
+  state.sides.attacker.spiritId = "boss";
   state.marks.attacker.positive = { id: "attack", stacks: 3 };
-  expect(results(state)[0].traitDamage).toBe(2 * ice(48));
+  expect(results(state)[0].traitDamage).toBe(2 * ice(32));
 });
 
 it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", () => {

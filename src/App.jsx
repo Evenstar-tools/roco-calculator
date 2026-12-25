@@ -99,7 +99,7 @@ import { getSnapshotIndexes } from "./domain/snapshot-indexes.js";
 import { calculateAllPanelStats } from "./domain/stat.js";
 import { getS5SkillBattleLevelControl, resolveS5PreviewBattleLevel } from "./domain/battle-level.js";
 import { getEffectiveTraits } from "./domain/effective-traits.js";
-import { getBattleFormChoices } from "./domain/battle-form.js";
+import { getBattleFormChoices, withS6BossSkills } from "./domain/battle-form.js";
 import { createSpiritSearchIndex } from "./data/search-index.js";
 import { withWebPreview } from "./features/s5-preview/with-web-preview.js";
 import { applyS5PreviewDreamTurnEnd, synchronizeS5PreviewSkillUse, synchronizeS5PreviewConfirmationFromUse } from "./features/s5-preview/settlement.js";
@@ -257,7 +257,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     beginDiscreteAction,
     commitSession,
     dispatch,
-    state,
+    state: sessionState,
     stateRef,
     undoCount,
     hasRestoredSession,
@@ -273,6 +273,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     onToast: setToast,
     onCommit: (next, previous, userInitiated) => recordCalculationInput(next, previous, userInitiated),
   });
+
+  const state = useMemo(() => withS6BossSkills(snapshot, sessionState), [snapshot, sessionState]);
 
   useEffect(() => {
     // 存储告警由初始化读取产生，只能在挂载后转成界面提示。
@@ -401,7 +403,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       const traitView = getTraitView(snapshot, spirit, role);
       const requireKnown = traitView?.previewTraitEntity?.previewIdentity?.mechanicKey === "boss-ice-bruce";
       const ownerTraits = owner === "attacker" ? attackerTraits : defenderTraits;
-      linked = linkEnemyCostTraitControls(linked, traitView?.inputs ?? [], carriedSkillTotalCost(state.sides[target], state.mode, getSnapshotIndexes(snapshot).skills, state.directions[target === "attacker" ? "forward" : "reverse"].overrides,
+      const costOwner = { ...state.sides[target], traits: target === "attacker" ? attackerTraits : defenderTraits };
+      linked = linkEnemyCostTraitControls(linked, traitView?.inputs ?? [], carriedSkillTotalCost(costOwner, state.mode, getSnapshotIndexes(snapshot).skills, state.directions[target === "attacker" ? "forward" : "reverse"].overrides,
         { requireKnown, costIncrease: ownerTraits.some(trait => trait.name === "冰封") ? 1 : 0,
           directionContext: state.directions[target === "attacker" ? "forward" : "reverse"].context }));
     }

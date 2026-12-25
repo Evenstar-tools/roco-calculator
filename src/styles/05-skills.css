@@ -230,6 +230,11 @@
   line-height: 15px;
 }
 
+.skill-picker > input[readonly] + .skill-picker__option-meta {
+  margin-inline-end: 8px;
+  color: var(--text-muted);
+}
+
 .skill-picker__option-meta .is-learnable {
   color: #27834a;
 }

@@ -16,7 +16,7 @@ import { useModalFocus } from "../../hooks/useModalFocus.js";
 import { useSkillSlotSwap } from "../../hooks/useSkillSlotSwap.js";
 import { SpiritImage } from "../../components/SpiritImage.jsx";
 
-const SELECTABLE_TRAITS = ["向心力", "翼轴", "贪心算法", "盲拧", "机械变式", "风速仪", "正位宝剑", "宝剑王牌", "有求必应", "一意孤行"];
+const SELECTABLE_TRAITS = ["向心力", "向心加速度", "翼轴", "贪心算法", "盲拧", "机械变式", "风速仪", "正位宝剑", "宝剑王牌", "有求必应", "一意孤行"];
 const STAGE_ORDER = { "一阶": 1, "二阶": 2, "三阶": 3, "首领": 4 };
 
 const names = (slots) => slots.map((skill, i) => `${i + 1}. ${skill?.name ?? "未配置"}`).join(" → ");
@@ -62,7 +62,7 @@ function VerifiedTransmissionPanel({ snapshot, sides, getSpiritConfiguration, on
       .sort((left, right) => (STAGE_ORDER[right.stage] ?? 0) - (STAGE_ORDER[left.stage] ?? 0))[0];
     return { ...entry, owner, disabled: name === "盲拧", label: name + (name === "盲拧" ? "（不支持）" : name === "机械变式" ? "（仅顺序）" : "") };
   }).filter(Boolean), [snapshot.traits, spirit, spirits]);
-  const skillChoices = spirit ? getSkillChoices(snapshot, spirit.id).filter((entry) => entry.learnable) : snapshot.skills;
+  const skillChoices = spirit ? getSkillChoices(snapshot, spirit.id).filter(entry => entry.learnable || entry.pendingLearnset) : snapshot.skills;
   const effectiveTrait = trait || snapshot.traits.find((entry) => spirit?.traitIds?.includes(entry.id))?.name || "";
   const unsupported = trait === "盲拧" ? "盲拧随机重排计算，请更换精灵或特性。" : slots.every(Boolean) ? startRound(slots, effectiveTrait).issue ?? "" : "";
   const actionResults = slots.map((skill, index) => skill ? resolveAction(slots, index, effectiveTrait, "power") : null);

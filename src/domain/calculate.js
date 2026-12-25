@@ -1,3 +1,5 @@
+import { withS6BossSkills } from "./battle-form.js";
+import { isTigerTrait } from "./s6-tiger.js";
 import { firstActionTraits, flashFor } from "./s6-turn.js";
 import { projectTriggerContext } from "./trigger-controls.js";
 import { getSkillEffectInputs } from "./skill-effects.js";
@@ -22,7 +24,7 @@ const repeatSkills = new Set(["双联脉冲", "感电", "雷暴"]);
 
 export function calculateMatchup(snapshot, battleInput) {
   assertCalculationEnvironment(snapshot, battleInput);
-  return calculatePass(snapshot, battleInput, true);
+  return calculatePass(snapshot, withS6BossSkills(snapshot, battleInput), true);
 }
 
 // 各招从同一局面试算，追加施放只做单次计算，避免再次追加。
@@ -74,7 +76,7 @@ function calculatePass(snapshot, battleInput, allowRepeats) {
     owner.skillCostIncrease = opponent.traits.some(trait => trait.name === "冰封") ? 1 : 0;
     const options = { costIncrease: owner.skillCostIncrease, directionContext: direction?.context };
     // 冰晶坠先加费，再触发虎啸。逐格重新算，固定费用和未知费用仍遵循各自的规则。
-    if (snapshot.meta?.seasonId === "S6" && opponent.traits.some(t => t.name === "虎啸")) {
+    if (snapshot.meta?.seasonId === "S6" && opponent.traits.some(isTigerTrait)) {
       owner.afterIceCost = carriedSkillTotalCost(owner, mode, indexes.skills, direction?.overrides,
         { ...options, requireKnown: true, costIncrease: owner.skillCostIncrease + 1 });
     }
