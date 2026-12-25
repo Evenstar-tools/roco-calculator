@@ -107,4 +107,4 @@
 | [04:55 怨灵](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=295) | 幽系物攻，卡面 0 费，120 威力 | 按敌方能量减 3 计算，最低为 0。没有敌方能量时保留动态提示。 |
 | [11:46 占星术](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=706) | 幻系魔攻，卡面 0 费，未给定威力 | 能耗和威力均随机，按实战填写。 |
 
-技能池页另确认了[藻龙骨的拖龙骨](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=241)、[菌宝的菌丝领主](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=332)和[梦残卷的段折翼](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=652)。三只的六维仍待确认，未套用进化形态的数值。糖酵解没有在这批详情卡中出现，基础威力仍待核实。
+技能池页另确认了[藻龙骨的拖龙骨](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=241)、[菌宝的菌丝领主](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=332)和[梦残卷的段折翼](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=652)。三只的六维仍待确认，未套用进化形态的数值。糖酵解在随后发布的[官方演示](https://www.bilibili.com/video/BV1CvS8zeExv/?t=40)中确认为 4 费、基础威力 0。
