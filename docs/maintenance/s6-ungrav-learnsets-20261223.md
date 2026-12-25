@@ -1,5 +1,14 @@
 # S6 抢先版大世界技能学习面核对
 
+## 12 月 25 日小红帽 S6 预览复核
+
+按[小红帽](https://app.candymo.com/settings) 12 月 25 日 02:36 的 S6 预览逐形态核对。[查看本批源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/0b9f86626e020d81f609314afee1b7326b631fc6...78d5190470d3e83c2ac76b864e03b690cf130879)。下方视频勘误记录保留当时的覆盖范围。
+
+- 27 个形态补入 330 条自学等级。例如紫花雀 31 级学习飞箭。未标等级的梦回童年和万毒鸩羽沿用已有途径。
+- 五个低阶形态合计调整 24 处。红顶剑龙和赤顶翼龙 23 级学习怨力打击，火爪改为技能石，火系血脉改为火焰冲锋。晃晃驹火系血脉改为引燃。以上三只和褓宝豆、小皮擦均按各自详情校正技能石。
+- 生成数据与预览中 51 个形态的 694 条常规技能、698 条技能石、918 条血脉逐项核对。未使用临时精灵编号，也未推算缺失的种族值。
+- 绯纱魅影 17 级的降灵在预览中显示 4 费，其他形态另有同名 2 费记录。本次仅补等级，能耗保留原值，待正式服核对。
+
 ## 12 月 25 日学习面勘误
 
 按 [Ungrav《S6 新精灵技能学习面勘误》](https://www.bilibili.com/video/BV1zkS8zfEQw/) 逐页核对变更和调整后的完整技能池。[查看本批源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/ab5172273eb83e53f6dc98a20996af50c5a27385...0b9f86626e020d81f609314afee1b7326b631fc6)。
@@ -98,4 +107,4 @@
 | [04:55 怨灵](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=295) | 幽系物攻，卡面 0 费，120 威力 | 按敌方能量减 3 计算，最低为 0。没有敌方能量时保留动态提示。 |
 | [11:46 占星术](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=706) | 幻系魔攻，卡面 0 费，未给定威力 | 能耗和威力均随机，按实战填写。 |
 
-技能池页另确认了[藻龙骨的拖龙骨](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=241)、[菌宝的菌丝领主](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=332)和[梦残卷的段折翼](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=652)。三只的六维仍待确认，未套用进化形态的数值。糖酵解没有在这批详情卡中出现，基础威力仍待核实。
+技能池页另确认了[藻龙骨的拖龙骨](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=241)、[菌宝的菌丝领主](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=332)和[梦残卷的段折翼](https://www.bilibili.com/video/BV1cSUDzQEHY/?t=652)。三只的六维仍待确认，未套用进化形态的数值。糖酵解在随后发布的[官方演示](https://www.bilibili.com/video/BV1CvS8zeExv/?t=40)中确认为 4 费、基础威力 0。
