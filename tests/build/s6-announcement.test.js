@@ -157,7 +157,7 @@ it("separates new learners, bloodline replacements and species-specific ranked b
     expect(owner(member, previous).rankedBannedSkillIds ?? []).not.toContain(entry.id);
   }
   const impactOwners = [
-    "晃晃驹", "学院呱呱", "棋契陛下（白棋棋绮后分支）", "棋契陛下（黑棋棋绮后分支）",
+    "晃晃驹", "冰晶古齿虎", "学院呱呱", "棋契陛下（白棋棋绮后分支）", "棋契陛下（黑棋棋绮后分支）",
     ...changes.bans.filter(row => row.additional === "全力撞击").flatMap(row => row.targets.map(([name]) => name)),
     ...cards.presets.filter(row => row.skills.includes("全力撞击")).map(row => row.name),
   ];
@@ -309,6 +309,8 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   for (const [member, name, level] of [
     ["冰晶古齿虎", "冰之雾", 30], ["冰晶古齿虎", "雪迷", 44],
     ["罗卡德", "追踪弹", 28], ["罗卡德", "力场护盾", 36],
+    ["幻晶龙炎", "怨力打击", 23], ["冰晶古齿虎", "暴风雪", 38],
+    ["光怪鹭", "乱打", 21], ["恶魔红钻（毒花的样子）", "有效预防", 8],
   ]) {
     const entry = skillLearners(current, skill(name).id).find(row => row.fullName === member);
     expect(entry.methods).toEqual(["默认学习 Lv." + level]);
@@ -319,7 +321,11 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   expect(owner("鬼笔伯爵", previous).familyId).toBe(owner("药尾灵螈", previous).familyId);
   // The presenter of a skill card need not be on its skill-stone list.
   const methods = (member, name) => pool(member, current).acquisitions[skill(name).id];
-  expect(methods("冰晶古齿虎", "先发制人")).toEqual(["技能石"]);
+  expect(methods("冰晶古齿虎", "全力撞击")).toEqual(["技能石"]);
+  expect(skillLearners(current, skill("先发制人").id).some(row => row.fullName === "冰晶古齿虎")).toBe(false);
+  expect(methods("幻晶龙炎", "火爪")).toEqual(["技能石"]);
+  expect(methods("幻晶龙炎", "火焰冲锋")).toEqual(["火系血脉"]);
+  expect(methods("不倒奇驹", "引燃")).toEqual(["火系血脉"]);
   expect(methods("冰晶古齿虎", "缠丝劲")).toEqual(["武系血脉"]);
   expect(methods("紫花雀", "坏死")).toEqual(["默认学习 Lv.45"]);
   expect(methods("紫花雀", "飞箭")).toEqual(["默认学习"]);

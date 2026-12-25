@@ -481,7 +481,7 @@ it("玳塔受四连击只反加两层星陨，独立使用两次则加四层", (
 });
 
 it("冰晶坠本次虎啸按加费后的技能计算，冻结按钮可叠加，捕捉足始终一费", () => {
-  const state = battle("冰晶古齿虎", "飞天刀螂", [entry("先发制人"), entry("冰晶坠")],
+  const state = battle("冰晶古齿虎", "飞天刀螂", [entry("全力撞击"), entry("冰晶坠")],
     [entry("捕捉足"), entry("水炮"), entry("防御"), entry("下劈")]);
   const powers = s => results(s).slice(0, 2).map(row => row.traitSettlements[0].power);
   expect(powers(state)).toEqual([60, 78]);
