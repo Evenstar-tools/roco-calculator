@@ -314,6 +314,7 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   for (const [member, name, level] of [
     ["冰晶古齿虎", "冰之雾", 30], ["冰晶古齿虎", "雪迷", 44],
     ["罗卡德", "追踪弹", 28], ["罗卡德", "力场护盾", 36],
+    ["红顶剑龙", "怨力打击", 23], ["赤顶翼龙", "怨力打击", 23],
     ["幻晶龙炎", "怨力打击", 23], ["冰晶古齿虎", "暴风雪", 38],
     ["光怪鹭", "乱打", 21], ["恶魔红钻（毒花的样子）", "有效预防", 8],
   ]) {
@@ -333,7 +334,11 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   expect(methods("不倒奇驹", "引燃")).toEqual(["火系血脉"]);
   expect(methods("冰晶古齿虎", "缠丝劲")).toEqual(["武系血脉"]);
   expect(methods("紫花雀", "坏死")).toEqual(["默认学习 Lv.45"]);
-  expect(methods("紫花雀", "飞箭")).toEqual(["默认学习"]);
+  expect(methods("紫花雀", "飞箭")).toEqual(["默认学习 Lv.31"]);
+  expect(methods("晃晃驹", "引燃")).toEqual(["火系血脉"]);
+  expect(methods("褓宝豆", "风起")).toEqual(["技能石"]);
+  expect(methods("小皮擦", "清洗")).toEqual(["技能石"]);
+  expect(methods("小皮擦", "硬化")).toBeUndefined();
   expect(methods("紫花雀", "飞羽")).toEqual(["技能石"]);
   for (const member of ["堇楹苞", "蔓羽兽"]) {
     expect(methods(member, "坏死")).toEqual(["技能石"]);
