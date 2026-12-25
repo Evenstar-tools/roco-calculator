@@ -84,8 +84,13 @@ it("首领古齿帝牙只补双次虎啸，不借用普通冰虎的数值或学�
   const strikes = spirit => tigerAttack({ traits: [nativeTrait(spirit)] }, { totalSkillCost: 8 }, {}).hits;
   expect(strikes(boss)).toBe(2);
   expect(strikes(owner("冰晶古齿虎"))).toBe(1);
-  expect(getTraitEffectInputs(nativeTrait(boss)).map(control => control.key))
-    .toEqual(["enemyTotalSkillCostAuto", "enemyTotalSkillCost"]);
+  const controls = getTraitEffectInputs(nativeTrait(boss));
+  expect(controls.map(control => control.key))
+    .toEqual(["enemyTotalSkillCostAuto", "enemyTotalSkillCost", "s6TigerMomentum"]);
+  const momentum = controls.find(control => control.key === "s6TigerMomentum");
+  const roar = context => tigerAttack({ traits: [nativeTrait(boss)] }, { totalSkillCost: 8 }, context, null, 30);
+  expect(roar({})).toMatchObject({ hits: 2, momentumPercent: 0 });
+  expect(roar({ [momentum.id]: true })).toMatchObject({ hits: 2, momentumPercent: 30 });
   expect(owner(boss.fullName, previous)?.traitName).not.toBe("虎啸");
 });
 

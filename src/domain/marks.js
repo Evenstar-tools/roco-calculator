@@ -311,14 +311,16 @@ export function resolveSourceMarkEffects({
         text: `龙噬触发 ${positive.triggerCount} 次 · 双攻 +${positive.triggerCount * 40}%`,
       }));
     } else if (positive.id === "momentum" && attacking) {
-      effects.powerPercentAdd += positive.stacks * 0.3;
+      const percentPerStack = 30;
+      effects.momentumPowerPercent = positive.stacks * percentPerStack;
+      effects.powerPercentAdd += positive.stacks * (percentPerStack / 100);
       effects.settlements.push(
         settlement({
           mark,
           side,
           stacks: positive.stacks,
           status: "applied",
-          text: `蓄势 ×${positive.stacks} 技能威力 +${positive.stacks * 30}%`,
+          text: `蓄势 ×${positive.stacks} 技能威力 +${effects.momentumPowerPercent}%`,
         }),
       );
     } else if (positive.id === "attack" && attacking) {
