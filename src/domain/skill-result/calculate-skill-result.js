@@ -1195,6 +1195,7 @@ export function calculateSkillResult({
   );
   const additionalDamageInput = {
     skill,
+    category: categoryKey,
     attackerStat,
     defenderDefense,
     defenderTypes: defender.types,
@@ -1218,11 +1219,11 @@ export function calculateSkillResult({
       (1 + (staticPowerOverride ? manualPercentageAddsWithoutWeather : percentageAddsWithoutWeather)
         .reduce((sum, value) => sum + (Number(value) || 0), 0)),
   );
+  const reassemblyStab = attacker.types.includes("幻") ? 1.25 : 1;
   const reassembly = starfallDamage({
     ...additionalDamageInput,
     stacks: reassemblyMultiplier,
-    powerOverride:
-      reassemblyPower * reassemblyMultiplier * (attacker.types.includes("幻") ? 1.25 : 1),
+    powerOverride: reassemblyPower * reassemblyMultiplier * reassemblyStab,
   });
   const defenseStageFor = (category) => ignoreDefenseStages ? 0 :
     (defenseLevelStage ?? 0) +
@@ -1580,6 +1581,7 @@ export function calculateSkillResult({
         stacks: starfallStacks,
         power: additionalDamage.power,
         typeMultiplier: additionalDamage.typeMultiplier,
+        hitFormula: additionalDamage.hitFormula,
       },
       mainDamage.total,
       additionalDamage.total,
@@ -1591,6 +1593,10 @@ export function calculateSkillResult({
             "重组追加伤害",
             {
               multiplier: reassemblyMultiplier,
+              basePower: reassemblyPower,
+              excludesRain: rainPowerPercentAdd !== 0,
+              stab: reassemblyStab,
+              hitFormula: reassembly.hitFormula,
               power: reassembly.power,
               typeMultiplier: reassembly.typeMultiplier,
             },
