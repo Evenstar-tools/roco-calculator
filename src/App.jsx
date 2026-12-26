@@ -2443,6 +2443,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
         menuOpen={overlays.menu.open}
         onMenuOpen={() => overlays.menu.setOpen((open) => !open)}
         toolbox={{
+          seasonId: snapshot.meta?.seasonId,
           onOpen: () => overlays.menu.setOpen(false),
           onWarm: (id) => { if (id === "skills" && release.capabilities.search) preloadSkillQuery(serverId, snapshot, locale); },
           activeTool: balanceHistoryOpen ? "balanceHistory" : typeQueryOpen === "chart" ? "typeChart" : typeQueryOpen ? "types" : skillQueryOpen ? "skills" : transmissionOpen ? "transmission" : rankingKind,

@@ -1,4 +1,5 @@
 import { IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
+import { supportsS5Encounter } from "../runtime/encounter.js";
 import { useLocale } from "../i18n/LocaleContext.jsx";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
 import { Toolbox as ToolboxIcon, Shapes, MagnifyingGlass, Lightning, Gear, Speedometer, Shield, Table, ClockCounterClockwise } from "@phosphor-icons/react";
@@ -12,11 +13,12 @@ const groups = [
   ["排行", [["speed", "速度线排行", <Speedometer size={18} aria-hidden="true" />], ["durability", "耐久排行", <Shield size={18} aria-hidden="true" />]]],
 ];
 
-export function Toolbox({ actions, onOpen, onWarm, activeTool }) {
+export function Toolbox({ actions, onOpen, onWarm, activeTool, seasonId }) {
   const { t } = useLocale();
   const { serverId } = useRuntime();
   const showReturnEntry = serverId === "cn" && IS_PREVIEW_BUILD;
-  const showNatureTool = serverId === "cn" && !IS_PREVIEW_BUILD && window.location.protocol !== "app:";
+  const showNatureTool = serverId === "cn" && !IS_PREVIEW_BUILD && window.location.protocol !== "app:" &&
+    supportsS5Encounter(seasonId);
   const toolGroups = groups.map(([label, entries]) => [label, label !== "查询" ? entries
     : serverId === "cn" ? [...entries, ["balanceHistory", "平衡调整回顾", <ClockCounterClockwise size={18} aria-hidden="true" />]]
       : [...entries, ["typeChart", "18 系克制图", <Table size={18} aria-hidden="true" />]]]);
