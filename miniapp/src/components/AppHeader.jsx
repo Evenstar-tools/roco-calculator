@@ -1,5 +1,4 @@
 import { useState } from "react";
-import CalculatorHeader from "./CalculatorHeader.jsx";
 import { Button, Image, Picker, ScrollView, Text, View } from "@tarojs/components";
 import caretRightIcon from "../assets/icons/caret-right.png";
 import caretDownIcon from "../assets/icons/caret-down.png";
@@ -56,7 +55,13 @@ export default function AppHeader({
       ? "app-header-shell app-header-shell--settings-open"
       : "app-header-shell"}
     >
-      <CalculatorHeader seasonId={seasonTheme.id}>
+      <View className="app-header">
+        <View className="app-header__identity">
+          <Text className="app-header__title">
+            洛克计算器 · <Text className="app-header__season-title">S5</Text>
+          </Text>
+        </View>
+        <View className="app-header__actions">
           <Button
             aria-expanded={settingsOpen}
             aria-label="打开设置"
@@ -68,7 +73,8 @@ export default function AppHeader({
           >
             设置
           </Button>
-      </CalculatorHeader>
+        </View>
+      </View>
       {settingsOpen ? (
         <View
           aria-label="关闭设置遮罩"

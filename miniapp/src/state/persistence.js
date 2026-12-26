@@ -10,8 +10,7 @@ import { sanitizePublicContext } from "../share/context-schema.js";
 import { withMiniappBattleLevelDefaults } from "./battle-level-defaults.js";
 
 export const MINIAPP_STATE_KEY = "rock-calculator.miniapp.state.v1";
-import { MINIAPP_MEMORY_ENABLED_KEY, ENCOUNTER_STATE_KEY } from "./encounter-storage.js";
-export { MINIAPP_MEMORY_ENABLED_KEY };
+export const MINIAPP_MEMORY_ENABLED_KEY = "rock-calculator.miniapp.memory-enabled.v1";
 export const MINIAPP_TYPE_ANALYSIS_ENABLED_KEY =
   "rock-calculator.miniapp.type-analysis-enabled.v1";
 export const MINIAPP_NEGATIVE_STATUS_ENABLED_KEY =
@@ -862,7 +861,8 @@ export function createPersistence({ storage }) {
       }
       storage.set(MINIAPP_MEMORY_ENABLED_KEY, enabled);
       if (!enabled) {
-        storage.remove(ENCOUNTER_STATE_KEY);
+        // 清除记忆时一并清理旧版留下的奇遇记录。
+        storage.remove("rock-calculator.miniapp.encounter.v1");
         storage.remove(MINIAPP_STATE_KEY);
       }
       return enabled;

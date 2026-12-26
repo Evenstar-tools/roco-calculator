@@ -1,6 +1,5 @@
 export default defineAppConfig({
   pages: ["pages/index/index"],
-  subPackages: [{ root: "encounter", pages: ["pages/index/index"] }],
   darkmode: true,
   themeLocation: "theme.json",
   window: {

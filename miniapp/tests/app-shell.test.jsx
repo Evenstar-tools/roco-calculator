@@ -205,6 +205,7 @@ describe("miniapp shell", () => {
       `小程序 v${MINIAPP_VERSION} · 网页核心 v${WEB_CORE_VERSION}`,
     );
     render(<AppHeader dataVersion="data-v1" />);
+    expect(screen.queryByRole("button", { name: /^(奇遇|PVP)计算$/ })).not.toBeInTheDocument();
     expect(screen.queryByText(MINIAPP_RELEASE_LABEL)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     expect(screen.getByText(MINIAPP_RELEASE_LABEL)).toBeInTheDocument();
