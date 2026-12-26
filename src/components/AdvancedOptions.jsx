@@ -1,4 +1,5 @@
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
+import { isTigerTrait } from "../domain/s6-tiger.js";
 import { gainLabels, gainTermLabel, sourceLabel } from "../domain/gain-provenance.js";
 import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -230,6 +231,81 @@ function fixedPowerLabel(step, gains) {
   return step.label;
 }
 
+function HitFormula({ title, attackLabel, defenseLabel, reductionLabel, attack, power, coefficient, level,
+  numerator, defense, reduction, oneHit, finalMultiplier = 1, result = oneHit }) {
+  const { tc } = useCalculatorLocale();
+  return (
+    <FormulaRow title={title} tone="one-hit">
+      <AuditChip label={attackLabel} tone="one-hit" value={displayNumber(attack)} />
+      <Operator>×</Operator>
+      <AuditChip label="威力" tone="one-hit" value={displayNumber(power)} />
+      <Operator>×</Operator>
+      <AuditChip label="等级系数" tone="one-hit" value={displayLevelCoefficient(coefficient, level)} />
+      <Operator>→</Operator>
+      <span className="formula-audit__rounding">{tc("四舍五入")}</span>
+      <AuditChip label="伤害分子" tone="one-hit" value={displayNumber(numerator)} />
+      <Operator>÷</Operator>
+      <AuditChip label={defenseLabel} tone="one-hit" value={displayNumber(defense)} />
+      {Number(reduction) !== 1 && <>
+        <Operator>×</Operator>
+        <AuditChip label={reductionLabel || "伤害保留"} tone="one-hit" value={displayNumber(reduction)} />
+      </>}
+      <Operator>→</Operator>
+      <span className="formula-audit__rounding">{tc("向下取整")}</span>
+      {Number(finalMultiplier) !== 1 && <>
+        <AuditChip label="减伤后" tone="one-hit" value={displayNumber(oneHit)} />
+        <Operator>×</Operator>
+        <AuditChip label="最终倍率" tone="one-hit" value={displayNumber(finalMultiplier)} />
+        <Operator>→</Operator>
+        <span className="formula-audit__rounding">{tc("向下取整")}</span>
+      </>}
+      <AuditChip label="结果" tone="result" value={displayNumber(result)} />
+    </FormulaRow>
+  );
+}
+
+function TigerFormula({ strike }) {
+  const { tc } = useCalculatorLocale();
+  const hit = strike.hitFormula;
+  return <>
+    <FormulaRow title={strike.name} tone="display">
+      <AuditChip label={strike.manualCost ? "敌方总能耗（手动）" : strike.afterIce ? "敌方总能耗（加费后）" : "敌方总能耗"} tone="display" value={strike.cost} />
+      <Operator>×</Operator>
+      <AuditChip label="系数" tone="display" value={strike.factor} />
+      <Operator>=</Operator>
+      <AuditChip label="每次基础威力" tone="display" value={strike.basePower} />
+      {strike.momentumPercent > 0 && <>
+        <Operator>×</Operator>
+        <AuditChip label="蓄势试算" tone="display" value={`(1 + ${strike.momentumPercent}%)`} />
+        <Operator>→</Operator>
+        <span className="formula-audit__rounding">{tc("向下取整")}</span>
+        <AuditChip label="加成后威力" tone="display" value={strike.power} />
+      </>}
+      {hit && <>
+        <Operator>×</Operator>
+        <AuditChip label="本系" tone="display" value={displayNumber(strike.stab)} />
+        <Operator>×</Operator>
+        <AuditChip label="克制倍率" tone="display" value={displayNumber(strike.typeMultiplier)} />
+        <Operator>=</Operator>
+        <AuditChip label="冰系物伤威力" tone="result" value={displayNumber(hit.calculationPower)} />
+      </>}
+      <small className="formula-audit__note">
+        {tc("附伤单独结算，不受本招威力 −30% 和连击次数影响。")}
+        {tc(strike.momentumEnabled
+          ? "已开启蓄势试算，每层 +30%。印记增伤待实测。"
+          : "未计入蓄势等威力印记，印记增伤待实测。")}
+      </small>
+    </FormulaRow>
+    {hit && <HitFormula
+      title="每次附伤" attackLabel="物攻" defenseLabel="物防"
+      attack={strike.attackerStat} defense={strike.defenderDefense}
+      power={hit.calculationPower} coefficient={hit.coefficient} level={hit.level}
+      numerator={hit.numerator} reduction={hit.damageReductionMultiplier} oneHit={hit.oneHit}
+      finalMultiplier={hit.finalDamageMultiplier} result={strike.hitDamages[0]}
+    />}
+  </>;
+}
+
 export function FormulaAudit({ result }) {
   const { tc, entityName } = useCalculatorLocale();
   if (result?.sourceKind === "bloodline") {
@@ -300,7 +376,8 @@ export function FormulaAudit({ result }) {
   }
 
   const casts = result?.casts;
-  const audit = buildFormulaAudit(casts?.[0] ?? result);
+  const firstCast = casts?.[0] ?? result;
+  const audit = buildFormulaAudit(firstCast);
   if (!audit) {
     return (
       <section className="formula-audit">
@@ -316,11 +393,17 @@ export function FormulaAudit({ result }) {
   const numerator = audit.numerator;
   const oneHit = audit.oneHit;
   const total = audit.total;
-  const gains = result.gainSources ?? {};
+  const tiger = firstCast.traitSettlements?.find(isTigerTrait);
+  const otherTraitDamage = total.traitDamage - (tiger?.damage ?? 0);
+  const gains = firstCast.gainSources ?? result.gainSources ?? {};
   const percentSources = [...(power.manual ? [] : gains.staticPercent ?? []), ...(gains.powerPercent ?? [])];
   const factors = audit.formulaPower.factors.filter((factor) => Math.abs(Number(factor.value) - 1) > 1e-10);
+  // 一层蓄势恰好抵消本招的减威力，仍要展示两项来源。
+  const showPercent = power.hasPercentStep && (
+    power.percentAdds !== 0 || (tiger && power.percentInputs.some(amount => Number(amount) !== 0))
+  );
   const expandPower = !power.manualPanel && (Number.isFinite(Number(power.conditional)) && Number(power.conditional) !== Number(power.base) || power.fixedSteps.length > 0 || (
-    power.hasPercentStep && (power.percentAdds !== 0 || Number(power.percentBefore) !== Number(power.percentAfter))
+    showPercent || (power.hasPercentStep && Number(power.percentBefore) !== Number(power.percentAfter))
   ));
   const simpleDisplay = power.manualPanel || (!expandPower && factors.length === 0 &&
     Number(power.effective) === Number(audit.formulaPower.displayed));
@@ -360,7 +443,7 @@ export function FormulaAudit({ result }) {
             <Operator>{step.amount < 0 ? tc("−") : tc("+")}</Operator>
             <AuditChip label={fixedPowerLabel(step, gains)} tone="display" value={displayNumber(Math.abs(step.amount))} />
           </span>)}
-          {power.hasPercentStep && power.percentAdds !== 0 ? <>
+          {showPercent ? <>
             {power.fixedSteps.length || !powerChainMatches ? <>
               <Operator>{powerChainMatches ? tc("=") : tc("→")}</Operator>
               <AuditChip label="加成基数" tone="display" value={displayNumber(power.percentBefore)} />
@@ -403,34 +486,19 @@ export function FormulaAudit({ result }) {
         </>}
       </FormulaRow>
 
-      <FormulaRow title={tc("每段伤害")} tone="one-hit">
-        <AuditChip label={gainTermLabel(audit.attackLabel, gains.attack, "层")} tone="one-hit" value={displayNumber(numerator.attack)} />
-        <Operator>×</Operator>
-        <AuditChip label="威力" tone="one-hit" value={displayNumber(numerator.power)} />
-        <Operator>×</Operator>
-        <AuditChip
-          label="等级系数"
-          tone="one-hit"
-          value={displayLevelCoefficient(numerator.coefficient, numerator.level)}
-        />
-        <Operator>→</Operator>
-        <span className="formula-audit__rounding">{tc("四舍五入")}</span>
-        <AuditChip label="伤害分子" tone="one-hit" value={displayNumber(numerator.afterRound)} />
-        <Operator>÷</Operator>
-        <AuditChip label={gainTermLabel(audit.defenseLabel, gains.defense, "层")} tone="one-hit" value={displayNumber(oneHit.defense)} />
-        {Number(oneHit.reduction) !== 1 ? (
-          <>
-            <Operator>×</Operator>
-            <AuditChip label={gainLabels(gains.reduction) || "伤害保留"} tone="one-hit" value={displayNumber(oneHit.reduction)} />
-          </>
-        ) : null}
-        <Operator>→</Operator>
-        <span className="formula-audit__rounding">{tc("向下取整")}</span>
-        <AuditChip label="结果" tone="result" value={displayNumber(oneHit.afterFloor)} />
-      </FormulaRow>
+      <HitFormula
+        title={tiger ? "本招每段" : "每段伤害"}
+        attackLabel={gainTermLabel(audit.attackLabel, gains.attack, "层")}
+        defenseLabel={gainTermLabel(audit.defenseLabel, gains.defense, "层")}
+        reductionLabel={gainLabels(gains.reduction)}
+        attack={numerator.attack} power={numerator.power}
+        coefficient={numerator.coefficient} level={numerator.level} numerator={numerator.afterRound}
+        defense={oneHit.defense} reduction={oneHit.reduction} oneHit={oneHit.afterFloor}
+      />
+      {tiger && <TigerFormula strike={tiger} />}
 
       {!redundantTotal && <FormulaRow title={tc(casts ? "首次伤害" : "总伤害")} tone="total">
-        <AuditChip label="每段" tone="total" value={displayNumber(oneHit.afterFloor)} />
+        <AuditChip label={tiger ? (total.hitCount > 1 ? "本招每段" : "本招") : "每段"} tone="total" value={displayNumber(oneHit.afterFloor)} />
         {Number(total.finalMultiplier) !== 1 ? (
           <>
             <Operator>×</Operator>
@@ -462,13 +530,21 @@ export function FormulaAudit({ result }) {
             />
           </>
         ) : null}
-        {total.traitDamage > 0 ? (
+        {tiger && tiger.damage > 0 && <>
+          <Operator>+</Operator>
+          <AuditChip label={tiger.name} tone="total" value={displayNumber(tiger.hitDamages[0])} />
+          {tiger.hitDamages.length > 1 && <>
+            <Operator>×</Operator>
+            <AuditChip label="追加次数" tone="total" value={tiger.hitDamages.length} />
+          </>}
+        </>}
+        {otherTraitDamage > 0 ? (
           <>
             <Operator>+</Operator>
             <AuditChip
-              label="戏耍真伤"
+              label={stepByLabel(firstCast, "戏耍特性伤害") ? "戏耍真伤" : "特性附伤"}
               tone="total"
-              value={displayNumber(total.traitDamage)}
+              value={displayNumber(otherTraitDamage)}
             />
           </>
         ) : null}

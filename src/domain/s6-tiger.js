@@ -38,15 +38,18 @@ export function tigerAttack(attacker, defender, context, skill, momentumPercent 
   if (!trait) return undefined;
   const fields = projectTraitRuntimeContext(context, trait, tigerInputs(trait));
   let cost = defender.confirmedTotalSkillCost === null ? null : defender.totalSkillCost;
-  if (fields.enemyTotalSkillCostAuto === false) cost = Math.max(0, Math.trunc(Number(fields.enemyTotalSkillCost) || 0));
-  else if (skill?.name === "冰晶坠" && defender.afterIceCost !== undefined) cost = defender.afterIceCost;
+  const manualCost = fields.enemyTotalSkillCostAuto === false;
+  const afterIce = !manualCost && skill?.name === "冰晶坠" && defender.afterIceCost !== undefined;
+  if (manualCost) cost = Math.max(0, Math.trunc(Number(fields.enemyTotalSkillCost) || 0));
+  else if (afterIce) cost = defender.afterIceCost;
   const boss = trait.name === "骑士誓言";
-  return { name: trait.name, factor: boss ? 4 : 6, cost, hits: boss ? 2 : 1,
-    momentumPercent: boss && fields.s6TigerMomentum ? momentumPercent : 0 };
+  const momentumEnabled = boss && Boolean(fields.s6TigerMomentum);
+  return { name: trait.name, factor: boss ? 4 : 6, cost, manualCost, afterIce, hits: boss ? 2 : 1,
+    momentumEnabled, momentumPercent: momentumEnabled ? momentumPercent : 0 };
 }
 
 // 附伤只按选定的蓄势加成修正威力，不继承携带技能的 -30%、其他增幅或连击。
-export function tigerStrike({ name, factor, cost, hits, momentumPercent = 0, attacker, defender, context, typeChart, level, attackerStat,
+export function tigerStrike({ name, factor, cost, manualCost, afterIce, hits, momentumEnabled, momentumPercent = 0, attacker, defender, context, typeChart, level, attackerStat,
   defenderDefense, reduction, finalMultiplier, resolveDefense }) {
   const basePower = cost * factor;
   const power = momentumPercent ? Math.floor(basePower * (100 + momentumPercent) / 100) : basePower;
@@ -55,12 +58,21 @@ export function tigerStrike({ name, factor, cost, hits, momentumPercent = 0, att
   const { type } = resolveS6DamageType(attacker, defender, skill, context);
   const typeMultiplier = getTypeMultiplier(type, defender.types, typeChart);
   const stab = attacker.types.includes("冰") ? 1.25 : 1;
-  const hitDamages = Array.from({ length: hits }, () => !power ? 0 : calculateDamage({
+  const calculationPower = power * typeMultiplier * stab;
+  const damageReductionMultiplier = reduction * (defense.damageReductionMultiplier ?? 1);
+  const finalDamageMultiplier = finalMultiplier * (defense.finalDamageMultiplier ?? 1);
+  const strikes = power ? Array.from({ length: hits }, () => calculateDamage({
     attackerStat, defenderDefense, level, hitCount: 1,
-    displayedPower: power * typeMultiplier * stab,
-    damageReductionMultiplier: reduction * (defense.damageReductionMultiplier ?? 1),
-    finalDamageMultiplier: finalMultiplier * (defense.finalDamageMultiplier ?? 1),
-  }).total);
+    displayedPower: calculationPower, damageReductionMultiplier, finalDamageMultiplier,
+  })) : [];
+  const hitDamages = power ? strikes.map(hit => hit.total) : Array(hits).fill(0);
   const damage = hitDamages.reduce((sum, amount) => sum + amount, 0);
-  return { name, factor, cost, basePower, momentumPercent, power, typeMultiplier, stab, attackerStat, defenderDefense, hitDamages, damage };
+  // 两次追击的输入相同。保留单次取整步骤，详情不复用本招的攻防与减伤。
+  const first = strikes[0];
+  const hitFormula = first && {
+    calculationPower, level, coefficient: first.coefficient, numerator: first.numerator,
+    damageReductionMultiplier, oneHit: first.oneHit, finalDamageMultiplier,
+  };
+  return { name, factor, cost, manualCost, afterIce, basePower, momentumEnabled, momentumPercent, power, typeMultiplier, stab,
+    attackerStat, defenderDefense, hitFormula, hitDamages, damage };
 }

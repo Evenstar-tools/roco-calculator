@@ -1787,6 +1787,7 @@ export function calculateSkillResult({
     staticPercent: panelPowerOverride || staticPowerOverride ? [] : staticPercentSources,
     powerPercent: panelPowerOverride ? [] : [
       ...traitGains("powerPercentAdd"),
+      ...(tiger && sourceMarkEffects.momentumPowerPercent ? namedGain("蓄势", sourceMarkEffects.momentumPowerPercent / 100, "mark") : []),
       ...namedGain("雨天", rainPowerPercentAdd, "weather"),
     ],
     traitFixed: panelPowerOverride ? [] : [

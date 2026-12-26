@@ -32,6 +32,29 @@ function openBattle(mode, attacker, skill, defender, viewMode = "detailed", defe
   render(<App initialSnapshot={data} initialWorkspace={{ state, activeDirection: "forward", viewMode }} />);
 }
 
+test.each([
+  ["冰晶古齿虎", "虎啸", 6],
+  ["古齿帝牙", "骑士誓言", 4],
+])("%s 高级选项按冰系物伤展开附伤，区分本招和蓄势试算", (member, trait, factor) => {
+  openBattle("four", member, "冰之雾", "罗隐", "detailed", "蝙蝠");
+  fireEvent.click(screen.getByRole("button", { name: "高级选项" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "进攻方正面印记" }), { target: { value: "momentum" } });
+  const audit = document.querySelector(".formula-audit");
+  expect(audit).not.toHaveTextContent("戏耍真伤");
+  expect(audit).toHaveTextContent("− 30%（" + trait + "） + 30%（蓄势）");
+  expect(audit).toHaveTextContent("系数" + factor);
+  expect(audit).toHaveTextContent("每次附伤物攻");
+  expect(audit).toHaveTextContent("未计入蓄势");
+  if (member === "古齿帝牙") {
+    expect(audit).toHaveTextContent("追加次数2");
+    fireEvent.click(screen.getByRole("checkbox", { name: /附伤计入蓄势/ }));
+    expect(audit).toHaveTextContent("蓄势试算(1 + 30%)");
+    expect(audit).toHaveTextContent("印记增伤待实测");
+  } else {
+    expect(audit).not.toHaveTextContent("追加次数");
+  }
+});
+
 test.each(["single", "four"])("%s 梦回童年使二阶精灵退至蛋，结算后不重复", mode => {
   openBattle(mode, "幻晶龙炎", "梦回童年", "彩尖猬");
   fireEvent.click(screen.getByRole("button", { name: mode === "single" ? "使用技能" : "攻击方技能1使用技能" }));
