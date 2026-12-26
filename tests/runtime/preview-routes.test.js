@@ -85,6 +85,8 @@ test.each(["S5", "S6"])("formal CN %s keeps the root path and refuses a stale se
   expect(routeFor("cn")).toBe("/cn/");
   expect(IS_PREVIEW_BUILD).toBe(false);
   expect(IS_S6_FORMAL).toBe(season === "S6");
+  const { HOME_PAGE_METADATA, DEER_PAGE_METADATA } = await import("../../src/seo/page-metadata.js");
+  for (const page of [HOME_PAGE_METADATA, DEER_PAGE_METADATA]) expect(page.description).toContain("国服 " + season + " 数据");
   const { loadServerSnapshot } = await import("../../src/runtime/load-snapshot.js");
   const reply = seasonId => ({ ok: true, json: async () => ({
     meta: { seasonId, id: "s4-2026-09-10", rulesVersion: "s4-2026-09-10" },

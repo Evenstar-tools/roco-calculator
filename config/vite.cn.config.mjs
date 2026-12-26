@@ -14,7 +14,12 @@ export function createCnConfig({ seasonId, snapshotLoader, loadRuntime }) {
     publicDir: local("../public/"),
     base: "/",
     define: { "import.meta.env.ROCO_CN_SEASON": JSON.stringify(seasonId) },
-    plugins: [s5PreviewPresetsPlugin({ snapshotLoader }), s5BwikiRuntimePlugin({ loadRuntime }),
+    plugins: [{
+      name: "cn-season-metadata",
+      transformIndexHtml: html => html
+        .replace(/国服 S\d+ 数据/gu, `国服 ${seasonId} 数据`)
+        .replace(/content="洛克计算器 · S\d+"/gu, `content="洛克计算器 · ${seasonId}"`),
+    }, s5PreviewPresetsPlugin({ snapshotLoader }), s5BwikiRuntimePlugin({ loadRuntime }),
       cnProductionPruningPlugin({ reviewedS5: true })],
     server: { warmup: { clientFiles: [] } },
     build: { target: "es2022", outDir: local("../dist/client/"), emptyOutDir: true },

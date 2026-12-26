@@ -2,7 +2,7 @@ import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
 import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice, showTraitPanel } from "./domain/s6-card-traits.js";
-import { fieldShieldPercent } from "./domain/s6-turn.js";
+import { fieldShieldCooldown, fieldShieldPercent } from "./domain/s6-turn.js";
 import { IS_S6_FORMAL } from "./runtime/preview-channel.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
 import { getS5PreviewTraitInputs } from "./domain/s5-preview-traits.js";
@@ -1628,7 +1628,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       if (result?.reason?.includes("已离场")) return "请先换人";
       if (result?.reason?.includes("非本系技能禁用")) return "非本系禁用";
       if (result?.reason?.includes("该技能被打断")) return "已被打断";
-      if (result?.reason?.includes("防御技能冷却")) return "防御冷却中";
+      if (result?.reason === fieldShieldCooldown) return "防御冷却中";
       const missing = s6EnergyShortfall(state, side, result);
       if (missing) return "差 " + missing + " 能量";
     }
