@@ -6,6 +6,7 @@ import { getTypeMultiplier } from "../type-chart.js";
 export function starfallDamage({
   stacks,
   skill,
+  category,
   attackerStat,
   defenderDefense,
   defenderTypes,
@@ -35,7 +36,7 @@ export function starfallDamage({
     typeMultiplier *
     attackDefenseLevelMultiplier *
     otherPowerMultiplier;
-  const total = calculateDamage({
+  const hit = calculateDamage({
     attackerStat,
     displayedPower: calculationPower,
     defenderDefense,
@@ -43,11 +44,17 @@ export function starfallDamage({
     hitCount: 1,
     finalDamageMultiplier,
     level,
-  }).total;
+  });
   return {
-    total,
+    total: hit.total,
     power,
     typeMultiplier,
+    // 追加段独立结算。手动显示威力下，攻防值可能与主招不同。
+    hitFormula: {
+      category, attackerStat, defenderDefense, calculationPower, attackDefenseLevelMultiplier, otherPowerMultiplier,
+      level, coefficient: hit.coefficient, numerator: hit.numerator, damageReductionMultiplier,
+      oneHit: hit.oneHit, finalDamageMultiplier,
+    },
   };
 }
 
@@ -59,8 +66,8 @@ export function resolveStarfallCounter({
   if (!stacks) return unresolvedResult(skill, {
     status: "unsupported", reason: "敌方没有星陨印记",
   }, { combatPanel });
-  const { total, power, typeMultiplier } = starfallDamage({
-    stacks, skill, typeChart, level, forceTrigger: true, defenderTypes: defender.types,
+  const { total, power, typeMultiplier, hitFormula } = starfallDamage({
+    stacks, skill, category: "magical", typeChart, level, forceTrigger: true, defenderTypes: defender.types,
     attackerStat: defender.traits.some(item => item.name === "童心")
       ? attacker.panelStats.magicalAttack : combatPanel.attacker.magicalAttack,
     defenderDefense: defenseStatForDamage(defender.panelStats.magicalDefense,
@@ -83,7 +90,7 @@ export function resolveStarfallCounter({
     lethal: (defenderCurrentHp ?? defender.panelStats.hp) <= total,
     markSettlements: [{ markId: "starfall", name: "星陨", side: targetSide, stacks, status: "applied",
       damage: total, text: "星陨 ×" + stacks + " +" + total + " 伤害" }],
-    formulaSteps: [formulaStep("引力偏转 · 星陨魔伤", { stacks, power, typeMultiplier }, 0, total, source)],
+    formulaSteps: [formulaStep("引力偏转 · 星陨魔伤", { stacks, power, typeMultiplier, hitFormula }, 0, total, source)],
     traitSettlements: [], sources: [source], warnings: [],
   };
 }

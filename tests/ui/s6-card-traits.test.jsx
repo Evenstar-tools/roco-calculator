@@ -55,6 +55,36 @@ test.each([
   }
 });
 
+test("星陨与重组各显示一次幻系结算，300% 只放大重组威力", () => {
+  openBattle("four", "罗隐", "蝙蝠", "冰晶古齿虎");
+  fireEvent.click(screen.getByRole("button", { name: "高级选项" }));
+  const change = (name, value) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  change("防御方负面印记", "starfall");
+  change("防御方星陨层数", "3");
+  change("进攻方正面印记", "reassembly");
+  change("进攻方重组层数", "3");
+  const audit = document.querySelector(".formula-audit");
+  expect(audit).toHaveTextContent("3² + 24 × 3 − 24=幻系威力57");
+  expect(audit).toHaveTextContent("应对防御300%=幻系威力225");
+  expect(audit).toHaveTextContent("星陨伤害物攻");
+  expect(audit).toHaveTextContent("重组伤害物攻");
+  expect(audit.querySelectorAll(".formula-audit__row[data-tone=one-hit]")).toHaveLength(3);
+  change("防御方负面印记", "");
+  expect(audit).not.toHaveTextContent("星陨威力");
+  expect(audit).toHaveTextContent("重组威力");
+});
+
+test("引力偏转只有星陨魔伤，详情不凭空追加主招和重组", () => {
+  openBattle("four", "抹抹擦", "引力偏转", "恶魔狼");
+  fireEvent.click(screen.getByRole("button", { name: "高级选项" }));
+  fireEvent.change(screen.getByLabelText("防御方负面印记"), { target: { value: "starfall" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /攻击方技能1应对攻击成功/ }));
+  const audit = document.querySelector(".formula-audit");
+  expect(audit).toHaveTextContent("星陨伤害魔攻");
+  expect(audit).toHaveTextContent("魔防");
+  expect(audit).not.toHaveTextContent(/静态威力|重组|本招每段/);
+});
+
 test.each(["single", "four"])("%s 梦回童年使二阶精灵退至蛋，结算后不重复", mode => {
   openBattle(mode, "幻晶龙炎", "梦回童年", "彩尖猬");
   fireEvent.click(screen.getByRole("button", { name: mode === "single" ? "使用技能" : "攻击方技能1使用技能" }));

@@ -264,6 +264,51 @@ function HitFormula({ title, attackLabel, defenseLabel, reductionLabel, attack, 
   );
 }
 
+function PhantomFormula({ step, prefix = "" }) {
+  const { stacks, power, typeMultiplier, basePower, multiplier, stab, excludesRain, hitFormula: hit } = step.input;
+  const reassembly = multiplier != null;
+  const name = reassembly ? "重组" : "星陨";
+  const magical = hit.category === "magical";
+  return <>
+    <FormulaRow title={prefix + name + "威力"} tone="display">
+      {reassembly ? <>
+        <AuditChip label={excludesRain ? "本招威力（不含雨天）" : "本招威力"} value={displayNumber(basePower)} tone="display" />
+        <Operator>×</Operator>
+        <AuditChip label={multiplier === 3 ? "应对防御" : "重组"} value={multiplier * 100 + "%"} tone="display" />
+        {stab !== 1 && <>
+          <Operator>×</Operator>
+          <AuditChip label="幻系本系" value={displayNumber(stab)} tone="display" />
+        </>}
+      </> : <>
+        <AuditChip label="星陨层数" value={stacks} tone="display" />
+        <Operator>→</Operator>
+        <AuditChip label="层数公式" value={`${stacks}² + 24 × ${stacks} − 24`} tone="display" />
+      </>}
+      <Operator>=</Operator>
+      <AuditChip label="幻系威力" value={displayNumber(power)} tone="display" />
+      <Operator>×</Operator>
+      <AuditChip label="幻系克制" value={displayNumber(typeMultiplier)} tone="display" />
+      {hit.attackDefenseLevelMultiplier !== 1 && <>
+        <Operator>×</Operator>
+        <AuditChip label="能力等级" value={displayNumber(hit.attackDefenseLevelMultiplier)} tone="display" />
+      </>}
+      {hit.otherPowerMultiplier !== 1 && <>
+        <Operator>×</Operator>
+        <AuditChip label="其他倍率" value={displayNumber(hit.otherPowerMultiplier)} tone="display" />
+      </>}
+      <Operator>=</Operator>
+      <AuditChip label="结算威力" value={displayNumber(hit.calculationPower)} tone="result" />
+    </FormulaRow>
+    <HitFormula
+      title={prefix + name + "伤害"} attackLabel={magical ? "魔攻" : "物攻"} defenseLabel={magical ? "魔防" : "物防"}
+      attack={hit.attackerStat} defense={hit.defenderDefense} power={hit.calculationPower}
+      coefficient={hit.coefficient} level={hit.level} numerator={hit.numerator}
+      reduction={hit.damageReductionMultiplier} oneHit={hit.oneHit}
+      finalMultiplier={hit.finalDamageMultiplier} result={step.after}
+    />
+  </>;
+}
+
 function TigerFormula({ strike }) {
   const { tc } = useCalculatorLocale();
   const hit = strike.hitFormula;
@@ -393,6 +438,25 @@ export function FormulaAudit({ result }) {
   const numerator = audit.numerator;
   const oneHit = audit.oneHit;
   const total = audit.total;
+  const phantomSteps = (firstCast.formulaSteps ?? []).filter(step =>
+    (step.source === "reviewed-rule:starfall-v1" || step.source === "reviewed-rule:reassembly-v1") &&
+    step.input?.hitFormula);
+  const counter = stepByLabel(firstCast, "引力偏转 · 星陨魔伤");
+  const sequence = firstCast.choiceTraitSequence;
+  if (phantomSteps.length && (counter || sequence)) {
+    return (
+      <section className="formula-audit">
+        <header>
+          <strong>{tc("伤害计算过程")}</strong>
+          <span>{tc(firstCast.skillName)}</span>
+        </header>
+        {phantomSteps.map((step, index) => (
+          <PhantomFormula key={index} step={step} prefix={sequence ? step.label.split(" · ")[0] + " · " : ""} />
+        ))}
+        {sequence && <FormulaRow title="分段合计" tone="total">{sequence.text}</FormulaRow>}
+      </section>
+    );
+  }
   const tiger = firstCast.traitSettlements?.find(isTigerTrait);
   const otherTraitDamage = total.traitDamage - (tiger?.damage ?? 0);
   const gains = firstCast.gainSources ?? result.gainSources ?? {};
@@ -487,7 +551,7 @@ export function FormulaAudit({ result }) {
       </FormulaRow>
 
       <HitFormula
-        title={tiger ? "本招每段" : "每段伤害"}
+        title={tiger || phantomSteps.length ? "本招每段" : "每段伤害"}
         attackLabel={gainTermLabel(audit.attackLabel, gains.attack, "层")}
         defenseLabel={gainTermLabel(audit.defenseLabel, gains.defense, "层")}
         reductionLabel={gainLabels(gains.reduction)}
@@ -495,10 +559,11 @@ export function FormulaAudit({ result }) {
         coefficient={numerator.coefficient} level={numerator.level} numerator={numerator.afterRound}
         defense={oneHit.defense} reduction={oneHit.reduction} oneHit={oneHit.afterFloor}
       />
+      {phantomSteps.map((step, index) => <PhantomFormula step={step} key={index} />)}
       {tiger && <TigerFormula strike={tiger} />}
 
       {!redundantTotal && <FormulaRow title={tc(casts ? "首次伤害" : "总伤害")} tone="total">
-        <AuditChip label={tiger ? (total.hitCount > 1 ? "本招每段" : "本招") : "每段"} tone="total" value={displayNumber(oneHit.afterFloor)} />
+        <AuditChip label={tiger || phantomSteps.length ? (total.hitCount > 1 ? "本招每段" : "本招") : "每段"} tone="total" value={displayNumber(oneHit.afterFloor)} />
         {Number(total.finalMultiplier) !== 1 ? (
           <>
             <Operator>×</Operator>
