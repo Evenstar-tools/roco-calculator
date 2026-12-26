@@ -19,8 +19,10 @@ import { AbilityWorkbench } from "./AbilityWorkbench.jsx";
 import { createTeamMember } from "../state/team-presets.js";
 import { analyzeTeamTypes } from "../domain/team-type-analysis.js";
 import { useMediaQuery } from "../hooks/useMediaQuery.js";
+import { useTeamCandidates } from "../hooks/useTeamCandidates.js";
 import { ElementIcon } from "./ElementIcon.jsx";
 import { TeamAnalysisPanel } from "./TeamAnalysisPanel.jsx";
+import { TeamHealth } from "./TeamHealth.jsx";
 import { teamWeaknessRows } from "./TeamWeaknessSummary.jsx";
 import { TeamMemberEditor } from "./TeamMemberEditor.jsx";
 import { TeamRoster } from "./TeamRoster.jsx";
@@ -122,6 +124,7 @@ export function TeamDrawer({
   const [renaming, setRenaming] = useState(false);
   const [paneMode, setPaneMode] = useState("member");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const candidates = useTeamCandidates(serverId, snapshot.meta?.seasonId);
   const activeTeam =
     teamsState.teams.find((team) => team.id === teamsState.activeTeamId) ??
     null;
@@ -256,11 +259,17 @@ export function TeamDrawer({
   const currentTab = paneMode === "member" || !analysisAvailable
     ? analysisAvailable ? memberPage : "configure"
     : paneMode;
+  const selectMember = index => navigate(() => {
+    onAnalysisEntryClear?.();
+    setSelectedIndex(index);
+    return true;
+  }, Boolean(analysisEntry || index !== selectedIndex));
   const tabs = [
     ["configure", t("成员配置"), !activeTeam],
     ["ability", t("能力分析"), !analysisAvailable || !(activeTeam || analysisEntry)],
     ["analysis", t("属性覆盖"), !activeTeam || !analysisAvailable],
     ["matchup", t("对位"), !activeTeam || !analysisAvailable],
+    ["health", t("队伍体检"), !activeTeam || !analysisAvailable],
   ];
   const selectTab = (tab) => navigate(() => {
     setExchangeMode(null);
@@ -530,7 +539,7 @@ export function TeamDrawer({
           ])}
           {hasWorkspaceContent ? (
             <small className="team-drawer__scope">
-              {currentTab === "analysis" || currentTab === "matchup"
+              {currentTab === "analysis" || currentTab === "matchup" || currentTab === "health"
                 ? t("整队 · {name}", { name: activeTeam?.name ?? "" })
                 : t("当前成员 · {name}", { name: analysisEntry ? t(sourceLabel) : `${t(sourceLabel)} ${t(activeSpirit?.fullName ?? t("空位"))}` })}
             </small>
@@ -602,13 +611,7 @@ export function TeamDrawer({
                         : to < from && current >= to && current < from ? current + 1 : current);
                       return true;
                     }) : undefined}
-                    onSelect={(index) =>
-                      navigate(() => {
-                        onAnalysisEntryClear?.();
-                        setSelectedIndex(index);
-                        return true;
-                      }, Boolean(analysisEntry || index !== selectedIndex))
-                    }
+                    onSelect={selectMember}
                     selectedIndex={analysisEntry ? -1 : selectedIndex}
                     snapshot={snapshot}
                   />
@@ -641,6 +644,9 @@ export function TeamDrawer({
                 <>
                   {(memberPage === "configure" || !analysisAvailable) && activeTeam ? (
                     <TeamMemberEditor
+                      key={activeTeam.id}
+                      candidates={analysisAvailable ? candidates : null}
+                      onAdvance={setSelectedIndex}
                       getSpiritConfiguration={getSpiritConfiguration}
                       hideSkillDescriptions={hideSkillDescriptions}
                       index={selectedIndex}
@@ -659,6 +665,8 @@ export function TeamDrawer({
                       {renderMemberHeader()}
                       <AbilityWorkbench
                         configuration={activeConfiguration}
+                        teamMembers={analysisEntry ? null : activeTeam?.members}
+                        onSelectMember={selectMember}
                         onApplyMember={
                           activeTeam && !analysisEntry
                             ? (member) => {
@@ -691,6 +699,23 @@ export function TeamDrawer({
                     </>
                   )}
                 </>
+              ) : paneMode === "health" && activeTeam ? (
+                <TeamHealth
+                  key={activeTeam.id}
+                  initialIndex={selectedIndex}
+                  members={activeTeam.members}
+                  snapshot={snapshot}
+                  candidates={candidates}
+                  getConfiguration={getSpiritConfiguration}
+                  onUpdateMember={(index,member) => onMemberChange(activeTeam.id, index, member)}
+                  spiritChoices={spiritChoices}
+                  onEditMember={(index) => navigate(() => {
+                    onAnalysisEntryClear?.();
+                    setSelectedIndex(index);
+                    setMemberPage("configure");
+                    setPaneMode("member");
+                  })}
+                />
               ) : (
                 <TeamAnalysisPanel
                   onApplyCandidate={(spirit, template) => { const config = getSpiritConfiguration(spirit.id) ?? createTeamMember(snapshot, spirit.id); onApply?.("defender", { ...config, spiritId: spirit.id, displayIvs: { ...template.displayIvs }, natureId: template.natureId }); onClose(); }}

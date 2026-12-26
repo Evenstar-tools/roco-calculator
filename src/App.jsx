@@ -191,6 +191,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const [starfallSource, setStarfallSource] = useState(null);
   const [comparisonPreferences, setComparisonPreferences] = useState(null);
   const [rankingsVisited, setRankingsVisited] = useState(false);
+  const popularConfigCount = useMemo(() =>
+    serverId === "cn" && snapshot.meta?.seasonId === "S6" && snapshot.pvpPresets
+      ? Object.keys(snapshot.pvpPresets).length : POPULAR_CONFIG_COUNT,
+  [serverId, snapshot]);
   const initialState = useMemo(() => {
     if (initialWorkspace?.state) return structuredClone(initialWorkspace.state);
     const next = createProductInitialState(snapshot);
@@ -2336,6 +2340,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   ) : null;
 
   const overlayProps = {
+    popularConfigCount,
     menu: {
       actions: {
         onClose: () => overlays.menu.setOpen(false),
@@ -2378,7 +2383,6 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     cleanupConfigs: overlays.cleanupConfigsProps,
     firstRunGuide: {
       error: firstRunGuide.error,
-      importCount: POPULAR_CONFIG_COUNT,
       importing: firstRunGuide.importing,
       layoutKey: `${configurationEditable}:${viewMode}:${state.mode}`,
       onBack: () => firstRunGuide.setStep((current) => Math.max(0, current - 1)),

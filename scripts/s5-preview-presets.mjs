@@ -1,6 +1,7 @@
 import { s6RankedPreset } from "./s6-ranked-presets.mjs";
 import { readFileSync } from "node:fs";
 import { chooseDefaultSkillIds, getLegalSkillIds, reconcileSkillLoadout } from "../src/domain/skill-loadout.js";
+import { canRecommendSpirit } from "../src/domain/spirit-discovery.js";
 
 const presetFile = "data/presets/pvp-popular-configs.json";
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -10,8 +11,12 @@ const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url
 export function buildS5PopularConfigLibrary(snapshot) {
   const base = readJson(`../public/${presetFile}`);
   const additions = readJson("../data/presets/s5-popular-configs.json");
+  // Only advertise builds selectable in this season. The source archive and
+  // any previously saved members are untouched, including pending forms.
+  const available = snapshot?.meta?.seasonId === "S6" && (snapshot.meta.serverId ?? snapshot.serverId ?? "cn") === "cn"
+    ? new Set(snapshot.spirits.filter(canRecommendSpirit).map(row => row.id)) : null;
   const entries = [...new Map([...base.entries, ...additions.entries]
-    .map((entry) => [entry.spiritId, entry])).values()].map(entry => {
+    .map((entry) => [entry.spiritId, entry])).values()].filter(entry => !available || available.has(entry.spiritId)).map(entry => {
     if (!snapshot) return entry;
     const preferred = chooseDefaultSkillIds(snapshot, entry.spiritId);
     const legal = [...new Set([...preferred, ...getLegalSkillIds(snapshot, entry.spiritId)].filter(Boolean))];

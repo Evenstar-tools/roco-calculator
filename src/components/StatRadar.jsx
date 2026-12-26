@@ -10,7 +10,7 @@ const AXES = ["hp", "magicalAttack", "magicalDefense", "speed", "physicalDefense
 const point = ({ x, y }, radius, game = false) => `${((game ? 160 : 120) + x * radius).toFixed(2)},${((game ? 130 : 80) + y * radius).toFixed(2)}`;
 const outline = radius => AXES.map(axis => point(axis, radius)).join(" ");
 
-export function StatRadar({ className = "", displayIvs, ivLabel, label, minimumMaximum = 300, natureId, onIvChange, stats, variant }) {
+export function StatRadar({ className = "", displayIvs, ivLabel, label, lockUnusedIvs = false, minimumMaximum = 300, natureId, onIvChange, stats, variant }) {
   const { t } = useLocale();
   if (!AXES.every(({ stat }) => Number.isFinite(stats?.[stat]) && stats[stat] > 0)) return null;
   const maximum = Math.max(minimumMaximum, Math.ceil(Math.max(...AXES.map(({ stat }) => stats[stat])) / 100) * 100);
@@ -36,6 +36,7 @@ export function StatRadar({ className = "", displayIvs, ivLabel, label, minimumM
       {game && nature.upStat === stat && <ArrowFatUp aria-hidden="true" className="stat-radar__nature stat-radar__nature--up" size={15} weight="fill" />}
       {game && nature.downStat === stat && <ArrowFatDown aria-hidden="true" className="stat-radar__nature stat-radar__nature--down" size={15} weight="fill" />}
       {onIvChange && <input type="checkbox" checked={Number(displayIvs?.[stat]) === 60}
+        disabled={lockUnusedIvs && !Number(displayIvs?.[stat])}
         aria-label={t("{label}{stat}个体加点", { label: ivLabel, stat: t(STAT_LABELS[stat]) })}
         title={t("{stat}个体 {value}", { stat: t(STAT_LABELS[stat]), value: displayIvs?.[stat] ?? 0 })}
         onChange={event => onIvChange(stat, event.currentTarget.checked ? 60 : 0)} />}

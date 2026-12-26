@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { chooseDefaultSkillIds } from "../src/domain/skill-loadout.js";
 import { bindS6Catalog, supplement, mappedSkill } from "./s6-catalog.mjs";
-import { s6RankedPreset } from "./s6-ranked-presets.mjs";
+import { s6RankedPreset, compatibleVariantPresets } from "./s6-ranked-presets.mjs";
+import { buildS5PopularConfigLibrary } from "./s5-preview-presets.mjs";
 import { mergeEntityChangeInfo } from "../src/data/entity-change-history.js";
 import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mjs";
 
@@ -379,5 +380,11 @@ export async function buildS6PreviewSnapshot() {
 
 export async function buildS6PreviewRuntime() {
   const snapshot = await buildS6PreviewSnapshot();
-  return { ...await buildS5BwikiRuntime({ snapshot }), s6Baseline: snapshot.s6Baseline };
+  const runtime = await buildS5BwikiRuntime({ snapshot });
+  // Use the reviewed library after ranked skill replacements, without writing it
+  // into the player's saved setups or changing the learnset / comparison data.
+  const pvpPresets = Object.fromEntries(buildS5PopularConfigLibrary(snapshot).entries
+    .map(({ spiritId, displayIvs, natureId, skills }) => [spiritId, { displayIvs, natureId, skills }]));
+  const pvpVariants = compatibleVariantPresets(runtime, pvpPresets);
+  return { ...runtime, s6Baseline: snapshot.s6Baseline, pvpPresets, pvpVariants };
 }

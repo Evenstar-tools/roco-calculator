@@ -1,4 +1,6 @@
 import { normalizeNatureId } from "../domain/natures.js";
+import { pvpDefault } from "./pvp-defaults.js";
+import { BATTLE_ROLES } from "../features/team-ability/domain/team-roles.js";
 import { assertRepositoryEnvironment, createServerStorage, serverStorageKey, storageError } from "./server-storage.js";
 import { recoverPendingLineupIvs } from "./lineup-ivs.js";
 import { chooseDefaultSkillIds } from "../domain/skill-loadout.js";
@@ -118,6 +120,7 @@ function sanitizeMember(member) {
     ...(TEAM_BLOODLINE_VALUES.has(member.bloodlineType)
       ? { bloodlineType: member.bloodlineType }
       : {}),
+    ...(Object.hasOwn(BATTLE_ROLES, member.battleRole) ? { battleRole: member.battleRole } : {}),
     displayIvs: Object.fromEntries(
       STAT_KEYS.map((stat) => [stat, Number(member.displayIvs?.[stat]) || 0]),
     ),
@@ -225,6 +228,8 @@ export function createTeamMember(snapshot, spiritId) {
       spiritId,
     };
   }
+  const preset = pvpDefault(snapshot, spiritId);
+  if (preset) return preset;
   const four = chooseDefaultSkillIds(snapshot, spiritId);
   const defaults = (snapshot.meta?.serverId ?? snapshot.serverId ?? "cn") === "cn" &&
     snapshot.meta?.seasonId === "S6" && spirit.previewIdentity?.catalogId === "s6-announcement"
@@ -251,6 +256,12 @@ export function createTeamMemberFromSpiritConfig(config, { serverId = "cn" } = {
     return member;
   }
   return sanitizeMember(config);
+}
+
+export function teamMemberForPick(snapshot, spiritId, personal, serverId) {
+  return personal
+    ? createTeamMemberFromSpiritConfig(personal, { serverId })
+    : createTeamMember(snapshot, spiritId);
 }
 
 export function createTeamMemberFromSide(side, { serverId = "cn" } = {}) {

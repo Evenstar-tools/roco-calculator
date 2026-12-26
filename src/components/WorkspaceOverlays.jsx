@@ -77,6 +77,7 @@ export function WorkspaceOverlays({
   dataSource = {},
   displaySettings = {},
   firstRunGuide = {},
+  popularConfigCount = POPULAR_CONFIG_COUNT,
   menu,
   mobileResult,
   productAccess = {},
@@ -223,7 +224,7 @@ export function WorkspaceOverlays({
             type="button"
           >
             <span>{t("常用精灵配置")}</span>
-            {runtime.serverId === "cn" && <span className="app-menu__badge">{POPULAR_CONFIG_COUNT}</span>}
+            {runtime.serverId === "cn" && <span className="app-menu__badge">{popularConfigCount}</span>}
           </button>
           <button type="button" onClick={() => { menuActions.onConfigLibraryExport?.(); menuActions.onClose?.(); }}>{t("导入导出")}</button>
           {runtime.serverId === "global" && <button type="button" onClick={() => { menuActions.onShare?.(); menuActions.onClose?.(); }}>{t("分享当前配置")}</button>}
@@ -302,7 +303,7 @@ export function WorkspaceOverlays({
 
       {children}
 
-      <FirstRunGuide {...firstRunGuide} />
+      <FirstRunGuide importCount={popularConfigCount} {...firstRunGuide} />
 
       <WhatsNewDialog {...whatsNew} />
 
@@ -390,7 +391,7 @@ export function WorkspaceOverlays({
         </div>
       ) : null}
 
-      <ConfigLibraryDialog {...configLibrary} />
+      <ConfigLibraryDialog popularConfigCount={popularConfigCount} {...configLibrary} />
 
       <DataSourceDialog {...dataSource} />
 

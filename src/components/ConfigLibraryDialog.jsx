@@ -92,6 +92,7 @@ function ConfigEntryList({ entries, emptyMessage, skillById, spiritById, stableH
 export function ConfigLibraryDialog({
   error,
   exportSummary,
+  popularConfigCount = POPULAR_CONFIG_COUNT,
   mode,
   onClose,
   onConfirmImport,
@@ -272,7 +273,7 @@ export function ConfigLibraryDialog({
             {isPopular ? (
               <div className="popular-config-summary">
                 <div>
-                  <strong>{t("PVP 热门配置 · {count} 只", { count: serverId === "global" ? (parsed?.entries?.length ?? "—") : POPULAR_CONFIG_COUNT })}</strong>
+                  <strong>{t("PVP 热门配置 · {count} 只", { count: serverId === "global" ? (parsed?.entries?.length ?? "—") : popularConfigCount })}</strong>
                   <span>{t("安装后可离线导入")}</span>
                 </div>
                 {listedEntries.length > 0 ? (

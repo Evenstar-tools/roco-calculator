@@ -143,6 +143,7 @@ function uniqueSpirits(spirits) {
 
 export function SpiritPicker({
   caretLabel,
+  placeholder,
   clearOnOpen = false,
   compactIdentity = false,
   identityLabel,
@@ -457,7 +458,7 @@ export function SpiritPicker({
             if (selectedName && event.currentTarget.value === selectedName) event.currentTarget.select();
           }}
           onKeyDown={handleKeyDown}
-          placeholder={t("选精灵")}
+          placeholder={placeholder ?? t("选精灵")}
           ref={inputRef}
           role="combobox"
           value={open ? query : selectedName}
