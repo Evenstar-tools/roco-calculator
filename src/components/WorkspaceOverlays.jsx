@@ -1,3 +1,4 @@
+import { useMediaQuery } from "../hooks/useMediaQuery.js";
 import { useLocale } from "../i18n/LocaleContext.jsx";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
@@ -36,6 +37,39 @@ function trapFocus(event, container) {
   }
 }
 
+function MobileHitSummary({ result, presentation, tiger }) {
+  const { selectedResult: hit, defenderHp, selectedSkillName, attackerName, defenderName } = result;
+  const { damage, statusDamage, freezePercent, freezeLethal, lethal } = presentation;
+  const remaining = presentation.remainingHp ?? Math.max(0, defenderHp - damage);
+  const parts = [
+    ["主招", hit.mainDamage],
+    ["星陨", hit.additionalDamage],
+    ["重组", hit.reassemblyDamage],
+    [tiger?.name ?? "特性", hit.traitDamage],
+    ["异常", statusDamage],
+  ].filter(([, value]) => value > 0);
+  const split = parts.length > 1 && parts.reduce((n, [, value]) => n + value, 0) === damage;
+  return <>
+    <span className="mobile-hit__heading">
+      <strong className="mobile-result-bar__skill">{selectedSkillName}</strong>
+      <span className="mobile-result-bar__matchup">{attackerName} → {defenderName}</span>
+    </span>
+    <span className="mobile-hit__score">
+      <strong className="mobile-result-bar__damage">{damage}</strong> 伤害
+      <span className="mobile-result-bar__percent" data-last-valid="上次有效结果">
+        {lethal ? <b>{freezeLethal ? "冻结击倒" : "可击倒"}</b> : <>剩余 <b>{remaining}</b> HP</>}
+      </span>
+    </span>
+    <span className="mobile-hit__parts">
+      {split ? parts.map(([label, value], index) => (
+        <span key={label}>{index > 0 && "＋ "}{label} {label === tiger?.name ? tiger.trait : value}
+          {label === "重组" && <em>仅本次</em>}</span>
+      )) : <span>占满血 {(presentation.directPercent + presentation.statusPercent).toFixed(1)}%</span>}
+      {freezePercent > 0 && <span>冻结线 {freezePercent}%</span>}
+    </span>
+  </>;
+}
+
 export function WorkspaceOverlays({
   children,
   cleanupConfigs = {},
@@ -64,6 +98,10 @@ export function WorkspaceOverlays({
   const displaySettingsRef = useRef(null);
   const mobilePresentation = damagePresentation(mobileResult.result?.selectedResult);
   const tiger = tigerDamageParts(mobileResult.result?.selectedResult);
+  const portrait = useMediaQuery("(max-width: 620px) and (orientation: portrait)");
+  const showSources = mobileResult.bySource && portrait && mobileResult.viewMode === "detailed" &&
+    mobileResult.result?.mode === "four" && mobileResult.result.selectedResult?.status === "exact" &&
+    Number.isFinite(mobilePresentation.damage);
 
   useEffect(() => {
     if (!mobileResult.open) return undefined;
@@ -273,28 +311,31 @@ export function WorkspaceOverlays({
         <button
           aria-label={t("展开伤害结果")}
           className={`mobile-result-bar mobile-result-bar--${mobileResult.viewMode}${mobileActions.onOpenComparison ? " mobile-result-bar--with-comparison" : ""}`}
+          data-sources={showSources || undefined}
           onClick={mobileActions.onOpen}
           ref={mobileRefs.trigger}
           type="button"
         >
-          <span className="mobile-result-bar__matchup">
-            {entityName("spirit", { name: mobileResult.result.attackerName })} → {entityName("spirit", { name: mobileResult.result.defenderName })}
-          </span>
-          <span className="mobile-result-bar__skill">
-            {tc(mobileResult.result.selectedSkillName)}
-            {tiger && <> {tiger.skill} + {tc(tiger.name)} {tiger.trait}
-              {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
-              {mobilePresentation.statusDamage > 0 && <> + {tc("异常")} {mobilePresentation.statusDamage}</>}
-            </>}
-          </span>
-          <strong className="mobile-result-bar__damage">
-            {mobilePresentation.damage ?? "—"}
-          </strong>
-          <span className="mobile-result-bar__percent" data-last-valid={t("上次有效结果")}>
-            {Number.isFinite(mobilePresentation.percent)
-              ? `${mobilePresentation.percent.toFixed(1)}%`
-              : t(mobileResult.result.selectedResult.reason === "非伤害技能不计算伤害" ? "非伤害" : "待输入")}
-          </span>
+          {showSources ? <MobileHitSummary result={mobileResult.result} presentation={mobilePresentation} tiger={tiger} /> : <>
+            <span className="mobile-result-bar__matchup">
+              {entityName("spirit", { name: mobileResult.result.attackerName })} → {entityName("spirit", { name: mobileResult.result.defenderName })}
+            </span>
+            <span className="mobile-result-bar__skill">
+              {tc(mobileResult.result.selectedSkillName)}
+              {tiger && <> {tiger.skill} + {tc(tiger.name)} {tiger.trait}
+                {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
+                {mobilePresentation.statusDamage > 0 && <> + {tc("异常")} {mobilePresentation.statusDamage}</>}
+              </>}
+            </span>
+            <strong className="mobile-result-bar__damage">
+              {mobilePresentation.damage ?? "—"}
+            </strong>
+            <span className="mobile-result-bar__percent" data-last-valid={t("上次有效结果")}>
+              {Number.isFinite(mobilePresentation.percent)
+                ? `${mobilePresentation.percent.toFixed(1)}%`
+                : t(mobileResult.result.selectedResult.reason === "非伤害技能不计算伤害" ? "非伤害" : "待输入")}
+            </span>
+          </>}
         </button>
         {mobileActions.onOpenComparison ? <button type="button" className="mobile-comparison-entry damage-comparison-entry" onClick={mobileActions.onOpenComparison}>{t(mobileResult.hasCustomRaceStats ? "承伤对比（官方）" : "承伤对比")}</button> : null}
         </div>

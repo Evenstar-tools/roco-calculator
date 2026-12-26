@@ -1,3 +1,4 @@
+import { usedReassembly, withoutReassembly } from "./marks.js";
 import { withS6BossSkills } from "./battle-form.js";
 import { isTigerTrait } from "./s6-tiger.js";
 import { firstActionTraits, flashFor } from "./s6-turn.js";
@@ -264,7 +265,11 @@ function projectCasts(input, direction, first, count, user, target, skill) {
   const { state, side, skillIndex, snapshot } = input;
   if (first.status !== "exact" || !state.sides?.[side]?.skills?.four || !state.directions ||
       !needsCastProjection(user, target, state.directions[direction], skill, first)) {
-    return Array(count + 1).fill(first);
+    if (!usedReassembly(first)) return Array(count + 1).fill(first);
+    // 仅重组发生变化时，重算一次无重组的后续攻击即可，避免按追加次数重复计算全局。
+    const marks = { ...state.marks, [side]: withoutReassembly(state.marks[side]) };
+    const following = calculatePass(snapshot, { ...state, marks }, false)[direction].results[skillIndex];
+    return [first, ...Array(count).fill(following)];
   }
   const casts = [first];
   let current = input;

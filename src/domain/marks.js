@@ -145,6 +145,17 @@ export function createEmptyMarkSlot() {
   return { id: null, stacks: 0 };
 }
 
+// 按实际触发判断，减伤或取整到 0 的附伤也只结算一次。
+export function usedReassembly(result) {
+  return result?.markSettlements?.some(mark => mark.markId === "reassembly" && mark.status === "applied");
+}
+
+export function withoutReassembly(marks) {
+  return marks?.positive?.id === "reassembly"
+    ? { ...marks, positive: createEmptyMarkSlot() }
+    : marks;
+}
+
 export function createMarksState() {
   return {
     attacker: {

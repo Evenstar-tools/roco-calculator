@@ -1109,6 +1109,132 @@
   }
 }
 
+/* 手机竖屏保留四个技能搜索框。切槽时隐藏参数，但不卸载未提交的草稿。 */
+@media (max-width: 620px) and (orientation: portrait) {
+  [data-fold-slots] .skill-slot-group:not(.skill-slot-group--trait) .skill-slot {
+    grid-template-columns: 14px 52px minmax(0, 1fr) 22px 80px;
+  }
+
+  [data-fold-slots] .skill-slot-group .skill-slot > .skill-slot__damage {
+    width: 100%;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-fold-slots] .skill-slot__damage-values {
+    flex-direction: column-reverse;
+    gap: 4px;
+  }
+
+  [data-fold-slots] .skill-slot__damage-values > span {
+    max-width: 100%;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  [data-fold-slots] .skill-slot__damage[data-status="pending"] strong {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  [data-fold-slots] .skill-slot__damage-bar {
+    display: none;
+  }
+
+  [data-fold-slots] .skill-slot-group[data-folded] .skill-slot {
+    min-height: 44px;
+    grid-template-rows: 44px;
+  }
+
+  .skill-slot-group[data-folded] .skill-slot > :is(.skill-slot__kind, .skill-slot__cost, .skill-slot__hits, .skill-slot__power-input),
+  .skill-slot-group[data-folded] .skill-slot__context > :not(.skill-usage) {
+    display: none;
+  }
+
+  .skill-slot-group[data-folded] .skill-slot__context:not(:has(.skill-usage)) {
+    display: none;
+  }
+
+  /* 非法威力失焦不提交。收起后仍标记原槽，点开能继续修正。 */
+  .skill-slot-group[data-folded] .skill-slot:has(.power-draft__error) {
+    grid-template-rows: 44px auto;
+  }
+
+  .skill-slot-group[data-folded] .skill-slot > .skill-slot__power-input:has(.power-draft__error) {
+    display: block;
+    grid-area: 2 / 2 / 3 / -1;
+  }
+
+  .skill-slot-group[data-folded] .skill-slot > .skill-slot__power-input .power-draft__control,
+  .skill-slot-group[data-folded] .skill-slot > .skill-slot__power-input::before {
+    display: none;
+  }
+
+  .skill-slot__expand {
+    display: flex;
+    width: 100%;
+    min-height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 3px 2px 18px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .skill-slot__expand > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .skill-slot__expand strong {
+    flex: none;
+    margin-left: auto;
+    color: var(--accent-strong);
+  }
+
+  .skill-slot__expand strong::after {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-3px) rotate(45deg);
+    content: "";
+  }
+
+  .skill-slot__conditions-summary {
+    flex-basis: 100%;
+    color: var(--accent-strong);
+  }
+
+  [data-fold-slots] .skill-slot-group .skill-slot > :is(.skill-slot__kind, .skill-slot__cost),
+  [data-fold-slots] .skill-slot-group .skill-slot__description {
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  [data-fold-slots] .skill-slot-group .skill-slot__description {
+    flex-basis: 140px;
+  }
+
+  [data-fold-slots] .skill-slot__context .skill-follow-up:not([data-energy-short]) {
+    min-height: 38px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--surface);
+    font-weight: 600;
+  }
+}
+
 /* 详细模式桌面首屏：压实配置区并扩大宽屏工作区，保留完整字段与原字号。 */
 @media (min-width: 1081px) {
   .calculator-layout.calculator-layout--detailed {

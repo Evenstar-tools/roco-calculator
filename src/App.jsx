@@ -1957,8 +1957,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     ) : null,
   ]));
 
+  const useS6Breakdown = serverId === "cn" && snapshot.meta?.seasonId === "S6";
   const fourEditor = configurationReady ? (
     <FourSkillEditor
+      foldPortraitSlots={useS6Breakdown}
       headerActions={defaultSkillActions}
       traitEditors={state.mode === "four" ? moonMemoryEditors : {}}
       activeDamageSource={activeDamageSource}
@@ -2407,6 +2409,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     displaySettings: overlays.displaySettingsProps,
     mobileResult: {
       ...overlays.mobileResultProps,
+      bySource: useS6Breakdown,
       hasCustomRaceStats: balance.hasCustom,
       activeAdvancedConditions,
       actions: {
@@ -2865,6 +2868,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
                 singleTraitContent={singleTraitContent}
               />
               <AdvancedOptions
+                bySource={useS6Breakdown}
                 locateAdvancedTopRequest={advancedOptionsTopRequest}
                 bloodlineMagicId={
                   currentDirection.context?.bloodlineMagicId ?? "none"

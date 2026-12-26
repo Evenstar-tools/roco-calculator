@@ -1,3 +1,4 @@
+import { usedReassembly } from "../domain/marks.js";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { damageTone } from "./damageTone.js";
@@ -237,8 +238,12 @@ export function ResultRail({
       ? presentation.outcome
       : `剩余 ${presentation.remainingHp ?? Math.max(0, result.defenderHp - primary.totalDamage)} HP`
     : primary.reason ?? (primary.status === "unsupported" ? "该规则暂未验证" : "需要更多输入");
+  // 重组只作用于下一次攻击。多次施放和出招后改面板的结果也不宜当作固定单次伤害外推。
+  const canRepeat = !primary.reassemblyDamage &&
+    !usedReassembly(primary) &&
+    !primary.postAttackEffects && !primary.choiceTraitSequence && !(primary.casts?.length > 1);
   const koHits =
-    isExact && !presentation.lethal && !presentation.hasStatusImpact && primary.totalDamage > 0
+    canRepeat && isExact && !presentation.lethal && !presentation.hasStatusImpact && primary.totalDamage > 0
       ? Math.ceil(result.defenderHp / primary.totalDamage)
       : null;
   return (

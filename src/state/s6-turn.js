@@ -1,3 +1,4 @@
+import { isDamageSkill } from "../domain/wing-extension.js";
 import { getSkill, getSpirit, getTraitView } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
 import { hasPersistentSkillProgression } from "../domain/choice-skill-sequence.js";
@@ -34,6 +35,7 @@ export function needsS6Action(state, snapshot, side, skill) {
   if (!skill || snapshot?.meta?.seasonId !== "S6") return false;
   if (skill.s6CardRule || skill.id?.startsWith("skill_preview_s6_")) return true;
   if (hasStarfallDefense(state, snapshot, opposite(side))) return true;
+  if (state.marks?.[side]?.positive?.id === "reassembly" && isDamageSkill(skill)) return true;
   return both.some(key => {
     const config = state.sides[key];
     return config.s6Turn || getSpirit(snapshot, config)?.introducedSeason === "S6" ||

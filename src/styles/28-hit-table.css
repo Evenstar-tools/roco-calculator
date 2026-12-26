@@ -1,0 +1,128 @@
+/* 同一招的各个伤害来源按列比较。断点按实际公式区域宽度，给右侧结果栏留足空间。 */
+.formula-audit[data-by-source] {
+  display: block;
+  container: hit-audit / inline-size;
+  padding: 14px 16px;
+  color: var(--text);
+}
+
+.formula-audit[data-by-source] > header { margin-bottom: 10px; }
+.formula-audit[data-by-source] > header strong { font-size: 16px; }
+.formula-audit[data-by-source] > header > span { font-size: 14px; }
+.formula-audit[data-by-source] .formula-audit__row { margin-bottom: 6px; }
+.formula-audit[data-by-source] .formula-audit__row > strong,
+.formula-audit[data-by-source] .formula-audit__chip,
+.formula-audit[data-by-source] .formula-audit__chip small { font-size: 13px; }
+
+.hit-table,
+.hit-table__total {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.hit-table__head,
+.hit-table__row {
+  display: grid;
+  grid-template-columns: 1.2fr 2.5fr 0.94fr 2.62fr 2fr 0.75fr;
+  column-gap: 16px;
+  align-items: center;
+  padding: 12px;
+}
+
+.hit-table__head {
+  padding-block: 8px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 5px;
+}
+
+.hit-table__row { min-height: 78px; border-bottom: 1px solid var(--border); }
+.hit-table__row > div { min-width: 0; overflow-wrap: anywhere; }
+.hit-table__head > :last-child, .hit-table__amount { text-align: right; }
+.hit-table__type {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-left: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-radius: 5px;
+  font-size: 12px;
+  vertical-align: 1px;
+}
+
+.hit-table__power { font-size: 17px; font-weight: 700; color: var(--accent-strong); }
+.hit-table__amount strong { font-size: 20px; line-height: 1.2; }
+.hit-table__row small, .hit-table__total small {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+.hit-table__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  padding: 10px 12px 0;
+  font-weight: 600;
+}
+
+.hit-table__total small { flex: 1 1 360px; margin: 0 auto 0 0; font-weight: 400; }
+.hit-table__total strong { font-size: 23px; color: var(--accent-strong); }
+
+@container hit-audit (max-width: 1040px) {
+  .hit-table__head { font-size: 13px; }
+  .hit-table__head, .hit-table__row { column-gap: 10px; padding-inline: 6px; }
+  .hit-table__row { font-size: 14px; }
+  .hit-table__type { padding-inline: 4px; margin-left: 4px; }
+}
+@container hit-audit (max-width: 730px) {
+  .hit-table__head { display: none; }
+  .hit-table__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding: 12px 0;
+  }
+  .hit-table__head + .hit-table__row { border-top: 1px solid var(--border); }
+  .hit-table__row > [role="rowheader"] { grid-row: 1; grid-column: 1; }
+  .hit-table__row > [role="rowheader"] small, .hit-table__amount small { display: inline; margin-left: 8px; }
+  .hit-table__amount { grid-row: 1; grid-column: 2; }
+  .hit-table__row > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .hit-table__row > .hit-table__amount::before { display: inline; margin-right: 6px; }
+  .hit-table__total { padding-inline: 0; }
+}
+@container hit-audit (max-width: 540px) {
+  .hit-table__row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+  .hit-table__row > [data-label]:not(.hit-table__amount) {
+    grid-column: 1 / -1;
+    padding-left: 74px;
+    position: relative;
+  }
+  .hit-table__row > [data-label]:not(.hit-table__amount)::before {
+    position: absolute;
+    left: 0;
+    top: 1px;
+  }
+  .hit-table__row small { margin-top: 1px; font-size: 12px; }
+  .hit-table__amount strong { font-size: 18px; }
+  .hit-table__amount small { display: block; }
+  .hit-table__power { font-size: 15px; }
+  .hit-table__total { font-size: 14px; }
+  .hit-table__total strong { font-size: 20px; }
+}
+@container hit-audit (max-width: 300px) {
+  .hit-table__row > [role="rowheader"] small { display: block; margin-left: 0; }
+  .hit-table__row { font-size: 13px; }
+  .hit-table__total { column-gap: 7px; }
+}

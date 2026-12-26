@@ -1,4 +1,4 @@
-import { absorbGrating } from "../domain/marks.js";
+import { absorbGrating, usedReassembly, withoutReassembly } from "../domain/marks.js";
 import { applyS6Dispel } from "../domain/s6-dispel.js";
 import { projectS6Sting, s6DefenseGain } from "../domain/s6-buffs.js";
 import { applyS6DefenseUse, canUseS6DefenseFollowUp, s6DefenseIssue } from "./s6-defense-use.js";
@@ -373,7 +373,18 @@ function applyCasts(input) {
       firstAction, input.preview || casts.length > 1);
     if (!step.skillUsed) return applied ?? step;
     applied = step;
-    state = step.state;
+    // 已出招才消耗旧重组。预演使用独立状态，状态技和本招新施加的印记保留。
+    const { side } = input;
+    if (state.marks?.[side]?.positive?.id === "reassembly") {
+      const spent = casts[i] ? usedReassembly(casts[i]) : isDamageSkill(getSkill(input.snapshot,
+        skillEntryForMode(state, side, input.skillMode, input.skillIndex)));
+      const refreshed = step.operations?.markApplications?.some(mark => mark.target === "self" && mark.id === "reassembly");
+      if (spent && !refreshed) {
+        const marks = step.state.marks;
+        applied = { ...step, state: { ...step.state, marks: { ...marks, [side]: withoutReassembly(marks[side]) } } };
+      }
+    }
+    state = applied.state;
     if (step.notice) notices.push(step.notice);
   }
   if (casts.length === 1) return applied;

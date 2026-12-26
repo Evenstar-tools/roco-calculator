@@ -1,4 +1,6 @@
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
+import { DamageSourceTable } from "./DamageSourceTable.jsx";
+import { displayLevelCoefficient, displayNumber } from "./formula-format.js";
 import { isTigerTrait } from "../domain/s6-tiger.js";
 import { gainLabels, gainTermLabel, sourceLabel } from "../domain/gain-provenance.js";
 import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
@@ -21,39 +23,6 @@ import {
 function numericValue(value, fallback = 0) {
   const next = Number(value);
   return Number.isFinite(next) ? next : fallback;
-}
-
-function displayNumber(value, digits = 4) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return "—";
-  return Number(numeric.toFixed(digits)).toString();
-}
-
-function greatestCommonDivisor(left, right) {
-  let a = Math.abs(left);
-  let b = Math.abs(right);
-  while (b !== 0) {
-    [a, b] = [b, a % b];
-  }
-  return a || 1;
-}
-
-function displayLevelCoefficient(coefficient, level = 60) {
-  const numericCoefficient = Number(coefficient);
-  const numericLevel = Number(level);
-  if (!Number.isFinite(numericCoefficient)) return "—";
-  if (!Number.isInteger(numericLevel)) {
-    return displayNumber(numericCoefficient, 6);
-  }
-
-  const numerator = numericLevel * 9 + 200;
-  const denominator = 820;
-  if (Math.abs(numericCoefficient - numerator / denominator) > 0.0000005) {
-    return displayNumber(numericCoefficient, 6);
-  }
-
-  const divisor = greatestCommonDivisor(numerator, denominator);
-  return `${numerator / divisor}/${denominator / divisor}`;
 }
 
 function stepByLabel(result, label) {
@@ -351,7 +320,7 @@ function TigerFormula({ strike }) {
   </>;
 }
 
-export function FormulaAudit({ result }) {
+export function FormulaAudit({ result, bySource = false }) {
   const { tc, entityName } = useCalculatorLocale();
   if (result?.sourceKind === "bloodline") {
     const healingStep = result.formulaSteps?.find(
@@ -443,7 +412,15 @@ export function FormulaAudit({ result }) {
     step.input?.hitFormula);
   const counter = stepByLabel(firstCast, "引力偏转 · 星陨魔伤");
   const sequence = firstCast.choiceTraitSequence;
-  if (phantomSteps.length && (counter || sequence)) {
+  const tiger = firstCast.traitSettlements?.find(isTigerTrait);
+  const otherTraitDamage = total.traitDamage - (tiger?.damage ?? 0);
+  // 只合并能与记录逐段对齐的伤害。变攻连击和特殊真伤保留原有结算说明。
+  const showTable = bySource && !sequence && !otherTraitDamage && (!tiger || tiger.hitFormula) &&
+    (counter ? phantomSteps.length > 0 :
+      Number.isFinite(numerator.afterRound) && Number.isFinite(firstCast.mainDamage) &&
+      firstCast.hitDamages?.every(value => value === total.oneHitAfterFinal)) &&
+    firstCast.mainDamage + phantomSteps.reduce((sum, step) => sum + step.after, 0) + total.traitDamage === total.value;
+  if (!showTable && phantomSteps.length && (counter || sequence)) {
     return (
       <section className="formula-audit">
         <header>
@@ -457,8 +434,6 @@ export function FormulaAudit({ result }) {
       </section>
     );
   }
-  const tiger = firstCast.traitSettlements?.find(isTigerTrait);
-  const otherTraitDamage = total.traitDamage - (tiger?.damage ?? 0);
   const gains = firstCast.gainSources ?? result.gainSources ?? {};
   const percentSources = [...(power.manual ? [] : gains.staticPercent ?? []), ...(gains.powerPercent ?? [])];
   const factors = audit.formulaPower.factors.filter((factor) => Math.abs(Number(factor.value) - 1) > 1e-10);
@@ -483,17 +458,17 @@ export function FormulaAudit({ result }) {
     Number(audit.formulaPower.internal) === Number(audit.formulaPower.displayed);
 
   return (
-    <section className="formula-audit">
+    <section className="formula-audit" data-by-source={showTable || undefined}>
       <header>
         <strong>{tc("伤害计算过程")}</strong>
         <span>{entityName("skill", { name: audit.skillName })}</span>
       </header>
 
-      <FormulaRow title={tc("静态威力")} tone="power">
+      {!showTable && <FormulaRow title={tc("静态威力")} tone="power">
         <AuditChip label={power.manual ? "手动" : "技能"} tone="power" value={displayNumber(power.static)} />
-      </FormulaRow>
+      </FormulaRow>}
 
-      <FormulaRow title={tc("显示威力")} tone="display">
+      {(!showTable || (!counter && expandPower)) && <FormulaRow title={tc("显示威力")} tone="display">
         {simpleDisplay ? (
           <AuditChip label={power.manualPanel ? "手动" : "自动"} tone="result" value={displayNumber(audit.formulaPower.displayed)} />
         ) : <>
@@ -548,8 +523,10 @@ export function FormulaAudit({ result }) {
         <AuditChip label="显示威力" tone="result" value={displayNumber(audit.formulaPower.displayed)} />
         </>}
         </>}
-      </FormulaRow>
+      </FormulaRow>}
 
+      {showTable ? <DamageSourceTable result={firstCast} audit={audit} steps={phantomSteps}
+        expanded={expandPower} counter={counter} casts={casts} /> : <>
       <HitFormula
         title={tiger || phantomSteps.length ? "本招每段" : "每段伤害"}
         attackLabel={gainTermLabel(audit.attackLabel, gains.attack, "层")}
@@ -616,6 +593,7 @@ export function FormulaAudit({ result }) {
         <Operator>=</Operator>
         <AuditChip label="结果" tone="result" value={displayNumber(total.value)} />
       </FormulaRow>}
+      </>}
       {casts && <FormulaRow title={result.castLabel === "伏击" ? "伏击合计" : "多次合计"} tone="total">
         <AuditChip label="第一次" tone="total" value={displayNumber(casts[0].totalDamage)} />
         <Operator>+</Operator>
@@ -788,6 +766,7 @@ function NegativeStatusSide({ label, onChange, side, value }) {
 }
 
 export function AdvancedOptions({
+  bySource = false,
   bloodlineMagicId = "none",
   bloodlineMagicTriggered = false,
   finalMultiplier,
@@ -1002,7 +981,7 @@ export function AdvancedOptions({
               </div>
             </section>
           ) : null}
-          <FormulaAudit result={result} />
+          <FormulaAudit result={result} bySource={bySource} />
         </div>
       ) : null}
       {referenceGroup && <StatusReference initialGroup={referenceGroup} onClose={() => setReferenceGroup(null)} />}

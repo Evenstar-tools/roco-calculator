@@ -157,6 +157,10 @@ export function mergeGaleTurbineResults({
     hpPercent: (totalDamage / Math.max(1, defender.panelStats.hp)) * 100,
     lethal: currentHp <= totalDamage,
     mainDamage: companionResult.mainDamage + turbineResult.mainDamage,
+    markSettlements: [
+      ...(companionResult.markSettlements ?? []).filter(mark => mark.markId === "reassembly"),
+      ...(turbineResult.markSettlements ?? []),
+    ],
     traitSettlements: [
       ...(companionResult.traitSettlements ?? []),
       ...(turbineResult.traitSettlements ?? []),

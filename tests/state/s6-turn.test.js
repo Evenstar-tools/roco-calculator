@@ -432,6 +432,35 @@ it("伏击使预备势叠两次，防御不被第二次自动施放取消，手�
   expect(use(defended, 1).directions.reverse.reduction).toBe(1);
 });
 
+it("重组只在本方成功出招时消耗，预览、对方出招和能量不足都保留", () => {
+  const start = battle("抹抹擦", "迪莫", [entry("重组"), entry("先发制人")],
+    [entry("重组", { counterDefenseSucceeded: true }), entry("挠场")]);
+  const ready = use(use(start), 0, "defender");
+  const extra = results(ready)[1].reassemblyDamage;
+  expect(extra).toBeGreaterThan(0);
+  const blocked = turn(ready, "energy", 0);
+  const failed = applyBattleActivation({ state: blocked, side: "attacker", skillIndex: 1, snapshot,
+    calculation: view(blocked).calculation });
+  expect(failed.applied).toBe(false);
+  expect(results(failed.state)[1].reassemblyDamage).toBe(extra);
+  const after = use(ready, 1);
+  expect(results(after)[1].reassemblyDamage).toBe(0);
+  expect(results(ready)[1].reassemblyDamage).toBe(extra);
+  const hit = view(after).calculation.reverse.results[1];
+  expect(hit.hitCount).toBe(2);
+  expect(hit.markSettlements.filter(m => m.markId === "reassembly")).toMatchObject([{ stacks: 3 }]);
+  expect(use(after, 1, "defender").marks.defender.positive).toEqual({ id: null, stacks: 0 });
+});
+
+it("双联脉冲的迸发追加施放不重复结算重组", () => {
+  const ready = use(battle("抹抹擦", "迪莫", [entry("重组"), entry("双联脉冲", { burstTriggered: true })]));
+  const hit = results(ready)[1];
+  expect(hit.casts[0].reassemblyDamage).toBeGreaterThan(0);
+  expect(hit.casts[1].reassemblyDamage).toBe(0);
+  expect(hit.reassemblyDamage).toBe(hit.casts[0].reassemblyDamage);
+  expect(results(use(ready, 1))[1].reassemblyDamage).toBe(0);
+});
+
 it("首次行动对四格独立试算，迸发与首动相加，离场次数不改变连击", () => {
   const state = battle("风暴酷拉", "水灵", [
     entry("球状闪电"), entry("双联脉冲", { burstTriggered: true }), entry("预备势"), entry("感电", { s6Exits: 2 }),

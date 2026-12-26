@@ -42,16 +42,18 @@ test.each([
   const audit = document.querySelector(".formula-audit");
   expect(audit).not.toHaveTextContent("戏耍真伤");
   expect(audit).toHaveTextContent("− 30%（" + trait + "） + 30%（蓄势）");
-  expect(audit).toHaveTextContent("系数" + factor);
-  expect(audit).toHaveTextContent("每次附伤物攻");
+  const extra = audit.querySelectorAll(".hit-table__row")[1];
+  expect(extra).toHaveTextContent(trait);
+  expect(extra).toHaveTextContent(new RegExp("敌方总能耗 [0-9]+ × " + factor));
+  expect(extra).toHaveTextContent("物攻");
   expect(audit).toHaveTextContent("未计入蓄势");
   if (member === "古齿帝牙") {
-    expect(audit).toHaveTextContent("追加次数2");
+    expect(extra).toHaveTextContent("追加 2 次");
     fireEvent.click(screen.getByRole("checkbox", { name: /附伤计入蓄势/ }));
-    expect(audit).toHaveTextContent("蓄势试算(1 + 30%)");
+    expect(audit).toHaveTextContent("蓄势试算 × (1 + 30%)");
     expect(audit).toHaveTextContent("印记增伤待实测");
   } else {
-    expect(audit).not.toHaveTextContent("追加次数");
+    expect(extra).toHaveTextContent("追加 1 次");
   }
 });
 
@@ -64,14 +66,17 @@ test("星陨与重组各显示一次幻系结算，300% 只放大重组威力", 
   change("进攻方正面印记", "reassembly");
   change("进攻方重组层数", "3");
   const audit = document.querySelector(".formula-audit");
-  expect(audit).toHaveTextContent("3² + 24 × 3 − 24=幻系威力57");
-  expect(audit).toHaveTextContent("应对防御300%=幻系威力225");
-  expect(audit).toHaveTextContent("星陨伤害物攻");
-  expect(audit).toHaveTextContent("重组伤害物攻");
-  expect(audit.querySelectorAll(".formula-audit__row[data-tone=one-hit]")).toHaveLength(3);
+  const parts = audit.querySelectorAll(".hit-table__row");
+  expect(parts).toHaveLength(3);
+  expect(parts[1]).toHaveTextContent("3² + 24 × 3 − 24 = 57");
+  expect(parts[2]).toHaveTextContent("应对防御");
+  expect(parts[2]).toHaveTextContent("75 × 300% = 225");
+  for (const row of parts) expect(row).toHaveTextContent("物攻");
+  const amounts = Array.from(parts, row => row.querySelector(".hit-table__amount strong").textContent);
+  expect(audit.querySelector(".hit-table__total")).toHaveTextContent(amounts.join(" + ") + " =");
   change("防御方负面印记", "");
-  expect(audit).not.toHaveTextContent("星陨威力");
-  expect(audit).toHaveTextContent("重组威力");
+  expect(audit).not.toHaveTextContent("星陨");
+  expect(audit).toHaveTextContent("重组");
 });
 
 test("引力偏转只有星陨魔伤，详情不凭空追加主招和重组", () => {
@@ -80,9 +85,10 @@ test("引力偏转只有星陨魔伤，详情不凭空追加主招和重组", ()
   fireEvent.change(screen.getByLabelText("防御方负面印记"), { target: { value: "starfall" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /攻击方技能1应对攻击成功/ }));
   const audit = document.querySelector(".formula-audit");
-  expect(audit).toHaveTextContent("星陨伤害魔攻");
+  expect(audit.querySelectorAll(".hit-table__row")).toHaveLength(1);
+  expect(audit).toHaveTextContent(/星陨.*魔攻/);
   expect(audit).toHaveTextContent("魔防");
-  expect(audit).not.toHaveTextContent(/静态威力|重组|本招每段/);
+  expect(audit).not.toHaveTextContent(/静态威力|重组|主招/);
 });
 
 test.each(["single", "four"])("%s 梦回童年使二阶精灵退至蛋，结算后不重复", mode => {

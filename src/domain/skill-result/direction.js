@@ -1,3 +1,4 @@
+import { usedReassembly, withoutReassembly } from "../marks.js";
 import { buildChoiceSkillSequence } from "../choice-skill-sequence.js";
 import { gainSourcesFor } from "../gain-provenance.js";
 import {
@@ -147,28 +148,6 @@ export function calculateDirection({
       skill.category !== "defense"
         ? sequence.executions
         : [{ context: details.context }];
-    const passResults = executions.map((execution) =>
-      calculateSkillResult({
-        snapshot,
-        mode,
-        skill,
-        entry: entryWithContext(entry, withAttackOrder(skill, attacker, defender, execution.context, direction)),
-        direction: directionWithPressureValve,
-        attacker,
-        attackerDefenseLevelStage,
-        attackerCurrentHp,
-        attackerHpPercent,
-        defender,
-        defenderCurrentHp,
-        defenderHpPercent,
-        level,
-        skillPosition: mode === "four" ? index + 1 : undefined,
-        sourceMarks,
-        sourceSide,
-        targetMarks,
-        targetSide,
-      }),
-    );
     const companionIndex =
       mode === "four" && isGaleTurbine(skill)
         ? galeTurbineCompanionIndex(details.context, entries.length)
@@ -181,12 +160,13 @@ export function calculateDirection({
       skill: resolveSkillEntity(companionEntry, skillsById),
       traits: attacker.traits,
     });
+    let companionResult;
     if (
       companionIndex !== null &&
       companionSkill?.type === "翼" &&
       isDamageSkill(companionSkill)
     ) {
-      const companionResult = calculateSkillResult({
+      companionResult = calculateSkillResult({
         snapshot,
         mode,
         skill: companionSkill,
@@ -206,6 +186,34 @@ export function calculateDirection({
         targetMarks,
         targetSide,
       });
+    }
+    // 前置招式、选择特性的第二次执行均在同一条出招序列里。其他技能格独立预览。
+    let remainingMarks = usedReassembly(companionResult) ? withoutReassembly(sourceMarks) : sourceMarks;
+    const passResults = executions.map((execution) => {
+      const result = calculateSkillResult({
+        snapshot,
+        mode,
+        skill,
+        entry: entryWithContext(entry, withAttackOrder(skill, attacker, defender, execution.context, direction)),
+        direction: directionWithPressureValve,
+        attacker,
+        attackerDefenseLevelStage,
+        attackerCurrentHp,
+        attackerHpPercent,
+        defender,
+        defenderCurrentHp,
+        defenderHpPercent,
+        level,
+        skillPosition: mode === "four" ? index + 1 : undefined,
+        sourceMarks: remainingMarks,
+        sourceSide,
+        targetMarks,
+        targetSide,
+      });
+      if (usedReassembly(result)) remainingMarks = withoutReassembly(remainingMarks);
+      return result;
+    });
+    if (companionResult) {
       return mergeGaleTurbineResults({
         companionResult,
         currentHp,

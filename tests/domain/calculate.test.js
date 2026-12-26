@@ -6041,11 +6041,12 @@ describe("inherited penetration stacks", () => {
       skills: [...snapshot.skills, normalAttack, wingStatus, turbine],
       traits: [{ id: traitId, name: "展翅", description: "普通转翼。" }],
     };
-    const calculate = (companionSlot) =>
+    const calculate = (companionSlot, reassembly = false) =>
       calculateMatchup(
         wingSnapshot,
         battleInput({
           mode: "four",
+          ...(reassembly ? { marks: { attacker: { positive: { id: "reassembly", stacks: 1 } } } } : {}),
           directions: { forward: { selectedSkillIndex: 2 } },
           sides: {
             attacker: side("spirit_sonic_dog", "skill-gale-turbine", [
@@ -6082,6 +6083,10 @@ describe("inherited penetration stacks", () => {
     expect(withAttack.choiceTraitSequence.text).toContain("先发制人");
     expect(withAttack.choiceTraitSequence.text).toContain("疾风涡轮");
     expect(withStatus.totalDamage).toBe(turbineOnly.totalDamage);
+    const marked = calculate(1, true);
+    expect(marked.reassemblyDamage).toBeGreaterThan(0);
+    expect(marked.markSettlements.filter(m => m.markId === "reassembly")).toHaveLength(1);
+    expect(marked.choiceTraitSequence.executions[1]).toEqual(withAttack.choiceTraitSequence.executions[1]);
     expect(withStatus.choiceTraitSequence).toBeUndefined();
   });
 

@@ -1,4 +1,5 @@
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
+import { conditionSummary } from "./CompactConditions.jsx";
 import { SkillUsageSummary, UsageCountActions } from "./SkillUsageSummary.jsx";
 import { describeSkillUsage } from "../domain/skill-presentation.js";
 import {
@@ -62,6 +63,7 @@ function SkillDamagePreview({
   index,
   label,
   opponentName,
+  pendingLabel,
   result,
   selected,
 }) {
@@ -88,7 +90,7 @@ function SkillDamagePreview({
       title={tc(presentation.detail ?? result?.reason)}
     >
       <span className="skill-slot__damage-values">
-        <strong>{percent ? tc(`${percent}%`) : tc("—")}</strong>
+        <strong>{percent ? tc(`${percent}%`) : tc(pendingLabel ?? "—")}</strong>
         <span>{hasDamage ? tc("{v0}伤害", { v0: presentation.damage }) : tc("")}</span>
       </span>
       <span aria-hidden="true" className="skill-slot__damage-bar">
@@ -96,6 +98,34 @@ function SkillDamagePreview({
       </span>
     </output>
   );
+}
+
+function FoldedSkillSummary({ selected, result, inputs, power, hits, actionLabel, onExpand, label }) {
+  const { tc, typeLabel } = useCalculatorLocale();
+  const cost = result?.skillCost ?? selected.cost ?? "—";
+  const effect = selected.description?.split(/[，。；]/, 1)[0].replace(/^自己获得/, "");
+  const hint = power > 0 || selected.slotPowerOverride
+    ? `${selected.slotPowerOverride ? "手动" : ""}威力 ${power}${hits > 1 ? ` × ${hits}` : ""}`
+    : effect && effect.length <= 12 && !effect.endsWith("时") ? effect : "";
+  const summary = conditionSummary(inputs, selected.slotContext, tc);
+  const notice = result?.reason && result.reason !== "非伤害技能不计算伤害" ? result.reason : "";
+  const details = [summary, actionLabel.startsWith("差 ") || actionLabel === "解除状态" ? actionLabel : "", notice]
+    .filter(Boolean).join(" · ");
+  return <button type="button" className="skill-slot__expand" aria-label={`展开${label}${selected.name}`}
+    onClick={event => {
+      event.stopPropagation();
+      // 展开后此按钮会卸载，保留键盘焦点，方便 Tab 进入同一槽位。
+      event.currentTarget.closest(".skill-slot-group").focus({ preventScroll: true });
+      onExpand();
+    }}>
+    <span>
+      <span>{typeLabel(result?.typeLabel ?? selected.type)} · {tc(CATEGORY_LABELS[selected.category] ?? "—")}</span>
+      <span>{cost} 费</span>
+      {hint && <span>{hint}</span>}
+      {details && <span className="skill-slot__conditions-summary">{details}</span>}
+    </span>
+    <strong>展开</strong>
+  </button>;
 }
 
 function SkillSide({
@@ -113,6 +143,7 @@ function SkillSide({
   opponentName,
   opponentSide,
   powerDisplayMode,
+  foldInactive,
   negativeStatusEnabled,
   canSkillActivate,
   skillActivationLabel,
@@ -190,7 +221,7 @@ function SkillSide({
       )
     );
   return (
-    <section className={`four-skill-side four-skill-side--${side}`} style={{
+    <section className={`four-skill-side four-skill-side--${side}`} data-fold-slots={foldInactive || undefined} style={{
       "--skill-row-kind-label": JSON.stringify(tc("属性")),
       "--skill-row-cost-label": JSON.stringify(tc("耗")),
       "--skill-row-power-label": JSON.stringify(tc("威力")),
@@ -354,6 +385,14 @@ function SkillSide({
           const result = results?.[index];
           const isSelected =
             active && activeDamageSource !== "trait" && index === activeSkillIndex;
+          const folded = foldInactive && !isSelected;
+          const slotPower = selected
+            ? powerDisplayMode === "panel"
+              ? result?.panelPower ?? result?.effectivePower ?? selected.basePower
+              : result?.staticPower ?? displayedSkillPower(selected, result) ?? selected.basePower
+            : "";
+          const slotHits = result?.hitCount ?? selected?.slotHitCount ??
+            (selected?.calculationStatus === "pending-skill-data" ? getDefaultHitCount(selected) : hitCount);
           const { dynamicInputs, skillDynamicInputs, visibleDynamicInputs: allVisible, hasBurstSources, hitCountMaximum } = getSkillSlotConditions({
             selected, result, selectedSkills, index, trait, defenseTrait, traits, health, opponentHealth, negativeStatusEnabled,
           });
@@ -361,6 +400,10 @@ function SkillSide({
           const actionLabel = (canActivate && skillActivationLabel?.(side, index)) || "使用技能";
           const costInput = allVisible.find(input => input.contextKey === "s6BaseCost");
           const visibleDynamicInputs = costInput ? allVisible.filter(input => input !== costInput) : allVisible;
+          const pendingLabel = folded && selected && result?.reason === "非伤害技能不计算伤害"
+            ? visibleDynamicInputs.some(input => (input.contextKey ?? input.key) === "defenseCounterSucceeded"
+              && !dynamicInputValue(input, selected.slotContext)) ? "待应对" : "无直伤"
+            : undefined;
           const refractionHint = buildRefractionHint({
             carriedSkills: selectedSkills,
             selectedSkill: selected,
@@ -379,10 +422,11 @@ function SkillSide({
             <div
               aria-label={tc("{v0}技能{v1}{v2}", { v0: label, v1: index + 1, v2: isSelected ? "，当前选中" : "" })}
               className={`skill-slot-group${isSelected ? " is-selected" : ""}`}
+              data-folded={folded || undefined}
               key={`${side}-${index}`}
               onClick={(event) => {
                 onSkillFocus?.(side, index);
-                if (["status", "defense"].includes(selected?.category) && !isInteractiveSkillTarget(event.target)) {
+                if (!foldInactive && ["status", "defense"].includes(selected?.category) && !isInteractiveSkillTarget(event.target)) {
                   onSkillActivate?.(side, index);
                 }
               }}
@@ -437,13 +481,7 @@ function SkillSide({
                       value,
                     })
                   }
-                  value={
-                    selected
-                      ? powerDisplayMode === "panel"
-                        ? result?.panelPower ?? result?.effectivePower ?? selected.basePower
-                        : result?.staticPower ?? displayedSkillPower(selected, result) ?? selected.basePower
-                      : ""
-                  }
+                  value={slotPower}
                 />
                 <label className="skill-slot__hits">
                   <span className="sr-only">
@@ -465,20 +503,21 @@ function SkillSide({
                     }
                     onFocus={() => onSkillFocus?.(side, index)}
                     type="number"
-                    value={
-                      result?.hitCount ?? selected?.slotHitCount ??
-                      (selected?.calculationStatus === "pending-skill-data" ? getDefaultHitCount(selected) : hitCount)
-                    }
+                    value={slotHits}
                   />
                 </label>
                 <SkillDamagePreview
                   index={index}
                   label={label}
                   opponentName={opponentName}
+                  pendingLabel={pendingLabel}
                   result={result}
                   selected={selected}
                 />
               </div>
+              {folded && selected && <FoldedSkillSummary selected={selected} result={result}
+                inputs={visibleDynamicInputs} power={slotPower} hits={slotHits} actionLabel={actionLabel}
+                label={`${label}技能${index + 1}`} onExpand={() => onSkillFocus?.(side, index)} />}
               {selected?.description ||
               describeSkillUsage(result) ||
               refractionHint ||
@@ -661,6 +700,7 @@ function SkillSide({
 
 export function FourSkillEditor({
   headerActions = {},
+  foldPortraitSlots = false,
   canSkillActivate,
   skillActivationLabel,
   traitEditors = {},
@@ -712,7 +752,10 @@ export function FourSkillEditor({
 }) {
   const { tc } = useCalculatorLocale();
   const isMobile = useMediaQuery("(max-width: 620px)");
-  const [visibleSide, setVisibleSide] = useState("attacker");
+  const portrait = useMediaQuery("(max-width: 620px) and (orientation: portrait)");
+  const foldInactive = foldPortraitSlots && isMobile && portrait;
+  const [localSide, setVisibleSide] = useState("attacker");
+  const visibleSide = foldInactive ? activeSide : localSide;
   const sideProps = {
     attacker: {
       hitCount: attackerHitCount,
@@ -765,6 +808,7 @@ export function FourSkillEditor({
         headerAction={headerActions[side]}
         traitEditor={traitEditors[side]}
         active={activeSide === side}
+        foldInactive={foldInactive}
         activeDamageSource={activeDamageSource}
         activeSkillIndex={activeSkillIndex}
         key={side}
@@ -790,7 +834,10 @@ export function FourSkillEditor({
   }
 
   return (
-    <div className="four-skill-editor">
+    <div className="four-skill-editor" onKeyDown={event => {
+      // 手机接键盘时，Tab 在展开行的输入框之间移动，避免被全局模式切换接管。
+      if (foldInactive && event.key === "Tab") event.stopPropagation();
+    }}>
       {isMobile ? (
         <>
           <div
