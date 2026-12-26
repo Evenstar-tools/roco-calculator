@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { resetUiuxStorage, waitForAppReady } from "./helpers/uiux-helpers.js";
+import { expectsRetiredEncounter } from "./helpers/encounter.js";
 
 const toolPath = "/tools/s5-nature/index.html";
+
+test.beforeAll(() => {
+  test.skip(expectsRetiredEncounter(), "S6 起改验工具箱和旧书签，保留 S5 计算回归供旧版使用");
+});
 
 async function openTool(page) {
   await page.goto(toolPath);

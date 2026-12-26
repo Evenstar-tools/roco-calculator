@@ -2,6 +2,7 @@ const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261222-config-copy";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
+const RETIRED_ENCOUNTER_HTML = "";
 // 图片长期缓存不随发布清空；摘要由 scripts/stamp-image-cache.mjs 按图片内容写入。
 const IMAGE_CACHE_PREFIX = "rock-calculator-images-";
 const IMAGE_VERSION = "__IMAGE_DIGEST__";
@@ -405,6 +406,14 @@ async function fetchCatalog(request, cached, options) {
 }
 
 async function s5ToolResponse(request) {
+  // 下线说明随正式发布内置，断网和旧书签也不能回退到上一赛季的脚本或目录。
+  if (RETIRED_ENCOUNTER_HTML) {
+    const page = /^\/tools\/s5-nature(?:\/(?:index\.html|manual\.html)?)?$/.test(new URL(request.url).pathname);
+    return new Response(page ? RETIRED_ENCOUNTER_HTML : null, {
+      status: page ? 200 : 404,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   let cache;
   let cached;
   try {
