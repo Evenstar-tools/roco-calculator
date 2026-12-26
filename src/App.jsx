@@ -2,6 +2,8 @@ import { S6TurnPanel } from "./components/S6TurnPanel.jsx";
 import { needsS6Action, s6ActivationContext, s6EnergyShortfall, s6TurnAction } from "./state/s6-turn.js";
 import { canUseS6DefenseFollowUp } from "./state/s6-defense-use.js";
 import { showPencilChoice, showTraitPanel } from "./domain/s6-card-traits.js";
+import { fieldShieldPercent } from "./domain/s6-turn.js";
+import { IS_S6_FORMAL } from "./runtime/preview-channel.js";
 import { applyS5PreviewStatTurnEnd, updateS5PreviewTurnEndCounter } from "./features/s5-preview/turn-end.js";
 import { getS5PreviewTraitInputs } from "./domain/s5-preview-traits.js";
 import { canonicalTraitControlKey } from "./domain/trait-runtime.js";
@@ -347,6 +349,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
         : "forward"
       : activeDirection;
   const reductionDirection = state.directions[reductionDirectionKey];
+  const fieldShield = state.sides[reductionDirectionKey === "forward" ? "defender" : "attacker"].s6Turn?.fieldShield;
   const {
     attackLevelStage,
     defenseLevelStage,
@@ -375,9 +378,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const combinedReduction = resultModel?.selectedResult?.damageReductionMultiplier;
   const activeAdvancedConditions = [
     getAppliedWeatherLabel(activeWeather, resultModel?.selectedResult),
-    activeReductionPercent > 0 ? `${guardPercent ? "防御减伤" : "减伤"} ${activeReductionPercent}%` : null,
+    activeReductionPercent > 0 ? `${fieldShield ? "手动减伤" : guardPercent ? "防御减伤" : "减伤"} ${activeReductionPercent}%` : null,
+    fieldShield ? `力场护盾 ${fieldShieldPercent}%` : null,
     guardPercent > 0 ? `定向保护 ${guardPercent}%` : null,
-    guardPercent > 0 && activeReductionPercent > 0 && Number.isFinite(combinedReduction)
+    [guardPercent, activeReductionPercent, fieldShield].filter(Boolean).length > 1 && Number.isFinite(combinedReduction)
       ? `合计减伤 ${Math.round((1 - combinedReduction) * 10000) / 100}%` : null,
     activeFinalMultiplier !== 1
       ? `最终倍率 ×${Number(activeFinalMultiplier.toFixed(4))}`
@@ -1624,6 +1628,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       if (result?.reason?.includes("已离场")) return "请先换人";
       if (result?.reason?.includes("非本系技能禁用")) return "非本系禁用";
       if (result?.reason?.includes("该技能被打断")) return "已被打断";
+      if (result?.reason?.includes("防御技能冷却")) return "防御冷却中";
       const missing = s6EnergyShortfall(state, side, result);
       if (missing) return "差 " + missing + " 能量";
     }
@@ -2404,9 +2409,13 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     configLibrary: configLibraryFlow.overlayProps,
     dataSource: {
       ...overlays.dataSourceProps,
-      previewPatch: snapshot.meta.seasonId === "S6" ? snapshot.meta.balancePatch : null,
+      previewPatch: snapshot.meta.seasonId === "S6" && !IS_S6_FORMAL ? snapshot.meta.balancePatch : null,
       dataVersion: serverId === "global" ? "S3 · 2026-08-13" : snapshot.meta.seasonId === "S6"
-        ? "S6 抢先体验 · " + snapshot.meta.balancePatch.date + " 公告"
+        ? IS_S6_FORMAL
+          ? "S6 · " + (snapshot.meta.balancePatch?.status === "preview"
+            ? snapshot.meta.balancePatch.date + " 公告资料（待复核）"
+            : snapshot.meta.balancePatch?.displayDate ?? snapshot.meta.catalogVersion)
+          : "S6 抢先体验 · " + snapshot.meta.balancePatch.date + " 公告"
         : `${snapshot.meta.s5NrcSync?.complete ? "S5" : release.seasonLabel} · ${snapshot.meta.s5NrcSync?.version ?? snapshot.meta.bwikiRevision ?? snapshot.meta.snapshotVersion}`,
     },
     productAccess: overlays.productAccessProps,

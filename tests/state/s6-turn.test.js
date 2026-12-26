@@ -7,6 +7,7 @@ import { createInitialState } from "../../src/state/defaults.js";
 import { selectSpirit, switchBattleForm } from "../../src/state/calculator-session.js";
 import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
 import { s6TurnAction } from "../../src/state/s6-turn.js";
+import { isValidS6Turn } from "../../src/state/s6-turn-storage.js";
 
 let snapshot;
 beforeAll(async () => { snapshot = withCalculatorExtras(await buildS6PreviewRuntime()); }, 20000);
@@ -36,7 +37,10 @@ function use(state, skillIndex = 0, side = "attacker") {
 }
 
 it("罗卡德留场时特性减伤跟随自身，换对手保留，防御技能单独乘算", () => {
-  const start = battle("罗隐", "罗卡德", [entry("水炮")], [entry("力场护盾")]);
+  // 首次登场和换回均走实战预设，避免把罗隐满魔攻和固执零魔攻的伤害拿来比较。
+  const start = replace(replace(battle("迪莫", "魔力猫", []), "罗隐"), "罗卡德", "defender");
+  start.sides.attacker.skills.four[0] = entry("水炮");
+  start.sides.defender.skills.four[0] = entry("力场护盾");
   const before = results(start)[0].mainDamage;
   const state = use(use(start));
   const protectedDamage = results(state)[0].mainDamage;
@@ -50,6 +54,85 @@ it("罗卡德留场时特性减伤跟随自身，换对手保留，防御技能�
   expect(results(shield)[0].mainDamage).toBe(results(start)[0].mainDamage);
   const fresh = replace(replace(state, "魔力猫", "defender"), "罗卡德", "defender");
   expect(results(fresh)[0].mainDamage).toBe(before);
+});
+
+it("火火水水火按受击结束重置，不同槽预览互不改写；追加施放逐次叠加", () => {
+  let state = battle("罗隐", "罗卡德", [entry("火焰切割"), entry("水炮"),
+    entry("双联脉冲", { burstTriggered: true }), entry("龙之利爪")]);
+  const multipliers = [];
+  for (const slot of [0, 0, 1, 1, 0]) {
+    multipliers.push(results(state)[slot].damageReductionMultiplier);
+    state = use(state, slot);
+  }
+  expect(multipliers).toEqual([1, 0.8, 1, 0.8, 1]);
+  expect(results(state)[2].casts.map(x => x.damageReductionMultiplier)).toEqual([1, 0.8]);
+  expect(results(state)[0].damageReductionMultiplier).toBe(0.8);
+  expect(results(use(state, 2))[2].casts[0].damageReductionMultiplier).toBe(0.6);
+  const back = replace(state, "迪莫");
+  back.sides.attacker.skills.four = [entry("火焰切割"), entry("水炮"), null, null];
+  expect(results(back).slice(0, 2).map(x => x.damageReductionMultiplier)).toEqual([0.8, 1]);
+});
+
+it("反向以实际伤害系别记录魔法彩铅，免伤和忽略特性不叠层", () => {
+  const state = battle("罗卡德", "彩尖猬", [], ["火", "水"].map(type =>
+    entry("先发制人", { s6PencilDamageType: type })));
+  const check = s => view(s).calculation.reverse.results.slice(0, 2).map(x => x.damageReductionMultiplier);
+  expect(check(use(state, 0, "defender"))).toEqual([0.8, 1]);
+  state.directions.reverse.reduction = 0;
+  const zero = use(state, 0, "defender");
+  zero.directions.reverse.reduction = 1;
+  expect(check(zero)).toEqual([1, 1]);
+  zero.sides.attacker.ignoreTraits = true;
+  const ignored = use(zero, 1, "defender");
+  ignored.sides.attacker.ignoreTraits = false;
+  expect(check(ignored)).toEqual([1, 1]);
+});
+
+it.each([false, true])("力场护盾应对成功=%s，自动到期，手动减伤独立，额外冷却只限下回合防御招", ok => {
+  const state = battle("迪莫", "罗卡德", [entry("水炮")],
+    [entry("力场护盾", { defenseCounterSucceeded: ok }), entry("电磁偏转"), entry("追踪弹")]);
+  state.directions.forward.reduction = 0.75;
+  const active = use(state, 0, "defender");
+  const reduction = s => results(s)[0].damageReductionMultiplier;
+  expect(reduction(active)).toBeCloseTo(0.3);
+  expect(isValidS6Turn(active.sides.defender.s6Turn)).toBe(true);
+  const released = turn(use(active, 0, "defender"), "end");
+  expect(reduction(released)).toBe(0.75);
+  const next = turn(active, "end");
+  expect(reduction(next)).toBeCloseTo(ok ? 0.3 : 0.75);
+  expect(next.directions.reverse.overrides.activeDefenseStatus).toBeNull();
+  const calculation = view(next).calculation;
+  for (const skillIndex of [0, 1]) {
+    const attempt = applyBattleActivation({ state: next, side: "defender", snapshot, calculation, skillIndex });
+    expect(attempt.applied).toBe(!ok);
+    if (ok) {
+      expect(attempt.state).toBe(next);
+      expect(calculation.reverse.results[skillIndex].reason).toContain("防御技能冷却");
+    }
+  }
+  const end = turn(ok ? use(next, 2, "defender") : next, "end", null, "defender");
+  expect(reduction(end)).toBe(0.75);
+  expect(reduction(turn(end, "end"))).toBe(0.75);
+  expect(view(end).calculation.reverse.results[0].usageSummary.appliedEffects).toEqual([]);
+  expect(reduction(use(end, 0, "defender"))).toBeCloseTo(0.3);
+});
+
+it("单技能力场护盾跟随留场者，换自己清除，能量不足不启动", () => {
+  const state = battle("罗卡德", "迪莫", []);
+  state.mode = "single";
+  state.sides.attacker.skills.single = entry("力场护盾");
+  state.sides.defender.skills.single = entry("火焰切割");
+  state.directions.forward.context = { defenseCounterSucceeded: true };
+  const cast = s => applyBattleActivation({ state: s, side: "attacker", skillMode: "single",
+    skillIndex: 0, snapshot, calculation: view(s).calculation });
+  const failed = cast(turn(state, "energy", 0));
+  expect(failed.applied).toBe(false);
+  expect(failed.state.sides.attacker.s6Turn.fieldShield).toBeUndefined();
+  const active = cast(state).state;
+  const changed = replace(active, "罗隐", "defender");
+  changed.sides.defender.skills.single = entry("水炮");
+  expect(view(turn(changed, "end")).calculation.reverse.results[0].damageReductionMultiplier).toBe(0.4);
+  expect(replace(active, "罗隐").sides.attacker.s6Turn?.fieldShield).toBeFalsy();
 });
 
 it("野性感官只让下一次行动先手 +1，技能同优先级仍比速度，手动先后手优先", () => {

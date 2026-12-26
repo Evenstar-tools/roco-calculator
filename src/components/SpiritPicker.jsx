@@ -1,4 +1,4 @@
-import { IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
+import { IS_S6_CATALOG } from "../runtime/preview-channel.js";
 import { useLocale } from "../i18n/LocaleContext.jsx";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
 import { localizeGlobalSpirit } from "../runtime/global-entity-localization.js";
@@ -52,7 +52,7 @@ function dexNo(spirit) {
 }
 
 function isS4PreviewFinalSpirit(spirit) {
-  if (IS_PREVIEW_BUILD) return false;
+  if (IS_S6_CATALOG) return false;
   return Boolean(spirit?.changeInfo?.isNew && (spirit.previewDefaults || spirit.changeInfo.isFinal));
 }
 
@@ -60,7 +60,7 @@ function isSeasonPreviewSpirit(spirit) {
   const identity = spirit?.previewIdentity;
   return identity?.formalIdPending === true &&
     typeof identity.key === "string" && identity.key.length > 0 &&
-    typeof identity.catalogId === "string" && identity.catalogId.startsWith(IS_PREVIEW_BUILD ? "s6-" : "s5-");
+    typeof identity.catalogId === "string" && identity.catalogId.startsWith(IS_S6_CATALOG ? "s6-" : "s5-");
 }
 
 function isUnreleasedSpirit(spirit) {
@@ -73,7 +73,7 @@ function isPreviewCandidate(spirit) {
 
 function shouldShowNewBadge(spirit) {
   if (isSeasonPreviewSpirit(spirit)) return true;
-  if (IS_PREVIEW_BUILD && spirit?.changeInfo?.patch?.seasonId !== "S6") return false;
+  if (IS_S6_CATALOG && spirit?.changeInfo?.patch?.seasonId !== "S6") return false;
   return Boolean(
     spirit?.changeInfo?.isNew &&
       !hasEntityChanges(spirit.changeInfo) &&

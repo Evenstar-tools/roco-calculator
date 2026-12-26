@@ -706,8 +706,9 @@ function retainS6Actor(before, next, snapshot, side) {
   const trait = getTraitView(snapshot, spirit, "attacker");
   // 定向保护属于留场者，记录在对方攻击的方向。
   const incoming = outgoing === "forward" ? "reverse" : "forward";
-  const guard = getTraitView(snapshot, spirit, "defender")?.inputs.find(input => input.contextKey === "s6GuardHits");
-  if (guard && Object.hasOwn(before.directions[incoming].context, guard.id)) {
+  for (const guard of getTraitView(snapshot, spirit, "defender")?.inputs ?? []) {
+    if (!["s6GuardHits", "s6GuardType"].includes(guard.contextKey) ||
+        !Object.hasOwn(before.directions[incoming].context, guard.id)) continue;
     next = updateMirroredTraitContext(next, {
       direction: incoming, key: guard.id, value: before.directions[incoming].context[guard.id],
     }).state;

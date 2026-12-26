@@ -330,7 +330,8 @@ export function DataSourceDialog({ dataVersion, previewPatch, onClose, onCopyFee
           {dataVersion ? (
             <p
               className="data-source-dialog__data-version"
-              title={previewPatch ? "按官方公告整理，正式数据待更新" : serverId === "cn" ? t("数字为 BWIKI 页面修订号") : t("采用 S3 季中数值与规则。")}
+              title={previewPatch ? "按官方公告整理，正式数据待更新" : serverId === "global" ? t("采用 S3 季中数值与规则。")
+                : dataVersion.startsWith("S6") ? dataVersion : t("数字为 BWIKI 页面修订号")}
             >{t("数据快照：")}{dataVersion}
             </p>
           ) : null}

@@ -29,12 +29,16 @@ test("ordinary builds preserve formal routes and the S4 default", async () => {
   expect(resolveSeasonThemeId({ serverId: "cn" })).toBe("s4");
 });
 
-test("preview defaults to S5 appearance without claiming S5 calculation data", async () => {
+test("preview uses the S6 catalog and theme independently of formal CN", async () => {
   vi.stubEnv("MODE", "pre");
+  vi.stubEnv("ROCO_CN_SEASON", "S5");
   vi.resetModules();
   const { resolveSeasonThemeId } = await import("../../src/theme/season-themes.js");
   const { getServerRelease } = await import("../../src/domain/server-environment.js");
-  expect(resolveSeasonThemeId({ serverId: "cn" })).toBe("s5");
+  const { IS_S6_CATALOG, IS_S6_FORMAL } = await import("../../src/runtime/preview-channel.js");
+  expect(IS_S6_CATALOG).toBe(true);
+  expect(IS_S6_FORMAL).toBe(false);
+  expect(resolveSeasonThemeId({ serverId: "cn" })).toBe("s6");
   expect(getServerRelease("cn").dataVersion).toBe("s4-2026-09-10");
 });
 
@@ -72,10 +76,30 @@ test("formal CN displays the S6 masthead without opening preview or replacing sa
   expect(POPULAR_CONFIG_COUNT).toBe(buildS5PopularConfigLibrary().entryCount);
 });
 
-test("formal CN build includes S5 data and presets without mounting the preview or Global entry", () => {
+test.each(["S5", "S6"])("formal CN %s keeps the root path and refuses a stale season", async season => {
+  vi.stubEnv("MODE", "cn");
+  vi.stubEnv("ROCO_CN_SEASON", season);
+  vi.resetModules();
+  const { routeFor } = await import("../../src/runtime/routes.js");
+  const { IS_PREVIEW_BUILD, IS_S6_FORMAL } = await import("../../src/runtime/preview-channel.js");
+  expect(routeFor("cn")).toBe("/cn/");
+  expect(IS_PREVIEW_BUILD).toBe(false);
+  expect(IS_S6_FORMAL).toBe(season === "S6");
+  const { loadServerSnapshot } = await import("../../src/runtime/load-snapshot.js");
+  const reply = seasonId => ({ ok: true, json: async () => ({
+    meta: { seasonId, id: "s4-2026-09-10", rulesVersion: "s4-2026-09-10" },
+  }) });
+  const fetcher = vi.fn().mockResolvedValueOnce(reply(season === "S6" ? "S5" : "S6"))
+    .mockResolvedValueOnce(reply(season));
+  await expect(loadServerSnapshot("cn", { fetcher })).rejects.toThrow("赛季不符");
+  expect((await loadServerSnapshot("cn", { fetcher })).meta.seasonId).toBe(season);
+});
+
+test.each([["", "S5"], [".s6", "S6"]])("formal CN build %s includes data and presets without mounting preview or Global", (suffix, season) => {
   const config = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
-    'import c from "./config/vite.cn.config.mjs"; process.stdout.write(JSON.stringify({mode:c.mode,base:c.base,input:c.build.rollupOptions.input,plugins:c.plugins.flat().map(p=>p.name)}));'],
+    `import c from "./config/vite.cn${suffix}.config.mjs"; process.stdout.write(JSON.stringify({season:c.define["import.meta.env.ROCO_CN_SEASON"],mode:c.mode,base:c.base,input:c.build.rollupOptions.input,plugins:c.plugins.flat().map(p=>p.name)}));`],
   { cwd: process.cwd(), encoding: "utf8" }));
+  expect(JSON.parse(config.season)).toBe(season);
   expect(config.mode).toBe("cn");
   expect(config.base).toBe("/");
   expect(Object.keys(config.input)).toEqual(["main", "deer", "china"]);

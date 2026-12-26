@@ -47,6 +47,7 @@ export const s6NewStatusEffects = {
   },
   力场护盾: {
     inputs: [{ key: "defenseCounterSucceeded", type: "boolean", label: "应对攻击成功" }],
+    operations: c => ({ s6FieldShield: c.defenseCounterSucceeded ? "extend" : "current" }),
   },
   自体传播: {
     inputs: [{ key: "s6EnergyLead", type: "number", label: "行动时己方多出的能量", min: 0, max: 10 }],

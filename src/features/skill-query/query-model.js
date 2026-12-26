@@ -5,7 +5,7 @@ import { canRecommendSpirit, hasS6CardStats } from "../../domain/spirit-discover
 const groupOrder = ["S6传说", "S6童心通行证", "S6奇遇", "S6大世界", "S6任务", "S6差异形态"];
 
 export function previewFinalForms(season) {
-  if (season.id !== "S6" || !season.seasonAnnouncement) return [];
+  if (season.id !== "S6") return [];
   const families = new Map();
   for (const spirit of season.spirits) {
     if (!hasS6CardStats(spirit) || spirit.previewIdentity.catalogId === "s6-supplement" || spirit.previewIdentity.kind !== "family" || !canRecommendSpirit(spirit)) continue;

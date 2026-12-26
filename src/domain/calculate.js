@@ -1,7 +1,7 @@
 import { usedReassembly, withoutReassembly } from "./marks.js";
 import { withS6BossSkills } from "./battle-form.js";
 import { isTigerTrait } from "./s6-tiger.js";
-import { firstActionTraits, flashFor } from "./s6-turn.js";
+import { firstActionTraits, flashFor, shieldedDirection } from "./s6-turn.js";
 import { projectTriggerContext } from "./trigger-controls.js";
 import { getSkillEffectInputs } from "./skill-effects.js";
 import { getSkillStatusEffect } from "./skill-status-effects.js";
@@ -35,10 +35,14 @@ function calculatePass(snapshot, battleInput, allowRepeats) {
     attacker: battleInput.attacker,
     defender: battleInput.defender,
   };
-  const directions = battleInput.directions ?? {
+  const rawDirections = battleInput.directions ?? {
     forward: battleInput.forward,
     reverse: battleInput.reverse,
   };
+  const directions = snapshot.meta?.seasonId === "S6" ? {
+    forward: shieldedDirection(rawDirections.forward, sides.defender),
+    reverse: shieldedDirection(rawDirections.reverse, sides.attacker),
+  } : rawDirections;
   const indexes = getSnapshotIndexes(snapshot);
   const attacker = resolveCombatant(
     snapshot,

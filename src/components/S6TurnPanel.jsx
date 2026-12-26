@@ -1,7 +1,7 @@
 import { getSkill, getSpirit } from "../domain/calculator-view-model.js";
 import { getEffectiveTraits } from "../domain/effective-traits.js";
 import { readS6Memory, whaleTurnControl } from "../domain/s6-card-traits.js";
-import { firstActionTraits, flashChoices } from "../domain/s6-turn.js";
+import { fieldShieldPercent, firstActionTraits, flashChoices } from "../domain/s6-turn.js";
 import { s6PoisonEffects } from "../domain/s6-poison.js";
 import { burnDecayLayers } from "../domain/s6-burn-lifesteal.js";
 import "./s6-turn-panel.css";
@@ -23,7 +23,7 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       skills: entries.map(entry => getSkill(snapshot, entry)?.name) };
   });
   const memory = rows.find(row => row.traits.includes("诞生时的记忆"));
-  const timer = rows.some(({ turn, pendingMoe, whale }) => whale || pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted);
+  const timer = rows.some(({ turn, pendingMoe, whale }) => whale || pendingMoe || turn.future?.length || turn.ban || turn.flash || turn.grounded || turn.anger || turn.interrupted || turn.fieldShield);
   const energy = rows.some(({ traits, skills, turn }) =>
     traits.some(t => ["致：未来", "甜味信息素", "交叉步法"].includes(t)) ||
     skills.some(s => ["糖酵解", "合劲", "离魂术", "墓地鬼火", "未竟之念", "怨灵", "自体传播"].includes(s)) ||
@@ -71,6 +71,9 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
       (venom || showPoison) && mark?.id === "poison" && mark.stacks > 0 && "中毒印记 ×" + mark.stacks,
       venom && turn.poisonLoss >= 100 && "敌方魔力 −" + Math.floor(turn.poisonLoss / 100),
       turn.interrupted && "硬门 · 技能被打断",
+      turn.fieldShield && `力场护盾 · 减伤 ${fieldShieldPercent}% · ${{
+        current: "本回合", extend: "持续至下回合", next: "本回合防御技能冷却",
+      }[turn.fieldShield]}`,
       turn.web && "结网 · 下次攻击无视抵抗",
       turn.quench && "淬火 · 下次攻击威力+100%",
       turn.ban && "画地为牢 · 仅本系 " + turn.ban + " 回合",
@@ -146,6 +149,6 @@ export function S6TurnPanel({ state, snapshot, onAction }) {
   if (!content.some(Boolean)) return null;
   return <div className="s6-turn-panel" role="group" aria-label="回合联动">
     {content}
-    {timer && <button type="button" title="结算双方的萌化、禁招、打断和回能倒计时" onClick={() => onAction(null, "end")}>结束回合</button>}
+    {timer && <button type="button" title="结算双方的回合效果与冷却" onClick={() => onAction(null, "end")}>结束回合</button>}
   </div>;
 }

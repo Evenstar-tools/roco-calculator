@@ -1,6 +1,14 @@
 import { projectTriggerContext } from "./trigger-controls.js";
 import { isDamageSkill } from "./wing-extension.js";
 
+export const fieldShieldPercent = 60;
+
+// 手动减伤留在原方向上。护盾随施放者计时，只在试算本次受击时乘入。
+export function shieldedDirection(direction, target) {
+  if (!target?.s6Turn?.fieldShield) return direction;
+  return { ...direction, reduction: (direction?.reduction ?? 1) * (1 - fieldShieldPercent / 100) };
+}
+
 export function s6GateIssue(user, skill, mode, index, opponentSkill) {
   const stopped = user?.s6Turn?.interrupted;
   if (stopped && stopped.mode === mode && stopped.index === index && stopped.skillId === skill?.id) {
@@ -15,6 +23,9 @@ export function s6GateIssue(user, skill, mode, index, opponentSkill) {
 export function s6BlockedReason(user, skill, target) {
   if (target?.s6Turn?.leave && isDamageSkill(skill)) return "对方已离场，请先更换对方精灵";
   if (user?.s6Turn?.leave) return "已离场，请更换精灵";
+  if (user?.s6Turn?.fieldShield === "next" && skill?.category === "defense") {
+    return "力场护盾 · 本回合防御技能冷却";
+  }
   if (user?.s6Turn?.ban && skill?.type && !user.types?.includes(skill.type)) {
     return "画地为牢 · 非本系技能禁用，还剩" + user.s6Turn.ban + "回合";
   }

@@ -637,11 +637,11 @@ export function calculateSkillResult({
   const magicalDefenseLevelStageAdd = finiteNumber(
     directionOverrides.magicalDefenseLevelStageAdd,
   ) ?? 0;
-  const traitResolutionForCategory = (category) =>
+  const traitResolutionForCategory = (category, resolvedType = damageType.type) =>
     resolveTraitMultipliers({
       attackerTraits: attacker.traits,
       defenderTraits: defender.traits,
-      skill: { ...skillForCostConditions, category },
+      skill: { ...skillForCostConditions, category, damageType: resolvedType },
       attacker,
       defender,
       context,
@@ -1193,6 +1193,10 @@ export function calculateSkillResult({
         attackerContract.targetStarfallStacksAdd,
     ),
   );
+  // 星陨、重组按幻系独立吃保护，整招结束时只记录主攻系别。
+  const reassemblyMultiplier = sourceMarkEffects.reassemblyMultiplier;
+  const separateGuard = (starfallStacks || reassemblyMultiplier) && damageType.type !== "幻" &&
+    defender.traits.some(trait => trait.name === "定向保护");
   const additionalDamageInput = {
     skill,
     category: categoryKey,
@@ -1200,7 +1204,9 @@ export function calculateSkillResult({
     defenderDefense,
     defenderTypes: defender.types,
     typeChart: snapshot.typeChart,
-    damageReductionMultiplier,
+    damageReductionMultiplier: separateGuard
+      ? reductionWithTrait(traitResolutionForCategory(resolvedSkillCategory, "幻").damageReductionMultiplier)
+      : damageReductionMultiplier,
     finalDamageMultiplier,
     level,
     attackDefenseLevelMultiplier: usesActualCombatPanelForDamage
@@ -1212,7 +1218,6 @@ export function calculateSkillResult({
     ...additionalDamageInput,
     stacks: starfallStacks,
   });
-  const reassemblyMultiplier = sourceMarkEffects.reassemblyMultiplier;
   // 雨天仅增强水系主技能，不转移到独立的幻系重组追加段。
   const reassemblyPower = rainPowerPercentAdd === 0 ? actualPower : floorEffectiveSkillPower(
     (staticPowerOverride ? manualPowerAfterContractFixed : powerAfterContractFixed) *

@@ -123,7 +123,7 @@ it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", (
   expect(results(state)[0].traitDamage).toBe(0);
 });
 
-it("定向保护整招后叠 20%，多段只计一次，换系沿用同一档，最高 80%", () => {
+it("定向保护只减同系，连击只记一次，最高 80%，换系首招重计", () => {
   let state = battle();
   state.sides.attacker.ignoreTraits = true;
   state.sides.attacker.skills.four[0] = { skillId: "fire", overrides: { hitCount: 3 } };
@@ -133,28 +133,52 @@ it("定向保护整招后叠 20%，多段只计一次，换系沿用同一档，
     const damage = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 50, hitCount: 3,
       damageReductionMultiplier: multiplier }).total;
     expect(fire.mainDamage).toBe(damage);
-    expect(water.mainDamage).toBe(calculateDamage({ attackerStat: 80, defenderDefense: 160,
-      displayedPower: 50, damageReductionMultiplier: multiplier }).total);
-    state = use(state, prior % 2);
+    expect(water.damageReductionMultiplier).toBe(1);
+    state = use(state, 0);
   }
+  state = use(state, 1);
+  expect(results(state).slice(0, 2).map(r => r.damageReductionMultiplier)).toEqual([1, 0.8]);
+  state = use(state, 3);
+  expect(results(state)[1].damageReductionMultiplier).toBe(0.8);
+  state = use(state, 0);
+  expect(results(state).slice(0, 2).map(r => r.damageReductionMultiplier)).toEqual([0.8, 1]);
 });
 
-it("定向保护只有百分比，跨系主招与虎啸均叠乘防御减伤，手动可清零", () => {
+it("定向保护按主招和冰系虎啸各自判定，与防御减伤叠乘，手动可清零", () => {
   const state = battle();
-  const inputs = getTraitEffectInputs({ name: "定向保护" }, "defender");
-  expect(inputs).toHaveLength(1);
-  const [guard] = inputs;
+  const [guard, element] = getTraitEffectInputs({ name: "定向保护" }, "defender");
   expect(guard.selectOptions.map(option => option.label)).toEqual(["0%", "20%", "40%", "60%", "80%"]);
-  state.directions.forward.context = { [guard.id]: 2 };
+  state.directions.forward.context = { [guard.id]: 2, [element.id]: "火" };
   state.directions.forward.reduction = 0.4;
   const [guarded] = results(state);
+  state.directions.forward.context[element.id] = "冰";
+  const [iceGuarded] = results(state);
   state.directions.forward.context[guard.id] = 0;
   state.directions.forward.reduction = 0.24;
   const [reference] = results(state);
   expect(guarded.mainDamage).toBe(reference.mainDamage);
-  expect(guarded.traitDamage).toBe(reference.traitDamage);
+  expect(iceGuarded.traitDamage).toBe(reference.traitDamage);
   expect(guarded.mainDamage).toBeGreaterThan(0);
   expect(guarded.traitDamage).toBeGreaterThan(0);
   state.directions.forward.reduction = 0.4;
-  expect(results(state)[0].mainDamage).toBeGreaterThan(guarded.mainDamage);
+  expect(results(state)[0].mainDamage).toBe(iceGuarded.mainDamage);
+  expect(results(state)[0].traitDamage).toBe(guarded.traitDamage);
+  expect(iceGuarded.mainDamage).toBeGreaterThan(guarded.mainDamage);
+  expect(guarded.traitDamage).toBeGreaterThan(iceGuarded.traitDamage);
+});
+
+it("星陨和重组单独吃幻系保护，附伤不会改写主招系别", () => {
+  const state = battle();
+  state.marks.attacker.positive = { id: "reassembly", stacks: 2 };
+  state.marks.defender.negative = { id: "starfall", stacks: 5 };
+  const [guard, element] = getTraitEffectInputs({ name: "定向保护" }, "defender");
+  const [base] = results(state);
+  state.directions.forward.context = { [guard.id]: 3, [element.id]: "幻" };
+  const [guarded] = results(state);
+  expect(guarded.mainDamage).toBe(base.mainDamage);
+  expect(guarded.additionalDamage).toBeLessThan(base.additionalDamage);
+  expect(guarded.reassemblyDamage).toBeLessThan(base.reassemblyDamage);
+  const after = use(state, 0);
+  expect(after.directions.forward.context).toMatchObject({ [guard.id]: 1, [element.id]: "火" });
+  expect(results(after)[0].additionalDamage).toBe(base.additionalDamage);
 });

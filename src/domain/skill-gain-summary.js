@@ -3,6 +3,7 @@ import { markDefinition } from "./marks.js";
 import { getSkillStatusEffectInputs, pressureValveUseCount } from "./skill-status-effects.js";
 import { projectTriggerContext } from "./trigger-controls.js";
 import { refractionEnergyReduction } from "./refraction.js";
+import { fieldShieldPercent } from "./s6-turn.js";
 
 const signed = (value) => `${value > 0 ? "+" : ""}${Number(value.toFixed(2))}`;
 const directionFor = (side) => side === "attacker" ? "forward" : "reverse";
@@ -41,7 +42,7 @@ export function recordSkillActivation(state, side, skill, context = {}, operatio
   if (operations.targetFreezeStacks > 0) {
     records[skill.id].freeze = state.negativeStatuses?.[side === "attacker" ? "defender" : "attacker"]?.freeze;
   }
-  if (operations.defenseReductionPercent > 0) records[skill.id].reduction = operations.defenseReductionPercent;
+  if (operations.defenseReductionPercent > 0 && !operations.s6FieldShield) records[skill.id].reduction = operations.defenseReductionPercent;
   overrides.skillActivations = records;
   return state;
 }
@@ -120,7 +121,9 @@ export function attachSkillGainSummaries(result, state, side, skills) {
     const weatherActive = weather === "rain" ? self.context?.weatherRainTurns > 0
       : self.context?.[{ thunder: "weatherThunder", sandstorm: "weatherSandstorm", blizzard: "weatherBlizzard" }[weather]] === true;
     if (weatherActive) effects.push({ rain: "雨天", thunder: "雷鸣", sandstorm: "沙暴", blizzard: "暴风雪" }[weather]);
-    if (record?.reduction && Math.abs(Number(opposite.reduction) - (1 - record.reduction / 100)) < 1e-8) {
+    if (skill.s6CardRule && skill.name === "力场护盾") {
+      if (state.sides[side].s6Turn?.fieldShield) effects.push(`减伤${fieldShieldPercent}%`);
+    } else if (record?.reduction && Math.abs(Number(opposite.reduction) - (1 - record.reduction / 100)) < 1e-8) {
       effects.push(`减伤${Math.round((1 - opposite.reduction) * 100)}%`);
     }
     if (record && row.usageSummary?.scope !== "skill") {

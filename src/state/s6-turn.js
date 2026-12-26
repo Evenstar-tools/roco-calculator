@@ -200,6 +200,16 @@ export function s6TurnAction(state, snapshot, side, action, value) {
       next = updateMirroredTraitContext(next, { direction: outgoing(key), key: whaleTurnControl, value: false }).state;
     }
     const turn = next.sides[key].s6Turn;
+    if (turn?.fieldShield) {
+      next = change(next, key, { fieldShield: turn.fieldShield === "extend" ? "next" : null });
+      const dir = outgoing(key);
+      const row = next.directions[dir];
+      if (row.overrides?.activeDefenseStatus?.fieldShield) {
+        next = { ...next, directions: { ...next.directions, [dir]: {
+          ...row, overrides: { ...row.overrides, activeDefenseStatus: null },
+        } } };
+      }
+    }
     if (turn?.flash) next = change(next, key, { flash: "" });
     if (turn?.grounded) next = change(next, key, { grounded: turn.grounded - 1 });
     if (turn?.anger) next = change(next, key, {
@@ -284,8 +294,9 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   if (turn.tailwind) next = change(next, side, { tailwind: false });
   if (isAttack && opposed.includes("定向保护") && result?.mainDamage > 0) {
     const direction = outgoing(side);
-    const guard = nextGuard(state.directions[direction].context);
-    next = updateMirroredTraitContext(next, { direction, ...guard }).state;
+    for (const guard of nextGuard(state.directions[direction].context, result.typeLabel ?? skill.type)) {
+      next = updateMirroredTraitContext(next, { direction, ...guard }).state;
+    }
   }
   if (turn.barrel) next = change(next, side, { barrel: false });
   if (operations.s6Quench || (turn.quench && isAttack)) next = change(next, side, { quench: Boolean(operations.s6Quench) });

@@ -23,7 +23,7 @@ const expectValue = (actual, expected, name) => {
   if (actual !== expected) throw new Error("S6 公告与基线不一致：" + name + "，实际为 " + actual);
 };
 
-// Apply only to a fresh copy of the reviewed S5 snapshot. S5, Global and the CLI never apply this file.
+// Apply only to a fresh copy of the frozen S5 snapshot. Never patch a running S5 or Global catalog.
 export function applyS6Announcement(snapshot) {
   expectValue(snapshot.meta.seasonId, "S5", "赛季");
   const { spirits, skills, traits, learnsets, currentPatchChanges: previous } = snapshot;
@@ -374,13 +374,15 @@ function applyCardPresets(snapshot, baseline, skill) {
   }
 }
 
-export async function buildS6PreviewSnapshot() {
-  return applyS6Announcement(await buildS5BwikiSnapshot());
+// The pinned revision owns the data. Choosing the formal route must never promote
+// a candidate's evidence or change a provisional ID into a verified identity.
+export async function buildS6Snapshot({ root } = {}) {
+  return applyS6Announcement(await buildS5BwikiSnapshot({ root }));
 }
 
-export async function buildS6PreviewRuntime() {
-  const snapshot = await buildS6PreviewSnapshot();
-  const runtime = await buildS5BwikiRuntime({ snapshot });
+export async function buildS6Runtime({ root } = {}) {
+  const snapshot = await buildS6Snapshot({ root });
+  const runtime = await buildS5BwikiRuntime({ root, snapshot });
   // Use the reviewed library after ranked skill replacements, without writing it
   // into the player's saved setups or changing the learnset / comparison data.
   const pvpPresets = Object.fromEntries(buildS5PopularConfigLibrary(snapshot).entries
@@ -388,3 +390,5 @@ export async function buildS6PreviewRuntime() {
   const pvpVariants = compatibleVariantPresets(runtime, pvpPresets);
   return { ...runtime, s6Baseline: snapshot.s6Baseline, pvpPresets, pvpVariants };
 }
+
+export { buildS6Snapshot as buildS6PreviewSnapshot, buildS6Runtime as buildS6PreviewRuntime };
