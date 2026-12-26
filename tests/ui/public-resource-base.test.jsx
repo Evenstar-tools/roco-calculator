@@ -52,7 +52,7 @@ test("preset browsing fetch stays under the preview mount", async () => {
 });
 
 
-test("S5具名技能原图在pre挂载下可显示，加载失败仍回退属性图标", () => {
+test("S5 和 S6 技能原图在 pre 挂载下可显示，加载失败仍回退属性图标", () => {
   vi.stubEnv("BASE_URL", "/pre/");
   const { rerender } = render(<SkillIcon label skill={{ id: "skill_preview_s5_barren-devour", name: "荒芜之噬", type: "龙",
     iconUrl: "/assets/skills/skill_preview_s5_barren-devour.png" }} />);
@@ -60,6 +60,8 @@ test("S5具名技能原图在pre挂载下可显示，加载失败仍回退属性
   expect(icon).toHaveAttribute("src", "/pre/assets/skills/skill_preview_s5_barren-devour.png");
   fireEvent.error(icon);
   expect(screen.getByAltText("龙")).toBeVisible();
+  rerender(<SkillIcon label skill={{ name: "跳水", type: "水", iconUrl: "/assets/skills/skill_preview_s6_7050580.webp" }} />);
+  expect(screen.getByAltText("跳水图标")).toHaveAttribute("src", "/pre/assets/skills/skill_preview_s6_7050580.webp");
   rerender(<SkillIcon label skill={{ name: "测试", type: "龙", iconUrl: "/assets/skills/../skill_preview_s5_bad.png" }} />);
   expect(screen.queryByAltText("测试图标")).not.toBeInTheDocument();
   expect(screen.getByAltText("龙")).toBeVisible();

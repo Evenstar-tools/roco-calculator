@@ -25,7 +25,7 @@ function secureIconUrl(value) {
   if (/^https:\/\//u.test(value)) return value;
   const url = publicResourceUrl(value);
   const root = publicResourceUrl("/assets/skills/");
-  return url.startsWith(root) && /^skill_(?:[a-f0-9]{16}|preview_s[56]_[a-z0-9][a-z0-9_-]*)\.png$/u.test(url.slice(root.length)) ? url : null;
+  return url.startsWith(root) && /^skill_(?:[a-f0-9]{16}|preview_s[56]_[a-z0-9][a-z0-9_-]*)\.(?:png|webp)$/u.test(url.slice(root.length)) ? url : null;
 }
 
 export function SkillIcon({ className = "", label = false, loading = "eager", skill, size = 28 }) {
