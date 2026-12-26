@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetUiuxStorage, waitForAppReady } from "./helpers/uiux-helpers.js";
+import { formalCnSeason } from "./helpers/encounter.js";
 
 test.use({ serviceWorkers: "block", viewport: { width: 1100, height: 900 } });
 
@@ -111,7 +112,8 @@ test("balance history family round trips preserve filters and skill categories",
   await search.fill("喵呜");
   await expect(panel.locator(".bh-entity")).toHaveCount(1);
   await expect(panel.locator(".bh-summary h3")).toContainText("喵喵家族");
-  await expect(panel.getByText("匹配：喵呜", { exact: true })).toBeVisible();
+  const names = formalCnSeason === "S6" ? "喵呜、喵呜（陪伴阿布的样子）" : "喵呜";
+  await expect(panel.locator(".bh-match")).toHaveText("匹配：" + names);
   await panel.getByRole("combobox", { name: "筛选赛季", exact: true }).selectOption("S2");
   await panel.getByRole("group", { name: "调整类型", exact: true })
     .getByRole("button", { name: "技能本身", exact: true }).click();

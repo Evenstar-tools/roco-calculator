@@ -5,12 +5,16 @@ import { pathToFileURL } from "node:url";
 const pinFile = "config/season-preview.json";
 export const previewEntries = ["/pre", "/pre/", "/pre/index.html", "/preview", "/preview/", "/preview/index.html"];
 const isChannel = row => previewEntries.includes(row.source);
-// EdgeOne 的固定 302 目标会丢查询参数。别名直接读取同一份页面，由预览入口原地规范地址。
-const routes = active => ({
-  redirects: active ? [] : previewEntries.map(source => ({ source, destination: "/", statusCode: 302 })),
-  rewrites: active ? previewEntries.filter(source => !["/pre/", "/pre/index.html"].includes(source))
+// EdgeOne 固定 302 会丢查询参数。S6 转正后保留重写，由退役页带原参数和分享片段返回正式入口。
+function routes(root, pin) {
+  const formal = path.join(root, "config/preview-release.json");
+  const usePage = Boolean(pin.sourceRevision) || (existsSync(formal) && JSON.parse(read(formal)).seasonId === "S6");
+  return {
+    redirects: usePage ? [] : previewEntries.map(source => ({ source, destination: "/", statusCode: 302 })),
+    rewrites: usePage ? previewEntries.filter(source => !["/pre/", "/pre/index.html"].includes(source))
     .map(source => ({ source, destination: "/pre/index.html" })) : [],
-});
+  };
+}
 const read = filename => readFileSync(filename, "utf8");
 
 function validate(pin) {
@@ -27,7 +31,7 @@ export function previewChannel(root) {
   const pin = JSON.parse(read(filename));
   validate(pin);
   const config = JSON.parse(read(path.join(root, "edgeone.json")));
-  for (const [key, expected] of Object.entries(routes(Boolean(pin.sourceRevision)))) {
+  for (const [key, expected] of Object.entries(routes(root, pin))) {
     const actual = (config[key] ?? []).filter(isChannel);
     if (actual.length !== expected.length || expected.some(rule => !actual.some(row =>
       row.source === rule.source && row.destination === rule.destination && row.statusCode === rule.statusCode))) {
@@ -43,7 +47,7 @@ export function configurePreview(root, seasonId, sourceRevision) {
   const filename = path.join(root, "edgeone.json");
   let raw = read(filename);
   const config = JSON.parse(raw);
-  for (const [key, rules] of Object.entries(routes(Boolean(sourceRevision)))) {
+  for (const [key, rules] of Object.entries(routes(root, pin))) {
     const next = [...rules, ...(config[key] ?? []).filter(row => !isChannel(row))];
     // Preserve unrelated configuration and the compact header entries.
     const format = rows => JSON.stringify({ [key]: rows }, null, 2).slice(2, -2);

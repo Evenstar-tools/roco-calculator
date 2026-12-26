@@ -3,6 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, re
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { previewChannel } from "./season-preview.mjs";
+import { cnSeasonAdapter } from "./cn-season.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REVISION = /^[a-f0-9]{40}$/u;
@@ -75,22 +76,27 @@ export function copyPreviewRelease(root, sourceDirectory, channel = null) {
   }
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
   if (channel) return target;
-  // Retire only the entry; retain archived assets/data and desktop packaging inputs.
+  // Keep archive and desktop inputs, retire the preview entrances only.
+  retireEntry(target, "/");
+  if (readPreviewReleasePin(root).seasonId === "S6") retireEntry(path.join(target, "dianlu"), "/dianlu/");
+  return target;
+}
+
+function retireEntry(directory, destination) {
   // An external script also works under the desktop app's script-src 'self' CSP.
-  writeFileSync(path.join(target, "redirect.js"), 'location.replace("/" + location.search + location.hash);\n', "utf8");
-  writeFileSync(path.join(target, "index.html"), `<!doctype html>
+  writeFileSync(path.join(directory, "redirect.js"), `location.replace("${destination}" + location.search + location.hash);\n`, "utf8");
+  writeFileSync(path.join(directory, "index.html"), `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>洛克计算器</title>
-  <script src="/pre/redirect.js"></script>
-  <noscript><meta http-equiv="refresh" content="0;url=/"></noscript>
+  <script src="/pre${destination}redirect.js"></script>
+  <noscript><meta http-equiv="refresh" content="0;url=${destination}"></noscript>
 </head>
-<body><a href="/">打开计算器</a></body>
+<body><a href="${destination}">打开计算器</a></body>
 </html>
 `, "utf8");
-  return target;
 }
 
 /** Prepare the exact release source for Web and CLI; never copy a dirty checkout. */
@@ -152,7 +158,7 @@ export function buildPreviewSource({ root = ROOT, run = execute, mode = "pre" } 
 
 export function buildPinnedClient(root, source, mode, run) {
   const vite = path.join(realpathSync(root), "node_modules/vite/bin/vite.js");
-  const config = mode === "pre" ? "config/vite.preview.config.mjs" : "config/vite.cn.config.mjs";
+  const config = mode === "pre" ? "config/vite.preview.config.mjs" : cnSeasonAdapter(readPreviewReleasePin(root)).viteConfig;
   run(process.execPath, [vite, "build", "--config", config, "--mode", mode], { cwd: source });
 }
 

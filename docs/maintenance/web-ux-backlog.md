@@ -1,5 +1,13 @@
 # Web 小优化待办池
 
+## S6 定向保护、力场护盾与切季演练 · 2026-12-27
+
+并入 [#52](https://github.com/Evenstar-tools/roco-calculator/pull/52) 待合批。[本轮国服源码差异](https://github.com/Evenstar-tools/roco-calculator/compare/a59d82a4127b43d317d39bed6bb10febd5e46d06...a3fe638ce96563cbb936ce756f49ae983c99fa4e) · [切季与回退](../season-update-runbook.md#国服-s6-切季与回退)
+
+- **定向保护**　罗隐对罗卡德连续火、火、水、水、火，出手前减伤依次为 0%、20%、0%、20%、0%。多段攻击按一次施放记，独立追加施放逐次记。虎啸、星陨、重组按各自系别计算减伤，暂按附伤不改写主招记录处理，待游戏复核。
+- **力场护盾**　火系保护 20% 时火切 213，开盾后 85。未应对时回合结束恢复 213，应对成功时下一回合仍为 85 且防御技能冷却，再下一回合恢复 213。手动减伤、解除和撤回单独核过。
+- **正式切季演练**　当前分支保留 S5 正式、S6 抢先。隔离副本显式启用 S6 并关闭抢先，两种配置均通过构建和网页、CLI 一致性检查。浏览器验证了 S5 收藏、队伍、自选技能、旧分享码、回退及离线旧书签。公告数据仍待正式资料核对。
+
 ## S6 抢先版组队与换人 · 2026-12-26
 
 接续 [#50](https://github.com/Evenstar-tools/roco-calculator/pull/50)，仅更新国服 S6 抢先版。用户已确认精简版，待合批。[源码和测试](https://github.com/Evenstar-tools/roco-calculator/compare/7e3d7aa76b4f15821d70afd530cabcf0d81b4f14...a59d82a4127b43d317d39bed6bb10febd5e46d06) · [换人对比实图](assets/ux49-s6-team-compare-20261226.png)

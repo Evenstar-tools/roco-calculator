@@ -145,18 +145,20 @@ describe("service worker cache policy", () => {
     expect(harness.caches.open).not.toHaveBeenCalled();
   });
 
-  test.each(["/pre", "/pre/", "/pre/index.html", "/pre?source=pwa&theme=s5", "/pre/?theme=s5", "/pre/index.html?build-check=1"])("retired preview navigation %s redirects without replaying stale preview HTML", async (path) => {
+  test.each(["/pre", "/pre/", "/pre/index.html", "/pre?source=pwa&theme=s5", "/pre/?theme=s5", "/pre/index.html?build-check=1",
+    "/preview", "/preview/", "/preview/index.html?source=pwa", "/pre/dianlu/", "/pre/dianlu/index.html?source=pwa"])("retired preview navigation %s redirects without replaying stale preview HTML", async (path) => {
     const fetchImpl = vi.fn(async () => { throw new Error("offline"); });
     const harness = createHarness({ fetchImpl, cached: {
       [path]: new Response("old preview"),
       [`https://calculator.test${path}`]: new Response("old preview"),
       "/": new Response("current root"),
+      "/dianlu/": new Response("current root"),
     } });
     const event = dispatchFetch(harness.listeners.fetch, path, { mode: "navigate" });
     const response = await event.responsePromise;
     expect(response?.status).toBe(301);
     const destination = new URL(path, "https://calculator.test");
-    destination.pathname = "/";
+    destination.pathname = path.startsWith("/pre/dianlu/") ? "/dianlu/" : "/";
     expect(response.headers.get("location")).toBe(destination.href);
     expect(event.background).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();

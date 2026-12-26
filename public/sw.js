@@ -528,8 +528,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   // 旧入口直接回到主站，避免离线缓存重新打开已退役的抢先版。
-  if (!PREVIEW_ACTIVE && event.request.mode === "navigate" && ["/pre", "/pre/", "/pre/index.html"].includes(url.pathname)) {
-    url.pathname = "/";
+  if (!PREVIEW_ACTIVE && event.request.mode === "navigate" &&
+      /^\/pre(?:view|\/dianlu)?(?:\/(?:index\.html)?)?$/u.test(url.pathname)) {
+    url.pathname = url.pathname.startsWith("/pre/dianlu") ? "/dianlu/" : "/";
     event.respondWith(Response.redirect(url.href, 301));
     return;
   }

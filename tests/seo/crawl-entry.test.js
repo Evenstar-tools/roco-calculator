@@ -76,7 +76,8 @@ test("按预览开关验证抢先体验入口，保留独立资源路径", () =>
   const { redirects, rewrites } = JSON.parse(source("edgeone.json"));
   const previewRules = redirects.filter(rule => /^\/pre(?:view)?(?:\/|$)/u.test(rule.source));
   const aliases = rewrites.filter(rule => /^\/pre(?:view)?(?:\/|$)/u.test(rule.source));
-  if (JSON.parse(source("config/season-preview.json")).sourceRevision) {
+  if (JSON.parse(source("config/season-preview.json")).sourceRevision ||
+      JSON.parse(source("config/preview-release.json")).seasonId === "S6") {
     expect(previewRules).toEqual([]);
     expect(aliases).toEqual(["/pre", "/preview", "/preview/", "/preview/index.html"].map(source => ({
       source, destination: "/pre/index.html",

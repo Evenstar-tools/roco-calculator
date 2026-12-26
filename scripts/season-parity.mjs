@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
-import { preparePreviewSource } from "./build-preview-release.mjs";
+import { preparePreviewSource, readPreviewReleasePin } from "./build-preview-release.mjs";
+import { assertCnSeason, cnSeasonAdapter } from "./cn-season.mjs";
 import { executeCurrentCli } from "./cli/current-release.mjs";
 import { loadModule, read } from "./season-rehearsal.mjs";
 
@@ -47,9 +48,11 @@ async function main() {
   const { source, sourceRevision } = preparePreviewSource({ mode: "cn", reuse: true, allowFetch: false });
   const { packS5RuntimeRelations, restoreS5RuntimeRelations } = await loadModule(source, "src/data/s5-runtime-relations.js");
   const { withCalculatorExtras } = await loadModule(source, "src/data/snapshot-extras.js");
-  const { buildS5BwikiRuntime } = await loadModule(source, "scripts/s5-bwiki-runtime.mjs");
+  const adapter = cnSeasonAdapter(readPreviewReleasePin(root));
+  const builders = await loadModule(source, adapter.module);
   const wire = read(values.web);
-  const expected = packS5RuntimeRelations(await buildS5BwikiRuntime({ root: source }));
+  assertCnSeason(wire, adapter);
+  const expected = packS5RuntimeRelations(await builders[adapter.runtime]({ root: source }));
   assert.deepEqual(wire, JSON.parse(JSON.stringify(expected)), "Web 与发布来源不符");
   const web = restoreS5RuntimeRelations(wire);
   const cli = await executeCurrentCli(["meta"], { cwd: root, projectRoot: root });

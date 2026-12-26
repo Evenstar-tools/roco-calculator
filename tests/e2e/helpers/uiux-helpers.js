@@ -1,5 +1,10 @@
 import { expect } from "@playwright/test";
 
+export async function expandSkillIfFolded(page, label) {
+  const button = page.getByRole("button", { name: "展开" + label, exact: true });
+  if (await button.isVisible()) await button.click();
+}
+
 export async function waitForAppReady(page) {
   await expect(page.locator(".loading-state")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "工具箱", exact: true })).toBeVisible();
