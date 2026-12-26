@@ -57,14 +57,31 @@ async function previousRelease() {
   return previous ? caches.open(previous) : null;
 }
 
-async function cacheBuildAsset(cache, path, previous) {
-  if (IMMUTABLE_ASSET_RE.test(path)) {
-    const request = new Request(new URL(path, self.location.origin));
-    if ((await cache.match(request))?.ok || await publicCorsVariant(cache, request)) return;
-    const prior = previous && (await previous.match(request) ?? await publicCorsVariant(previous, request));
-    if (prior?.ok) return cache.put(request, prior);
+// An old tab can request a retired chunk after the new worker takes over.
+// SPA fallback HTML may be HTTP 200. Never carry it into a later rollback.
+function usableChunk(response) {
+  return response?.ok && !/^(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get("content-type"));
+}
+
+async function buildChunk(cache, request, { previous, background = false } = {}) {
+  const allowVariant = !new URL(request.url).search;
+  const lookup = async store => await store.match(request) ?? (allowVariant && await publicCorsVariant(store, request));
+  const current = await lookup(cache);
+  if (usableChunk(current)) return current;
+  const prior = previous && await lookup(previous);
+  const revalidate = current || previous;
+  let response = usableChunk(prior) ? prior : await fetch(request, revalidate ? { cache: "no-cache" } : undefined);
+  // A lazy chunk may have only a stale HTTP entry and no Cache Storage entry.
+  if (!background && !revalidate && response.ok && !usableChunk(response)) {
+    response = await fetch(request, { cache: "no-cache" });
   }
-  await cache.add(path);
+  if (!usableChunk(response)) throw new Error("Build chunk unavailable");
+  try {
+    await cache.put(request, background ? response : response.clone());
+  } catch (error) {
+    if (background) throw error;
+  }
+  return response;
 }
 
 async function cacheBuildAssets(cache, path, preparedAssets, previous) {
@@ -77,7 +94,9 @@ async function cacheBuildAssets(cache, path, preparedAssets, previous) {
     const assets = [...html.matchAll(BUILD_ASSET_RE)]
       .map((match) => new URL(match[1], self.location.origin).pathname);
     await Promise.allSettled(assets.map(asset => {
-      if (!preparedAssets.has(asset)) preparedAssets.set(asset, cacheBuildAsset(cache, asset, previous));
+      if (!preparedAssets.has(asset)) preparedAssets.set(asset, IMMUTABLE_ASSET_RE.test(asset)
+        ? buildChunk(cache, new Request(new URL(asset, self.location.origin)), { previous, background: true })
+        : cache.add(asset));
       return preparedAssets.get(asset);
     }));
     return html.includes('name="roco-runtime-br"');
@@ -121,8 +140,9 @@ async function precachePublicFile(cache, path, previous) {
   const packed = path === "/data/runtime.br";
   const options = !packed || cached?.headers.get("content-encoding")?.toLowerCase() === "br"
     ? dataValidationOptions(request, cached) : undefined;
-  if (!options && !packed) return cache.add(path);
-  const response = await fetch(path, options);
+  const revalidate = previous && CN_RUNTIMES.has(path);
+  if (!options && !packed && !revalidate) return cache.add(path);
+  const response = await fetch(path, options ?? (revalidate ? { cache: "no-cache" } : undefined));
   if (options && response.status === 304) {
     if (!present) await cache.put(request, cached);
     return;
@@ -199,6 +219,8 @@ self.addEventListener("message", (event) => {
             // 访问记录只补缓存，不重复触发组件已经发起的强制重试。
             const response = await cacheFirstImage(new Request(imageUrl.href), { background: true });
             if (!isImageResponse(response)) throw new Error("Image cache fill failed");
+          } else if (IMMUTABLE_ASSET_RE.test(new URL(url).pathname)) {
+            await buildChunk(cache, new Request(url), { background: true });
           } else if (!(await cache.match(url))) await cache.add(url);
         })));
         failed = results.filter(result => result.status === "rejected").length;
@@ -217,9 +239,9 @@ const CACHED_NETWORK_TIMEOUT_MS = 4000;
 // Give the tool's own 60s data deadline time to report a specific failure.
 const S5_UNCACHED_NETWORK_TIMEOUT_MS = 65000;
 const RELEASE_ASSETS = new Set(["/app-icon-192.png", "/app-icon-512.png"]);
+const CN_RUNTIMES = new Set(["/data/runtime.br", "/data/runtime.json"]);
 const STATIC_DATA_PATHS = new Set([
-  "/data/runtime.br",
-  "/data/runtime.json",
+  ...CN_RUNTIMES,
   "/data/global-runtime.json",
   "/data/user-release-notes.json",
   "/global-assets/data/global-runtime.json",
@@ -250,13 +272,11 @@ async function publicCorsVariant(cache, request) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
+  if (IMMUTABLE_ASSET_RE.test(new URL(request.url).pathname)) {
+    return buildChunk(cache, request).catch(() => null);
+  }
   const cached = await cache.match(request);
   if (cached) return cached;
-  const url = new URL(request.url);
-  if (!url.search && IMMUTABLE_ASSET_RE.test(url.pathname)) {
-    const precached = await publicCorsVariant(cache, request);
-    if (precached) return precached;
-  }
   return refreshCache(cache, request);
 }
 
@@ -476,8 +496,10 @@ async function staleWhileRevalidate(event, request, fallbackRequest = request) {
     cached = await publicCorsVariant(cache, request);
   }
   if (STATIC_DATA_PATHS.has(url.pathname) && freshPublicData(request, cached)) return cached;
+  // A season has its own Cache Storage, but the HTTP cache shares both URLs.
+  const coldRuntime = !cached && CN_RUNTIMES.has(url.pathname) && request.cache !== "no-store" && isPublicGetVariant(request);
   const options = !url.search && STATIC_DATA_PATHS.has(url.pathname)
-    ? dataValidationOptions(request, cached) : undefined;
+    ? dataValidationOptions(request, cached, coldRuntime ? { cache: "no-cache" } : undefined) : undefined;
   // A new release must be visible on the first online read after expiry.
   // Keep an offline fallback, and leave legacy unversioned entries on SWR.
   if (cached && !url.search && STATIC_DATA_PATHS.has(url.pathname) && isPublicGetVariant(request)

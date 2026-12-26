@@ -40,6 +40,7 @@ npm run season:review -- --season S6 --evidence output/seasons/S6-review/evidenc
 1. 获准切换时，在 `config/preview-release.json` 保留 `schemaVersion: 1`，同时指定 `"seasonId": "S6"` 和审核过的国服源码 `sourceRevision`。候选源码须提供 `config/vite.cn.s6.config.mjs` 及配套数据入口。切换不会将公告资料自动标记为已核实。
 2. 运行 `npm run season:preview -- S6 off`，正式和前瞻指针同批变更。同季双开、缺少入口或数据错季会中止构建。四个别名继续重写到退役页，旧分享参数与片段带回首页，`/pre/dianlu/` 返回 `/dianlu/`。
 3. 执行原有检查单、`npm run build`、`npm run cli:test` 和 `npm run season:parity`，核对 Web 与来源的完整数据、国服 CLI 的版本和数量。复查旧档、队伍、分享、缓存和奇遇下线页。回退时成组恢复上一批的正式指针、前瞻指针及 EdgeOne 路由，再重新构建核查。
+4. 在同一测试域名、同一浏览器依次加载 S5 → S6 → S5。保留旧标签页和缓存，每次等新服务工作线程接管后刷新，再断网重开。核对标题、`/data/runtime.br` 和 `/data/runtime.json` 的赛季一致，队伍、收藏和自选技能保留。检查脚本和样式缓存中没有旧地址回退的 HTML。
 
 同源小程序另加 `-- --miniapp <bundled-runtime.json路径>` 对比六维、技能、特性、禁用、学习面和默认招式。独立版本不同应分开记录。国际服、微信提审、桌面安装包按各自授权处理。
 
