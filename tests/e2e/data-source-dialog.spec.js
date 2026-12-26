@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { USER_RELEASE_NOTES } from "../../src/data/user-release-notes.js";
 import { resetUiuxStorage, selectSpirit, waitForAppReady } from "./helpers/uiux-helpers.js";
+import { expectsRetiredEncounter } from "./helpers/encounter.js";
 
 const [latestRelease] = USER_RELEASE_NOTES;
 
@@ -24,7 +25,12 @@ test("CN web plugin stays retired after searching either former keyword", async 
 
   await page.getByRole("button", { name: "工具箱", exact: true }).click();
   const menu = page.getByRole("navigation", { name: "工具箱", exact: true });
-  await expect(menu.getByRole("link", { name: "S5奇遇性格计算", exact: true })).toBeVisible();
+  if (expectsRetiredEncounter()) {
+    await expect(menu).not.toContainText(/奇遇|维护中/);
+    await expect(menu.locator('a[href*="s5-nature"], .app-menu__nature-tool')).toHaveCount(0);
+  } else {
+    await expect(menu.getByRole("link", { name: "S5奇遇性格计算", exact: true })).toBeVisible();
+  }
   await expect(menu.getByRole("link", { name: "野生精灵检测器", exact: true })).toHaveCount(0);
 });
 
@@ -50,6 +56,7 @@ for (const path of ["/global/zh-CN/", "/en/"]) {
     const menu = page.locator("#toolbox-panel");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("region", { name: "插件工具", exact: true })).toHaveCount(0);
+    await expect(menu.locator('[href*="s5-nature"]')).toHaveCount(0);
     await expect(menu.locator('a[href="/plugins/wild-spirit-detector/"]')).toHaveCount(0);
   });
 }

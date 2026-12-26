@@ -2,6 +2,7 @@ import { previewChannel } from "../../scripts/season-preview.mjs";
 import { expect, test } from "@playwright/test";
 import { selectSpirit } from "./helpers/uiux-helpers.js";
 import { readFileSync } from "node:fs";
+import { expectsRetiredEncounter } from "./helpers/encounter.js";
 
 // Preview announcements may already cover the season after the live catalog.
 const { seasonId } = JSON.parse(readFileSync("dist/client/data/runtime.json", "utf8")).meta;
@@ -68,7 +69,32 @@ test("works offline after the service worker caches the production app", async (
   }
 });
 
+test("encounter retirement works offline with old bookmarks and cached S5 files", async ({ page, context }) => {
+  test.skip(!expectsRetiredEncounter(), "仅在国服正式切入 S6 后验收");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/cn/");
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const paths = ["/tools/s5-nature/", "/tools/s5-nature/index.html?bookmark=1", "/tools/s5-nature/manual.html"];
+  await page.evaluate(async urls => {
+    const name = (await caches.keys()).find(key => key.startsWith("rock-calculator-webapp-"));
+    const cache = await caches.open(name);
+    for (const url of urls) await cache.put(url, new Response("S5", { headers: { "Content-Type": "text/html" } }));
+  }, paths);
+  await context.setOffline(true);
+  try {
+    for (const path of paths) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: "奇遇性格计算已下线" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "返回洛克计算器" })).toHaveAttribute("href", "/cn/");
+      await expect(page.locator("script, input, #flow-result")).toHaveCount(0);
+    }
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("S5 catalog uses the compact release, refreshes and opens offline at 390px", async ({ page, context }) => {
+  test.skip(expectsRetiredEncounter(), "封存后不提供旧奇遇目录");
   const url = "/tools/s5-nature/data/catalog.json";
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

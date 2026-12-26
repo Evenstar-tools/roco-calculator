@@ -29,6 +29,8 @@ npm run season:review -- --season S6 --evidence output/seasons/S6-review/evidenc
 
 ### 前瞻和正式版
 
+国服奇遇性格计算只在 S5 正式数据下开放。换主题和单独开放前瞻都不提前关停。正式切入 S6 时永久移除入口和计算资源，后续赛季不自动恢复。核对 `/tools/s5-nature/`、`index.html`、`manual.html` 和带参数的旧书签。更新缓存后，在线和离线均只显示下线说明，可返回国服。旧存档不随升级清除。小程序在独立发布包移除入口、页面和奇遇数据，微信发布另行安排。
+
 默认关闭。需要开放时，在主线运行 `npm run season:preview -- S6 <完整候选提交号>`。该命令只调整本地前瞻配置及 EdgeOne 路由。使用可从远端取得、运行数据标记为 S6 的国服候选。构建时同步离线缓存行为。只发布一份抢先主页 `/pre/index.html`。EdgeOne 将 `/pre`、`/preview`、`/preview/` 和 `/preview/index.html` 重写到此文件。抢先版入口脚本将地址规范为 `/pre/`，不另发页面请求。验收上述入口及 `/pre/`、`/pre/index.html` 时，核对地址、查询参数、分享片段、配置互通及同版本资源。另验 `/pre/dianlu/` 正常，切回 `/cn/` 后正式版配置不变。旧浏览器可能记住 301，另验带新查询参数的入口及旧客户端升级。
 
 正式切换时才更新 `config/preview-release.json`，执行 `npm run season:preview -- S6 off` 恢复跳转。发布前执行原有检查单、`npm run cli:test` 和实际构建。`npm run season:parity` 对比 Web 产物、源码及国服 CLI 元数据。同源小程序另加 `-- --miniapp <bundled-runtime.json路径>` 对比六维、技能、特性、禁用、学习面和默认招式。独立版本不同应分开记录。国际服、微信提审、桌面安装包按各自授权处理。
