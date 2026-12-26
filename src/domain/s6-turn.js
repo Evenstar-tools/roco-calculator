@@ -35,6 +35,7 @@ export function s6CostReduction(user, skill, context, controls) {
   if (!skill.s6CardRule) return discount;
   if (skill.name === "毒液渗透") return discount + (context?.s6PoisonLayers ?? 0);
   const fields = projectTriggerContext(context, controls);
+  if (skill.name === "跳水") return discount + Math.max(0, Math.trunc(Number(fields.s6OtherWaterUses) || 0));
   if (skill.name === "巴掌" && fields.attackerMoeActive) return discount + 4;
   if (skill.name === "蹦跶" && fields.attackerDebuffed) return discount + 1;
   return discount;

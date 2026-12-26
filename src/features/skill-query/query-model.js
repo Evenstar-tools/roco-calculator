@@ -8,7 +8,7 @@ export function previewFinalForms(season) {
   if (season.id !== "S6" || !season.seasonAnnouncement) return [];
   const families = new Map();
   for (const spirit of season.spirits) {
-    if (!hasS6CardStats(spirit) || spirit.previewIdentity.kind !== "family" || !canRecommendSpirit(spirit)) continue;
+    if (!hasS6CardStats(spirit) || spirit.previewIdentity.catalogId === "s6-supplement" || spirit.previewIdentity.kind !== "family" || !canRecommendSpirit(spirit)) continue;
     const key = spirit.previewIdentity.cardEvidence.familyKey;
     if (!families.has(key)) families.set(key, []);
     families.get(key).push(spirit);

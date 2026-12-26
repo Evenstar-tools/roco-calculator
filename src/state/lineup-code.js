@@ -174,7 +174,8 @@ export function exportLineupCode(team, snapshot, mapping, options = {
         if (id && !skills.has(id)) throw new Error(`${spirit.fullName}的技能数据不存在`);
         // 旧配置的预览技能名导出为正式技能，游戏 ID 仍从已核验映射中取得。
         const canonicalId = mapping.skillAliases?.[id] ?? id;
-        return externalId(mapping.skills, canonicalId, source?.skills[slot], skills.get(id)?.name ?? "技能", mapping.skillExportIds?.[canonicalId]);
+        const preferred = mapping.skillExportIdsBySpirit?.[member.spiritId]?.[canonicalId] ?? mapping.skillExportIds?.[canonicalId];
+        return externalId(mapping.skills, canonicalId, source?.skills[slot], skills.get(id)?.name ?? "技能", preferred);
       }),
     };
   });

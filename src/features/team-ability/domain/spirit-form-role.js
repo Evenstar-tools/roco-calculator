@@ -91,6 +91,10 @@ export function resolveSpiritFormRole(spirit, { spiritFilterRevision } = {}) {
     const formRole = spirit.previewIdentity.kind === "boss" ? "boss" : "final";
     return { evolutionFamilyId: "s6-" + card.familyKey, formRole, formRoleStatus: "preview" };
   }
+  const identity = spirit?.previewIdentity;
+  if (["s6-announcement", "s6-supplement"].includes(identity?.catalogId) && identity.gameId && identity.kind === "family" && identity.cardEvidence?.familyKey) {
+    return { evolutionFamilyId: "s6-" + identity.cardEvidence.familyKey, formRole: "growth", formRoleStatus: "preview" };
+  }
   const recordedS5 = resolveRecordedS5FormRole(spirit);
   if (recordedS5) return recordedS5;
   if (isVerifiedLegacySpirit(spirit, spiritFilterRevision)) {

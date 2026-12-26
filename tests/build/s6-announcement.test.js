@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { buildS6PreviewRuntime, buildCardSkill } from "../../scripts/s6-announcement.mjs";
+import { decodeLineupCode, exportLineupCode, importLineupCode } from "../../src/state/lineup-code.js";
 import { buildS5PopularConfigLibrary } from "../../scripts/s5-preview-presets.mjs";
 import { packS5RuntimeRelations, restoreS5RuntimeRelations } from "../../src/data/s5-runtime-relations.js";
 import { createSpeedSpecialTargets, createSpeedTargets } from "../../src/features/team-ability/domain/speed-targets.js";
@@ -26,6 +27,9 @@ import { unpackCatalog, skillLearners } from "../../src/features/skill-query/cat
 import { withS5AnnouncementCatalog } from "../../src/features/skill-query/s5-announcement-catalog.js";
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
+const catalogData = read("data/candidates/s6-catalog-20261226.json");
+const mapping = read("public/data/lineup-code-map.json");
+const variants = catalogData.forms.filter(row => row.icon && !catalogData.forms.some(other => other.parent === row.id));
 const cards = read("data/candidates/s6-spirit-cards-20261222.json");
 const changes = read("data/candidates/s6-announcement-20261222.json");
 let runtime, previous, current;
@@ -55,9 +59,8 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(fields).toBe(93);
   for (const { name } of changes.spiritCandidates) {
     const row = owner(name);
-    if (cards.presets.some(preset => preset.name === name) || row.stage === "首领") continue;
-    expect(canRecommendSpirit(row)).toBe(false);
-    expect(row.calculationStatus).toBe("pending-race-stats");
+    expect(canRecommendSpirit(row), name).toBe(true);
+    expect(row.raceStats.total).toBeGreaterThan(0);
   }
   for (const { name, after, before } of changes.skills) {
     expect(skill(name, previous)).toMatchObject(before);
@@ -68,13 +71,15 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
     expect(owner(name, current).traitDescription).toBe(after);
   }
   expect(owner("立方人").changeInfo.currentSpiritUpdate).toBe(true);
-  expect(owner("圣火迪莫").changeInfo.currentSpiritUpdate).toBeUndefined();
-  expect(owner("圣火迪莫").changeInfo.patch.seasonId).toBe("S4");
+  expect(owner("圣火迪莫").changeInfo.currentSpiritUpdate).toBe(true);
+  expect(pool("圣火迪莫", current).acquisitions[skill("毒沼").id]).toEqual(["技能石"]);
+  expect(owner("小灵菇").changeInfo.currentSpiritUpdate).toBeUndefined();
+  expect(owner("小灵菇").changeInfo.patch.seasonId).toBe("S4");
   expect(owner("呼呼猪").traitDescription).toContain("10%");
   expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
 });
 
-it("首领逐形态绑定六维，试算配招不计入正反查，也不覆盖 S5", () => {
+it("首领逐形态绑定六维，按各自的学习表正反查，排除特性替换，也不覆盖 S5", () => {
   const forms = read("data/candidates/s6-bosses-20261225.json").forms;
   expect(forms.map(({ name }) => owner(name).raceStats.total)).toEqual([692, 577, 647, 601, 706, 714]);
   for (const { name, from, stats } of forms) {
@@ -87,12 +92,45 @@ it("首领逐形态绑定六维，试算配招不计入正反查，也不覆盖 
     expect(canRecommendSpirit(row)).toBe(true);
     expect(resolveSpiritFormRole(row).formRole).toBe("boss");
     expect(owner(name, previous)?.raceStats ?? null).toBeNull();
-    expect(pool(name, current).skillIds).toEqual([]);
+    expect(pool(name, current).bloodlineSkillIds).toHaveLength(18);
     const ids = chooseDefaultSkillIds(runtime, row.id);
     expect(ids.filter(Boolean)).toHaveLength(4);
-    expect(skillLearners(current, ids[0]).some(s => s.id === row.id)).toBe(false);
+    expect(skillLearners(current, ids[0]).some(s => s.id === row.id)).toBe(row.traitName !== "网布窥天");
     expect(owner(name, current).familyId).toBe(owner(from, current).familyId);
   }
+});
+
+it("逐形态核对六维、特性和学习途径，两个同名技能按学习者往返阵容码", () => {
+  const forms = [...catalogData.forms, ...catalogData.supplement.forms];
+  expect(new Set(forms.map(form => form.id)).size).toBe(118);
+  expect(skill("降灵").cost).toBe(2);
+  for (const form of forms) {
+    const row = owner(form.name);
+    expect(row.id).toBe(mapping.spirits[form.id]);
+    expect(row.previewIdentity.gameId).toBe(form.id);
+    expect(row.traitName).toBe(catalogData.traits[form.traitId].name);
+    expect(catalogData.statKeys.map(k => row.raceStats[k])).toEqual(form.stats);
+    const methods = [
+      ...Object.entries(form.levels).map(([id, level]) => [Number(id), "默认学习 Lv." + level]),
+      ...(form.exclusive ?? []).map(id => [id, "专属技能"]),
+      ...form.stones.map(id => [id, "技能石"]),
+      ...Object.entries(form.bloodlines).map(([type, id]) => [id, type + "系血脉"]),
+    ];
+    const learned = pool(form.name, current);
+    expect(learned.skillIds, form.name).toHaveLength(methods.length);
+    expect(learned.acquisitions, form.name).toEqual(Object.fromEntries(methods.map(([id, label]) => [mapping.skills[id], [label]])));
+    const aliases = new Set([7001050, 7001060, 7170140, 7030300]);
+    const ids = methods.map(([id]) => id).sort((a, b) => Number(aliases.has(b)) - Number(aliases.has(a))).slice(0, 4);
+    const member = { spiritId: row.id, natureId: "adamant", bloodlineType: "exotic", skills: { four: ids.map(id => mapping.skills[id]) } };
+    const { code } = exportLineupCode({ name: "S6", members: [member] }, runtime, mapping);
+    expect(decodeLineupCode(code).members[0], form.name).toMatchObject({ spriteId: form.id, skills: ids, bloodlineId: 24 });
+    expect(importLineupCode(code, runtime, mapping).members[0]).toMatchObject(member);
+  }
+  for (const form of catalogData.supplement.forms) expect(owner(form.name, previous)).toBeUndefined();
+  const water = owner("水灵（陪伴阿布的样子）");
+  expect(water.rankedBannedSkillIds).toContain(skill("润泽").id);
+  expect(skillLearners(current, skill("润泽").id).some(s => s.id === water.id)).toBe(true);
+  expect(owner("魔力猫（陪伴阿布的样子）", current).familyId).not.toBe(owner(water.fullName, current).familyId);
 });
 
 it("古齿帝牙的骑士誓言每次按四倍能耗，蓄势默认不影响附伤", () => {
@@ -100,7 +138,7 @@ it("古齿帝牙的骑士誓言每次按四倍能耗，蓄势默认不影响附�
   expect(boss.traitName).toBe("骑士誓言");
   expect(boss.previewIdentity.unknowns).not.toContain("特性内容及机制");
   expect(boss.raceStats).toMatchObject({ physicalAttack: 160, speed: 130 });
-  expect(pool(boss.fullName, runtime).skillIds).toEqual([]);
+  expect(pool(boss.fullName, runtime).skillIds).toHaveLength(44);
   const nativeTrait = spirit => runtime.traits.find(trait => trait.id === spirit.traitIds[0]);
   const strikes = spirit => tigerAttack({ traits: [nativeTrait(spirit)] }, { totalSkillCost: 8 }, {}).hits;
   expect(strikes(boss)).toBe(2);
@@ -183,7 +221,7 @@ it("separates new learners, bloodline replacements and species-specific ranked b
     expect(owner(member, previous).rankedBannedSkillIds ?? []).not.toContain(entry.id);
   }
   const impactOwners = [
-    "晃晃驹", "冰晶古齿虎", "学院呱呱", "棋契陛下（白棋棋绮后分支）", "棋契陛下（黑棋棋绮后分支）",
+    "晃晃驹", "冰虎宝", "冰晶虎", "冰晶古齿虎", "古齿帝牙", "学院呱呱", "棋契陛下（白棋棋绮后分支）", "棋契陛下（黑棋棋绮后分支）",
     ...changes.bans.filter(row => row.additional === "全力撞击").flatMap(row => row.targets.map(([name]) => name)),
     ...cards.presets.filter(row => row.skills.includes("全力撞击")).map(row => row.name),
   ];
@@ -265,7 +303,7 @@ it("保留官图技能的零能耗和已知威力，缺少信息时不补零", (
 
 it("keeps card art, evolutions and suggested builds in S6 without changing the S5 hidden dragon", () => {
   const gallery = previewFinalForms(current);
-  expect(gallery.map(row => row.fullName).sort()).toEqual(cards.presets.map(row => row.name).sort());
+  expect(gallery.map(row => row.fullName).sort()).toEqual([...cards.presets, ...variants].map(row => row.name).sort());
   expect(new Set(gallery.map(row => row.id)).size).toBe(gallery.length);
   expect(previewFinalForms(previous)).toEqual([]);
   const firstBatch = cards.families.filter(row => ["atlas", "encounters"].includes(row.source));
@@ -284,9 +322,9 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
       expect(readFileSync("public" + row.asset.localUrl).toString("ascii", 1, 4)).toBe("PNG");
       const preset = cards.presets.find(item => item.name === name);
       if (!preset) {
-        expect(row.raceStats).toBeNull();
-        expect(canRecommendSpirit(row)).toBe(false);
-        expect(chooseDefaultSkillIds(runtime, row.id).filter(Boolean)).toEqual([]);
+        expect(resolveSpiritFormRole(row).formRole).toBe("growth");
+        expect(row.raceStats.total).toBeGreaterThan(0);
+        expect(chooseDefaultSkillIds(runtime, row.id).filter(Boolean)).toHaveLength(4);
         continue;
       }
       expect(canRecommendSpirit(row)).toBe(true);
@@ -318,7 +356,8 @@ it("keeps card art, evolutions and suggested builds in S6 without changing the S
   expect(skill("万毒鸩羽")).toMatchObject({ type: "毒", category: "magical", cost: 4, basePower: 80 });
   for (const [name, traitName] of [["藻龙骨", "拖龙骨"], ["菌宝", "菌丝领主"], ["梦残卷", "段折翼"]]) {
     const row = owner(name);
-    expect(row).toMatchObject({ traitName, raceStats: null, calculationStatus: "pending-race-stats" });
+    expect(row.traitName).toBe(traitName);
+    expect(row.raceStats.total).toBeGreaterThan(0);
     expect(runtime.traits.find(t => t.id === row.traitIds[0]).name).toBe(traitName);
     expect(owner(name, previous)?.traitName).not.toBe(traitName);
   }
@@ -364,12 +403,12 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   for (const member of ["堇楹苞", "蔓羽兽"]) {
     expect(methods(member, "坏死")).toEqual(["技能石"]);
     expect(methods(member, "万毒鸩羽")).toEqual(["专属技能"]);
-    expect(methods(member, "毒液渗透")).toBeUndefined();
+    expect(methods(member, "毒液渗透")).toEqual(["默认学习 Lv.40"]);
   }
   const dragon = pool("幻晶龙炎", current);
   expect(dragon.skillIds).toHaveLength(46);
   expect(dragon.bloodlineSkillIds).toHaveLength(18);
-  expect(dragon.acquisitions[skill("梦回童年").id]).toEqual(["专属技能", "默认学习"]);
+  expect(dragon.acquisitions[skill("梦回童年").id]).toEqual(["专属技能"]);
   expect(dragon.acquisitions[skill("拍击").id]).toEqual(["普通系血脉"]);
   expect(getSkillChoices(runtime, dragon.spiritId).find(row => row.name === "拍击")).toMatchObject({
     bloodlineSkill: true, learnable: true,
@@ -561,7 +600,7 @@ it("includes both yarn evolutions in each ranking and only adds the skate bonus 
   for (const list of [speed, bulk]) {
     const ids = list.filter(item => item.spirit.previewIdentity?.catalogId === "s6-announcement").map(row => row.spiritId);
     const bosses = read("data/candidates/s6-bosses-20261225.json").forms;
-    expect(ids.sort()).toEqual([...cards.presets, ...bosses].map(row => owner(row.name).id).sort());
+    expect(ids.sort()).toEqual([...cards.presets, ...variants, ...bosses].map(row => owner(row.name).id).sort());
   }
   const skate = speed.find(row => row.name === "轮滑豆");
   const extra = createSpeedSpecialTargets({ snapshot: runtime }).find(row => row.spiritId === skate.spiritId);

@@ -9,6 +9,9 @@ export function hasS6CardStats(spirit) {
       /^https:\/\/www\.bilibili\.com\/video\/BV[\da-z]+\/\?t=\d+$/iu.test(card.url) &&
       hasCompleteRaceStats(spirit.raceStats));
   }
+  if (["s6-announcement", "s6-supplement"].includes(identity?.catalogId) && card?.kind === "candymo-preview") {
+    return card.final === true && card.url === "https://app.candymo.com/pets/" + identity.gameId && hasCompleteRaceStats(spirit.raceStats);
+  }
   return identity?.catalogId === "s6-announcement" && card?.kind === "official-image" &&
     card.familyKey && /^https:\/\/www\.bilibili\.com\/opus\/\d+$/u.test(card.url) &&
     spirit.previewDefaults && hasCompleteRaceStats(spirit.raceStats);

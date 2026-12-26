@@ -742,7 +742,7 @@ function retainS6Actor(before, next, snapshot, side) {
       // Four-skill progression lives in its slot. Single-skill activations update
       // the live direction and can be newer than the persisted loadout.
       const controls = skillTriggerControls(getSkill(snapshot, owner.skills.single)).filter(input =>
-        ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "skillUseCount", "s5PoisonPowerGrowthCount"].includes(input.contextKey))
+        ["s6ImpactUses", "s6EnergyRestored", "s6OtherCheapUses", "s6OtherWaterUses", "skillUseCount", "s5PoisonPowerGrowthCount"].includes(input.contextKey))
         .map(input => ({ ...input, defaultValue: undefined }));
       // Both wolf traits count exhausted allies/opponents independently of the target.
       if (trait?.name === "悲悯" || trait?.name === "悼亡") {

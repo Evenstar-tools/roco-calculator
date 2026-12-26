@@ -315,6 +315,7 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
       notices.push("激怒 · 除" + selected.name + "外能耗 +3");
     }
   }
+  if (skill.type === "水" && skill.name !== "跳水") next = bumpControl(next, snapshot, side, "s6OtherWaterUses", 1);
   if (operations.s6BanTurns) next = change(next, target, { ban: operations.s6BanTurns });
   if (operations.s6Discount) next = change(next, side, { discount: (turn.discount ?? 0) + operations.s6Discount });
   if (Number.isInteger(ownCost) && ownCost >= 0) {

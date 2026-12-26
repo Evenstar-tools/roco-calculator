@@ -287,12 +287,13 @@ it("只换对手不丢龙炎本回合已触发的记忆，新对手不继承萌�
   expect(turn(replace(hit, "恶魔狼", "defender"), "end").sides.defender.s6Turn?.moe).toBeFalsy();
 });
 
-it("龙炎换下不影响还在场的七珠猪。低阶未公布时保留编辑并停止预报伤害", () => {
+it("龙炎换下不影响还在场的七珠猪。退阶后按弹珠猪的六维计算", () => {
   const start = battle("七珠猪", "幻晶龙炎", [entry("色散")]);
   const one = turn(start, "moe", 1);
   const stayed = replace(one, "罗隐", "defender");
   expect(stayed.sides.attacker.s6Turn.moe).toBe(1);
-  expect(results(stayed)[0]).toMatchObject({ totalDamage: null, reason: expect.stringContaining("弹珠猪") });
+  expect(getSpirit(snapshot, stayed.sides.attacker).fullName).toBe("弹珠猪");
+  expect(results(stayed)[0].totalDamage).toBeGreaterThan(0);
   expect(turn(stayed, "moe", 0).sides.attacker.s6Turn.moe).toBe(0);
 });
 
@@ -337,8 +338,8 @@ it("自由飘只给连击技能加次数，单次伤害不加，差异形态退�
   expect(results(state)[1].hitCount).toBe(1);
   state = replace(state, "魔眷鸟（反叛的样子）");
   state = turn(state, "moe", 1);
-  expect(getSpirit(snapshot, state.sides.attacker).moePending).toBe("魔翼鸟（反叛的样子）");
-  expect(results(state)[2].status).toBe("unsupported");
+  expect(getSpirit(snapshot, state.sides.attacker).fullName).toBe("魔翼鸟（反叛的样子）");
+  expect(results(state)[2].status).toBe("exact");
 });
 
 it("木桶戏法在换入后标记，敌方状态招不解除，己方行动或受击后解除", () => {
@@ -364,8 +365,8 @@ it("振奋虫心只在使用攻击主动击败时加五次奉献，队伍只保�
 it("共用初阶的菌宝按本支退阶，两条路线不混用二阶", () => {
   for (const [last, middle] of [["鬼笔伯爵", "竹笙仔"], ["绯纱魅影", "小红侍"]]) {
     const start = battle(last, "罗隐", []);
-    expect(getSpirit(snapshot, turn(start, "moe", 1).sides.attacker).moePending).toBe(middle);
-    expect(getSpirit(snapshot, turn(start, "moe", 2).sides.attacker).moePending).toBe("菌宝");
+    expect(getSpirit(snapshot, turn(start, "moe", 1).sides.attacker).fullName).toBe(middle);
+    expect(getSpirit(snapshot, turn(start, "moe", 2).sides.attacker).fullName).toBe("菌宝");
   }
 });
 
@@ -632,4 +633,15 @@ it("感光抵消新增减益，灵光一闪按实际迸发结算并在回合结�
   expect(results(chosen)[3].skillCost).toBe(results(start)[3].skillCost);
   expect(results(turn(chosen, "end"))[2].skillCost).toBe(results(start)[2].skillCost);
   expect(use(turn(start, "flash", "感应起电"), 2).negativeStatuses.defender.electrified).toBe(1);
+});
+
+it("跳水只累计其他水系技能，减费在换对手后保留且最低为零", () => {
+  let state = battle("涟漪白发路路", "罗隐", [entry("水炮"), entry("跳水"), entry("抓挠")]);
+  expect(results(state)[1]).toMatchObject({ skillCost: 4, status: "exact" });
+  state = use(use(state, 1), 2);
+  expect(results(state)[1].skillCost).toBe(4);
+  state = replace(use(state), "恶魔狼", "defender");
+  expect(results(state)[1].skillCost).toBe(3);
+  for (let i = 0; i < 4; i += 1) state = use(state);
+  expect(results(state)[1].skillCost).toBe(0);
 });

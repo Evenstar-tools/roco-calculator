@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { chooseDefaultSkillIds } from "../src/domain/skill-loadout.js";
+import { bindS6Catalog, supplement, mappedSkill } from "./s6-catalog.mjs";
 import { s6RankedPreset } from "./s6-ranked-presets.mjs";
 import { mergeEntityChangeInfo } from "../src/data/entity-change-history.js";
 import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mjs";
@@ -7,7 +8,6 @@ import { buildS5BwikiRuntime, buildS5BwikiSnapshot } from "./s5-bwiki-runtime.mj
 const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-announcement-20261222.json", import.meta.url), "utf8"));
 const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
 const study = JSON.parse(readFileSync(new URL("../data/candidates/s6-learnsets-20261223.json", import.meta.url), "utf8"));
-const ungrav = JSON.parse(readFileSync(new URL("../data/candidates/s6-ungrav-learnsets-20261223.json", import.meta.url), "utf8"));
 const bosses = JSON.parse(readFileSync(new URL("../data/candidates/s6-bosses-20261225.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
@@ -58,7 +58,7 @@ export function applyS6Announcement(snapshot) {
       return { kind: field === "description" ? "mechanic" : "stat", field, label: labels[field], before, after };
     }));
   };
-  for (const change of announcement.stats) update(spirit([change.name, change.id]), change, "spirits");
+  for (const change of [...announcement.stats, ...supplement.stats]) update(spirit([change.name, change.id]), change, "spirits");
   for (const change of announcement.skills) {
     const row = skill(change.name);
     expectValue(gameId(row), change.id, change.name);
@@ -136,12 +136,19 @@ export function applyS6Announcement(snapshot) {
     baseline.relations.push([owner.id, ability.id]);
     record(owner, [{ kind: "learnset", field: "skillIds", skillId: ability.id, label: "新增可学习技能", after: ability.name, note: method }]);
   }
+  for (const { target, skillId, method } of supplement.learn) {
+    add(spirit(target), mappedSkill(skills, skillId), method);
+  }
+  const stoneMethods = new Set(supplement.confirmedStones.map(([ownerId, id]) => ownerId + "/" + mappedSkill(skills, id).id));
   for (const entry of announcement.learn) {
     const ability = skill(entry.skill);
     expectValue(ability.id, entry.skillId, entry.skill);
-    for (const target of entry.targets) add(spirit(target), ability, entry.method ?? entry.note);
+    for (const target of entry.targets) {
+      const stone = stoneMethods.has(target[1] + "/" + ability.id);
+      add(spirit(target), ability, stone ? ["技能石", entry.method ?? entry.note].filter(Boolean).join(" · ") : entry.method ?? entry.note);
+    }
   }
-  for (const entry of announcement.blood) {
+  for (const entry of [...announcement.blood, ...supplement.blood]) {
     const owner = spirit(entry.target);
     const pool = pools.get(owner.id);
     const from = skill(entry.from), to = skill(entry.to);
@@ -184,8 +191,20 @@ export function applyS6Announcement(snapshot) {
     owner.previewDefaults = { ...owner.previewDefaults, skillIds: revised.skills };
     if (revised.natureId) owner.previewDefaults.natureId = revised.natureId;
   }
-  applyPreviewLearnsets(snapshot, baseline, skill);
-  // 首领沿用对应普通形态的试算配招，仅展示在计算器，不写进学习面或反查。
+  for (const { name, gameId: id, stones } of study.existing) {
+    const owner = spirit([name, id]), pool = pools.get(owner.id);
+    for (const title of stones) {
+      const ability = skill(title);
+      if (!pool.skillIds.includes(ability.id)) {
+        pool.skillIds.push(ability.id);
+        baseline.relations.push([owner.id, ability.id]);
+      }
+      const methods = (pool.acquisitions?.[ability.id] ?? []).filter(value => value !== "公告新增，学习途径待确认");
+      (pool.acquisitions ??= {})[ability.id] = [...new Set([...methods, "技能石"])];
+    }
+  }
+  bindS6Catalog(snapshot, baseline, record);
+  // 试算配招与已核实的首领学习面分开。虫群仅由首领特性替换。
   for (const form of bosses.forms) {
     const boss = unique(spirits, row => row.fullName === form.name, form.name);
     const parent = unique(spirits, row => row.fullName === form.from, form.from);
@@ -197,44 +216,6 @@ export function applyS6Announcement(snapshot) {
   }
   snapshot.s6Baseline = baseline;
   return snapshot;
-}
-
-// Use the full local form name for preview-only rows. Never bind CandyMo's temporary IDs.
-function applyPreviewLearnsets(snapshot, baseline, skill) {
-  const pools = new Map(snapshot.learnsets.map(pool => [pool.spiritId, pool]));
-  for (const row of [...study.forms, ...study.existing, ...ungrav.forms]) {
-    const owner = unique(snapshot.spirits, s => s.fullName === row.name && (row.gameId != null
-      ? gameId(s) === row.gameId : s.previewIdentity?.catalogId === "s6-announcement"), row.name);
-    const pool = pools.get(owner.id);
-    if (!owner.raceStats && row.gameId == null) pool.defaultSkillIds ??= [];
-    // 只绑定技能池页直接展示的同名特性，保留缺失的六维和空配招。
-    if (row.trait) {
-      const trait = unique(snapshot.traits, t => t.introducedSeason === "S6" && t.name === row.trait, row.name + row.trait);
-      Object.assign(owner, { traitIds: [trait.id], traitName: trait.name, traitDescription: trait.description });
-    }
-    const seen = new Set();
-    function learn(name, method, element) {
-      const ability = skill(name);
-      if (element) expectValue(ability.type, element, row.name + name);
-      const { id } = ability;
-      if (seen.has(id)) throw new Error("S6 重复学习关系：" + row.name + name);
-      seen.add(id);
-      if (!pool.skillIds.includes(id)) {
-        pool.skillIds.push(id);
-        // S5 already contains some of these forms as hidden records.
-        if (owner.introducedSeason !== "S6") baseline.relations.push([owner.id, id]);
-      }
-      const methods = (pool.acquisitions?.[id] ?? []).filter(value =>
-        value !== "官方图鉴配招" && value !== "公告新增，学习途径待确认");
-      (pool.acquisitions ??= {})[id] = [...new Set([...methods, method])];
-    }
-    for (const [name, level] of Object.entries(row.levels ?? {})) {
-      learn(name, level == null ? "默认学习" : "默认学习 Lv." + level);
-    }
-    for (const name of row.exclusive ?? []) learn(name, "专属技能");
-    for (const name of row.stones ?? []) learn(name, "技能石");
-    for (const [element, name] of Object.entries(row.bloodlines ?? {})) learn(name, element + "系血脉", element);
-  }
 }
 
 function previewSkill(row) {
