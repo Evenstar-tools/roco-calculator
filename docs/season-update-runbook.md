@@ -33,7 +33,16 @@ npm run season:review -- --season S6 --evidence output/seasons/S6-review/evidenc
 
 默认关闭。需要开放时，在主线运行 `npm run season:preview -- S6 <完整候选提交号>`。该命令只调整本地前瞻配置及 EdgeOne 路由。使用可从远端取得、运行数据标记为 S6 的国服候选。构建时同步离线缓存行为。只发布一份抢先主页 `/pre/index.html`。EdgeOne 将 `/pre`、`/preview`、`/preview/` 和 `/preview/index.html` 重写到此文件。抢先版入口脚本将地址规范为 `/pre/`，不另发页面请求。验收上述入口及 `/pre/`、`/pre/index.html` 时，核对地址、查询参数、分享片段、配置互通及同版本资源。另验 `/pre/dianlu/` 正常，切回 `/cn/` 后正式版配置不变。旧浏览器可能记住 301，另验带新查询参数的入口及旧客户端升级。
 
-正式切换时才更新 `config/preview-release.json`，执行 `npm run season:preview -- S6 off` 恢复跳转。发布前执行原有检查单、`npm run cli:test` 和实际构建。`npm run season:parity` 对比 Web 产物、源码及国服 CLI 元数据。同源小程序另加 `-- --miniapp <bundled-runtime.json路径>` 对比六维、技能、特性、禁用、学习面和默认招式。独立版本不同应分开记录。国际服、微信提审、桌面安装包按各自授权处理。
+### 国服 S6 切季与回退
+
+现有 `config/preview-release.json` 未写 `seasonId` 时，正式网页、国服 CLI 和一致性检查默认读取 S5。仅更新 `config/season-preview.json` 或关闭前瞻都不会切换正式数据。演练应使用隔离副本，保留当前发布指针。
+
+1. 获准切换时，在 `config/preview-release.json` 保留 `schemaVersion: 1`，同时指定 `"seasonId": "S6"` 和审核过的国服源码 `sourceRevision`。候选源码须提供 `config/vite.cn.s6.config.mjs` 及配套数据入口。切换不会将公告资料自动标记为已核实。
+2. 运行 `npm run season:preview -- S6 off`，正式和前瞻指针同批变更。同季双开、缺少入口或数据错季会中止构建。四个别名继续重写到退役页，旧分享参数与片段带回首页，`/pre/dianlu/` 返回 `/dianlu/`。
+3. 执行原有检查单、`npm run build`、`npm run cli:test` 和 `npm run season:parity`，核对 Web 与来源的完整数据、国服 CLI 的版本和数量。复查旧档、队伍、分享、缓存和奇遇下线页。回退时成组恢复上一批的正式指针、前瞻指针及 EdgeOne 路由，再重新构建核查。
+4. 在同一测试域名、同一浏览器依次加载 S5 → S6 → S5。保留旧标签页和缓存，每次等新服务工作线程接管后刷新，再断网重开。核对标题、`/data/runtime.br` 和 `/data/runtime.json` 的赛季一致，队伍、收藏和自选技能保留。检查脚本和样式缓存中没有旧地址回退的 HTML。
+
+同源小程序另加 `-- --miniapp <bundled-runtime.json路径>` 对比六维、技能、特性、禁用、学习面和默认招式。独立版本不同应分开记录。国际服、微信提审、桌面安装包按各自授权处理。
 
 Web 改动先提 PR，按[发布检查单](maintenance/release-checklist.md#pr-与合批发布)等到约定批次再统一合并到 `main`。确认 `origin/main` 已更新，等待 EdgeOne 自动构建部署。按[线上检查单](maintenance/web-deployment-404-20261103.md)检查独立部署域及正式域，实开工具箱、奇遇、图片和旧存档。比较冷启动与重访。回退时恢复上一版源码指向及前瞻开关，走同一发布链。
 

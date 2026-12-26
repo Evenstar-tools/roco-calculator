@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { resetUiuxStorage, selectSpirit, setViewMode } from "./helpers/uiux-helpers.js";
+import { expandSkillIfFolded, resetUiuxStorage, selectSpirit, setViewMode } from "./helpers/uiux-helpers.js";
+import { formalCnSeason } from "./helpers/encounter.js";
 
-async function selectSkill(page, name, index = 1) {
-  const input = page.getByRole("combobox", { name: `攻击方技能${index}`, exact: true });
+async function ensureSkill(page, label, name) {
+  const input = page.getByRole("combobox", { name: label, exact: true });
+  // S6 同名默认招式直接沿用。点当前招式会展开全部可学技能。
+  if (await input.inputValue() === name) return;
   await input.fill(name);
   await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+  await expect(input).toHaveValue(name);
+}
+
+async function selectSkill(page, name, index = 1) {
+  await ensureSkill(page, `攻击方技能${index}`, name);
 }
 
 async function configureCounter(page) {
@@ -145,12 +153,11 @@ for (const [width, height, theme] of [[1920, 1080, "light"], [320, 740, "dark"]]
     await selectSpirit(page, "攻击方", "烈火战神");
     await selectSpirit(page, "防御方", "稻草守护者");
     for (const [index, name] of ["水泡盾", "驱赶", "蹦跶", "甜心续航"].entries()) {
-      await page.getByRole("combobox", { name: `防御方技能${index + 1}`, exact: true }).fill(name);
-      await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+      await ensureSkill(page, `防御方技能${index + 1}`, name);
     }
     await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
     const side = page.locator(".compact-skill-side--defender");
-    await expect(side.locator(".skill-follow-up")).toHaveCount(0);
+    await expect(side.locator(".compact-skill__row .skill-follow-up")).toHaveCount(0);
     if (width <= 760) {
       await expect(page.locator(".compact-skill__row > .compact-condition-trigger:visible")).toHaveCount(0);
       const lastSkill = page.getByRole("combobox", { name: "防御方技能4", exact: true });
@@ -163,6 +170,7 @@ for (const [width, height, theme] of [[1920, 1080, "light"], [320, 740, "dark"]]
       const initialDamage = Number(await driveDamage.innerText());
       await setViewMode(page, "具体版");
       await page.getByRole("button", { name: "防御", exact: true }).click();
+      await expandSkillIfFolded(page, "防御方技能2驱赶");
       await page.getByRole("combobox", { name: "防御方技能2选择效果", exact: true }).selectOption("counter");
       await page.getByRole("checkbox", { name: "防御方技能2触发应对", exact: true }).check();
       await setViewMode(page, "精简版");
@@ -170,6 +178,7 @@ for (const [width, height, theme] of [[1920, 1080, "light"], [320, 740, "dark"]]
       const boosted = await driveDamage.innerText();
       await setViewMode(page, "具体版");
       await page.getByRole("button", { name: "防御", exact: true }).click();
+      await expandSkillIfFolded(page, "防御方技能2驱赶");
       await expect(page.getByRole("combobox", { name: "防御方技能2选择效果", exact: true })).toHaveValue("counter");
       await expect(page.getByRole("checkbox", { name: "防御方技能2触发应对", exact: true })).toBeChecked();
       await setViewMode(page, "精简版");
@@ -205,12 +214,18 @@ for (const [width, height, theme] of [[1920, 1080, "light"], [320, 740, "dark"]]
     for (const index of [2, 3, 4]) {
       await page.getByRole("button", { name: `防御方技能${index}条件`, exact: true }).click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.locator("footer")).toHaveCount(0);
       if (index === 2) {
+        await expect(dialog.locator("footer")).toHaveCount(0);
         await dialog.getByRole("combobox", { name: "选择效果" }).selectOption("counter");
         await dialog.getByRole("checkbox", { name: "触发应对" }).check();
         await expect(dialog).toContainText("70 + 140 = 210");
-      } else await expect(dialog).toContainText("状态效果未接入");
+      } else if (formalCnSeason === "S6") {
+        await expect(dialog.getByRole("button", { name: "使用技能", exact: true })).toBeEnabled();
+        if (index === 3) await expect(dialog).toContainText("萌化选择");
+      } else {
+        await expect(dialog.locator("footer")).toHaveCount(0);
+        await expect(dialog).toContainText("状态效果未接入");
+      }
       await page.keyboard.press("Escape");
     }
     await side.scrollIntoViewIfNeeded();
@@ -244,8 +259,7 @@ test("compact conditions release single-skill defense without replaying permanen
   await selectSpirit(page, "攻击方", "稻草守护者");
   await selectSpirit(page, "防御方", "烈火战神");
   await page.getByRole("tab", { name: "单技能", exact: true }).click();
-  await page.getByRole("combobox", { name: "稻草守护者当前技能", exact: true }).fill("水泡盾");
-  await page.getByRole("option", { name: /^水泡盾/ }).click();
+  await ensureSkill(page, "稻草守护者当前技能", "水泡盾");
   await page.getByRole("button", { name: "攻击方当前技能条件", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "攻击方 · 水泡盾条件" });
   const summary = dialog.locator(".compact-skill-state");
