@@ -435,6 +435,7 @@ export function withListenBridgeCounters({
     const entry = ownerSide.skills.four[index];
     const skill = resolveSkillEntity(entry, skillsById);
     if (skill?.name !== "听桥") return result;
+    const details = entryDetails(entry);
     changed = true;
     const reflectedResult = calculateSkillResult({
         snapshot,
@@ -448,8 +449,9 @@ export function withListenBridgeCounters({
         entry: {
           skillId: skill.id,
           hitCount: 1,
-          context: {},
-          overrides: {},
+          // 保留本格特性开关，不继承手填威力、连击或其他覆盖。
+          context: details.context,
+          overrides: { context: details.overrides?.context },
         },
         direction,
         attacker: owner,

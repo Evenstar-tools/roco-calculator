@@ -476,7 +476,12 @@ const RULES = Object.freeze({
     20,
     "应对成功次数",
     "每层威力",
-    { max: null, types: ["水", "武"] },
+    {
+      max: null,
+      types: ["水", "武"],
+      // 反击结算时已转成物理攻击，按原技能区分防御反击。
+      applies: ({ skill }) => skill.name !== "听桥" && skill.name !== "硬门",
+    },
   ),
   恶魔的晚宴: stack(
     "attack_percent",
