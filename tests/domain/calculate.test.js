@@ -1129,7 +1129,50 @@ describe("calculateMatchup", () => {
     );
   });
 
-  test("听桥继承来源显示威力后继续结算自身固定与百分比威力乘区", () => {
+  function counterFixture(name, entry = "skill_listen_bridge") {
+    const trait = { id: "counter_trait", name };
+    const data = {
+      ...snapshot,
+      spirits: snapshot.spirits.map(spirit => spirit.id === "spirit_water"
+        ? { ...spirit, traitIds: [trait.id] }
+        : spirit),
+      traits: [trait],
+    };
+    const input = battleInput({ mode: "four" });
+    input.sides.defender.skills.four = [entry, "skill_hard_gate", "skill_water", null];
+    return { data, input, trait };
+  }
+
+  test("身经百练只强化普通水武攻击，不强化听桥和硬门", () => {
+    const { data, input } = counterFixture("身经百练");
+    const resolve = () => calculateMatchup(data, input).reverse.results;
+    const baseline = resolve();
+    input.directions.reverse.context.attackerTraitStacks = 10;
+    const boosted = resolve();
+    expect(boosted[0].reflectedPower).toBe(80);
+    expect(boosted[1].skillPower).toBe(90);
+    expect(boosted.slice(0, 2).map(row => row.totalDamage))
+      .toEqual(baseline.slice(0, 2).map(row => row.totalDamage));
+    expect(boosted[2].totalDamage).toBeGreaterThan(baseline[2].totalDamage);
+  });
+
+  test("听桥保留圣火骑士的技能格开关，不复制手动威力和连击", () => {
+    const entry = {
+      skillId: "skill_listen_bridge",
+      context: {},
+      overrides: { hitCount: 3, powerOverride: { mode: "panel", value: 999 } },
+    };
+    const { data, input, trait } = counterFixture("圣火骑士", entry);
+    const resolve = () => calculateMatchup(data, input).reverse.selectedResult;
+    const before = resolve();
+    entry.context[getTraitEffectInputs(trait)[0].id] = true;
+    const after = resolve();
+    expect(after.hitCount).toBe(1);
+    expect(after.panelPower).toBe(2 * before.panelPower);
+    expect(after.totalDamage).toBeGreaterThan(before.totalDamage);
+  });
+
+  test("听桥忽略己方固定威力，保留百分比、攻防、本系与属性倍率", () => {
     const input = battleInput({
       mode: "four",
       sides: {
@@ -1158,6 +1201,7 @@ describe("calculateMatchup", () => {
             attackDefenseLevelMultiplier: 1.8,
             defenderDefense: 100,
             fixedPowerAdd: 20,
+            fixedPowerAddsBySlot: { 1: 30 },
             otherPowerMultipliers: [2],
             skillPowerPercentAdds: [0.5],
             stabMultiplier: 1.25,
@@ -1170,11 +1214,12 @@ describe("calculateMatchup", () => {
     const result = calculateMatchup(snapshot, input).reverse.results[0];
 
     expect(result).toMatchObject({
-      displayPower: 176,
-      panelPower: 176,
+      // floor(85 × 1.5) = 127，再乘 1.25 × 0.25 × 1.8 × 2 = 142.875。
+      displayPower: 142,
+      panelPower: 142,
       reflectedPower: 85,
-      skillPower: 157,
-      totalDamage: 159,
+      skillPower: 127,
+      totalDamage: 128,
     });
   });
 

@@ -726,25 +726,26 @@ export function calculateSkillResult({
       skill.introducedSeason === "S6" ? { ...linkedInputs, skillCost: resolvedSkillCost } : {});
   }
 
-  const baseFixedPowerAdd = finiteNumber(
+  // 听桥采用来招已结算的显示威力，反击方不再叠加固定威力。
+  const baseFixedPowerAdd = usesLockedPower ? 0 : finiteNumber(
     slotOverrides.fixedPowerAdd,
     details.fixedPowerAdd,
     directionOverrides.fixedPowerAdd,
     direction.fixedPowerAdd,
   ) ?? 0;
-  const scopedFixedPowerAdd = finiteNumber(
+  const scopedFixedPowerAdd = usesLockedPower ? 0 : finiteNumber(
     directionOverrides.fixedPowerAddsBySlot?.[skillPosition],
     0,
   ) ?? 0;
   // 下劈仅把正向威力增益多计一份。基础威力、减益和物攻能力等级照常计算。
   const chop = skill.s6CardRule && skill.name === "下劈";
   const chopFixed = chop ? Math.max(0, baseFixedPowerAdd) + Math.max(0, scopedFixedPowerAdd) : 0;
-  const flash = flashFor(attacker, skill);
+  const flash = usesLockedPower ? null : flashFor(attacker, skill);
   const fixedPowerAdd = baseFixedPowerAdd + scopedFixedPowerAdd + chopFixed +
     (flash === "天旋地转" ? 30 : flash === "电弧" ? 40 : flash === "引雷" ? 20 : 0);
   const inheritedBurstFixedPowerAdd =
     finiteNumber(powerResolution.inheritedFixedPowerAdd) ?? 0;
-  const markFixedPowerAdd = sourceMarkEffects.fixedPowerAdd;
+  const markFixedPowerAdd = usesLockedPower ? 0 : sourceMarkEffects.fixedPowerAdd;
   const inheritedChargeFixedPowerAdd =
     powerResolution.selectedBurstSources?.includes("burstSourceChargeMark")
       ? markFixedPowerAdd
@@ -803,13 +804,13 @@ export function calculateSkillResult({
   const powerAfterInheritedBurstFixed =
     powerAfterFixed + inheritedBurstFixedPowerAdd;
   const powerAfterMarkFixed = powerAfterInheritedBurstFixed + markFixedPowerAdd;
-  const traitFixedPowerAdd = traitResolution.fixedPowerAdd;
+  const traitFixedPowerAdd = usesLockedPower ? 0 : traitResolution.fixedPowerAdd;
   const powerAfterTraitFixed =
     powerAfterMarkFixed + traitFixedPowerAdd;
-  const bloodlineFixedPowerAdd = attackerBloodline.fixedPowerAdd;
+  const bloodlineFixedPowerAdd = usesLockedPower ? 0 : attackerBloodline.fixedPowerAdd;
   const powerAfterBloodlineFixed =
     powerAfterTraitFixed + bloodlineFixedPowerAdd;
-  const contractFixedPowerAdd = attackerContract.fixedPowerAdd;
+  const contractFixedPowerAdd = usesLockedPower ? 0 : attackerContract.fixedPowerAdd;
   const powerAfterContractFixed =
     powerAfterBloodlineFixed + contractFixedPowerAdd;
   // 虎啸按需读取对方能耗，手动模式不能把派生的 enemyTotalSkillCost 当作输入值。
@@ -1796,7 +1797,7 @@ export function calculateSkillResult({
       ...(tiger && sourceMarkEffects.momentumPowerPercent ? namedGain("蓄势", sourceMarkEffects.momentumPowerPercent / 100, "mark") : []),
       ...namedGain("雨天", rainPowerPercentAdd, "weather"),
     ],
-    traitFixed: panelPowerOverride ? [] : [
+    traitFixed: panelPowerOverride || usesLockedPower ? [] : [
       ...traitGains("fixedPowerAdd"),
       ...namedGain(attackerBloodline.label, bloodlineFixedPowerAdd),
       ...namedGain(attackerContract.label, contractFixedPowerAdd),
