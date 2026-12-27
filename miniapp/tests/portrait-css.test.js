@@ -153,7 +153,6 @@ describe("reference-first responsive CSS", () => {
     expect(parameters).toMatch(/\.quick-controls__option--selected\s*\{[\s\S]*box-shadow:\s*inset/u);
     expect(parameters).toMatch(/\.quick-controls__status-badge\s*>\s*img\s*\{[\s\S]*inset:\s*0[\s\S]*transform:\s*none/u);
     expect(styles["duel.css"]).toMatch(/\.direction-switch__icon\s*>\s*img\s*\{[\s\S]*inset:\s*0[\s\S]*transform:\s*none/u);
-    expect(styles["skills.css"]).toMatch(/\.result-bar__action-icon\s*>\s*img\s*\{[\s\S]*inset:\s*0[\s\S]*transform:\s*none/u);
   });
 
   test("uses one fixed label column and six frameless equal-width controls", () => {
@@ -254,7 +253,7 @@ describe("reference-first responsive CSS", () => {
   test("reserves enough result width for three-digit damage and HP percentages", () => {
     const responsive = styles["responsive.css"];
     expect(responsive).toMatch(
-      /\.skill-slots--matrix\s+\.skill-result-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s*68px/u,
+      /\.skill-slots--matrix\s+\.skill-result-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)\s*35%/u,
     );
     expect(responsive).toMatch(
       /\.skill-slots--matrix\s+\.skill-result-row__result\s*\{[\s\S]*?min-width:\s*0/u,

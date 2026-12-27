@@ -877,16 +877,9 @@ describe("result bar and sheet", () => {
     expect(within(dock).getByText("剩余 330 HP")).toHaveClass(
       "result-bar__mobile-remaining",
     );
-    const actionIcon = dock.querySelector(".result-bar__action-icon");
-    expect(
-      within(dock).getByRole("button", { name: "展开伤害结果" }),
-    ).toContainElement(actionIcon);
-    expect(actionIcon).toHaveAttribute(
-      "src",
-      expect.stringMatching(/caret-right\.png|image\/png/u),
-    );
-    expect(actionIcon).toHaveAttribute("mode", "aspectFit");
-    expect(within(dock).queryByText("详情")).not.toBeInTheDocument();
+    expect(within(dock).getByRole("button", { name: "展开伤害结果" }))
+      .toHaveTextContent("详情");
+    expect(dock.querySelector(".result-bar__action-icon")).toBeNull();
   });
 
   test("colors damage bars at the 20 and 50 percent severity boundaries", () => {

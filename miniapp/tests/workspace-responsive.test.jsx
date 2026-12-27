@@ -179,7 +179,7 @@ describe("responsive battle workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
     expect(input.value).not.toBe("");
     expect(store.getState().directions.reverse.currentHp).toBeNull();
-    expect(screen.getByRole("button", { name: "展开伤害结果" })).toHaveTextContent("伤害详情");
+    expect(screen.getByRole("button", { name: "展开伤害结果" })).toHaveTextContent("详情");
     fireEvent.click(screen.getByRole('button', { name: '编辑战斗条件' }));
     const conditionHp = within(screen.getByRole('dialog', { name: '战斗条件' })).getByLabelText('目标当前生命');
     fireEvent.input(conditionHp, { target: { value: '' } });

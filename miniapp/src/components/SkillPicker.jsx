@@ -37,7 +37,7 @@ function mergeDefinedSkillFields(base, override) {
   }, { ...base });
 }
 
-function SkillMeta({ skill }) {
+function SkillMeta({ skill, compact, reflectedPower }) {
   if (skill?.calculationStatus === "pending-skill-data") {
     return (
       <View className="skill-picker__meta">
@@ -45,17 +45,19 @@ function SkillMeta({ skill }) {
       </View>
     );
   }
-  const power = Number(skill?.basePower);
+  const reflecting = compact && Number.isFinite(reflectedPower);
+  const power = reflecting ? reflectedPower : Number(skill?.basePower);
+  const powerText = reflecting || (Number.isFinite(power) && power > 0)
+    ? compact ? power : `威力 ${power}`
+    : "辅助";
   const cost = Number(skill?.cost);
 
   return (
     <View className="skill-picker__meta">
       <Text className="skill-picker__meta-item">
-        {SKILL_CATEGORY_LABELS[skill?.category] ?? "技能"}
+        {reflecting ? "反击" : SKILL_CATEGORY_LABELS[skill?.category] ?? "技能"}
       </Text>
-      <Text className="skill-picker__meta-item">
-        {Number.isFinite(power) && power > 0 ? `威力 ${power}` : "辅助"}
-      </Text>
+      <Text className="skill-picker__meta-item">{powerText}</Text>
       {Number.isFinite(cost) ? (
         <Text className="skill-picker__meta-item">能量 {cost}</Text>
       ) : null}
@@ -81,6 +83,7 @@ function skillSummary(skill) {
 
 export default function SkillPicker({
   choices,
+  compact = false,
   fallbackSkill,
   label,
   onChange,
@@ -201,7 +204,11 @@ export default function SkillPicker({
             <EntityChangeHint changeInfo={displayed?.changeInfo} />
           </View>
           {displayed ? (
-            <SkillMeta skill={displayed} />
+            <SkillMeta
+              skill={displayed}
+              compact={compact}
+              reflectedPower={fallbackMatchesSelection ? fallbackSkill?.reflectedPower : undefined}
+            />
           ) : (
             <Text className="skill-picker__meta">仅显示可学习技能</Text>
           )}
