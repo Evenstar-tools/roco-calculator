@@ -1,14 +1,8 @@
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
-const ATTACK_EFFECT_KEY = "attackerTraitEffect";
 const ATTACK_STACK_KEY = "attackerTraitStacks";
-const DEFENSE_EFFECT_KEY = "defenderTraitEffect";
 const DEFENSE_STACK_KEY = "defenderTraitStacks";
-const ATTACK_SECONDARY_EFFECT_KEY = "attackerTraitSecondaryEffect";
-const DEFENSE_SECONDARY_EFFECT_KEY = "defenderTraitSecondaryEffect";
-const ATTACK_SPEED_EFFECT_KEY = "attackerTraitSpeedEffect";
-const DEFENSE_SPEED_EFFECT_KEY = "defenderTraitSpeedEffect";
 
 export const DISC_SWAP_SKILL_POWER_BONUSES = Object.freeze([
   Object.freeze({ fixedPowerAdd: 15, skillName: "音波弹" }),
@@ -818,7 +812,7 @@ const DIRECT_DAMAGE_PATTERN =
 const INDIRECT_DAMAGE_PATTERN =
   /(对攻击自己的精灵造成|敌方获得(?:物攻|魔攻|双攻|攻防)|使(?:其|敌方)获得.*(?:物攻|魔攻|双攻|攻防).*[－-]|更换入场的精灵获得|受到致命伤害|保留1血|回复等量生命|随机奉献)/;
 
-function numberFromDescription(description, fallback = 0) {
+function numberFromDescription(description) {
   const match = String(description).match(/[+＋-](\d+)(%)?/);
   if (match) {
     return {
@@ -829,7 +823,7 @@ function numberFromDescription(description, fallback = 0) {
   if (String(description).includes("翻倍")) {
     return { effect: 100, percent: true };
   }
-  return { effect: fallback, percent: true };
+  return { effect: 0, percent: true };
 }
 
 function inferredRule(trait, role) {
@@ -860,12 +854,7 @@ function inferredRule(trait, role) {
       : percent
         ? "power_percent"
         : "fixed_power";
-  const hasStacks = /每.+(?:1|一)(?:次|层|只|点|种|个)/.test(description);
-  const needsTrigger =
-    !hasStacks &&
-    /(若|当|后|时|天气|队伍|应对成功|入场首回合)/.test(description);
-
-  if (hasStacks) {
+  if (/每.+(?:1|一)(?:次|层|只|点|种|个)/.test(description)) {
     return stack(
       kind,
       effect,
@@ -877,7 +866,7 @@ function inferredRule(trait, role) {
       },
     );
   }
-  if (needsTrigger) {
+  if (/(若|当|后|时|天气|队伍|应对成功|入场首回合)/.test(description)) {
     return trigger(
       kind,
       effect,
@@ -944,20 +933,8 @@ export function hasNamedTraitEffectRule(trait, role = "attacker") {
   );
 }
 
-function effectKey(role) {
-  return role === "defender" ? DEFENSE_EFFECT_KEY : ATTACK_EFFECT_KEY;
-}
-
-function secondaryEffectKey(role) {
-  return role === "defender"
-    ? DEFENSE_SECONDARY_EFFECT_KEY
-    : ATTACK_SECONDARY_EFFECT_KEY;
-}
-
-function speedEffectKey(role) {
-  return role === "defender"
-    ? DEFENSE_SPEED_EFFECT_KEY
-    : ATTACK_SPEED_EFFECT_KEY;
+function traitSource(role) {
+  return role === "defender" ? "defenderTrait" : "attackerTrait";
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
@@ -965,8 +942,31 @@ export function getTraitEffectInputs(trait, role = "attacker") {
   if (previewInputs !== null) return previewInputs;
   const hitCountInputs = getTraitHitCountInputs(trait, role);
   if (hitCountInputs.length > 0) return hitCountInputs;
-  if (trait?.name === "戏耍") {
-    return normalizeTriggerControls([
+  const source = traitSource(role);
+  const inputs = traitControls(trait, role, source);
+  return inputs.length ? normalizeTriggerControls(inputs, { source }) : inputs;
+}
+
+function traitOption({ value, label, summary }) {
+  return { value, label: `${label}｜${summary}` };
+}
+
+function effectInput(defaultValue, key, label, max, percent) {
+  return {
+    defaultValue,
+    key,
+    label,
+    max,
+    min: 0,
+    scope: "direction",
+    suffix: percent ? "%" : "",
+    type: "number",
+  };
+}
+
+function traitControls(trait, role, source) {
+  if (trait?.name === "戏耍" || trait?.name === "贪得无厌") {
+    return [
       {
         contextKey: "attackerHpPercent",
         defaultValue: 100,
@@ -976,27 +976,10 @@ export function getTraitEffectInputs(trait, role = "attacker") {
         scope: "battle",
         type: "number",
       },
-    ], {
-      source: role === "defender" ? "defenderTrait" : "attackerTrait",
-    });
-  }
-  if (trait?.name === "贪得无厌") {
-    return normalizeTriggerControls([
-      {
-        contextKey: "attackerHpPercent",
-        defaultValue: 100,
-        label: "自身生命百分比",
-        max: 100,
-        min: 0,
-        scope: "battle",
-        type: "number",
-      },
-    ], {
-      source: role === "defender" ? "defenderTrait" : "attackerTrait",
-    });
+    ];
   }
   if (trait?.name === "衡量") {
-    return normalizeTriggerControls([
+    return [
       {
         contextKey: "balanceTriggered",
         defaultValue: false,
@@ -1004,22 +987,17 @@ export function getTraitEffectInputs(trait, role = "attacker") {
         scope: "battle",
         type: "boolean",
       },
-    ], {
-      source: role === "defender" ? "defenderTrait" : "attackerTrait",
-    });
+    ];
   }
   if (trait?.name === BEAST_FLOWER_TRAIT_NAME) {
-    return normalizeTriggerControls([
+    return [
       {
         contextKey: "bloodlineType",
         defaultValue: "",
         label: "血脉",
         options: [
           { value: "", label: "选择血脉" },
-          ...BEAST_FLOWER_BLOODLINES.map(({ value, label, summary }) => ({
-            value,
-            label: `${label}｜${summary}`,
-          })),
+          ...BEAST_FLOWER_BLOODLINES.map(traitOption),
         ],
         scope: "direction",
         type: "choice",
@@ -1031,22 +1009,17 @@ export function getTraitEffectInputs(trait, role = "attacker") {
         scope: "battle",
         type: "boolean",
       },
-    ], {
-      source: role === "defender" ? "defenderTrait" : "attackerTrait",
-    });
+    ];
   }
   if (trait?.name === CONTRACT_SHAPE_TRAIT_NAME) {
-    return normalizeTriggerControls([
+    return [
       {
         contextKey: "contractBallType",
         defaultValue: "",
         label: "咕噜球",
         options: [
           { value: "", label: "选择咕噜球" },
-          ...CONTRACT_BALLS.map(({ value, label, summary }) => ({
-            value,
-            label: `${label}｜${summary}`,
-          })),
+          ...CONTRACT_BALLS.map(traitOption),
         ],
         scope: "direction",
         type: "choice",
@@ -1059,10 +1032,7 @@ export function getTraitEffectInputs(trait, role = "attacker") {
           { value: "", label: "选择随机到的球" },
           ...CONTRACT_BALLS
             .filter(({ value }) => value !== "prism")
-            .map(({ value, label, summary }) => ({
-              value,
-              label: `${label}｜${summary}`,
-            })),
+            .map(traitOption),
         ],
         scope: "direction",
         type: "choice",
@@ -1071,9 +1041,7 @@ export function getTraitEffectInputs(trait, role = "attacker") {
           equals: "prism",
         },
       },
-    ], {
-      source: role === "defender" ? "defenderTrait" : "attackerTrait",
-    });
+    ];
   }
   const rule = getTraitEffectRule(trait, role);
   if (!rule) return [];
@@ -1082,15 +1050,12 @@ export function getTraitEffectInputs(trait, role = "attacker") {
     inputs.push({ key: "enemyTotalSkillCostAuto", label: "自动能耗", type: "boolean", defaultValue: true, scope: "direction" });
   }
   if (trait?.name === "得寸进尺") {
-    return normalizeTriggerControls([
+    return [
       { key: "rainWeather", label: "雨天", type: "boolean", defaultValue: false, scope: "battle" },
-    ], { source: role === "defender" ? "defenderTrait" : "attackerTrait" });
+    ];
   }
   if (rule.condition) {
-    inputs.push({
-      ...rule.condition,
-      type: "boolean",
-    });
+    inputs.push({ ...rule.condition, type: "boolean" });
   }
   if (rule.stack && !rule.automaticStack) {
     inputs.push({
@@ -1099,44 +1064,29 @@ export function getTraitEffectInputs(trait, role = "attacker") {
     });
   }
   if (rule.editableEffect !== false) {
-    inputs.push({
-      defaultValue: rule.effect,
-      key: effectKey(role),
-      label: rule.effectLabel,
-      max: rule.kind === "damage_reduction_percent" ? 100 : 500,
-      min: 0,
-      scope: "direction",
-      suffix: rule.kind.includes("percent") ? "%" : "",
-      type: "number",
-    });
+    inputs.push(effectInput(
+      rule.effect, source + "Effect", rule.effectLabel,
+      rule.kind === "damage_reduction_percent" ? 100 : 500,
+      rule.kind.includes("percent"),
+    ));
   }
   if (rule.defenseEffect !== undefined) {
-    inputs.push({
-      defaultValue: rule.defenseEffect,
-      key: secondaryEffectKey(role),
-      label: rule.defenseEffectLabel,
-      max: 500,
-      min: 0,
-      scope: "direction",
-      suffix: "%",
-      type: "number",
-    });
+    inputs.push(effectInput(
+      rule.defenseEffect, source + "SecondaryEffect", rule.defenseEffectLabel, 500, true,
+    ));
   }
   if (rule.speedEffect !== undefined) {
-    inputs.push({
-      defaultValue: rule.speedEffect,
-      key: speedEffectKey(role),
-      label: rule.speedEffectLabel,
-      max: 500,
-      min: 0,
-      scope: "direction",
-      suffix: rule.speedMode === "percent" ? "%" : "",
-      type: "number",
-    });
+    inputs.push(effectInput(
+      rule.speedEffect, source + "SpeedEffect", rule.speedEffectLabel, 500,
+      rule.speedMode === "percent",
+    ));
   }
-  return normalizeTriggerControls(inputs, {
-    source: role === "defender" ? "defenderTrait" : "attackerTrait",
-  });
+  return inputs;
+}
+
+function projectTraitInputs(context, trait, role) {
+  const controls = getTraitEffectInputs(trait, role);
+  return projectTraitRuntimeContext(context, trait, controls);
 }
 
 export function resolveBeastFlowerBloodlineTrait({
@@ -1148,14 +1098,13 @@ export function resolveBeastFlowerBloodlineTrait({
   const trait = traits.find(({ name }) => name === BEAST_FLOWER_TRAIT_NAME);
   if (!trait) return resolveBeastFlowerBloodline({ skill });
 
-  const controls = getTraitEffectInputs(trait, role);
-  const projected = projectTraitRuntimeContext(context, trait, controls);
+  const projected = projectTraitInputs(context, trait, role);
   return {
     ...resolveBeastFlowerBloodline({
-    activated: projected.bloodlineActivated,
-    bloodlineType: projected.bloodlineType,
-    ownerRole: role,
-    skill,
+      activated: projected.bloodlineActivated,
+      bloodlineType: projected.bloodlineType,
+      ownerRole: role,
+      skill,
     }),
     traitId: trait.id,
   };
@@ -1170,8 +1119,7 @@ export function resolveContractShapeTrait({
   const trait = traits.find(({ name }) => name === CONTRACT_SHAPE_TRAIT_NAME);
   if (!trait) return resolveContractShape({ skill });
 
-  const controls = getTraitEffectInputs(trait, role);
-  const projected = projectTraitRuntimeContext(context, trait, controls);
+  const projected = projectTraitInputs(context, trait, role);
   return {
     ...resolveContractShape({
       ballType: projected.contractBallType,
@@ -1207,81 +1155,57 @@ function typeMatches(rule, skill) {
   return !Array.isArray(rule.types) || rule.types.includes(skill.type);
 }
 
+function setAttack(result, amount) {
+  result.attackLevelBonus = amount / 10;
+  result.attackMultiplier = 1 + amount / 100;
+}
+
+function setDefense(result, side, amount, physicalInput) {
+  result[side + "DefenseLevelBonus"] = amount / 10;
+  if (side === "defender" && (!physicalInput || physicalInput.skill?.category === "physical")) {
+    result.defenseLevelBonus = amount / 10;
+  }
+}
+
 export function resolveTraitEffectRule(trait, role, input) {
   const previewEffect = resolveS5PreviewTraitEffect(trait, role, input);
   if (previewEffect !== null) return previewEffect;
-  if (
-    trait?.name === BEAST_FLOWER_TRAIT_NAME ||
-    trait?.name === CONTRACT_SHAPE_TRAIT_NAME
-  ) {
-    return {
-      attackLevelBonus: 0,
-      attackerSpeedFlatBonus: 0,
-      attackerSpeedLevelBonus: 0,
-      attackerDefenseLevelBonus: 0,
-      attackMultiplier: 1,
-      defenseLevelBonus: 0,
-      defenderDefenseLevelBonus: 0,
-      defenderSpeedFlatBonus: 0,
-      defenderSpeedLevelBonus: 0,
-      damageReductionMultiplier: 1,
-      finalDamageMultiplier: 1,
-      fixedPowerAdd: 0,
-      powerPercentAdd: 0,
-      powerMultiplier: 1,
-      step: null,
-    };
+  let rule;
+  if (trait?.name !== BEAST_FLOWER_TRAIT_NAME && trait?.name !== CONTRACT_SHAPE_TRAIT_NAME) {
+    rule = getTraitEffectRule(trait, role);
+    if (!rule) return null;
   }
-  const rule = getTraitEffectRule(trait, role);
-  if (!rule) return null;
+  const neutral = {
+    attackLevelBonus: 0,
+    attackerSpeedFlatBonus: 0,
+    attackerSpeedLevelBonus: 0,
+    attackerDefenseLevelBonus: 0,
+    attackMultiplier: 1,
+    defenseLevelBonus: 0,
+    defenderDefenseLevelBonus: 0,
+    defenderSpeedFlatBonus: 0,
+    defenderSpeedLevelBonus: 0,
+    damageReductionMultiplier: 1,
+    finalDamageMultiplier: 1,
+    fixedPowerAdd: 0,
+    powerPercentAdd: 0,
+    powerMultiplier: 1,
+    step: null,
+  };
+  if (!rule) return neutral;
   input = {
     ...input,
-    context: projectTraitRuntimeContext(
-      input.context,
-      trait,
-      getTraitEffectInputs(trait, role),
-    ),
+    context: projectTraitInputs(input.context, trait, role),
   };
   if (trait?.name === "得寸进尺" && input.context.rainWeather === true) {
     input.context.traitActivated = true;
   }
-  if (!categoryMatches(rule, input) || !typeMatches(rule, input.skill)) {
-    return {
-      attackLevelBonus: 0,
-      attackerSpeedFlatBonus: 0,
-      attackerSpeedLevelBonus: 0,
-      attackerDefenseLevelBonus: 0,
-      attackMultiplier: 1,
-      defenseLevelBonus: 0,
-      defenderDefenseLevelBonus: 0,
-      defenderSpeedFlatBonus: 0,
-      defenderSpeedLevelBonus: 0,
-      damageReductionMultiplier: 1,
-      finalDamageMultiplier: 1,
-      fixedPowerAdd: 0,
-      powerPercentAdd: 0,
-      powerMultiplier: 1,
-      step: null,
-    };
-  }
-  if (rule.applies && !rule.applies(input)) {
-    return {
-      attackLevelBonus: 0,
-      attackerSpeedFlatBonus: 0,
-      attackerSpeedLevelBonus: 0,
-      attackerDefenseLevelBonus: 0,
-      attackMultiplier: 1,
-      defenseLevelBonus: 0,
-      defenderDefenseLevelBonus: 0,
-      defenderSpeedFlatBonus: 0,
-      defenderSpeedLevelBonus: 0,
-      damageReductionMultiplier: 1,
-      finalDamageMultiplier: 1,
-      fixedPowerAdd: 0,
-      powerPercentAdd: 0,
-      powerMultiplier: 1,
-      step: null,
-    };
+  if (
+    !categoryMatches(rule, input) ||
+    !typeMatches(rule, input.skill) ||
+    (rule.applies && !rule.applies(input))
+  ) {
+    return neutral;
   }
 
   const triggered = rule.condition
@@ -1301,12 +1225,13 @@ export function resolveTraitEffectRule(trait, role, input) {
   const active =
     (isWeekendAttackWeekdayDefense || triggered) &&
     (!rule.stack || stacks > 0 || rule.kind === "decay_attack_percent");
+  const source = traitSource(role);
   const skillSpecificEffect = rule.fixedPowerBySkillName?.[input.skill?.name];
   const effect = Math.max(
     0,
     finiteNumber(
       skillSpecificEffect,
-      finiteNumber(input.context[effectKey(role)], rule.effect),
+      finiteNumber(input.context[source + "Effect"], rule.effect),
     ),
   );
   const amount = active
@@ -1317,173 +1242,128 @@ export function resolveTraitEffectRule(trait, role, input) {
   const defenseEffect = Math.max(
     0,
     finiteNumber(
-      input.context[secondaryEffectKey(role)],
+      input.context[source + "SecondaryEffect"],
       rule.defenseEffect ?? rule.effect,
     ),
   );
   const defenseAmount = active ? defenseEffect * stacks : 0;
   const speedEffect = Math.max(
     0,
-    finiteNumber(input.context[speedEffectKey(role)], rule.speedEffect ?? 0),
+    finiteNumber(input.context[source + "SpeedEffect"], rule.speedEffect ?? 0),
   );
   const speedAmount = active ? speedEffect * stacks : 0;
-  const result = {
-    attackLevelBonus: 0,
-    attackerSpeedFlatBonus: 0,
-    attackerSpeedLevelBonus: 0,
-    attackerDefenseLevelBonus: 0,
-    attackMultiplier: 1,
-    defenseLevelBonus: 0,
-    defenderDefenseLevelBonus: 0,
-    defenderSpeedFlatBonus: 0,
-    defenderSpeedLevelBonus: 0,
-    damageReductionMultiplier: 1,
-    finalDamageMultiplier: 1,
-    fixedPowerAdd: 0,
-    powerPercentAdd: 0,
-    powerMultiplier: 1,
-  };
+  // Keep the neutral result independent of fractional writes on active paths.
+  const result = active ? Object.assign({}, neutral) : neutral;
 
+  const attacking = role === "attacker";
+  const side = attacking ? "attacker" : "defender";
   if (rule.kind === "attack_percent" || rule.kind === "decay_attack_percent") {
-    result.attackLevelBonus = amount / 10;
-    result.attackMultiplier = 1 + amount / 100;
+    setAttack(result, amount);
   } else if (rule.kind === "weekend_attack_weekday_defense_percent") {
-    if (triggered && role === "attacker") {
-      result.attackLevelBonus = amount / 10;
-      result.attackMultiplier = 1 + amount / 100;
-    } else if (!triggered && role === "attacker") {
-      result.attackerDefenseLevelBonus = amount / 10;
-    } else if (!triggered) {
-      result.defenseLevelBonus = amount / 10;
-      result.defenderDefenseLevelBonus = amount / 10;
+    if (triggered && attacking) {
+      setAttack(result, amount);
+    }
+    if (!triggered) {
+      setDefense(result, side, amount);
     }
   } else if (rule.kind === "attack_defense_percent") {
-    if (role === "attacker") {
-      result.attackLevelBonus = amount / 10;
-      result.attackerDefenseLevelBonus = amount / 10;
-      result.attackMultiplier = 1 + amount / 100;
-    } else {
-      result.defenseLevelBonus = amount / 10;
-      result.defenderDefenseLevelBonus = amount / 10;
+    if (attacking) {
+      setAttack(result, amount);
     }
+    setDefense(result, side, amount);
   } else if (rule.kind === "split_attack_defense_percent") {
-    if (role === "attacker") {
-      result.attackLevelBonus = amount / 10;
-      result.attackerDefenseLevelBonus = defenseAmount / 10;
-      result.attackMultiplier = 1 + amount / 100;
-    } else {
-      result.defenseLevelBonus = defenseAmount / 10;
-      result.defenderDefenseLevelBonus = defenseAmount / 10;
+    if (attacking) {
+      setAttack(result, amount);
     }
+    setDefense(result, side, defenseAmount);
   } else if (rule.kind === "defense_percent") {
-    if (role === "attacker") {
-      result.attackerDefenseLevelBonus = amount / 10;
-    } else {
-      result.defenseLevelBonus = amount / 10;
-      result.defenderDefenseLevelBonus = amount / 10;
-    }
+    setDefense(result, side, amount);
   } else if (rule.kind === "physical_defense_percent") {
-    if (role === "attacker") {
-      result.attackerDefenseLevelBonus = amount / 10;
-    } else {
-      result.defenderDefenseLevelBonus = amount / 10;
-      if (input.skill?.category === "physical") {
-        result.defenseLevelBonus = amount / 10;
-      }
-    }
+    setDefense(result, side, amount, input);
   } else if (rule.kind === "power_percent") {
     result.powerPercentAdd = amount / 100;
     result.powerMultiplier = 1 + amount / 100;
   } else if (rule.kind === "fixed_power") {
     result.fixedPowerAdd = amount;
   } else if (rule.kind === "fixed_power_physical_defense") {
-    if (role === "attacker") {
+    if (attacking) {
       result.fixedPowerAdd = amount;
-      result.attackerDefenseLevelBonus = defenseAmount / 10;
-    } else {
-      result.defenderDefenseLevelBonus = defenseAmount / 10;
-      if (input.skill?.category === "physical") {
-        result.defenseLevelBonus = defenseAmount / 10;
-      }
     }
+    setDefense(result, side, defenseAmount, input);
   } else if (rule.kind === "damage_reduction_percent") {
     result.damageReductionMultiplier = Math.max(0, 1 - amount / 100);
   } else if (rule.kind === "final_damage_percent") {
     result.finalDamageMultiplier = 1 + amount / 100;
   } else if (rule.kind === "speed_flat") {
-    if (role === "attacker") result.attackerSpeedFlatBonus = amount;
-    else result.defenderSpeedFlatBonus = amount;
+    result[side + "SpeedFlatBonus"] = amount;
   }
 
   if (rule.speedMode === "percent") {
-    if (role === "attacker") result.attackerSpeedLevelBonus = speedAmount / 10;
-    else result.defenderSpeedLevelBonus = speedAmount / 10;
+    result[side + "SpeedLevelBonus"] = speedAmount / 10;
   } else if (rule.speedMode === "flat") {
-    if (role === "attacker") result.attackerSpeedFlatBonus = speedAmount;
-    else result.defenderSpeedFlatBonus = speedAmount;
+    result[side + "SpeedFlatBonus"] = speedAmount;
   }
 
-  return {
-    ...result,
-    step: active
+  if (!active) {
+    return result;
+  }
+  result.step = {
+    after:
+      rule.kind === "fixed_power" ||
+      (rule.kind === "fixed_power_physical_defense" && role === "attacker")
+        ? result.fixedPowerAdd
+        : rule.kind === "fixed_power_physical_defense"
+          ? 1 + defenseAmount / 100
+        : rule.kind === "speed_flat"
+          ? amount
+        : rule.kind === "attack_percent" ||
+            rule.kind === "decay_attack_percent" ||
+            rule.kind === "attack_defense_percent" ||
+            rule.kind === "split_attack_defense_percent" ||
+            rule.kind === "defense_percent" ||
+            rule.kind === "physical_defense_percent" ||
+            rule.kind === "weekend_attack_weekday_defense_percent"
+          ? (rule.kind === "attack_defense_percent" ||
+              rule.kind === "split_attack_defense_percent") &&
+            role === "defender"
+            ? 1 +
+              (rule.kind === "split_attack_defense_percent"
+                ? defenseAmount
+                : amount) /
+                100
+            : rule.kind === "defense_percent" ||
+                rule.kind === "physical_defense_percent"
+              ? 1 + amount / 100
+              : rule.kind === "weekend_attack_weekday_defense_percent"
+                ? 1 + amount / 100
+              : result.attackMultiplier
+          : rule.kind === "power_percent"
+            ? result.powerMultiplier
+            : rule.kind === "damage_reduction_percent"
+              ? result.damageReductionMultiplier
+              : result.finalDamageMultiplier,
+    before:
+      rule.kind === "fixed_power" ||
+      (rule.kind === "fixed_power_physical_defense" && role === "attacker") ||
+      rule.kind === "speed_flat"
+        ? 0
+        : 1,
+    input: rule.stack
       ? {
-          after:
-            rule.kind === "fixed_power" ||
-            (rule.kind === "fixed_power_physical_defense" && role === "attacker")
-              ? result.fixedPowerAdd
-              : rule.kind === "fixed_power_physical_defense"
-                ? 1 + defenseAmount / 100
-              : rule.kind === "speed_flat"
-                ? amount
-              : rule.kind === "attack_percent" ||
-                  rule.kind === "decay_attack_percent" ||
-                  rule.kind === "attack_defense_percent" ||
-                  rule.kind === "split_attack_defense_percent" ||
-                  rule.kind === "defense_percent" ||
-                  rule.kind === "physical_defense_percent" ||
-                  rule.kind === "weekend_attack_weekday_defense_percent"
-                ? (rule.kind === "attack_defense_percent" ||
-                    rule.kind === "split_attack_defense_percent") &&
-                  role === "defender"
-                  ? 1 +
-                    (rule.kind === "split_attack_defense_percent"
-                      ? defenseAmount
-                      : amount) /
-                      100
-                  : rule.kind === "defense_percent" ||
-                      rule.kind === "physical_defense_percent"
-                    ? 1 + amount / 100
-                    : rule.kind === "weekend_attack_weekday_defense_percent"
-                      ? 1 + amount / 100
-                    : result.attackMultiplier
-                : rule.kind === "power_percent"
-                  ? result.powerMultiplier
-                  : rule.kind === "damage_reduction_percent"
-                    ? result.damageReductionMultiplier
-                    : result.finalDamageMultiplier,
-          before:
-            rule.kind === "fixed_power" ||
-            (rule.kind === "fixed_power_physical_defense" && role === "attacker") ||
-            rule.kind === "speed_flat"
-              ? 0
-              : 1,
-          input: rule.stack
-            ? {
-                ...(rule.defenseEffect === undefined ? {} : { defenseEffect }),
-                effect,
-                ...(rule.speedEffect === undefined ? {} : { speedEffect }),
-                stacks,
-              }
-            : { effect, triggered },
-          label: isWeekendAttackWeekdayDefense
-            ? `${trait.name ?? trait.id} · ${triggered ? "周末双攻" : "平日双防"}`
-            : rule.fixedPowerBySkillName
-              ? `${trait.name ?? trait.id} · ${input.skill.name} +${effect}`
-            : trait.name ?? trait.id,
-          source: "reviewed-trait:interactive-effect-v1",
+          ...(rule.defenseEffect === undefined ? {} : { defenseEffect }),
+          effect,
+          ...(rule.speedEffect === undefined ? {} : { speedEffect }),
+          stacks,
         }
-      : null,
+      : { effect, triggered },
+    label: isWeekendAttackWeekdayDefense
+      ? `${trait.name ?? trait.id} · ${triggered ? "周末双攻" : "平日双防"}`
+      : rule.fixedPowerBySkillName
+        ? `${trait.name ?? trait.id} · ${input.skill.name} +${effect}`
+      : trait.name ?? trait.id,
+    source: "reviewed-trait:interactive-effect-v1",
   };
+  return result;
 }
 
 export const TRAIT_EFFECT_RULE_NAMES = Object.freeze(Object.keys(RULES));

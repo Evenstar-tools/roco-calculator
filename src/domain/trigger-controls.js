@@ -19,13 +19,15 @@ function normalizeScope(scope, source) {
   return normalized;
 }
 
+function optionValue(option) {
+  return option && typeof option === "object" ? option.value : option;
+}
+
 function optionValues(options) {
   if (!Array.isArray(options) || options.length === 0) {
     throw new TypeError("trigger control choice 候选无效");
   }
-  const values = options.map((option) =>
-    option && typeof option === "object" ? option.value : option,
-  );
+  const values = options.map(optionValue);
   if (values.some((value) => value === undefined)) {
     throw new TypeError("trigger control choice 候选无效");
   }
@@ -78,9 +80,7 @@ function semanticSignature(control) {
     max: control.max ?? null,
     min: control.min ?? null,
     options: control.type === "choice"
-      ? control.options.map((option) =>
-          option && typeof option === "object" ? option.value : option,
-        )
+      ? control.options.map(optionValue)
       : null,
     scope: control.scope,
     source: canonicalSource(control.source),
@@ -116,16 +116,30 @@ function semanticFingerprint(control) {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+function controlId(control) {
+  return `${control.source}.${control.contextKey}.${semanticFingerprint(control)}`;
+}
+
+// Only share the immutable ID of the standard switch, keyed by validated source.
+const activationIds = Object.create(null);
+
+function normalizedId(control) {
+  if (
+    control.contextKey === "traitActivated" && control.type === "boolean" &&
+    control.scope === "direction" && control.defaultValue === false &&
+    control.max == null && control.min == null && !control.visibleWhen
+  ) {
+    return activationIds[control.source] ??= controlId(control);
+  }
+  return controlId(control);
+}
+
 export function triggerControlId(source, contextKey, semantic = {}) {
   if (!SOURCES.has(source)) {
     throw new TypeError(`trigger control source 无效：${String(source)}`);
   }
   const key = requireText(contextKey, "contextKey");
-  return `${source}.${key}.${semanticFingerprint({
-    ...semantic,
-    contextKey: key,
-    source,
-  })}`;
+  return controlId({ ...semantic, contextKey: key, source });
 }
 
 export function normalizeTriggerControl(input, { source, scope } = {}) {
@@ -176,7 +190,7 @@ export function normalizeTriggerControl(input, { source, scope } = {}) {
     ...normalized,
     id: input.id
       ? requireText(input.id, "id")
-      : triggerControlId(normalizedSource, contextKey, normalized),
+      : normalizedId(normalized),
   };
 }
 
@@ -188,6 +202,10 @@ export function normalizeTriggerControls(inputs = [], options = {}) {
   const initial = inputs.map((input) =>
     normalizeTriggerControl(input, options),
   );
+  if (initial.length === 0) return [];
+  if (initial.length === 1 && initial[0] && !initial[0].visibleWhen) {
+    return [initial[0]];
+  }
   const byContextKey = new Map();
   for (const control of initial) {
     byContextKey.set(control.contextKey, [
@@ -231,6 +249,7 @@ export function projectTriggerContext(context = {}, controls = []) {
       ? { source: controls[0].source, scope: controls[0].scope }
       : { source: "skill" },
   );
+  if (normalized.length === 0) return { ...context };
   const sanitized = {};
   const legacyCounts = new Map();
   for (const control of normalized) {
@@ -298,9 +317,7 @@ export function sanitizeTriggerValues(context = {}, controls = []) {
         ),
       );
     } else {
-      const options = control.options.map((option) =>
-        option && typeof option === "object" ? option.value : option,
-      );
+      const options = control.options.map(optionValue);
       candidates[control.id] = options.some((value) => Object.is(value, raw))
         ? raw
         : control.defaultValue;
@@ -309,11 +326,12 @@ export function sanitizeTriggerValues(context = {}, controls = []) {
 
   const byId = new Map(controls.map((control) => [control.id, control]));
   const visibility = new Map();
-  function isVisible(control, visiting = new Set()) {
+  function isVisible(control, visiting) {
     if (!control.visibleWhen) return true;
     if (visibility.has(control.id)) return visibility.get(control.id);
-    if (visiting.has(control.id)) return false;
-    const nextVisiting = new Set(visiting).add(control.id);
+    const nextVisiting = new Set(visiting);
+    if (nextVisiting.has(control.id)) return false;
+    nextVisiting.add(control.id);
     const dependency = byId.get(control.visibleWhen.id);
     const dependencyVisible = dependency
       ? isVisible(dependency, nextVisiting)
