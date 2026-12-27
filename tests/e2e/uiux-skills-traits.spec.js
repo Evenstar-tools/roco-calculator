@@ -1,4 +1,5 @@
-import { setViewMode } from "./helpers/uiux-helpers.js";
+import { expandSkillIfFolded, setViewMode } from "./helpers/uiux-helpers.js";
+import { formalCnSeason } from "./helpers/encounter.js";
 import { expect, test } from "@playwright/test";
 import {
   openDetailedMode,
@@ -503,9 +504,9 @@ test("persists single-skill state across reloads and isolates spirit switches", 
   const skillPicker = page.getByRole("combobox", { name: "选择技能" });
   await skillPicker.fill("当头棒喝");
   await page.getByRole("option", { name: /当头棒喝/ }).click();
-  await page
-    .getByRole("checkbox", { name: "敌方本回合换精灵" })
-    .check();
+  const swap = page.getByRole("checkbox", { exact: true,
+    name: formalCnSeason === "S6" ? "敌方本回合先手更换精灵" : "敌方本回合换精灵" });
+  await swap.check();
   await page
     .getByRole("spinbutton", { name: "静态威力" })
     .fill("137");
@@ -517,9 +518,7 @@ test("persists single-skill state across reloads and isolates spirit switches", 
   await expect(
     page.getByRole("combobox", { name: "选择技能" }),
   ).toHaveValue("当头棒喝");
-  await expect(
-    page.getByRole("checkbox", { name: "敌方本回合换精灵" }),
-  ).toBeChecked();
+  await expect(swap).toBeChecked();
   await expect(
     page.getByRole("spinbutton", { name: "静态威力" }),
   ).toHaveValue("137");
@@ -528,9 +527,7 @@ test("persists single-skill state across reloads and isolates spirit switches", 
   await expect(
     page.getByRole("combobox", { name: "选择技能" }),
   ).not.toHaveValue("当头棒喝");
-  await expect(
-    page.getByRole("checkbox", { name: "敌方本回合换精灵" }),
-  ).toHaveCount(0);
+  await expect(swap).toHaveCount(0);
   await expect(
     page.getByRole("spinbutton", { name: "静态威力" }),
   ).not.toHaveValue("137");
@@ -539,9 +536,7 @@ test("persists single-skill state across reloads and isolates spirit switches", 
   await expect(
     page.getByRole("combobox", { name: "选择技能" }),
   ).toHaveValue("当头棒喝");
-  await expect(
-    page.getByRole("checkbox", { name: "敌方本回合换精灵" }),
-  ).toBeChecked();
+  await expect(swap).toBeChecked();
   await expect(
     page.getByRole("spinbutton", { name: "静态威力" }),
   ).toHaveValue("137");
@@ -622,8 +617,9 @@ for (const [width, theme] of [[1424, "light"], [390, "dark"]]) {
     const capture = width < 621 ? side : page.locator(".four-skill-editor");
 
     async function expectActionsAligned(count) {
-      await expect(side.locator(".skill-follow-up")).toHaveCount(count);
-      const layout = await side.locator(".skill-follow-up").evaluateAll((buttons) => buttons.map((button) => {
+      const actions = side.locator(".skill-slot__context .skill-follow-up");
+      await expect(actions).toHaveCount(count);
+      const layout = await actions.evaluateAll((buttons) => buttons.map((button) => {
         const context = button.closest(".skill-slot__context");
         const box = button.getBoundingClientRect();
         const bounds = context.getBoundingClientRect();
@@ -638,6 +634,7 @@ for (const [width, theme] of [[1424, "light"], [390, "dark"]]) {
       expect(layout.every((item) => Object.values(item).every(Boolean)), JSON.stringify(layout)).toBe(true);
     }
 
+    await expandSkillIfFolded(page, "防御方技能1水泡盾");
     await expectActionsAligned(3);
     if (width < 621) await capture.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 72));
     await capture.screenshot({ path: testInfo.outputPath(`detailed-actions-unused-${width}-${theme}.png`) });
@@ -654,6 +651,7 @@ for (const [width, theme] of [[1424, "light"], [390, "dark"]]) {
     await expectActionsAligned(3);
 
     for (const [index, label] of [[1, "使用技能"], [3, "应用后续变化"]]) {
+      await expandSkillIfFolded(page, index === 1 ? "防御方技能2润泽" : "防御方技能4寒风吹");
       await rows.nth(index).getByRole("button", { name: `防御方技能${index + 1}${label}`, exact: true }).click();
       await expect(rows.nth(index).locator(".skill-usage")).toContainText("已使用×1");
       await expect.poll(async () => Number.parseFloat(await damage.innerText())).toBeGreaterThan(baseline);

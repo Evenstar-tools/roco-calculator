@@ -245,7 +245,7 @@ const S6_THEME_INTRO = Object.freeze({
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
     version: "v2.3.21",
-    date: "2026.12.22",
+    date: "2026.12.27",
     seasonId: "S6",
     title: "S6「共绘祈愿」抢先体验",
     whatsNew: S6_THEME_INTRO,
@@ -264,6 +264,8 @@ export const USER_RELEASE_NOTES = Object.freeze([
       "队伍配招和传动初始配置可拖动换位，技能卡会跟手移动，也能拖进空槽。",
     ],
     fixes: [
+      "海豹的身经百练不再提高听桥和硬门的反击伤害。听桥沿用对方技能的显示威力，并保留本格的特性开关。",
+      "S6 抢先版可在队伍中收藏候选、对比换人前后的属性覆盖和速度。修正定向保护换系减伤与力场护盾的持续回合。",
       "S6 抢先版中，打开高级选项可逐次查看虎啸和骑士誓言的附加伤害，修正了误显示为戏耍真伤的问题。",
       "S6 抢先体验已收录首发及奇遇家族。可搜索风筝、铅笔、橡皮，试算新技能和特性。国服正式版保留 S5。",
       "配置库导出直接下载 JSON。没收到文件时，可点「一键复制」另存为 .json 文件。用新备份恢复时，自动识别的配置不会被额外收藏。",

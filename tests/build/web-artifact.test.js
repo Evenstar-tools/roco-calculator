@@ -22,6 +22,17 @@ function fixture(files) {
   return root;
 }
 const entries = ["index.html", "en/index.html"];
+test("仅 S6 正式奇遇下线页可免脚本，旧工具和错误页面不放行", () => {
+  const path = "tools/s5-nature/index.html";
+  const page = '<meta name="roco-encounter" content="retired"><h1>奇遇性格计算已下线</h1><a href="/cn/">返回</a>';
+  const check = (name, html, formalSeason) => verifyWebArtifact({ distRoot: fixture({ [name]: html }),
+    entries: [name], portraits: [], formalSeason });
+  expect(check(path, page, "S6").ok).toBe(true);
+  expect(() => check(path, page, "S5")).toThrow("no script references");
+  expect(() => check("index.html", page, "S6")).toThrow("no script references");
+  expect(() => check(path, page + "<script></script>", "S6")).toThrow("retirement notice");
+  expect(() => check(path, "<h1>奇遇性格计算已下线</h1>", "S6")).toThrow("retirement notice");
+});
 const files = {
   "data/runtime.json": JSON.stringify({ spirits: [{ id: "CN spirit", asset: { localUrl: "/assets/spirits/spirit_e0332c3637a510c6.png" } }] }),
   "global-assets/data/global-runtime.json": JSON.stringify({ spirits: [{ id: "Global spirit", asset: { localUrl: "/assets/spirits/spirit_e0332c3637a510c6.png" } }] }),

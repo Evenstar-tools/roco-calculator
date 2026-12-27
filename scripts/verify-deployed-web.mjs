@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
-import { extractWebReferences, resolveWebReference } from "./verify-web-artifact.mjs";
+import { entryProblem, extractWebReferences, resolveWebReference } from "./verify-web-artifact.mjs";
+import { readPreviewReleasePin } from "./build-preview-release.mjs";
 import { previewChannel, previewEntries } from "./season-preview.mjs";
 
 export const DEPLOYED_WEB_ENTRIES = Object.freeze([
@@ -47,6 +48,7 @@ async function fetchSameOrigin(url, origin, timeoutMs) {
 export async function verifyDeployedWeb({
   origin = "https://rococalc.top",
   entries = DEPLOYED_WEB_ENTRIES,
+  formalSeason = "S5",
   preview = false,
   portraits = DEPLOYED_WEB_PORTRAITS,
   concurrency = 4,
@@ -76,6 +78,7 @@ export async function verifyDeployedWeb({
     queue.push(resource);
   };
   for (const path of entries) add(path, "html", "formal entry");
+  if (formalSeason === "S6" && entries === DEPLOYED_WEB_ENTRIES) add("/tools/s5-nature/manual.html", "html", "formal entry");
   if (preview) for (const path of [...previewEntries, "/pre/dianlu/"]) add(path, "html", "season preview");
   for (const path of portraits) add(path, "image", "portrait regression probe");
   const counts = {};
@@ -92,7 +95,8 @@ export async function verifyDeployedWeb({
       resource.problem = responseProblem(resource.kind, response, bytes, resource.url);
       if (resource.problem || !["html", "js", "css"].includes(resource.kind)) return;
       const resourcePath = new URL(response.url).pathname;
-      const references = extractWebReferences(new TextDecoder().decode(bytes), resourcePath, { kind: resource.kind });
+      const text = new TextDecoder().decode(bytes);
+      const references = extractWebReferences(text, resourcePath, { kind: resource.kind });
       if (preview && resource.from.has("season preview")) {
         const home = previewEntries.includes(new URL(resource.url).pathname);
         const correctPage = home ? previewEntries.includes(resourcePath) : resourcePath === "/pre/dianlu/";
@@ -103,9 +107,9 @@ export async function verifyDeployedWeb({
         if (home) resource.previewAssets = references.filter(ref => ["js", "css"].includes(ref.kind))
           .map(ref => ref.specifier).sort().join("\n");
       }
-      if (resource.kind === "html" && !references.some((ref) => ref.kind === "js")) {
-        resource.problem = "entry contains no script references";
-        return;
+      if (resource.kind === "html") {
+        resource.problem = entryProblem(new URL(resource.url).pathname, text, references, formalSeason);
+        if (resource.problem) return;
       }
       for (const ref of references) {
         // Remote verification follows the code graph and CSS resources, not the entire portrait catalog.
@@ -144,7 +148,8 @@ async function main(args) {
     if (args[index] !== "--origin" || !args[index + 1]) throw new Error("Usage: node scripts/verify-deployed-web.mjs [--origin URL]");
     origin = args[++index];
   }
-  const result = await verifyDeployedWeb({ origin, preview: Boolean(previewChannel(process.cwd())) });
+  const result = await verifyDeployedWeb({ origin, preview: Boolean(previewChannel(process.cwd())),
+    formalSeason: readPreviewReleasePin(process.cwd()).seasonId });
   console.log(`${result.ok ? "PASS" : "FAIL"} deployed Web ${result.origin}: ${result.checked} resources checked`);
   for (const failure of result.failures) {
     console.error(`- ${failure.reason}: ${failure.url}\n  referenced by ${failure.from.slice(0, 2).join(", ")}`);

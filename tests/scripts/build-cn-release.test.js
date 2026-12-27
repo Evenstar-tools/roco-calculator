@@ -5,6 +5,8 @@ import { brotliDecompressSync } from "node:zlib";
 import path from "node:path";
 import { buildCnRelease, buildCnWithPreview, copyCnRelease } from "../../scripts/build-cn-release.mjs";
 import { buildPreviewRelease, requireInside } from "../../scripts/build-preview-release.mjs";
+import { cnSeasonAdapter } from "../../scripts/cn-season.mjs";
+import { configurePreview } from "../../scripts/season-preview.mjs";
 
 const pin = "2f968be798e4c25182aa7144e176778ebbe1655a";
 const temporaryParent = realpathSync(os.tmpdir());
@@ -55,9 +57,11 @@ describe("pinned CN root release assembly", () => {
     const source = path.join(root, "output/cn-source-fixture");
     artifact(source, "/", "S6");
     expect(() => copyCnRelease(root, source)).toThrow("does not match the formal CN season");
+    put(root, "config/preview-release.json", JSON.stringify({ schemaVersion: 1, sourceRevision: pin, seasonId: "S6" }));
+    expect(() => copyCnRelease(root, source)).toThrow("Encounter artifact");
     const tool = "dist/client/tools/s5-nature/";
     const notice = '<meta name="roco-encounter" content="retired"><h1>奇遇性格计算已下线</h1>';
-    put(root, "public/sw.js", 'const RETIRED_ENCOUNTER_HTML = "";');
+    put(root, "public/sw.js", 'const CACHE_NAME = "v1";\nconst RETIRED_ENCOUNTER_HTML = "";');
     put(source, tool + "index.html", notice);
     put(source, tool + "manual.html", notice);
     put(source, tool + "web-startup.mjs", "old");
@@ -66,6 +70,28 @@ describe("pinned CN root release assembly", () => {
     unlinkSync(path.join(source, tool + "web-startup.mjs"));
     const target = copyCnRelease(root, source);
     expect(readFileSync(path.join(target, "sw.js"), "utf8")).toContain(JSON.stringify(notice));
+    expect(readFileSync(path.join(target, "sw.js"), "utf8")).toContain('const CACHE_NAME = "v1-s6";');
+  });
+
+  test("formal S6 is explicit and cannot replace S5 with a mismatched catalog or duplicate preview", () => {
+    const root = fixture();
+    expect(cnSeasonAdapter({}).seasonId).toBe("S5");
+    expect(() => cnSeasonAdapter({ seasonId: "S7" })).toThrow("Unsupported formal CN season");
+    expect(() => cnSeasonAdapter({ seasonId: null })).toThrow("Unsupported formal CN season");
+    put(root, "config/preview-release.json", JSON.stringify({ schemaVersion: 1, sourceRevision: pin, seasonId: "S6" }));
+    const run = (_command, args, options) => {
+      if (args[1] !== "build") return 0;
+      expect(args.slice(1)).toEqual(["build", "--config", "config/vite.cn.s6.config.mjs", "--mode", "cn"]);
+      artifact(options.cwd);
+      return 0;
+    };
+    expect(() => buildCnRelease({ root, run })).toThrow("does not match the formal CN season S6");
+    put(root, "edgeone.json", JSON.stringify({ headers: [] }, null, 2));
+    configurePreview(root, "S6", pin);
+    const source = path.join(root, "output/other-cn");
+    artifact(source, "/", "S6");
+    expect(() => copyCnRelease(root, source)).toThrow("Disable the S6 preview");
+    expect(readFileSync(path.join(root, "dist/client/data/runtime.json"), "utf8")).toBe(runtimeFor("old root"));
   });
 
   test("refreshes only dist/client, removes stale outputs, and keeps the release tree's service worker", () => {

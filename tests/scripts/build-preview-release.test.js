@@ -159,6 +159,27 @@ describe("pinned /pre release assembly", () => {
     expect(() => copyPreviewRelease(root, source)).toThrow("already exists");
   });
 
+  test("S6 retirement preserves share parameters on all aliases and the separate deer route", () => {
+    const root = fixture();
+    put(root, "config/preview-release.json", JSON.stringify({ schemaVersion: 1, seasonId: "S6", sourceRevision: pin }));
+    put(root, "edgeone.json", JSON.stringify({ headers: [] }, null, 2));
+    expect(configurePreview(root, "S6", null)).toBeNull();
+    const { redirects, rewrites } = JSON.parse(readFileSync(path.join(root, "edgeone.json"), "utf8"));
+    expect(redirects).toEqual([]);
+    expect(rewrites.map(rule => rule.source)).toEqual(["/pre", "/preview", "/preview/", "/preview/index.html"]);
+    const source = path.join(root, "output/preview-source-fixture");
+    artifact(source);
+    const target = copyPreviewRelease(root, source);
+    for (const destination of ["/", "/dianlu/"]) {
+      expect(readFileSync(path.join(target, destination, "index.html"), "utf8")).toContain(`src="/pre${destination}redirect.js"`);
+      const replace = [];
+      vm.runInNewContext(readFileSync(path.join(target, destination, "redirect.js"), "utf8"), {
+        location: { search: "?source=test", hash: "#team", replace: (url) => replace.push(url) },
+      });
+      expect(replace).toEqual([destination + "?source=test#team"]);
+    }
+  });
+
   test("retired preview entry redirects to the same-origin root with query/hash and keeps its historical assets", () => {
     const root = fixture();
     const source = path.join(root, "output/preview-source-fixture");

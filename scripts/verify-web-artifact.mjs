@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { load } from "cheerio";
 import { previewChannel } from "./season-preview.mjs";
+import { readPreviewReleasePin } from "./build-preview-release.mjs";
 
 export const DEFAULT_WEB_ENTRIES = Object.freeze([
   "index.html", "cn/index.html", "dianlu/index.html", "en/index.html", "jp/index.html",
@@ -110,7 +111,20 @@ export function resolveWebReference(ref, resourcePath) {
   return target.pathname + target.search;
 }
 
-export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_WEB_ENTRIES, preview = false, portraits = PORTRAIT_DATA } = {}) {
+// 仅 S6 正式站的奇遇页和说明书允许为纯静态下线页。旧工具或首页兜底都应报错。
+export function entryProblem(pathname, html, refs, formalSeason) {
+  if (formalSeason === "S6" && /^\/tools\/s5-nature\/(?:index|manual)\.html$/u.test(pathname)) {
+    const $ = load(html);
+    const retired = $('meta[name="roco-encounter"]').attr("content") === "retired" &&
+      $("h1").text().trim() === "奇遇性格计算已下线" && $('a[href="/cn/"]').length && !$("script").length;
+    return retired ? null : "invalid encounter retirement notice";
+  }
+  return refs.some(ref => ref.kind === "js") ? null : "entry contains no script references";
+}
+
+export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_WEB_ENTRIES, preview = false,
+  portraits = PORTRAIT_DATA, formalSeason = "S5" } = {}) {
+  if (formalSeason === "S6" && entries === DEFAULT_WEB_ENTRIES) entries = [...entries, "tools/s5-nature/manual.html"];
   if (preview) {
     entries = [...entries, "pre/index.html", "pre/dianlu/index.html"];
     portraits = [...portraits, { url: "/pre/data/runtime.json", base: "/pre/" }];
@@ -157,7 +171,10 @@ export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_
         !refs.some(ref => ref.kind === "js" && ref.specifier.startsWith("/pre/assets/"))) {
       throw new Error("Preview HTML does not load preview assets: " + pathname);
     }
-    if (resource.kind === "html" && !refs.some((ref) => ref.kind === "js")) throw new Error("Web entry contains no script references: " + pathname);
+    if (resource.kind === "html") {
+      const problem = entryProblem(pathname, text, refs, formalSeason);
+      if (problem) throw new Error("Web " + problem + ": " + pathname);
+    }
     for (const ref of refs) {
       const url = resolveWebReference(ref, pathname);
       if (url) queue.push({ url, kind: ref.kind, from: pathname });
@@ -169,7 +186,8 @@ export function verifyWebArtifact({ distRoot = "dist/client", entries = DEFAULT_
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
     if (process.argv.length > 2) throw new Error("Usage: node scripts/verify-web-artifact.mjs");
-    const result = verifyWebArtifact({ preview: Boolean(previewChannel(process.cwd())) });
+    const result = verifyWebArtifact({ preview: Boolean(previewChannel(process.cwd())),
+      formalSeason: readPreviewReleasePin(process.cwd()).seasonId });
     console.log("PASS final Web artifact: " + result.entries + " entries, " + result.checked + " referenced resources checked");
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
