@@ -495,14 +495,17 @@ function activateSkill({
   const previousReduction = Number(
     next.directions[targetDirection]?.reduction ?? 1,
   );
-  let stateChanged = previousReduction !== 1;
-  updateDirection(next, targetDirection, { reduction: 1 });
+  const activeStatus = next.directions[selfDirection].overrides?.activeDefenseStatus;
+  const timedShield = skill.s6CardRule && skill.name === "力场护盾";
+  const preserveReduction = (timedShield || next.sides[side].s6Turn?.fieldShield) &&
+    (!activeStatus || activeStatus.fieldShield);
+  let stateChanged = !preserveReduction && previousReduction !== 1;
+  if (!preserveReduction) updateDirection(next, targetDirection, { reduction: 1 });
 
   const context = s6ActivationContext(next, side, skill, skillMode === "single"
     ? next.directions[selfDirection].context ?? {}
     : skillContext(entry));
   const response = snapshot.meta?.seasonId === "S6" && s6Response(effectiveTraits, next.directions[selfDirection].context);
-  const activeStatus = next.directions[selfDirection].overrides?.activeDefenseStatus;
   if (activeStatus) {
     const remaining = { ...next.directions[selfDirection].overrides.skillPowerPercentAddsBySlot };
     for (const [slot, amount] of Object.entries(activeStatus.powerPercentAddsBySlot ?? {})) {
@@ -522,6 +525,9 @@ function activateSkill({
       }).state;
       if (skill.s6CardRule && skill.name === "淬火") {
         next.sides[side].s6Turn = { ...next.sides[side].s6Turn, quench: Boolean(activeStatus.quenchBefore) };
+      }
+      if (activeStatus.fieldShield) {
+        next.sides[side].s6Turn = { ...next.sides[side].s6Turn, fieldShield: null };
       }
       if (negativeStatusApplied) {
         const counts = next.directions[selfDirection].context?.negativeStatusUseCountsBySlot ?? {};
@@ -725,6 +731,7 @@ function activateSkill({
     updateDirection(next, selfDirection, {
       overrides: {
         activeDefenseStatus: {
+          ...(operations.s6FieldShield && { fieldShield: true }),
           ...(response?.ready ? { responseBefore: true } : {}),
           ...(next.sides[side].s6Turn?.quench ? { quenchBefore: true } : {}),
           contextSignature: getSkillActivationContextSignature(skill, context),
@@ -869,7 +876,12 @@ function activateSkill({
       application,
     );
   }
-  if (Number.isFinite(defenseReductionPercent)) {
+  if (operations.s6FieldShield) {
+    next.sides[side].s6Turn = { ...next.sides[side].s6Turn, fieldShield: operations.s6FieldShield };
+  } else if (Number.isFinite(defenseReductionPercent)) {
+    if (next.sides[side].s6Turn?.fieldShield) {
+      next.sides[side].s6Turn = { ...next.sides[side].s6Turn, fieldShield: null };
+    }
     next.directions[targetDirection].reduction = Math.max(
       0,
       1 - defenseReductionPercent / 100,

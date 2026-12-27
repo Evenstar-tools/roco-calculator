@@ -701,8 +701,8 @@
       "trait": "诞生时的记忆",
       "description": "在场时，双方的精灵可以被萌化为精灵蛋。若敌方获得萌化，自己回合结束时也获得1层。",
       "skills": ["短休", "龙之传承", "梦回童年", "破罐破摔"],
-      "natureId": "smart",
-      "maxIvs": ["hp", "magicalAttack", "physicalDefense"]
+      "natureId": "silent",
+      "maxIvs": ["hp", "physicalDefense", "magicalDefense"]
     },
     {
       "name": "彩尖猬",

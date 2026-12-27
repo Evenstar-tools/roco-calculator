@@ -16,9 +16,10 @@ import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill
 import { getTraitEffectInputs, getTraitEffectRule } from "../../src/domain/trait-effects.js";
 import { tigerAttack } from "../../src/domain/s6-tiger.js";
 import { resolveSkillPower } from "../../src/domain/skill-rules.js";
-import { chooseDefaultSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
+import { chooseDefaultSkillIds, getRankedSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
 import { buildCalculatorViewModel, getTraitView } from "../../src/domain/calculator-view-model.js";
 import { selectSpirit } from "../../src/state/calculator-session.js";
+import { createTeamMember } from "../../src/state/team-presets.js";
 import { createInitialState } from "../../src/state/defaults.js";
 import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { canRecommendSpirit } from "../../src/domain/spirit-discovery.js";
@@ -151,6 +152,68 @@ it("古齿帝牙的骑士誓言每次按四倍能耗，蓄势默认不影响附�
   expect(roar({})).toMatchObject({ hits: 2, factor: 4, momentumPercent: 0 });
   expect(roar({ [momentum.id]: true })).toMatchObject({ hits: 2, momentumPercent: 30 });
   expect(owner(boss.fullName, previous)?.traitName).not.toBe("骑士誓言");
+});
+
+it("defaults 幻晶龙炎 to a defensive build for fresh picks and keeps personal builds", () => {
+  const spiritId = owner("幻晶龙炎").id;
+  const displayIvs = { hp: 60, physicalDefense: 60, magicalDefense: 60, physicalAttack: 0, magicalAttack: 0, speed: 0 };
+  const initialState = createInitialState(runtime);
+  const pick = personalConfiguration => selectSpirit(initialState, {
+    initialState, personalConfiguration, side: "attacker", snapshot: runtime, spiritId,
+  }).state.sides.attacker;
+  const member = createTeamMember(runtime, spiritId);
+  expect(member).toMatchObject({ natureId: "silent", displayIvs });
+  expect(pick()).toMatchObject({ nature: "silent", displayIvs });
+  const personalIvs = { ...displayIvs, magicalDefense: 0, speed: 60 };
+  expect(pick({ ...member, natureId: "timid", displayIvs: personalIvs }))
+    .toMatchObject({ nature: "timid", displayIvs: personalIvs });
+});
+
+it("uses reviewed S6 builds on both fresh picks and team slots, never over a personal build", () => {
+  const initialState = createInitialState(runtime);
+  const presets = buildS5PopularConfigLibrary(runtime).entries;
+  const available = new Set(runtime.spirits.filter(canRecommendSpirit).map(row => row.id));
+  expect(Object.keys(runtime.pvpPresets).sort()).toEqual(presets.map(row => row.spiritId).sort());
+  expect(presets.every(entry => available.has(entry.spiritId))).toBe(true);
+  expect(buildS5PopularConfigLibrary().entries.some(entry => entry.spiritId === "spirit_preview_s5_boss-abu")).toBe(true);
+  for (const { spiritId, displayIvs, natureId, skills } of presets) {
+    const fresh = createTeamMember(runtime, spiritId);
+    expect(fresh).toMatchObject({ natureId, displayIvs, skills: { four: skills } });
+    expect(Object.values(displayIvs).filter(Boolean)).toEqual([60, 60, 60]);
+  }
+  const spiritId = owner("阿布").id;
+  const pick = personalConfiguration => selectSpirit(initialState, {
+    initialState, personalConfiguration, side: "attacker", snapshot: runtime, spiritId,
+  }).state.sides.attacker;
+  const fresh = createTeamMember(runtime, spiritId);
+  expect(pick()).toMatchObject({ nature: fresh.natureId, displayIvs: fresh.displayIvs });
+  expect(pick({ ...fresh, natureId: "silent" }).nature).toBe("silent");
+  expect(createTeamMember({ ...runtime, meta: { ...runtime.meta, serverId: "global" } }, spiritId).natureId)
+    .not.toBe(fresh.natureId);
+});
+
+it("keeps all selectable S6 forms at three 60s with identical solo and team builds, separate from trials", () => {
+  const initialState = createInitialState(runtime);
+  const bad = [];
+  for (const row of runtime.spirits.filter(canRecommendSpirit)) {
+    const m = createTeamMember(runtime, row.id);
+    const side = selectSpirit(initialState, {
+      initialState, side: "attacker", snapshot: runtime, spiritId: row.id,
+    }).state.sides.attacker;
+    const ranked = getRankedSkillIds(runtime, row.id);
+    const fixed = row.previewDefaults?.authority === "boss-trial" ? row.previewDefaults.forcedSkillId : null;
+    if (Object.values(m.displayIvs).sort().join() !== "0,0,0,60,60,60" ||
+        Object.keys(m.displayIvs).some(key => side.displayIvs[key] !== m.displayIvs[key]) ||
+        side.nature !== m.natureId ||
+        m.skills.four.some((id, index) => !ranked.includes(id) && !(index === 0 && id === fixed)) ||
+        !m.skills.four.every((id,i) => id && id === (side.skills.four[i]?.skillId ?? side.skills.four[i]))) bad.push(row.fullName);
+  }
+  expect(bad).toEqual([]);
+  expect(runtime.pvpPresets[owner("迪莫").id]).toBeUndefined();
+  const variant = owner("音速犬（看守麦田的样子）").id;
+  expect(runtime.pvpVariants[variant]).toBe(owner("音速犬").id);
+  expect(runtime.pvpPresets[variant]).toBeUndefined();
+  expect(createTeamMember(runtime, owner("幻影荆棘").id).skills.four[2]).toBe(skill("孢子").id);
 });
 
 it("keeps S6 popular and fresh loadouts playable without changing unbanned presets or S5", () => {

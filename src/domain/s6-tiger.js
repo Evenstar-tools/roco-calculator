@@ -2,7 +2,7 @@ import { calculateDamage } from "./damage.js";
 import { resolveS6DamageType } from "./s6-card-traits.js";
 import { projectTraitRuntimeContext } from "./trait-runtime.js";
 import { normalizeTriggerControls } from "./trigger-controls.js";
-import { getTypeMultiplier } from "./type-chart.js";
+import { ELEMENT_TYPES, getTypeMultiplier } from "./type-chart.js";
 
 const costInputs = normalizeTriggerControls([
   { key: "enemyTotalSkillCostAuto", type: "boolean", label: "自动能耗", defaultValue: true },
@@ -21,16 +21,21 @@ export function tigerInputs(trait) {
   return trait.name === "骑士誓言" ? bossInputs : costInputs;
 }
 
-// 保留原受击计数，界面按百分比选档。主段和追加段共用同一档，换系由玩家调整。
+// 仅在整次攻击结算后写入。多段仍算一次，换系首击不吃旧减伤。
 export const guardInputs = normalizeTriggerControls([{
   key: "s6GuardHits", type: "number", label: "减伤比例", min: 0, max: 4, defaultValue: 0,
   selectOptions: [0, 1, 2, 3, 4].map(value => ({ value, label: value * 20 + "%" })),
+}, {
+  key: "s6GuardType", type: "choice", label: "保护系别",
+  options: [{ value: "", label: "未记录" }, ...ELEMENT_TYPES.map(value => ({ value, label: value + "系" }))],
 }], { source: "defenderTrait" });
 
-export function nextGuard(context) {
-  const [control] = guardInputs;
-  const { s6GuardHits } = projectTraitRuntimeContext(context, {}, guardInputs);
-  return { key: control.id, value: Math.min(control.max, s6GuardHits + 1) };
+export function nextGuard(context, type) {
+  if (!ELEMENT_TYPES.includes(type)) return [];
+  const [hits, element] = guardInputs;
+  const { s6GuardHits, s6GuardType } = projectTraitRuntimeContext(context, {}, guardInputs);
+  const previous = s6GuardType === type ? s6GuardHits : 0;
+  return [{ key: hits.id, value: Math.min(hits.max, previous + 1) }, { key: element.id, value: type }];
 }
 
 export function tigerAttack(attacker, defender, context, skill, momentumPercent = 0) {
@@ -54,8 +59,8 @@ export function tigerStrike({ name, factor, cost, manualCost, afterIce, hits, mo
   const basePower = cost * factor;
   const power = momentumPercent ? Math.floor(basePower * (100 + momentumPercent) / 100) : basePower;
   const skill = { name, type: "冰", category: "physical", basePower: power };
-  const defense = resolveDefense({ attacker, defender, skill, defenderTraits: defender.traits, context });
   const { type } = resolveS6DamageType(attacker, defender, skill, context);
+  const defense = resolveDefense({ attacker, defender, skill: { ...skill, damageType: type }, defenderTraits: defender.traits, context });
   const typeMultiplier = getTypeMultiplier(type, defender.types, typeChart);
   const stab = attacker.types.includes("冰") ? 1.25 : 1;
   const calculationPower = power * typeMultiplier * stab;

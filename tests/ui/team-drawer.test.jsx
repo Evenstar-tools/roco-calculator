@@ -172,6 +172,97 @@ function DrawerHarness({
   );
 }
 
+test("队伍图鉴支持双属性、跳页、连续添加跳过已有队员，浏览不会直接替换", () => {
+  const [fire, water] = snapshot.spirits;
+  const choices = [fire, { ...water, types: ["水", "龙"] },
+    ...Array.from({ length: 24 }, (_, i) => ({ ...fire, id: "dex-" + i, fullName: "火系" + i })),
+    { ...water, id: "hidden", fullName: "隐藏", catalogAvailable: false },
+    { ...water, id: "pending", fullName: "待定", calculationStatus: "pending-race-stats" }];
+  const changed = vi.fn();
+  render(<DrawerHarness spiritChoices={choices} onMemberChange={changed} />);
+  const click = name => fireEvent.click(screen.getByRole("button", { name }));
+  click("新建六人队伍");
+  click("下一页");
+  expect(screen.getByRole("button", { name: "选入1号位 · 火系23" })).toBeVisible();
+  click("水");
+  expect(screen.getByLabelText("图鉴页码")).toHaveValue("1");
+  expect(screen.queryByText("隐藏")).not.toBeInTheDocument();
+  expect(screen.queryByText("待定")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("第二属性"), {target:{value:"龙"}});
+  expect(screen.getByRole("button", { name: "选入1号位 · 水灵" })).toBeVisible();
+  fireEvent.change(screen.getByLabelText("第二属性"), {target:{value:"火"}});
+  expect(screen.getByText("没有符合筛选的精灵")).toBeVisible();
+  click("龙");
+  click("编辑空位 2");
+  click("选入2号位 · 水灵");
+  click("图鉴选宠");
+  click("返回配置");
+  expect(changed).toHaveBeenCalledTimes(1);
+  click("编辑空位 1");
+  click("火");
+  fireEvent.click(screen.getByLabelText("连续添加"));
+  click("选入1号位 · 音速犬");
+  expect(screen.getByRole("button", { name: "编辑空位 3" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "编辑水灵" })).toBeVisible();
+});
+
+test("图鉴按实配面板排序，预览与候选不改队伍，选入后防重复", async () => {
+  const changed = vi.fn();
+  const input = {...snapshot, meta:{seasonId:"S6"}, spirits:snapshot.spirits.map((s,i) =>
+    i ? s : {...s, rankedBannedSkillIds:["fire-b"]})};
+  render(<DrawerHarness spiritChoices={input.spirits} onMemberChange={changed} snapshotOverride={input} />);
+  const click = name => fireEvent.click(screen.getByRole("button", { name }));
+  const search = value => fireEvent.change(screen.getByLabelText("搜索图鉴"), {target:{value}});
+  click("新建六人队伍");
+  search("火焰喷发");
+  expect(screen.getByText("没有符合筛选的精灵")).toBeVisible();
+  search("专注力 风力冲击");
+  expect(screen.getByRole("button", {name:"选入1号位 · 音速犬"})).toBeVisible();
+  search("");
+  fireEvent.change(screen.getByLabelText("图鉴排序"), {target:{value:"hp"}});
+  expect(screen.getAllByRole("button", {name:/^选入1号位/})[0]).toHaveAccessibleName("选入1号位 · 水灵");
+  click("查看音速犬详情");
+  expect(screen.getByRole("region",{name:"音速犬的配置预览"})).toHaveTextContent(/专注力.*60 级面板.*风力冲击/);
+  await waitFor(() => expect(screen.getByRole("region",{name:"音速犬的配置预览"})).toHaveFocus());
+  expect(screen.queryByLabelText(/的候选设置/)).toBeNull();
+  click("加入候选");
+  expect(screen.getByRole("button", {name:"移出候选 · 音速犬"})).toHaveAttribute("aria-pressed","true");
+  click("移出候选");
+  click("关闭预览");
+  await waitFor(() => expect(screen.getByRole("button",{name:"查看音速犬详情"})).toHaveFocus());
+  click("加入候选 · 音速犬");
+  click("我的候选");
+  expect(screen.queryByRole("button", {name:"选入1号位 · 水灵"})).toBeNull();
+  expect(changed).not.toHaveBeenCalled();
+  click("移出候选 · 音速犬");
+  click("清除筛选");
+  fireEvent.click(screen.getByLabelText("连续添加"));
+  click("选入1号位 · 音速犬");
+  expect(screen.getByRole("button", {name:"选入2号位 · 音速犬"})).toBeDisabled();
+  expect(changed).toHaveBeenCalledTimes(1);
+});
+
+test("S6 组队只开三项个体，取消一项后可以换选", () => {
+  const preset = {
+    natureId: "silent",
+    displayIvs: { hp: 60, physicalDefense: 60, magicalDefense: 60, physicalAttack: 0, magicalAttack: 0, speed: 0 },
+    skills: ["fire-a", "fire-b", "fire-c", "fire-d"],
+  };
+  const input = { ...snapshot, meta: { seasonId: "S6" }, pvpPresets: { "sonic-dog": preset } };
+  render(<DrawerHarness snapshotOverride={input} />);
+  fireEvent.click(screen.getByRole("button", { name: "新建六人队伍" }));
+  fireEvent.click(screen.getByRole("button", { name: "选入1号位 · 音速犬" }));
+  const speed = screen.getByLabelText("成员速度个体加点");
+  const defense = screen.getByLabelText("成员魔防个体加点");
+  expect(speed).toBeDisabled();
+  fireEvent.click(defense);
+  expect(speed).toBeEnabled();
+  fireEvent.click(speed);
+  expect(defense).toBeDisabled();
+  expect(speed).toBeChecked();
+  expect(preset.displayIvs.speed).toBe(0);
+});
+
 test("统一身份头可展开精灵选择框，也能从能力分析返回更换", async () => {
   const scrollIntoView = HTMLElement.prototype.scrollIntoView;
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -496,7 +587,7 @@ test("成员重排保留顶部操作，个体与配招修改在切换成员后�
   expect(onMemberChange).toHaveBeenCalledTimes(changeCount);
 });
 
-test("configures one of 18 elemental bloodlines or the boss bloodline", async () => {
+test("configures one of 18 elemental, boss or exotic bloodlines", async () => {
   const user = userEvent.setup();
   render(<DrawerHarness />);
 
@@ -506,7 +597,8 @@ test("configures one of 18 elemental bloodlines or the boss bloodline", async ()
   await user.click(screen.getByRole("option", { name: /音速犬/ }));
 
   const bloodline = screen.getByRole("combobox", { name: "血脉" });
-  expect(within(bloodline).getAllByRole("option")).toHaveLength(19);
+  expect(within(bloodline).getAllByRole("option")).toHaveLength(20);
+  expect(within(bloodline).getByRole("option", { name: "奇异" })).toHaveValue("exotic");
   await user.selectOptions(bloodline, "fire");
   expect(bloodline).toHaveValue("fire");
 
@@ -715,7 +807,7 @@ test("one tab row splits member pages from whole-team pages and labels the match
 
   const paneTabs = screen.getByLabelText("队伍面板");
   expect(within(paneTabs).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["成员配置", "能力分析", "属性覆盖", "对位"]);
+    .toEqual(["成员配置", "能力分析", "属性覆盖", "对位", "队伍体检"]);
   expect(screen.queryByLabelText("成员页面")).not.toBeInTheDocument();
   expect(paneTabs).toHaveTextContent("当前成员 · 1号位 音速犬");
   const content = screen.getByRole("list", { name: "队伍成员" }).closest(".team-drawer__content");
@@ -734,6 +826,12 @@ test("one tab row splits member pages from whole-team pages and labels the match
   expect(screen.getByRole("combobox", { name: "导入现有队伍" })).toHaveDisplayValue("队伍 1");
   await user.click(screen.getByRole("button", { name: "导入为对手" }));
   expect(screen.getByRole("table", { name: "队伍六乘六对位" })).toBeVisible();
+  await user.click(within(paneTabs).getByRole("button", { name: "队伍体检" }));
+  expect(content).toHaveAttribute("data-pane", "team");
+  const health = screen.getByRole("region", { name: "队伍体检" });
+  await user.click(within(health).getByRole("button", { name: /编辑2号位/ }));
+  expect(screen.getByRole("button", { name: "编辑空位 2" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("region", { name: "精灵图鉴" })).toBeVisible();
 });
 
 test("opens the icon-led analysis matrix without changing the member editor layout", async () => {

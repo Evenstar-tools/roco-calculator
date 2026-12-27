@@ -13,6 +13,7 @@ export function isValidS6Turn(turn) {
       case "nextExtra": case "costUp": return count && value <= 99;
       case "fin": return typeof value === "boolean";
       case "grounded": return count && value <= 3;
+      case "fieldShield": return value === null || ["current", "extend", "next"].includes(value);
       case "anger": return value === null || (value && typeof value === "object" &&
         Object.keys(value).every(field => ["turns", "skillId"].includes(field)) &&
         [1, 2, 3].includes(value.turns) && typeof value.skillId === "string");

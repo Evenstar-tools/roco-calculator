@@ -2,6 +2,7 @@ import { assertCalculationEnvironment, getServerRelease } from "../domain/server
 import { createGlobalPlaceholderCatalog } from "./global-placeholder-catalog.js";
 import { preferredSnapshotUrl, publicResourceUrl, withPublicResourceUrls } from "./public-resource-url.js";
 import { restoreS5RuntimeRelations } from "../data/s5-runtime-relations.js";
+import { IS_S5_CN_BUILD, IS_S6_CATALOG } from "./preview-channel.js";
 
 const loadedSnapshots = new WeakMap();
 
@@ -35,7 +36,12 @@ export async function loadServerSnapshot(serverId = "cn", { signal, fetcher = gl
     const response = await fetcher(path, { signal });
     throwIfAborted(signal);
     if (!response.ok) throw new Error(`数据加载失败：${response.status}`);
-    return response.json();
+    const data = await response.json();
+    // 切季时旧缓存的压缩包也可能返回 200，仍须核对赛季再复用。
+    if (serverId === "cn" && IS_S5_CN_BUILD && data?.meta?.seasonId !== (IS_S6_CATALOG ? "S6" : "S5")) {
+      throw new Error("国服数据与当前赛季不符，请刷新重试。");
+    }
+    return data;
   }
   const preferred = preferredSnapshotUrl(url);
   let snapshot;

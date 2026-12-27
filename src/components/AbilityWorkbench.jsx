@@ -1,4 +1,5 @@
 import { useToolLocale as useLocale } from "../i18n/useToolLocale.js";
+import { TeamSpeedOrder } from "./TeamSpeedOrder.jsx";
 import {
   ArrowLeft,
   Crosshair,
@@ -514,16 +515,21 @@ function SpeedRail({
     const target = selectedTargetRef.current;
     if (!viewport || !target) return;
     function centerMarkers() {
+      // Use whole speed markers at both edges, including after a drawer resize.
+      const minWidth = Number.parseFloat(getComputedStyle(viewport).getPropertyValue("--marker-min")) || 116;
+      const count = Math.max(1, Math.floor(viewport.clientWidth / minWidth));
+      const step = viewport.clientWidth / count || minWidth;
+      viewport.style.setProperty("--marker-step", step + "px");
       const current = currentMarkerRef.current;
       const left = Math.min(target.offsetLeft, current?.offsetLeft ?? target.offsetLeft);
       const right = Math.max(target.offsetLeft + target.offsetWidth, current ? current.offsetLeft + current.offsetWidth : 0);
       // 相邻时同时展示本体与目标；相距太远时定位目标，避免两个标记都在屏外。
-      const center = right - left + 32 <= viewport.clientWidth
+      const center = right - left <= viewport.clientWidth + 1
         ? (left + right) / 2
         : target.offsetLeft + target.offsetWidth / 2;
       viewport.scrollTo?.({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        left: center - viewport.clientWidth / 2,
+        left: Math.round((center - viewport.clientWidth / 2) / step) * step,
       });
     }
     centerMarkers();
@@ -998,6 +1004,8 @@ function FullRanking(props) {
 
 export function AbilityWorkbench({
   configuration,
+  teamMembers,
+  onSelectMember,
   onApplyMember,
   onApplySide,
   onDirtyChange,
@@ -1501,6 +1509,8 @@ export function AbilityWorkbench({
             targetId={resolvedTargetId}
             targets={speedTargets}
           />
+          {teamMembers && <TeamSpeedOrder snapshot={snapshot} members={teamMembers} currentIndex={source?.index}
+            opponentSpeed={selectedTarget?.speed} onSelect={onSelectMember} />}
 
           {manualControls}
           <section aria-label={t("耐久方案对比")} className="ability-section ability-builds">

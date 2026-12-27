@@ -182,15 +182,15 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   }) : [], [season, selected, direction, learnerQuery, query, learnerSource, spirits, shouldMatchFamilies]);
   const pools = families.flatMap(family => family.pools);
   const learnset = useMemo(() => spiritSkills(season, spiritId), [season, spiritId]);
-  const preview = season.id === "S6" && Boolean(season.seasonAnnouncement);
+  const s6Catalog = season.id === "S6";
   // 未手动选择时仅精灵详情默认缩略。切换后，检索各入口沿用同一偏好。
-  const hideEffects = sharedHideEffects ?? localHideEffects ?? (preview && Boolean(spirit));
-  const showFamilyForms = preview && direction === "spirit";
+  const hideEffects = sharedHideEffects ?? localHideEffects ?? (s6Catalog && Boolean(spirit));
+  const showFamilyForms = s6Catalog && direction === "spirit";
   const [newGroup, setNewGroup] = useState("");
   const newForms = useMemo(() => showFamilyForms ? previewFinalForms(season) : [], [showFamilyForms, season]);
   const showNew = newForms.length > 0 && !query.trim();
-  const skillCounts = useMemo(() => preview ? new Map(season.learnsets.map(entry =>
-    [entry.spiritId, new Set(entry.skillIds).size])) : null, [preview, season]);
+  const skillCounts = useMemo(() => s6Catalog ? new Map(season.learnsets.map(entry =>
+    [entry.spiritId, new Set(entry.skillIds).size])) : null, [s6Catalog, season]);
   const rows = learnset.filter((skill) => (!source || skill.methods.some((method) => matchesSource(method, source))) &&
     skillMatchesQuery(skill, detailQuery) &&
     (!detailType || skill.type === detailType) && (!detailCategory || skill.category === detailCategory));
@@ -351,19 +351,19 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
           {spiritTraits.length > 0 && <section className="sq-spirit-traits" aria-label={t("精灵特性")}>{spiritTraits.map(trait => <TraitDescription key={trait.id ?? trait.name} trait={trait} />)}</section>}
           {!phone && !placeholder && <SpiritStatRadar spirit={spirit} />}
         </div>
-        {preview && !learnset.length ? <>
+        {s6Catalog && !learnset.length ? <>
           <p className="sq-empty">{t("该形态的可学技能暂未收录。")}</p>
           {related.length > 1 && <FamilyForms members={related} counts={skillCounts} currentId={spirit.id} onOpen={openSpirit} />}
         </> : <>
         <div className="sq-detail-filters">{!placeholder && <div className="sq-sources" aria-label={t("技能学习来源")}>{SOURCES.map(([id, label]) => <button key={id} aria-label={t(label)} aria-pressed={source === id} onClick={() => setSource(id)}>{t(label)}<small>{learnset.filter(skill => !id || skill.methods.some(method => matchesSource(method, id))).length}</small></button>)}</div>}<input data-search aria-label={t("筛选精灵技能")} placeholder={t("技能名称或效果")} value={detailQuery} onChange={(event) => setDetailQuery(event.target.value)} />{typeSelect(detailType, setDetailType, "精灵技能属性", [...new Set(learnset.map(skill => skill.type))])}{categorySelect(detailCategory, setDetailCategory, "精灵技能种类")}{effectToggle}</div>
-        <div className="sq-count-line"><p className="sq-count" role="status">{preview && !hasDetailFilters ? t("已收录 {count} 个技能", { count: learnset.length }) : t("{count} / {total} 个技能", { count: rows.length, total: learnset.length })}</p>{hasDetailFilters && <button className="sq-clear-filters" aria-label={t("清除精灵技能筛选")} onClick={clearDetailFilters}>{t("清除筛选")}</button>}</div>
+        <div className="sq-count-line"><p className="sq-count" role="status">{s6Catalog && !hasDetailFilters ? t("已收录 {count} 个技能", { count: learnset.length }) : t("{count} / {total} 个技能", { count: rows.length, total: learnset.length })}</p>{hasDetailFilters && <button className="sq-clear-filters" aria-label={t("清除精灵技能筛选")} onClick={clearDetailFilters}>{t("清除筛选")}</button>}</div>
         <div className="sq-skill-table">{rows.map(spiritSkillCard)}</div>{!rows.length && <p className="sq-empty">{t(placeholder ? "没有符合筛选条件的技能，可清除筛选。" : "没有符合筛选条件的技能；可切回全部来源或清除筛选。")}</p>}
         </>}
       </> : <>
         {learners && <><button className="sq-back" onClick={returnToLibrary}><ArrowLeft size={18} />{t("返回选技能 · {count}/4", { count: selected.length })}</button>
           <div className="sq-suggestions sq-learner-skills">{chosen.map(skillCard)}</div></>}
         {showNew ? <NewSpiritList forms={newForms} counts={skillCounts} group={newGroup} onGroup={setNewGroup} onOpen={openSpirit} />
-          : direction === "skill" && selected.length === 0 ? <p className="sq-empty">{t(preview ? "添加技能，查找已确认可学的精灵。" : "添加技能，查找全部可学的精灵。")}</p> : direction === "spirit" && !query.trim() ? <p className="sq-empty">{t(preview ? "搜索精灵，查看该形态已收录的技能。" : "搜索精灵，查看当前形态的完整技能表。")}</p> : <>
+          : direction === "skill" && selected.length === 0 ? <p className="sq-empty">{t(s6Catalog ? "添加技能，查找已确认可学的精灵。" : "添加技能，查找全部可学的精灵。")}</p> : direction === "spirit" && !query.trim() ? <p className="sq-empty">{t(s6Catalog ? "搜索精灵，查看该形态已收录的技能。" : "搜索精灵，查看当前形态的完整技能表。")}</p> : <>
           <h3 className="sq-result-title" aria-live="polite">{t("{count} 个匹配家族", { count: families.length })}{showFamilyForms
             ? t(" · {count} 个形态", { count: families.reduce((n, family) => n + family.members.length, 0) })
             : pools.length > families.length && t(" · {count} 个技能池", { count: pools.length })}</h3>
@@ -372,7 +372,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
             <FamilyForms key={family.id} members={family.members} counts={skillCounts} onOpen={openSpirit} />
           ) : <div className="sq-families">{pools.map(({ representative }) => <article key={representative.id}><button className="sq-family-main" aria-label={t("{name} 查看技能", { name: representative.fullName })} data-spirit-id={representative.id} onClick={() => openSpirit(representative.id)}><Portrait key={representative.id} spirit={representative} /><strong>{representative.fullName}</strong><CaretRight size={16} /></button>
             {learners && <div className="sq-learner-ways">{/* Pool members share their acquisition text, so the representative speaks for the card. */}
-              {chosen.map(skill => <span key={skill.id}>{skill.name}<b>{localizeAcquisitionMethods(spiritSkills(season, representative.id).find(item => item.id === skill.id)?.methods, locale, { summary: true })}</b></span>)}</div>}</article>)}</div>}{!families.length && <p className="sq-empty">{t(preview && learners ? "暂无匹配记录。预览资料尚不完整，未列出不代表无法学习。" : "没有符合条件的精灵，可减少技能条件或清除筛选。")}</p>}
+              {chosen.map(skill => <span key={skill.id}>{skill.name}<b>{localizeAcquisitionMethods(spiritSkills(season, representative.id).find(item => item.id === skill.id)?.methods, locale, { summary: true })}</b></span>)}</div>}</article>)}</div>}{!families.length && <p className="sq-empty">{t(s6Catalog && learners ? "暂无匹配记录。未收录的技能请以游戏内为准。" : "没有符合条件的精灵，可减少技能条件或清除筛选。")}</p>}
         </>}
       </>}
     </main>

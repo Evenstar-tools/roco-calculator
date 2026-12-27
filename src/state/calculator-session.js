@@ -1,4 +1,5 @@
 import { sanitizeGainSources } from "../domain/gain-provenance.js";
+import { pvpDefault } from "./pvp-defaults.js";
 import { sanitizeSkillActivations } from "../domain/skill-gain-summary.js";
 import { memoryGainedKey } from "../domain/s6-card-traits.js";
 import { carryS6Switch, setS6Moe } from "./s6-turn.js";
@@ -604,7 +605,7 @@ function draftConfigurationSide(configuration) {
   // Repository metadata stays in the repository, while draft parameters are copied verbatim.
   const side = cloneDraft(configuration);
   side.nature = Object.hasOwn(side, "natureId") ? side.natureId : side.nature ?? null;
-  for (const key of ["natureId", "updatedAt", "presetBaseline", "needsRepair", "repairReason", "ivsPending", "lineupSource", "bloodlineType"]) delete side[key];
+  for (const key of ["natureId", "updatedAt", "presetBaseline", "needsRepair", "repairReason", "ivsPending", "lineupSource", "bloodlineType", "battleRole"]) delete side[key];
   return side;
 }
 
@@ -705,8 +706,9 @@ function retainS6Actor(before, next, snapshot, side) {
   const trait = getTraitView(snapshot, spirit, "attacker");
   // 定向保护属于留场者，记录在对方攻击的方向。
   const incoming = outgoing === "forward" ? "reverse" : "forward";
-  const guard = getTraitView(snapshot, spirit, "defender")?.inputs.find(input => input.contextKey === "s6GuardHits");
-  if (guard && Object.hasOwn(before.directions[incoming].context, guard.id)) {
+  for (const guard of getTraitView(snapshot, spirit, "defender")?.inputs ?? []) {
+    if (!["s6GuardHits", "s6GuardType"].includes(guard.contextKey) ||
+        !Object.hasOwn(before.directions[incoming].context, guard.id)) continue;
     next = updateMirroredTraitContext(next, {
       direction: incoming, key: guard.id, value: before.directions[incoming].context[guard.id],
     }).state;
@@ -887,6 +889,7 @@ export function selectSpirit(
   { initialState, personalConfiguration, side, snapshot, spiritId },
 ) {
   const configuration = personalConfiguration ??
+    pvpDefault(snapshot, spiritId) ??
     createDefaultSpiritSide(initialState.sides[side], snapshot, spiritId);
   return applyConfiguration(state, configuration, {
     initialState,
@@ -1090,8 +1093,9 @@ export function getRestorableDefaultSkills(state, { side, snapshot }) {
   const configured = state.sides[side];
   if (!configured?.spiritId || configured.battleForm || configured.s6Turn?.moe) return null;
   const learnset = snapshot.learnsets?.find(entry => entry.spiritId === configured.spiritId);
-  if (!Array.isArray(learnset?.defaultSkillIds) && !getUserPreviewDefaultSkillIds(snapshot, configured.spiritId)) return null;
-  const defaults = chooseDefaultSkillIds(snapshot, configured.spiritId);
+  const preset = pvpDefault(snapshot, configured.spiritId);
+  if (!preset && !Array.isArray(learnset?.defaultSkillIds) && !getUserPreviewDefaultSkillIds(snapshot, configured.spiritId)) return null;
+  const defaults = preset?.skills.four ?? chooseDefaultSkillIds(snapshot, configured.spiritId);
   return defaults.some(Boolean) && defaults.some((id, index) => id !== entrySkillId(configured.skills.four[index]))
     ? defaults : null;
 }

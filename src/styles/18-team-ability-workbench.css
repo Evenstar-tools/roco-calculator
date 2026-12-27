@@ -1,7 +1,7 @@
 /* 深度队伍工作台：桌面/Windows、平板与手机 Web 共用。 */
 .team-drawer.team-workbench {
   position: relative;
-  width: min(1280px, 97vw);
+  width: min(1552px, 97vw);
   max-width: none;
   height: 100dvh;
   min-height: 100dvh;
@@ -17,6 +17,7 @@
   min-height: 64px;
   padding: 10px 14px 10px 20px;
   pointer-events: none;
+  --season-layer-content: none;
 }
 
 .team-workbench > .team-drawer__header > div,
@@ -1189,6 +1190,8 @@
 }
 
 .ability-speed__viewport {
+  --marker-min: 116px;
+  scroll-snap-type: x mandatory;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1202,6 +1205,7 @@
 }
 
 .ability-speed__viewport:active {
+  scroll-snap-type: none;
   cursor: grabbing;
   scroll-behavior: auto;
 }
@@ -1217,7 +1221,7 @@
   width: max-content;
   min-width: 100%;
   min-height: 100px;
-  padding: 8px 28px 12px;
+  padding: 8px 0 12px;
   align-items: center;
 }
 
@@ -1255,8 +1259,9 @@
   position: relative;
   z-index: 1;
   display: grid;
-  width: 116px;
-  min-width: 116px;
+  width: var(--marker-step,var(--marker-min));
+  min-width: var(--marker-step,var(--marker-min));
+  scroll-snap-align: start;
   justify-items: center;
   align-content: center;
   grid-template-rows: 32px 17px 14px 16px 15px;
@@ -2442,7 +2447,6 @@
 
   .ability-speed__rail {
     min-height: 104px;
-    padding: 8px 16px 12px;
   }
 
   .ability-speed__line {
@@ -2467,10 +2471,7 @@
     left: auto;
   }
 
-  .ability-speed__marker {
-    width: 104px;
-    min-width: 104px;
-  }
+  .ability-speed__viewport { --marker-min: 104px; }
 
   .ability-speed__marker::after {
     position: relative;
@@ -3038,6 +3039,24 @@
 .team-drawer__header .team-drawer__toolbar-icon.is-danger svg { color: var(--attack); }
 .team-drawer__header .team-drawer__toolbar-icon.is-danger:not(:disabled):hover { border-color: var(--attack); background: var(--attack-soft); }
 .team-workbench .team-drawer__header .team-drawer__switcher { min-width: 150px; }
+@media (min-width: 1024px) {
+  .team-workbench .team-drawer__header .team-drawer__actions > button {
+    background: transparent;
+    border-color: transparent;
+    font-size: 14px;
+  }
+  .team-workbench .team-drawer__header .team-drawer__actions > button:not(:disabled):hover {
+    background: var(--surface-soft);
+    border-color: var(--border);
+  }
+  .team-workbench .team-drawer__header .team-drawer__actions > .is-danger:not(:disabled):hover {
+    background: var(--attack-soft);
+    border-color: var(--attack);
+  }
+  .team-workbench .team-drawer__header .team-drawer__meta,
+  .team-workbench .team-drawer__header .team-workbench__saved { font-size: 13px; }
+  .team-workbench .team-drawer__header .team-workbench__saved { color: var(--text-muted); }
+}
 
 .team-drawer__menu { position: relative; flex: none; }
 .team-drawer__menu > summary {
@@ -3113,6 +3132,19 @@
 }
 .team-workbench > .team-drawer__pane-tabs button:disabled { opacity: .42; cursor: not-allowed; }
 .team-drawer__tab-divider { align-self: center; width: 1px; height: 20px; margin: 0 10px; background: var(--border-strong); }
+@media (min-width: 1024px) {
+  .team-workbench > .team-drawer__pane-tabs { background:var(--surface); padding-top:0; gap:8px; }
+  .team-workbench > .team-drawer__pane-tabs button { font-size:15px; font-weight:600; }
+  .team-workbench > .team-drawer__pane-tabs button[aria-pressed="true"] { font-weight:750; }
+  .team-workbench > .team-drawer__pane-tabs button[aria-pressed="true"]::after {
+    height:3px; left:12px; right:12px; border-radius:3px 3px 0 0;
+  }
+}
+@media (min-width: 1280px) and (max-height: 760px) {
+  .team-drawer.team-workbench > .team-drawer__header { min-height: 56px; padding-block: 6px; }
+  .team-drawer.team-workbench > .team-drawer__pane-tabs { min-height: 46px; }
+  .team-drawer.team-workbench > .team-drawer__content { padding-block: 9px; }
+}
 .team-drawer__scope {
   min-width: 0;
   margin-left: auto;
@@ -3347,7 +3379,7 @@
   .team-drawer__actions { gap: 6px; }
   .team-workbench .team-drawer__header .team-drawer__actions > .team-drawer__toolbar-icon,
   .team-drawer__actions .team-drawer__more > summary { width: 40px; min-width: 40px; padding: 0; }
-  .team-workbench > .team-drawer__pane-tabs { display: grid; min-height: 48px; padding: 2px 4px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+  .team-workbench > .team-drawer__pane-tabs { display: grid; min-height: 48px; padding: 2px 4px 0; grid-template-columns: repeat(3, minmax(0, 1fr)) .7fr minmax(0, 1fr); gap: 0; }
   .team-workbench > .team-drawer__pane-tabs button { min-width: 0; min-height: 46px; padding: 0 2px; font-size: 14px; }
   .team-workbench .team-drawer__tab-divider { display: none; }
   .team-workbench > .team-drawer__content { padding: 0 8px max(12px, env(safe-area-inset-bottom)); }

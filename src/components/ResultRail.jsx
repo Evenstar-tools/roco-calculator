@@ -1,4 +1,5 @@
 import { usedReassembly } from "../domain/marks.js";
+import { fieldShieldCooldown } from "../domain/s6-turn.js";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { damageTone } from "./damageTone.js";
@@ -232,7 +233,9 @@ export function ResultRail({
   const presentation = damagePresentation(primary);
   const tiger = isExact && tigerDamageParts(primary);
   const showPrimaryResult = !isStatusOnly || presentation.statusDamage > 0;
-  const percentText = isExact ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}` : primary.reason === "非伤害技能不计算伤害" ? "非伤害技能" : "待补充条件";
+  const percentText = isExact ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
+    : primary.reason === fieldShieldCooldown ? "防御冷却中"
+      : primary.reason === "非伤害技能不计算伤害" ? "非伤害技能" : "待补充条件";
   const outcomeText = isExact
     ? presentation.lethal
       ? presentation.outcome

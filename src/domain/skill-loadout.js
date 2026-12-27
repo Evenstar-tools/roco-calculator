@@ -29,6 +29,22 @@ export function getBloodlineSkillIds(learnset) {
   });
 }
 
+// Applies to both the ranked catalog and its preset editor. Manual move
+// selection keeps the unrestricted learnset and the existing warning labels.
+export function getRankedExcludedSkillIds(snapshot, spiritId) {
+  const { spirits, learnsets } = getSnapshotIndexes(snapshot);
+  const spirit = spirits[spiritId];
+  return new Set([
+    ...(spirit?.rankedBannedSkillIds ?? []),
+    ...(spirit?.stage === "首领" ? getBloodlineSkillIds(learnsets[spiritId]) : []),
+  ]);
+}
+
+export function getRankedSkillIds(snapshot, spiritId) {
+  const excluded = getRankedExcludedSkillIds(snapshot, spiritId);
+  return getLegalSkillIds(snapshot, spiritId).filter(id => !excluded.has(id));
+}
+
 export function getBossBloodlineConflicts(snapshot, member) {
   if (!member) return [];
   const { spirits, learnsets, skills } = getSnapshotIndexes(snapshot);

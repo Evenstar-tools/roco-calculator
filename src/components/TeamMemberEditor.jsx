@@ -1,6 +1,7 @@
 import { useToolLocale as useLocale } from "../i18n/useToolLocale.js";
-import { useState } from "react";
-import { DotsSixVertical, Eye, EyeSlash } from "@phosphor-icons/react";
+import { useRef, useState } from "react";
+import { Books, DotsSixVertical, Eye, EyeSlash } from "@phosphor-icons/react";
+import { TeamSpiritDex } from "./TeamSpiritDex.jsx";
 import { useSkillSlotSwap } from "../hooks/useSkillSlotSwap.js";
 import { SkillSlotSwapPreview } from "./SkillSlotSwapPreview.jsx";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
@@ -18,8 +19,7 @@ import {
 } from "../domain/skill-loadout.js";
 import {
   TEAM_BLOODLINE_OPTIONS,
-  createTeamMember,
-  createTeamMemberFromSpiritConfig,
+  teamMemberForPick,
 } from "../state/team-presets.js";
 import { NatureEffect } from "./NatureEffect.jsx";
 import { NatureSelect } from "./NatureSelect.jsx";
@@ -69,11 +69,13 @@ function spiritView(spirit) {
 }
 
 export function TeamMemberEditor({
+  candidates,
   getSpiritConfiguration = () => null,
   hideSkillDescriptions: sharedHideSkillDescriptions,
   index,
   member,
   members = [],
+  onAdvance,
   onChange,
   onHideSkillDescriptionsChange,
   renderHeader,
@@ -83,6 +85,10 @@ export function TeamMemberEditor({
   const { t, locale, typeName } = useLocale();
   const { serverId, release } = useRuntime();
   const [localHideSkillDescriptions, setLocalHideSkillDescriptions] = useState(false);
+  const [browseSlot, setBrowseSlot] = useState(null);
+  const browseButton = useRef(null);
+  const [continuous, setContinuous] = useState(false);
+  const [filters, setFilters] = useState({ group: "all", type: "", page: 1 });
   const hideSkillDescriptions = sharedHideSkillDescriptions ?? localHideSkillDescriptions;
   const setHideSkillDescriptions = onHideSkillDescriptionsChange ?? setLocalHideSkillDescriptions;
   const global = serverId === "global" || snapshot.meta?.serverId === "global";
@@ -96,6 +102,7 @@ export function TeamMemberEditor({
   const selectedSpirit = pickerSpirits.find(
     (candidate) => candidate.id === member?.spiritId,
   );
+  const browsing = renderHeader && (!spirit || browseSlot === index);
   const legalSkills = member
     ? getSkillChoices(snapshot, member.spiritId).filter(
         (skill) => skill.learnable,
@@ -131,6 +138,7 @@ export function TeamMemberEditor({
   const investmentValidation = enabled && member
     ? validateAbilityInvestment({ values: member.displayIvs })
     : null;
+  const fullIvs = !global && snapshot.meta?.seasonId === "S6" && investmentValidation?.remainingSlots === 0;
 
   const skillEntries = Array.from(
     { length: Math.max(4, member?.skills?.four?.length ?? 0) },
@@ -147,12 +155,26 @@ export function TeamMemberEditor({
   const draggedSkill = draggedIndex === undefined ? null : skillById.get(entryId(skillEntries[draggedIndex]));
 
   function selectSpirit(spiritId) {
+    if (renderHeader && members.some(item => item?.spiritId === spiritId)) return;
     const personalConfiguration = getSpiritConfiguration(spiritId);
-    onChange(
-      personalConfiguration
-        ? createTeamMemberFromSpiritConfig(personalConfiguration, { serverId: global ? "global" : "cn" })
-        : createTeamMember(snapshot, spiritId),
+    const saved = onChange(
+      teamMemberForPick(snapshot, spiritId, personalConfiguration, global ? "global" : "cn"),
     );
+    if (saved === false) return;
+    setBrowseSlot(null);
+    if (continuous && !member && onAdvance) {
+      for (let step = 1; step < members.length; step++) {
+        const next = (index + step) % members.length;
+        if (!members[next]) {
+          onAdvance(next);
+          return;
+        }
+      }
+    }
+    if (browsing) requestAnimationFrame(() => {
+      browseButton.current?.focus({ preventScroll: true });
+      browseButton.current?.scrollIntoView?.({ block: "nearest" });
+    });
   }
 
   function updateSkill(skillIndex, skillId) {
@@ -170,7 +192,8 @@ export function TeamMemberEditor({
 
   const picker = (
     <SpiritPicker
-      caretLabel={t("更换")}
+      caretLabel={spirit ? t("更换") : undefined}
+      placeholder={renderHeader && !spirit ? t("快速选宠") : undefined}
       clearOnOpen
       compactIdentity
       identityLabel={t("{index}号位", { index: index + 1 })}
@@ -181,14 +204,41 @@ export function TeamMemberEditor({
       selected={selectedSpirit ?? spiritView(spirit)}
       showFavorite={false}
       side="team"
-      spirits={pickerSpirits}
+      spirits={renderHeader ? pickerSpirits.filter(row =>
+        !members.some((entry,i) => i !== index && entry?.spiritId === row.id)) : pickerSpirits}
     />
   );
 
   return (
     <section aria-label={t("成员 {index} 配置", { index: index + 1 })} className="team-member-editor">
-      {renderHeader ? renderHeader(picker) : picker}
-      {teamSkillTypes ? (
+      {renderHeader ? renderHeader(<>
+        {!spirit && <h3 className="team-dex-title"><Books size={21} aria-hidden="true" />{t("精灵图鉴")}</h3>}
+        {picker}
+        {spirit ? (
+          <button ref={browseButton} className="team-dex-toggle" type="button" aria-pressed={browsing}
+            aria-label={t(browsing ? "返回配置" : "图鉴选宠")}
+            onClick={() => setBrowseSlot(browsing ? null : index)}>
+            <Books size={17} aria-hidden="true" /><span>{t(browsing ? "返回配置" : "图鉴选宠")}</span>
+          </button>
+        ) : null}
+      </>) : picker}
+      {browsing ? (
+        <TeamSpiritDex
+          key={index}
+          candidates={candidates}
+          spirits={pickerSpirits}
+          members={members}
+          index={index}
+          snapshot={snapshot}
+          getConfiguration={getSpiritConfiguration}
+          onSelect={selectSpirit}
+          filters={filters}
+          setFilters={setFilters}
+          continuous={continuous}
+          onContinuousChange={!member && onAdvance ? setContinuous : null}
+        />
+      ) : null}
+      {!browsing && teamSkillTypes ? (
         <section aria-label={t("旧玩具队伍技能系别")} className="team-member-editor__types">
           <strong>{t("旧玩具 · 队伍技能系别")}</strong>
           <b>{t("{count} 种", { count: teamSkillTypes.length })}</b>
@@ -199,7 +249,7 @@ export function TeamMemberEditor({
         </section>
       ) : null}
 
-      {member && spirit && (calculationReady || placeholder) ? (
+      {browsing ? null : member && spirit && (calculationReady || placeholder) ? (
         <div className="team-member-editor__columns">
           <section className="team-member-editor__panel">
             <header className="team-member-editor__section-heading">
@@ -227,6 +277,7 @@ export function TeamMemberEditor({
                 <StatRadar
                   className="team-member-editor__radar"
                   displayIvs={member.displayIvs}
+                  lockUnusedIvs={fullIvs}
                   ivLabel={t("成员")}
                   label={t("成员面板")}
                   minimumMaximum={600}
@@ -259,7 +310,9 @@ export function TeamMemberEditor({
               ))}
             </div>
 
-            {panel ? <p className="team-member-editor__iv-help">{t("点击数值切换个体 0 / 60")}</p> : null}
+            {panel ? <p className="team-member-editor__iv-help">{t(fullIvs
+              ? "最多选三项，点击已选属性可取消"
+              : "点击数值切换个体 0 / 60")}</p> : null}
             {durability && <section aria-label={t("成员面板耐久")} className="team-member-editor__durability">
               <header>
                 <strong>{t("面板耐久")}</strong>
