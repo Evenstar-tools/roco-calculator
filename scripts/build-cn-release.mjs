@@ -3,9 +3,10 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
 import {
-  buildPinnedClient, buildPreviewRelease, buildPreviewSource, copyPreviewRelease, execute, requireInside, requirePlainTree,
+  buildPinnedClient, buildPreviewRelease, buildPreviewSource, copyPreviewRelease, execute, readPreviewReleasePin, requireInside, requirePlainTree,
 } from "./build-preview-release.mjs";
 import { previewChannel } from "./season-preview.mjs";
+import { assertCnSeason, cnSeasonAdapter } from "./cn-season.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REQUIRED = ["index.html", "dianlu/index.html", "assets", "data/runtime.json"];
@@ -74,12 +75,18 @@ export function copyCnRelease(root, sourceDirectory) {
   const encounterIndex = path.join(encounterDir, "index.html");
   const encounter = existsSync(encounterIndex) ? readFileSync(encounterIndex, "utf8") : "";
   const runtime = readFileSync(path.join(childDist, "data/runtime.json"));
-  const seasonId = JSON.parse(runtime.toString("utf8")).meta?.seasonId;
+  const adapter = cnSeasonAdapter(readPreviewReleasePin(root));
+  assertCnSeason(JSON.parse(runtime.toString("utf8")), adapter);
+  const { seasonId } = adapter;
+  const active = previewChannel(root);
+  if (active?.seasonId === seasonId) throw new Error("Disable the " + seasonId + " preview before formal cutover");
   const retired = encounter.includes('<meta name="roco-encounter" content="retired">');
   if (!seasonId || retired !== (seasonId !== "S5")) {
     throw new Error("Encounter artifact does not match the formal CN season");
   }
   if (retired) {
+    // S5 的离线运行数据不能混入 S6 首次启动，回退时也须分离。
+    worker = worker.replace(/(const CACHE_NAME = "[^"]+)";/u, "$1-s6\";");
     const flag = 'const RETIRED_ENCOUNTER_HTML = "";';
     if (!worker.includes(flag) || readdirSync(encounterDir).length !== 2 ||
         readFileSync(path.join(encounterDir, "manual.html"), "utf8") !== encounter) {
@@ -105,7 +112,6 @@ export function copyCnRelease(root, sourceDirectory) {
   }
   mkdirSync(path.dirname(target), { recursive: true });
   cpSync(childDist, target, { recursive: true, force: false, errorOnExist: true });
-  const active = previewChannel(root);
   const previewMeta = active ? '<meta name="roco-season-preview" content="' + active.seasonId + '">' : '';
   writeFileSync(path.join(target, "data/runtime.br"), brotliCompressSync(runtime, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 11 },

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { resetUiuxStorage, selectDefaultSpirits } from "./helpers/uiux-helpers.js";
 import { POPULAR_CONFIG_COUNT } from "../../src/data/preset-metadata.js";
+import { formalCnSeason as seasonId } from "./helpers/encounter.js";
 
 test.use({ serviceWorkers: "block" });
 async function openPanel(page) {
@@ -26,6 +27,9 @@ for (const width of [320, 390, 1440]) for (const theme of ["light", "dark"]) {
     await expect(panel.locator(".sq-family-main")).toContainText("银月狼王");
     await panel.locator(".sq-family-main").click();
     await expect(panel.getByRole("heading", { name: "银月狼王" })).toBeVisible();
+    if (seasonId === "S6") {
+      await panel.getByRole("button", { name: "显示效果说明", exact: true }).click();
+    }
     expect(await panel.locator(".sq-skill-row").count()).toBeGreaterThan(2);
     await panel.getByRole("button", { name: "查看重组详情" }).click();
     await expect(panel.locator(".sq-skill-expanded")).toContainText("300%");
@@ -43,14 +47,20 @@ for (const width of [320, 390, 1440]) for (const theme of ["light", "dark"]) {
     await expect(panel.locator(".sq-selected-heading")).toContainText("2 / 4");
     await panel.getByRole("button", { name: "查精灵技能" }).click();
     await panel.getByLabel("搜索技能或精灵").fill("火狗");
-    await expect(panel.locator(".sq-family-main")).toContainText("音速犬");
-    await panel.locator(".sq-family-main").click();
+    const dog = seasonId === "S6" ? panel.getByRole("button", { name: "音速犬 查看技能", exact: true })
+      : panel.locator(".sq-family-main");
+    await expect(dog).toContainText("音速犬");
+    await dog.click();
     await expect(panel.getByRole("heading", { name: "音速犬" })).toBeVisible();
     await panel.getByRole("button", { name: "技能石", exact: true }).click();
     await expect(panel.getByRole("button", { name: "技能石", exact: true })).toHaveAttribute("aria-pressed", "true");
     await panel.getByRole("button", { name: "全部来源", exact: true }).click();
     await panel.getByRole("tab", { name: "赛季新技能" }).click();
-    await expect(panel.getByLabel("查询赛季")).toHaveValue("S5");
+    await expect(panel.getByLabel("查询赛季")).toHaveValue(seasonId);
+    if (seasonId === "S6") {
+      await expect(panel.locator(".skill-query__list")).toContainText("力场护盾");
+      await panel.getByLabel("查询赛季").selectOption("S5");
+    }
     await expect(panel.locator(".skill-query__list")).toContainText("荒芜之噬");
     await panel.getByLabel("查询赛季").selectOption("S4");
     await expect(panel.locator(".skill-query__list")).toContainText("重组");

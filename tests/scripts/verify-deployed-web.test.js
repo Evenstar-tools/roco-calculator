@@ -41,6 +41,17 @@ afterEach(async () => {
 });
 
 describe("deployed Web resource verification", () => {
+  test("S6 verifies both retired bookmarks and rejects the old tool on either route", async () => {
+    const notice = { type: "text/html", body: '<meta name="roco-encounter" content="retired"><h1>奇遇性格计算已下线</h1><a href="/cn/">返回</a>' };
+    const manual = "/tools/s5-nature/manual.html";
+    const { origin, files } = await fixture({ "/tools/s5-nature/index.html": notice, [manual]: notice });
+    expect((await verifyDeployedWeb({ origin, formalSeason: "S6" })).ok).toBe(true);
+    files[manual] = files["/"];
+    expect((await verifyDeployedWeb({ origin, formalSeason: "S6" })).failures).toMatchObject([
+      { url: origin + manual, reason: "invalid encounter retirement notice" },
+    ]);
+  });
+
   test("a main site 200 cannot pass as an active preview", async () => {
     const entry = { type: "text/html", body: '<script src="/pre/assets/main.js"></script>' };
     const site = await fixture({ "/pre": { type: "text/html", status: 302, headers: { location: "/" } },

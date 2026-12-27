@@ -44,12 +44,15 @@ describe("default CLI follows the pinned CN Web release", () => {
       .rejects.toThrow("不会退回旧快照");
   });
 
-  test("meta identifies the actual S5 source and current entities are searchable", () => {
+  test("meta and search follow the formal CN pin, independent of /pre", () => {
     const meta = run(["meta"]);
+    const season = pin.seasonId ?? "S5";
     expect(meta.engine).toMatchObject({
-      serverId: "cn", seasonId: "S5", sourceRevision: pin.sourceRevision,
+      serverId: "cn", seasonId: season, sourceRevision: pin.sourceRevision,
     });
-    expect(meta.engine.catalogVersion).toMatch(/^s5-/u);
+    expect(meta.engine.catalogVersion.startsWith(season.toLowerCase() + "-")).toBe(true);
+    const shield = run(["search", "skill", "力场护盾"]);
+    expect(shield.results.some(item => item.name === "力场护盾")).toBe(season === "S6");
     expect(meta.counts.spirits).toBeGreaterThan(622);
     expect(meta.counts.skills).toBeGreaterThan(581);
     const search = run(["search", "skill", "筑梦", "--spirit", "鸡麻麻"]);
@@ -116,10 +119,10 @@ describe("default CLI follows the pinned CN Web release", () => {
     expect(schema).toContain("普通精灵仅60");
   }, 120_000);
 
-  test("unreleased discovery keyword returns the 27 Web placeholders without making the label calculable", () => {
+  test("unreleased discovery follows the formal season without making placeholders calculable", () => {
     const search = run(["search", "spirit", "未开放", "--limit", "40"]);
     expect(search.ok).toBe(true);
-    expect(search.results).toHaveLength(27);
+    expect(search.results).toHaveLength(pin.seasonId === "S6" ? 14 : 27);
     expect(search.results.every(spirit => spirit.calculationStatus === "pending-race-stats")).toBe(true);
     expect(search.results.some(spirit => spirit.name === "圣龙阿布")).toBe(false);
     const spirit = search.results[0];

@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createServer } from "vite";
-import { preparePreviewSource } from "../build-preview-release.mjs";
+import { preparePreviewSource, readPreviewReleasePin } from "../build-preview-release.mjs";
+import { assertCnSeason, cnSeasonAdapter } from "../cn-season.mjs";
 import { prepareGlobalSource } from "../build-global-release.mjs";
 import { executeCli, readCliInvocation } from "../../src/cli/rock-calculator-cli.js";
 import { loadWebCalculator } from "./web-calculator.mjs";
@@ -50,8 +51,11 @@ export async function executeCurrentCli(argv, { cwd, projectRoot }) {
       const release = environmentOverride.getServerRelease(serverId);
       snapshotOverride = JSON.parse(readFileSync(path.join(source, release.snapshotPath), "utf8"));
     } else {
-      const { buildS5BwikiSnapshot } = await server.ssrLoadModule(path.join(source, "scripts/s5-bwiki-runtime.mjs"));
-      snapshotOverride = await buildS5BwikiSnapshot({ root: source, previewLoader: server });
+      const adapter = cnSeasonAdapter(existsSync(pin) ? readPreviewReleasePin(projectRoot) : undefined);
+      const builders = await server.ssrLoadModule(path.join(source, adapter.module));
+      if (typeof builders[adapter.snapshot] !== "function") throw new Error("当前国服源码没有 " + adapter.seasonId + " 入口");
+      snapshotOverride = await builders[adapter.snapshot]({ root: source, previewLoader: server });
+      assertCnSeason(snapshotOverride, adapter);
     }
     const calculateOverride = await loadWebCalculator(server, source);
     const discoveryPath = path.join(source, "src/domain/spirit-discovery.js");

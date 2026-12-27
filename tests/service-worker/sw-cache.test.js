@@ -145,18 +145,20 @@ describe("service worker cache policy", () => {
     expect(harness.caches.open).not.toHaveBeenCalled();
   });
 
-  test.each(["/pre", "/pre/", "/pre/index.html", "/pre?source=pwa&theme=s5", "/pre/?theme=s5", "/pre/index.html?build-check=1"])("retired preview navigation %s redirects without replaying stale preview HTML", async (path) => {
+  test.each(["/pre", "/pre/", "/pre/index.html", "/pre?source=pwa&theme=s5", "/pre/?theme=s5", "/pre/index.html?build-check=1",
+    "/preview", "/preview/", "/preview/index.html?source=pwa", "/pre/dianlu/", "/pre/dianlu/index.html?source=pwa"])("retired preview navigation %s redirects without replaying stale preview HTML", async (path) => {
     const fetchImpl = vi.fn(async () => { throw new Error("offline"); });
     const harness = createHarness({ fetchImpl, cached: {
       [path]: new Response("old preview"),
       [`https://calculator.test${path}`]: new Response("old preview"),
       "/": new Response("current root"),
+      "/dianlu/": new Response("current root"),
     } });
     const event = dispatchFetch(harness.listeners.fetch, path, { mode: "navigate" });
     const response = await event.responsePromise;
     expect(response?.status).toBe(301);
     const destination = new URL(path, "https://calculator.test");
-    destination.pathname = "/";
+    destination.pathname = path.startsWith("/pre/dianlu/") ? "/dianlu/" : "/";
     expect(response.headers.get("location")).toBe(destination.href);
     expect(event.background).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -190,7 +192,8 @@ describe("service worker cache policy", () => {
     const existing = "https://calculator.test/assets/main-Ab12_cd9.js";
     const lazy = "https://calculator.test/assets/GlobalWorkspace-NewBuild.js";
     const globalLazy = "https://calculator.test/global-assets/assets/GlobalWorkspace-NewBuild.js";
-    const harness = createHarness({ cached: { [existing]: new Response("existing build") } });
+    const fetchImpl = vi.fn(async () => new Response("lazy chunk"));
+    const harness = createHarness({ cached: { [existing]: new Response("existing build") }, fetchImpl });
     const reply = vi.fn();
     let caching;
     harness.listeners.message({
@@ -204,7 +207,8 @@ describe("service worker cache policy", () => {
       waitUntil(value) { caching = value; },
     });
     await caching;
-    expect(harness.cacheApi.add.mock.calls).toEqual([[lazy], [globalLazy]]);
+    expect(fetchImpl.mock.calls.map(([input]) => requestKey(input))).toEqual([lazy, globalLazy]);
+    expect(harness.cacheApi.put.mock.calls.map(([input]) => requestKey(input))).toEqual([lazy, globalLazy]);
     expect(reply).toHaveBeenCalledWith({ type: "VISITED_ASSETS_CACHED", failed: 0 });
   });
 
@@ -227,7 +231,9 @@ describe("service worker cache policy", () => {
   });
 
   test.each(["/en/", "/jp/", "/global/zh-CN/", "/global/ja/"])("Global first visit to %s caches its isolated shell/assets/runtime", async (shell) => {
-    const fetchImpl = vi.fn(async () => new Response('<script src="/global-assets/assets/main-Ab12_cd9.js"></script><link rel="stylesheet" href="/global-assets/assets/main-12345678.css">'));
+    const fetchImpl = vi.fn(async input => new Response(input === shell
+      ? '<script src="/global-assets/assets/main-Ab12_cd9.js"></script><link rel="stylesheet" href="/global-assets/assets/main-12345678.css">'
+      : "global chunk"));
     const harness = createHarness({ clientPaths: [shell], fetchImpl });
     let install;
     harness.listeners.install({ waitUntil(value) { install = value; } });
@@ -236,8 +242,9 @@ describe("service worker cache policy", () => {
     expect(fetchImpl).not.toHaveBeenCalledWith("/", expect.anything());
     expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
     expect(harness.cacheApi.addAll.mock.calls.flat(2)).not.toContain("/data/runtime.json");
-    expect(harness.cacheApi.add).toHaveBeenCalledWith("/global-assets/assets/main-Ab12_cd9.js");
-    expect(harness.cacheApi.add).toHaveBeenCalledWith("/global-assets/assets/main-12345678.css");
+    for (const chunk of ["main-Ab12_cd9.js", "main-12345678.css"]) {
+      expect(await (await harness.cacheApi.match("https://calculator.test/global-assets/assets/" + chunk)).text()).toBe("global chunk");
+    }
     expect(harness.cacheApi.add).toHaveBeenCalledWith("/global-assets/data/global-runtime.json");
   });
 
@@ -271,6 +278,7 @@ describe("service worker cache policy", () => {
     const runtime = "/data/runtime.br";
     const icon = "/app-icon-512.png";
     const fetchImpl = vi.fn(async (path, options) => {
+      if (requestKey(path) === absolute(added)) return new Response("new code");
       if (path === runtime || path === icon) {
         expect(options.headers.get("If-None-Match")).toBe('"previous"');
         return new Response(status === 200 ? "updated" : null, { status, headers: { "content-encoding": "br" } });
@@ -287,8 +295,10 @@ describe("service worker cache policy", () => {
     harness.listeners.install({ waitUntil(value) { install = value; } });
     await install;
     expect(harness.self.skipWaiting).toHaveBeenCalledOnce();
-    expect(harness.cacheApi.add).not.toHaveBeenCalledWith(existing);
-    expect(harness.cacheApi.add.mock.calls.filter(([path]) => path === added)).toHaveLength(1);
+    const downloads = fetchImpl.mock.calls.map(([input]) => requestKey(input));
+    expect(downloads).not.toContain(absolute(existing));
+    expect(downloads.filter(path => path === absolute(added))).toHaveLength(1);
+    expect(await (await harness.cacheApi.match(absolute(added))).text()).toBe("new code");
     expect(harness.cacheApi.add).not.toHaveBeenCalledWith("/data/runtime.json");
     for (const path of [runtime, icon]) {
       expect(fetchImpl.mock.calls.filter(([target]) => target === path)).toHaveLength(1);
@@ -314,10 +324,78 @@ describe("service worker cache policy", () => {
     let install;
     harness.listeners.install({ waitUntil(value) { install = value; } });
     await install;
-    expect(harness.cacheApi.add).not.toHaveBeenCalledWith(chunk);
+    expect(fetchImpl.mock.calls.map(([input]) => requestKey(input))).not.toContain("https://calculator.test" + chunk);
     expect(await (await harness.cacheApi.match("https://calculator.test" + chunk)).text()).toBe("unchanged script");
     expect(await (await harness.cacheApi.match("https://calculator.test/data/runtime.br")).text()).toBe("skill data");
     expect(await (await harness.cacheApi.match("/app-icon-512.png")).text()).toBe("new icon");
+  });
+
+  test("an old tab cannot backfill an HTML fallback as a script or a stylesheet after a season change", async () => {
+    const fetchImpl = vi.fn(async () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+    const harness = createHarness({ fetchImpl });
+    const paths = ["/assets/main-OldSeason.js", "/assets/main-OldSeason.css"];
+    const visited = dispatchVisited(harness.listeners.message, paths);
+    await visited.completed;
+    expect(visited.reply).toHaveBeenCalledWith({ type: "VISITED_ASSETS_CACHED", failed: 2 });
+    for (const path of paths) {
+      const response = await dispatchFetch(harness.listeners.fetch, path).responsePromise;
+      expect(response?.ok).toBeFalsy();
+    }
+    expect(harness.cacheApi.add).not.toHaveBeenCalled();
+    expect(harness.cacheApi.put).not.toHaveBeenCalled();
+  });
+
+  test("rollback repairs poisoned same-name and previous-release chunks, even on an offline reload", async () => {
+    const path = "/assets/main-Rollback.js";
+    const key = "https://calculator.test" + path;
+    const poisoned = () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } });
+    const fetchImpl = vi.fn(async (input, options) => {
+      if (input === "/") return new Response(`<script src="${path}"></script>`);
+      if (requestKey(input) === key && options?.cache === "no-cache") return new Response("restored script");
+      return poisoned();
+    });
+    const harness = createHarness({ fetchImpl, cached: { [key]: poisoned() } });
+    harness.stores.set("rock-calculator-webapp-previous", createHarness({ cached: { [key]: poisoned() } }).cacheApi);
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    fetchImpl.mockRejectedValue(new Error("offline"));
+    expect(await (await dispatchFetch(harness.listeners.fetch, path).responsePromise).text()).toBe("restored script");
+  });
+
+  test.each(["/data/runtime.br", "/data/runtime.json"])("a cold %s entry revalidates the HTTP cache across seasons", async path => {
+    const fetchImpl = vi.fn(async (_input, options) => new Response(options?.cache === "no-cache" ? "S6" : "S5"));
+    const harness = createHarness({ fetchImpl });
+    expect(await (await dispatchFetch(harness.listeners.fetch, path).responsePromise).text()).toBe("S6");
+  });
+
+  test("a lazy chunk recovers when only the browser HTTP cache contains the stale fallback", async () => {
+    const path = "/assets/team-Rollback.js";
+    const fetchImpl = vi.fn(async (_input, options) => options?.cache === "no-cache"
+      ? new Response("team code")
+      : new Response("retired path", { headers: { "Content-Type": "text/html" } }));
+    const harness = createHarness({ fetchImpl });
+    const load = () => dispatchFetch(harness.listeners.fetch, path).responsePromise;
+    expect(await (await load()).text()).toBe("team code");
+    expect(await (await load()).text()).toBe("team code");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test("switching seasons with no previous validator refreshes both runtime formats before going offline", async () => {
+    const fetchImpl = vi.fn(async (path, options) => {
+      if (path === "/") return new Response('<meta name="roco-runtime-br">');
+      // Missing Content-Encoding on .br forces the normal JSON fallback.
+      return new Response(options?.cache === "no-cache" ? "S6" : "S5");
+    });
+    const harness = createHarness({ fetchImpl });
+    harness.stores.set("rock-calculator-webapp-previous", createHarness().cacheApi);
+    let install;
+    harness.listeners.install({ waitUntil(value) { install = value; } });
+    await install;
+    for (const path of ["/data/runtime.br", "/data/runtime.json"]) {
+      expect(fetchImpl).toHaveBeenCalledWith(path, { cache: "no-cache" });
+    }
+    expect(await (await harness.cacheApi.match("/data/runtime.json")).text()).toBe("S6");
   });
 
   test.each(["/data/runtime.br", "/data/runtime.json", "/global-assets/data/global-runtime.json",
