@@ -14,12 +14,6 @@ export function getS5LevelIncomingDamagePercent(level, mechanicKey = "minggulong
   return level < 80 ? (["abu", "super-abu"].includes(mechanicKey) ? 30 : 40) : 0;
 }
 
-const KNOWN_KEYS = new Set([
-  "minggulong", "abu", "super-abu", "underground-silver-dragon", "gold-vein-dragon",
-  "boss-ice-bruce", "boss-glass-jellyfish", "jingyu", "doulie",
-  "watermelon-bug", "diliutun", "lele-shark", "egg-wrap",
-  "crab-coconut", "little-scissor", "lily-of-valley",
-]);
 const rolePrefix = (role) => role === "defender" ? "defenderTrait" : "attackerTrait";
 const field = (role, suffix) => rolePrefix(role) + "S5" + suffix;
 const boolean = (suffix, label) => ({ suffix, label, type: "boolean", defaultValue: false });
@@ -164,14 +158,18 @@ export function getS5PreviewTraitInputs(trait, role = "attacker") {
   })), { source: rolePrefix(role) });
 }
 
-function projectedValues(trait, role, context) {
-  return projectTraitRuntimeContext(context ?? {}, trait, getS5PreviewTraitInputs(trait, role) ?? []);
-}
-
 export function getS5PreviewTraitEvaluation(trait, role = "attacker", context = {}, { skill } = {}) {
   const key = mechanicFor(trait);
   if (key === null) return null;
-  const values = projectedValues(trait, role, context);
+  return evaluatePreviewMechanic(key, trait, role, context, skill);
+}
+
+function evaluatePreviewMechanic(key, trait, role, context, skill) {
+  const values = projectTraitRuntimeContext(
+    context ?? {},
+    trait,
+    getS5PreviewTraitInputs(trait, role) ?? [],
+  );
   const read = (suffix) => values[field(role, suffix)];
   const enabled = (suffix) => read(suffix) === true;
   const amount = (suffix) => Math.max(0, Number(read(suffix)) || 0);
@@ -181,11 +179,6 @@ export function getS5PreviewTraitEvaluation(trait, role = "attacker", context = 
     result.reason = reason;
     result.calcStatus = "pending";
   };
-  if (!KNOWN_KEYS.has(key)) {
-    result.summary = "该S5特性的规则尚未接入";
-    block(result.summary);
-    return result;
-  }
   switch (key) {
     case "minggulong": {
       const legacy = projectTraitRuntimeContext(context, trait, getLegacyMinggulongLevelInputs(role));
@@ -360,6 +353,9 @@ export function getS5PreviewTraitEvaluation(trait, role = "attacker", context = 
         : "霞光梦境未生效";
       result.note = "点击回合结束挂寄生；不自动推进回合或扣血。";
       break;
+    default:
+      result.summary = "该S5特性的规则尚未接入";
+      block(result.summary);
   }
   return result;
 }
