@@ -49,6 +49,36 @@ describe("single skill result row", () => {
     expect(onOpenResult).toHaveBeenCalledTimes(1);
   });
 
+  test("only labels a resolved matrix counter with the inherited power", () => {
+    const bridge = { ...skill, name: "听桥", category: "defense", basePower: null };
+    const slot = (row) => (
+      <SingleSkillResultRow
+        choices={[bridge]}
+        compact
+        fallbackSkill={bridge}
+        label="攻击方技能 3"
+        onChange={vi.fn()}
+        row={row}
+        value={bridge.id}
+      />
+    );
+    const { rerender } = render(slot({
+      skillId: bridge.id,
+      skillName: bridge.name,
+      displayedPower: 93,
+      reflectedPower: 150,
+      hpPercent: 16.3,
+      totalDamage: 94,
+      status: "exact",
+    }));
+    const trigger = screen.getByRole("button", { name: "选择攻击方技能 3" });
+    expect(trigger).toHaveTextContent("反击150");
+    expect(screen.getByRole("button", { name: "查看听桥伤害 94 16.3% HP" }))
+      .toHaveTextContent("9416.3%");
+    rerender(slot(undefined));
+    expect(trigger).toHaveTextContent("防御辅助");
+  });
+
   test("uses compact centered metric styles for long damage results", () => {
     const { container } = render(
       <SingleSkillResultRow

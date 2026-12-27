@@ -345,8 +345,7 @@
   .direction-switch__icon,
   .settings-sheet__entry-icon,
   .settings-season__caret,
-  .settings-season__shuffle,
-  .result-bar__action-icon {
+  .settings-season__shuffle {
     filter: brightness(0) invert(0.85);
   }
 

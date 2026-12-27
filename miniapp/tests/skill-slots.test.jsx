@@ -764,7 +764,7 @@ describe("mini program skill workflow", () => {
 
     expect(screen.getByText("抓挠")).toBeInTheDocument();
     expect(screen.getByText("物理")).toBeInTheDocument();
-    expect(screen.getByText("威力 35")).toBeInTheDocument();
+    expect(screen.getByText("35")).toBeInTheDocument();
     expect(screen.getByText("能量 0")).toBeInTheDocument();
     expect(screen.getByAltText("火系图标")).toBeInTheDocument();
   });

@@ -28,6 +28,7 @@ export default function SkillSlots({
         return (
           <SingleSkillResultRow
             choices={choices}
+            compact
             fallbackSkill={fallbackSkills[index] ?? row}
             label={`${label}技能 ${index + 1}`}
             key={index}

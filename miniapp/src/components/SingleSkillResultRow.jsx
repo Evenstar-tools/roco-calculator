@@ -4,6 +4,7 @@ import { damagePresentation } from "../view-models/result-presentation.js";
 
 export default function SingleSkillResultRow({
   choices,
+  compact = false,
   fallbackSkill,
   label,
   onChange,
@@ -20,7 +21,8 @@ export default function SingleSkillResultRow({
   // 辅助类技能本来就不计伤害，不显示像缺数据一样的“--% HP”。
   const nonDamage = row?.message === "非伤害技能不计算伤害";
   const damageLabel = exact ? presentation.damage ?? "—" : nonDamage ? "—" : "--";
-  const percentLabel = exact ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}` : nonDamage ? "不计伤害" : "--% HP";
+  const percentValue = exact ? `${presentation.percent.toFixed(1)}%` : null;
+  const percentLabel = exact ? `${percentValue}${presentation.freezePercent > 0 ? "" : " HP"}` : nonDamage ? "不计伤害" : "--% HP";
   const skillName = row?.skillName ?? fallbackSkill?.name ?? "当前技能";
   const displaySkill = row
     ? {
@@ -50,6 +52,7 @@ export default function SingleSkillResultRow({
     >
       <SkillPicker
         choices={choices}
+        compact={compact}
         fallbackSkill={displaySkill}
         label={label}
         onChange={onChange}
@@ -82,7 +85,7 @@ export default function SingleSkillResultRow({
           "skill-result-row__percent",
           nonDamage ? "skill-result-row__percent--muted" : "",
           percentLength >= 9 ? "skill-result-row__percent--compact" : "",
-        ].filter(Boolean).join(" ")}>{percentLabel}</Text>
+        ].filter(Boolean).join(" ")}>{compact && exact ? percentValue : percentLabel}</Text>
       </Button>
     </View>
   );

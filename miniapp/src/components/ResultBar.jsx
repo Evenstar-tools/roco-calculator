@@ -1,7 +1,6 @@
 import { forwardRef, useEffect } from "react";
 import Taro from "@tarojs/taro";
-import { Button, Image, Text, View } from "@tarojs/components";
-import caretRightIcon from "../assets/icons/caret-right.png";
+import { Button, Text, View } from "@tarojs/components";
 import { RESULT_TRIGGER_ID } from "../platform/result-interaction.js";
 import { damagePresentation, resultTone } from "../view-models/result-presentation.js";
 import DamageSegments from "./DamageSegments.jsx";
@@ -184,14 +183,7 @@ const ResultBar = forwardRef(function ResultBar(
         ref={ref}
         tabIndex={0}
       >
-        <Text className="result-bar__action-label">伤害详情</Text>
-        <Image
-          alt=""
-          aria-hidden="true"
-          className="result-bar__action-icon"
-          mode="aspectFit"
-          src={caretRightIcon}
-        />
+        <Text className="result-bar__action-label">详情</Text>
       </Button>
       {onOpenComparison ? <Button className="dc-entry" onClick={onOpenComparison}>承伤对比</Button> : null}
       </View>

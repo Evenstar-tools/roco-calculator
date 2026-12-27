@@ -21,7 +21,10 @@ describe("手机结果栏与小字", () => {
 
   it("手机计算区不再使用 10px 以下的文字", () => {
     expect(styles("compact-demo")).not.toMatch(/font-size: (?:8|9)px/);
-    expect(rule(styles("responsive"), ".skill-slots--matrix .skill-picker__meta")).toContain("font-size: 10px");
+    const css = styles("responsive");
+    const meta = ".skill-slots--matrix .skill-picker__trigger .skill-picker__meta";
+    expect(rule(css, meta)).toContain("font-size: 11px");
+    expect(rule(css.slice(css.indexOf("@media (max-width: 359px) {")), meta)).toContain("font-size: 10px");
   });
 });
 
