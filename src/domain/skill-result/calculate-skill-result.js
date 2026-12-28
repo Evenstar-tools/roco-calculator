@@ -745,7 +745,7 @@ export function calculateSkillResult({
   const staticPower = normalizedPower(
     staticPowerOverride
       ? powerOverride.value
-      : Math.floor(automaticStaticPower),
+      : floorEffectiveSkillPower(automaticStaticPower),
   );
   const manualPowerAfterMarkFixed = staticPower + externalMarkFixedPowerAdd;
   const manualPowerAfterTraitFixed =

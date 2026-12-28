@@ -1,4 +1,5 @@
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
+import { snapToInteger } from "../domain/damage.js";
 import { gainLabels, gainTermLabel, sourceLabel } from "../domain/gain-provenance.js";
 import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -111,7 +112,7 @@ export function buildFormulaAudit(result) {
   const effectivePercentAdds = hasPercentStep
     ? percentPower.input.reduce((sum, value) => sum + (Number(value) || 0), 0)
     : 0;
-  const percentRaw = hasPercentStep ? percentPower.before * (1 + effectivePercentAdds) : null;
+  const percentRaw = hasPercentStep ? snapToInteger(percentPower.before * (1 + effectivePercentAdds)) : null;
   const hitCount = Math.max(
     1,
     Math.floor(Number(settlementInput.hitCount ?? result.hitCount) || 1),

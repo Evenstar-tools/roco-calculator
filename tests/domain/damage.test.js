@@ -46,6 +46,23 @@ describe("calculateDamage", () => {
     expect(normalizeDamageHitCount(3.99)).toBe(3);
   });
 
+  test("威力只消除整数边界的浮点尾差，真实小数仍向下取整", () => {
+    expect(floorEffectiveSkillPower(60 * (1 + 0.3 + 0.75))).toBe(123);
+    expect(roundDisplayedPower(90 * 1.4)).toBe(126);
+    for (const floor of [floorEffectiveSkillPower, roundDisplayedPower, floorOneHitDamage]) {
+      expect(floor(123 - 1e-10)).toBe(122);
+      expect(floor(307.5)).toBe(307);
+    }
+  });
+
+  test("分子半点与单段减伤、最终倍率的整数边界不丢失一点", () => {
+    expect(roundDamageNumerator(31912.5 - 1e-7)).toBe(31912);
+    expect(calculateDamage({ attackerStat: 150, displayedPower: 205 * 1.15, defenderDefense: 180 }).numerator).toBe(31913);
+    const hit = { attackerStat: 182, displayedPower: 80, defenderDefense: 146, hitCount: 2 };
+    expect(calculateDamage({ ...hit, damageReductionMultiplier: 0.7 })).toMatchObject({ oneHit: 63, total: 126 });
+    expect(calculateDamage({ ...hit, finalDamageMultiplier: 0.7 })).toMatchObject({ oneHit: 90, finalOneHit: 63, total: 126 });
+  });
+
   test("reproduces the 332 golden damage", () => {
     expect(calculateDamage(goldenInput()).total).toBe(332);
   });

@@ -192,7 +192,9 @@ describe("S5 冥古龙等级榜单", () => {
       expect(row.durability.raw[category]).toBe(
         main.sides.defender.health.maxHp * coefficient.input.defenderDefense / final.input.finalDamageMultiplier,
       );
-      expect(result.totalDamage).toBe(Math.floor(coefficient.after * row.incomingDamageMultiplier));
+      // 用整数百分比独立复算，避免 85 × 1.4 被浮点尾差截成 118。
+      const incomingPercent = row.level < 80 ? 140 : 100;
+      expect(result.totalDamage).toBe(Math.floor(coefficient.after * incomingPercent / 100));
     }
   });
 
