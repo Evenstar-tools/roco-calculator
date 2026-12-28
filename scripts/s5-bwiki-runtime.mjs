@@ -13,6 +13,18 @@ const readJson = async file => JSON.parse(await readFile(file, "utf8"));
 
 const FINAL_S5 = "data/snapshots/seasons/s5-2026-12-10.json";
 
+// 12 月 4 日国服 PETBASE_CONF 3805，BWIKI 12 月 15 日复核。冻结图鉴与历史重放均早于该项修正。
+function correctLeleShark(snapshot) {
+  const shark = snapshot.spirits.find(row => row.id === "spirit_preview_s5_lele-shark");
+  if (shark?.fullName !== "乐乐鲨") throw new Error("缺少乐乐鲨本体");
+  const stats = shark.raceStats;
+  if (stats.hp === 98 && stats.physicalAttack === 94 && stats.magicalAttack === 37) {
+    Object.assign(stats, { hp: 103, physicalAttack: 101, magicalAttack: 42 });
+    stats.total = stats.hp + stats.physicalAttack + stats.magicalAttack + stats.physicalDefense + stats.magicalDefense + stats.speed;
+  }
+  return snapshot;
+}
+
 /** S6 starts from the final CN data. Do not reapply old preview or balance patches. */
 export async function buildS5BwikiSnapshot(options = {}) {
   if (options.bindings) return replayS5Import(options);
@@ -20,7 +32,7 @@ export async function buildS5BwikiSnapshot(options = {}) {
   if (snapshot.meta.seasonId !== "S5" || !snapshot.meta.s5NrcSync?.complete) {
     throw new Error("Incomplete frozen S5 baseline");
   }
-  return snapshot;
+  return correctLeleShark(snapshot);
 }
 
 /** Historical input replay for audits and explicit asset rebinding only. */
@@ -55,7 +67,7 @@ export async function replayS5Import({ root = ROOT, previewLoader, bindings } = 
       }
     }
     snapshot.meta = { ...snapshot.meta, seasonId: "S5", catalogVersion: snapshot.meta.s5NrcSync.version };
-    return snapshot;
+    return correctLeleShark(snapshot);
   } finally {
     if (ownedServer) await ownedServer.close();
   }
