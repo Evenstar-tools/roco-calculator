@@ -1,5 +1,6 @@
+import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { useMemo, useState } from "react";
-import { Button, Image, Input, ScrollView, Text, View } from "@tarojs/components";
+import { Button, Input, ScrollView, Text, View } from "@tarojs/components";
 import { analyzeTeamDefensiveTypes } from "../shared/domain/team-type-analysis.js";
 import {
   createSpiritSearchIndex,
@@ -135,7 +136,7 @@ export default function TeamTypeAnalysisSheet({
                     onClick={() => openSlot(index)}
                   >
                     {imageUrl ? (
-                      <Image
+                      <SeasonAssetImage
                         alt={`${spirit.fullName ?? spirit.name}头像`}
                         className="team-analysis__slot-image"
                         mode="aspectFit"
@@ -198,7 +199,7 @@ export default function TeamTypeAnalysisSheet({
                           onClick={() => chooseMember(spirit.id)}
                         >
                           {imageUrl ? (
-                            <Image
+                            <SeasonAssetImage
                               alt={`${spirit.fullName ?? spirit.name}头像`}
                               className="team-analysis__search-image"
                               mode="aspectFit"

@@ -1,3 +1,5 @@
+import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
+import { guardInputs, isTigerTrait, tigerInputs } from "./s6-tiger.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -99,7 +101,33 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
   ...extra,
 });
 
+const matchingRule = { 骑士誓言: "虎啸", 同调拟态: "共鸣拟态", 向心加速度: "向心力" };
 const RULES = Object.freeze({
+  虎啸: automatic("power_percent", -30, "携带技能威力", { editableEffect: false }),
+  定向保护: stack("damage_reduction_percent", 20, "减伤比例", "每次减伤", {
+    role: "defender", editableEffect: false, stackKey: "s6GuardHits", max: 4,
+    applies: ({ context, skill }) => context.s6GuardType === (skill.damageType ?? skill.type),
+  }),
+  交叉步法: trigger("speed_flat", 50, "已使用两个不同的本系技能", "速度加成", {
+    roles: ["attacker", "defender"], conditionKey: "s6CrossStepActive",
+  }),
+  飞身刺: stack("power_percent", 20, "无记录时填驱散层数", "每层威力", {
+    stackKey: "s6StingStacks", editableEffect: false, max: 99,
+  }),
+  孤岛放逐: stack("power_percent", 10, "敌方已失能量（按满 10）", "每点威力", { editableEffect: false, max: 10 }),
+  拖龙骨: stack("power_percent", 10, "行动时自身能量", "每点威力", { editableEffect: false, max: 10 }),
+  段折翼: trigger("speed_flat", 155, "上次后手 · 本次速度+155", "速度", {
+    roles: ["attacker", "defender"], conditionKey: "s6LateWing", editableEffect: false,
+  }),
+  菌丝领主: stack("attack_percent", 30, "双方光合印记累计回能", "每点魔攻", {
+    editableEffect: false, max: 99, categories: ["magical"],
+  }),
+  亡灵头纱: stack("attack_percent", 60, "双方降灵印记累计失能", "每点魔攻", {
+    editableEffect: false, max: 99, categories: ["magical"],
+  }),
+  共鸣拟态: trigger("damage_reduction_percent", 80, "本回合共鸣减伤", "减伤", {
+    conditionKey: "s6ResonantGuard", editableEffect: false, role: "defender",
+  }),
   威慑: trigger(
     "attack_percent",
     30,
@@ -292,6 +320,9 @@ const RULES = Object.freeze({
   }),
   夺目: automatic("power_percent", 25, "威力加成", {
     applies: ({ skill }) => skill.type !== "光",
+  }),
+  魔法彩铅: automatic("power_percent", 20, "普通系技能威力", {
+    applies: ({ skill }) => isPencilAttack(skill),
   }),
   涂鸦: automatic("power_percent", 50, "威力加成", {
     applies: ({ attacker, skill }) =>
@@ -900,9 +931,27 @@ function inferredRule(trait, role) {
 }
 
 export function getTraitEffectRule(trait, role = "attacker") {
+  if (getS6CardInputs(trait, role) !== null) {
+    if (trait.name === "圣火骑士" && role === "attacker") {
+      const rule = RULES.圣火骑士;
+      return { ...rule, condition: { ...rule.condition, key: "s6CounterReady", scope: "battle" } };
+    }
+    return trait.name === "魔法彩铅" && role === "attacker" ? RULES.魔法彩铅 : null;
+  }
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return null;
   if (getS5PreviewTraitInputs(trait, role) !== null) return null;
-  const named = RULES[trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
+  const named = RULES[matchingRule[trait?.name] ?? trait?.name] ?? LEGACY_EDITABLE_RULES[trait?.name];
+  // 图鉴中仅标注造成物伤或魔伤的攻击不需要玩家再逐格勾选。
+  if (trait?.introducedSeason === "S6" && trait.name === "不移" && role === "attacker") {
+    return automatic("power_percent", 30, "威力加成", {
+      applies: ({ skill }) => ["physical", "magical"].includes(skill.category) &&
+        /^对敌方精灵造成(?:物理|魔法)伤害。?$/u.test(skill.description),
+    });
+  }
+  if (trait?.s6Adjusted && role === "attacker") {
+    if (trait.name === "冻土") return { ...named, effect: 15 };
+    if (trait.name === "指挥家") return { ...named, effect: 40 };
+  }
   if (
     named &&
     ((named.roles ?? [named.role ?? "attacker"]).includes(role))
@@ -942,7 +991,7 @@ export function getTraitAutomaticStack(trait, role = "attacker", skills = []) {
 
 export function hasNamedTraitEffectRule(trait, role = "attacker") {
   if (usesS3MidseasonRules(trait) && trait.name === "威慑") return false;
-  const named = RULES[trait?.name];
+  const named = RULES[matchingRule[trait?.name] ?? trait?.name];
   return Boolean(
     named &&
       (named.roles ?? [named.role ?? "attacker"]).includes(role),
@@ -966,6 +1015,10 @@ function speedEffectKey(role) {
 }
 
 export function getTraitEffectInputs(trait, role = "attacker") {
+  if (isTigerTrait(trait)) return role === "attacker" ? tigerInputs(trait) : [];
+  if (trait?.name === "定向保护") return role === "defender" ? guardInputs : [];
+  const cardInputs = getS6CardInputs(trait, role);
+  if (cardInputs !== null) return cardInputs;
   const previewInputs = getS5PreviewTraitInputs(trait, role);
   if (previewInputs !== null) return previewInputs;
   const hitCountInputs = getTraitHitCountInputs(trait, role);
@@ -1247,6 +1300,9 @@ export function resolveTraitEffectRule(trait, role, input) {
       getTraitEffectInputs(trait, role),
     ),
   };
+  if (trait?.name === "飞身刺" && input.attacker.s6Sting?.layers) {
+    input.context.s6StingStacks = input.attacker.s6Sting.layers;
+  }
   if (trait?.name === "得寸进尺" && input.context.rainWeather === true) {
     input.context.traitActivated = true;
   }
@@ -1292,6 +1348,12 @@ export function resolveTraitEffectRule(trait, role, input) {
   const triggered = rule.condition
     ? input.context[rule.condition.key] === true
     : true;
+  if (trait.name === "孤岛放逐" && Number.isInteger(input.defender?.s6Turn?.energy)) {
+    input.context[rule.stack.key] = Math.max(0, 10 - input.defender.s6Turn.energy);
+  }
+  if (trait.name === "拖龙骨" && Number.isInteger(input.attacker?.s6Turn?.energy)) {
+    input.context[rule.stack.key] = input.attacker.s6Turn.energy;
+  }
   const rawStacks = rule.stack
     ? rule.automaticStack
       ? (input.attacker.skillTypes ?? []).filter((type) =>
@@ -1307,7 +1369,7 @@ export function resolveTraitEffectRule(trait, role, input) {
     (isWeekendAttackWeekdayDefense || triggered) &&
     (!rule.stack || stacks > 0 || rule.kind === "decay_attack_percent");
   const skillSpecificEffect = rule.fixedPowerBySkillName?.[input.skill?.name];
-  const effect = Math.max(
+  const effect = rule.editableEffect === false && rule.effect < 0 ? rule.effect : Math.max(
     0,
     finiteNumber(
       skillSpecificEffect,

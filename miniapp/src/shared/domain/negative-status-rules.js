@@ -1,4 +1,5 @@
 import { usesS3MidseasonRules } from "./season-rules.js";
+import { isS6PoisonSkill, s6PoisonEffects } from "./s6-poison.js";
 import { createNegativeStatusSide } from "./negative-status.js";
 import { getDefaultHitCount, getSkillEffectInputs } from "./skill-effects.js";
 import { getSkillStatusEffectInputs } from "./skill-status-effects.js";
@@ -32,6 +33,7 @@ const SKILL_RULES = {
   },
   易燃物质: { resolve: (_context, { effectiveHitCount }) => ({ burn: effectiveHitCount * 2 }) },
   引燃: { stacks: { burn: 10 } },
+  热失控: { stacks: { burn: 20 } },
   充分燃烧: {
     resolve: (_context, { baselineStatuses }) => ({
       burn: Number(baselineStatuses?.burn) || 0,
@@ -123,6 +125,8 @@ const SKILL_READ_ONLY = [
 ];
 
 const TRAIT_APPLICATIONS = {
+  花羽粉: ({ context, skill, effectiveHitCount }) => ["physical", "magical", "dual"].includes(skill?.category)
+    ? { poison: (context.s6FlowerPoison ?? 0) * effectiveHitCount } : {},
   电子音乐: ({ context, skill }) =>
     context.weatherThunder && skill?.type === "电" ? { electrified: 1 } : {},
   生物碱: ({ skill }) => (skill?.type === "草" ? { poison: 2 } : {}),
@@ -196,6 +200,7 @@ function addStacks(target, addition = {}) {
 }
 
 export function getNegativeStatusInputs(skill) {
+  if (isS6PoisonSkill(skill)) return [];
   return normalizeTriggerControls(SKILL_RULES[skill?.name]?.inputs ?? [], { source: "skill" });
 }
 
@@ -245,8 +250,9 @@ export function resolveNegativeStatusApplications({
   const sources = [];
   const rule = SKILL_RULES[skill?.name];
   const hits = Math.max(1, Math.floor(Number(effectiveHitCount ?? getDefaultHitCount(skill)) || 1));
-  const skillStacks =
-    rule?.resolve?.(context, { baselineStatuses, effectiveHitCount: hits, selectedSkills }) ??
+  const skillStacks = isS6PoisonSkill(skill)
+    ? { poison: s6PoisonEffects[skill.name].operations({ ...context, effectiveHitCount: hits }).targetPoisonLayers ?? 0 }
+    : rule?.resolve?.(context, { baselineStatuses, effectiveHitCount: hits, selectedSkills }) ??
     rule?.stacks ??
     {};
   addStacks(stacks, skillStacks);
@@ -266,7 +272,7 @@ export function resolveNegativeStatusApplications({
     const resolver = TRAIT_APPLICATIONS[trait?.name];
     if (!resolver) continue;
     const addition = resolver({
-      trait,
+      trait, effectiveHitCount: hits,
       baselineStatuses,
       context,
       freezeApplicationCount,

@@ -139,7 +139,7 @@ export default function IndexPage({ services }) {
   const skillIconsEnabled = router?.params?.skillIcons !== "0";
   const sharePayload = router?.params?.share;
   const shareMessage = useRef({
-    title: "洛克计算器 · S5",
+    title: "洛克计算器 · S6",
     path: "/pages/index/index",
   });
   const [pageState, setPageState] = useState({
@@ -730,7 +730,7 @@ export default function IndexPage({ services }) {
               : "available"
         }
         dataVersion={[
-          pageState.snapshot.meta?.seasonId ?? "S5",
+          pageState.snapshot.meta?.seasonId ?? "S6",
           pageState.snapshot.meta?.catalogVersion
             ?? pageState.snapshot.meta?.bwikiRevision
             ?? pageState.snapshot.meta?.snapshotVersion,

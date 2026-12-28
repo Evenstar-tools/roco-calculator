@@ -73,29 +73,26 @@ function persistentValue(skill, context, contextKey) {
   return { key: contextKey, value: context[contextKey] };
 }
 
+function progressionKey(skill) {
+  if (skill?.name === "友谊满溢" || (skill?.s6CardRule && skill.name === "乘胜追击")) return "skillUseCount";
+  if (skill?.id === "skill_preview_s6_full_impact") return "s6ImpactUses";
+  return null;
+}
+
 function advancePersistentContext(skill, context) {
-  if (
-    skill?.name === "友谊满溢" &&
-    selectedChoice(choiceControl(skill), context) === "growth"
-  ) {
-    const stored = persistentValue(skill, context, "skillUseCount");
-    return {
-      ...context,
-      [stored.key]:
-        Math.max(0, Math.floor(Number(stored.value) || 0)) + 1,
-    };
+  const key = progressionKey(skill);
+  if (!key || (skill.name === "友谊满溢" && selectedChoice(choiceControl(skill), context) !== "growth")) {
+    return { ...context };
   }
-  return { ...context };
+  const stored = persistentValue(skill, context, key);
+  return { ...context, [stored.key]: Math.max(0, Math.floor(Number(stored.value) || 0)) + 1 };
 }
 
 function persistentContextPatch(skill, context) {
-  if (skill?.name === "友谊满溢") {
-    const stored = persistentValue(skill, context, "skillUseCount");
-    return {
-      [stored.key]: stored.value,
-    };
-  }
-  return {};
+  const key = progressionKey(skill);
+  if (!key) return {};
+  const stored = persistentValue(skill, context, key);
+  return { [stored.key]: stored.value };
 }
 
 export function isChoiceSkill(skill) {
@@ -103,7 +100,7 @@ export function isChoiceSkill(skill) {
 }
 
 export function hasPersistentSkillProgression(skill) {
-  return skill?.name === "友谊满溢";
+  return progressionKey(skill) !== null;
 }
 
 export function supportsChoiceTrait(traitName) {

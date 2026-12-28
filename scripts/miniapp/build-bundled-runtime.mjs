@@ -67,6 +67,8 @@ const spirits = runtime.spirits.map((spirit) => {
     fullName: spirit.fullName,
     dexNo: spirit.dexNo,
     stage: spirit.stage,
+    introducedSeason: spirit.introducedSeason,
+    formerNames: spirit.formerNames,
     sourceCategory: spirit.sourceCategory,
     source: spirit.source,
     ...(spirit.formRole ? { formRole: spirit.formRole } : {}),
@@ -78,9 +80,7 @@ const spirits = runtime.spirits.map((spirit) => {
     searchText: spirit.searchText,
     types: spirit.types,
     raceStats,
-    ...(spirit.calculationStatus
-      ? { calculationStatus: spirit.calculationStatus }
-      : {}),
+    calculationStatus: spirit.calculationStatus,
     ...(spirit.previewIdentity ? { previewIdentity: spirit.previewIdentity } : {}),
     ...(spirit.previewDefaults
       ? {
@@ -144,8 +144,12 @@ const defaultSkillIndexes = Object.fromEntries(
   }),
 );
 const learnsetMetadata = Object.fromEntries(spirits.flatMap((spirit, index) => {
-  const { spiritId: _spiritId, skillIds: _skillIds, defaultSkillIds: _defaults, ...metadata } =
-    learnsetBySpiritId.get(spirit.id);
+  const { spiritId: _spiritId, skillIds: _skillIds, defaultSkillIds: _defaults,
+    bloodlineSkillIds, acquisitions, ...metadata } = learnsetBySpiritId.get(spirit.id);
+  // Use the same validated skill table for source annotations as the learnset.
+  if (bloodlineSkillIds) metadata.bloodlineIndexes = skillIdsToIndexes(bloodlineSkillIds);
+  if (acquisitions) metadata.acquisitionPairs = Object.entries(acquisitions)
+    .map(([id, methods]) => [skillIdsToIndexes([id])[0], methods]);
   return Object.keys(metadata).length ? [[index, metadata]] : [];
 }));
 

@@ -1,6 +1,7 @@
 import { normalizeNatureId } from "../shared/domain/natures.js";
 import { damagePresentation } from "../shared/domain/result-presentation.js";
 import { isValidBattleForm } from "../shared/domain/battle-form.js";
+import { isValidS6Turn } from "../shared/state/s6-turn-storage.js";
 import { normalizeMarksState } from "../shared/domain/marks.js";
 import { MOON_MEMORY_TRAIT_LIMIT } from "../shared/domain/moon-memory.js";
 import { normalizeNegativeStatusState } from "../shared/domain/negative-status.js";
@@ -311,6 +312,7 @@ function compactSide(side, globalWeatherContext) {
     ),
   };
   const traitValues = compactTraitValues(side?.traitValues);
+  if (isValidS6Turn(side?.s6Turn)) compact.s6 = side.s6Turn;
   if (side?.battleForm) compact.f = [side.battleForm.spiritId, side.battleForm.branchId];
   if (traitValues) compact.t = traitValues;
   const acquiredTraitIds = compactAcquiredTraitIds(side?.acquiredTraitIds);
@@ -825,6 +827,7 @@ function expandSide(
     skills: { four, single },
     spiritId,
   };
+  if (snapshot.meta.seasonId === "S6" && isValidS6Turn(raw?.s6)) expanded.s6Turn = { ...raw.s6 };
   if (Array.isArray(raw?.f) && raw.f.length === 2) {
     const battleForm = { spiritId: safeIdentifier(raw.f[0]), branchId: safeIdentifier(raw.f[1]) };
     if (isValidBattleForm(snapshot, { ...expanded, battleForm })) expanded.battleForm = battleForm;

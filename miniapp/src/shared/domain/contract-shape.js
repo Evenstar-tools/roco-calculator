@@ -36,6 +36,7 @@ function emptyResolution() {
     defenseLevelBonusByCategory: categories(),
     targetAttackLevelBonusByCategory: categories(),
     targetDefenseLevelBonusByCategory: categories(),
+    ownerSpeedPercent: 0,
     ownerSpeedMultiplier: 1,
     ownerSpeedFlat: 0,
     ownerHealingPercent: 0,
@@ -77,12 +78,18 @@ export function isContractBall(value) {
 
 export function contractShapeSpeed(baseSpeed, contract = {}) {
   const speed = Number(baseSpeed);
+  const flat = contract.ownerSpeedFlat ?? 0;
   // CN in-game observation: 234 + floor(234 * 5 / 100) * 3 = 267.
   // Only the directly selected King's Ball has confirmed per-increase rounding.
-  const adjusted = contract.active && contract.ballType === "king"
-    ? speed + Math.floor(speed * 5 / 100) * 3
+  if (contract.active && contract.ballType === "king") {
+    return speed + Math.floor(speed * 5 / 100) * 3 + flat;
+  }
+  // Apply the percentage before dividing so equal speeds compare exactly.
+  const percent = contract.ownerSpeedPercent;
+  const adjusted = percent
+    ? speed * (100 + percent) / 100
     : speed * (contract.ownerSpeedMultiplier ?? 1);
-  return adjusted + (contract.ownerSpeedFlat ?? 0);
+  return adjusted + flat;
 }
 
 export function resolveContractShape({
@@ -125,14 +132,15 @@ export function resolveContractShape({
         { normal: 0.5, advanced: 1, king: 1.5 }[effectiveBallType] * scale;
       result.attackLevelBonusByCategory = categories(level, level);
       result.defenseLevelBonusByCategory = categories(level, level);
-      result.ownerSpeedMultiplier = 1 + level / 10;
+      result.ownerSpeedPercent = level * 10;
+      result.ownerSpeedMultiplier = 1 + result.ownerSpeedPercent / 100;
       result.settlement = settlement({
         ballType,
         effectiveEntry,
         ownerRole,
         text: ballType === "king"
           ? `${prefix}｜攻防 +15% · 速度 +5%×3（逐项取整）`
-          : `${prefix}｜攻防速 +${level * 10}%`,
+          : `${prefix}｜攻防速 +${result.ownerSpeedPercent}%`,
       });
       break;
     }

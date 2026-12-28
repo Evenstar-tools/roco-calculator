@@ -1,5 +1,6 @@
+import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { useEffect, useState } from "react";
-import { Image, View } from "@tarojs/components";
+import { View } from "@tarojs/components";
 import ElementIcon from "./ElementIcon.jsx";
 
 function isSecureIconUrl(value) {
@@ -16,7 +17,7 @@ export default function SkillIcon({ className = "", skill }) {
 
   if (iconUrl && !loadFailed) {
     return (
-      <Image
+      <SeasonAssetImage
         aria-hidden="true"
         className={["skill-icon", className].filter(Boolean).join(" ")}
         mode="aspectFill"

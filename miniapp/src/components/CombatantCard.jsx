@@ -1,5 +1,6 @@
+import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { useState } from "react";
-import { Button, Image, Text, View } from "@tarojs/components";
+import { Button, Text, View } from "@tarojs/components";
 import CombatantDetails from "./CombatantDetails.jsx";
 import FavoriteButton from "./FavoriteButton.jsx";
 import QuickCombatantControls from "./QuickCombatantControls.jsx";
@@ -78,7 +79,7 @@ export default function CombatantCard({
         tabIndex={identityOnly ? 0 : undefined}
       >
         {imageUrl ? (
-          <Image
+          <SeasonAssetImage
             alt={`${spiritName}头像`}
             aria-label={`${spiritName}头像`}
             className="combatant-card__image"

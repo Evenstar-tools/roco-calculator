@@ -163,7 +163,7 @@ function matchesQuery(entry, query) {
 function calculateRankingEntry(spirit, template, variant) {
   const form = resolveRankingFormRole(spirit);
   const basePanelStats = calculateAllPanelStats({
-    raceStats: spirit.raceStats,
+    spirit,
     displayIvs: template.displayIvs,
     natureMultipliers: getNatureMultipliers(template.natureId),
     level: variant.level,

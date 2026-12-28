@@ -1,5 +1,6 @@
+import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Image, Input, Text, View } from "@tarojs/components";
+import { Button, Input, Text, View } from "@tarojs/components";
 import {
   createSpiritSearchIndex,
   searchSpiritsWithFavorites,
@@ -166,7 +167,7 @@ export default function SpiritPicker({
                 onClick={() => selectSpirit(spirit.id)}
               >
                 {imageUrl ? (
-                  <Image
+                  <SeasonAssetImage
                     alt={`${spirit.fullName ?? spirit.name}头像`}
                     aria-label={`${spirit.fullName ?? spirit.name}头像`}
                     className="spirit-picker__result-image"

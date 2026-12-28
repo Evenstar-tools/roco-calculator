@@ -1,5 +1,6 @@
 import { normalizeMarksState } from "../shared/domain/marks.js";
 import { isValidBattleForm } from "../shared/domain/battle-form.js";
+import { isValidS6Turn } from "../shared/state/s6-turn-storage.js";
 import { sanitizeGainSources } from "../shared/domain/gain-provenance.js";
 import { sanitizeSkillActivations } from "../shared/domain/skill-gain-summary.js";
 import { MOON_MEMORY_TRAIT_LIMIT } from "../shared/domain/moon-memory.js";
@@ -483,6 +484,7 @@ function repairSide(
     side.acquiredTraitIds,
     traitIds,
   );
+  if (snapshot.meta.seasonId === "S6" && isValidS6Turn(side.s6Turn)) repaired.s6Turn = { ...side.s6Turn };
   if (side.battleForm && isValidBattleForm(snapshot, { ...repaired, battleForm: side.battleForm })) {
     repaired.battleForm = { spiritId: side.battleForm.spiritId, branchId: side.battleForm.branchId };
   }
@@ -646,6 +648,7 @@ function selectSideInputs(side) {
     ),
     spiritId: side?.spiritId,
     ...(side?.battleForm ? { battleForm: { ...side.battleForm } } : {}),
+    ...(isValidS6Turn(side?.s6Turn) ? { s6Turn: { ...side.s6Turn } } : {}),
     nature: side?.nature,
     displayIvs: isRecord(side?.displayIvs)
       ? { ...side.displayIvs }

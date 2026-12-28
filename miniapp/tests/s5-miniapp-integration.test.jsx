@@ -177,8 +177,8 @@ test("普通精灵和吞噬等级特性的狼王不出现首页等级控件", ()
   expect(screen.queryByRole("spinbutton", { name: /^(攻击方|防守方)等级$/ })).not.toBeInTheDocument();
 });
 
-test("真实 S5 滴廿豚骰点与网页同算，分享还原数值及效果说明", () => {
-  expect(snapshot.meta.seasonId).toBe("S5");
+test("国服 S6 的滴廿豚骰点与网页同算，分享还原数值及效果说明", () => {
+  expect(snapshot.meta.seasonId).toBe("S6");
   const { state, trait } = configure("滴廿豚");
   assign(state, trait, "DiceRolled", true);
   assign(state, trait, "DiceFace", 2);

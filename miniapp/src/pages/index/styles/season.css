@@ -132,6 +132,25 @@
   --season-accent-soft: #edf5e8;
 }
 
+.page--season-s6 {
+  --season-title: #ffe6ae;
+  --season-accent: #60519a;
+  --season-accent-soft: #f2edff;
+}
+
+.page--season-s6:not(.page--classic-calculator-colors) {
+  --result: #60519a;
+  --result-soft: #f2edff;
+}
+
+.season-sky--s6 {
+  background: linear-gradient(180deg, #242952, #746c9c 65px, #e4dbee 120px, #f4f2ed 176px);
+}
+
+.season-sky--s6 .season-sky__quiet {
+  background: linear-gradient(90deg, #282653ee, #28265399 65%, transparent);
+}
+
 .page--season-s5 {
   --season-title: #f2ce91;
   --season-accent: #8b641d;
@@ -179,7 +198,8 @@
 .season-sky--s1 .season-sky__panorama,
 .season-sky--s2 .season-sky__panorama,
 .season-sky--s3 .season-sky__panorama,
-.season-sky--s5 .season-sky__panorama {
+.season-sky--s5 .season-sky__panorama,
+.season-sky--s6 .season-sky__panorama {
   top: -28px;
   left: 0;
   width: 100%;
@@ -274,6 +294,14 @@
   .page--season-s1 { --season-accent: #adc5f0; --season-accent-soft: #283951; }
   .page--season-s2 { --season-accent: #e4bb94; --season-accent-soft: #493340; }
   .page--season-s3 { --season-accent: #b3cda5; --season-accent-soft: #2b4037; }
+  .page--season-s6 { --season-accent: #d3c2ff; --season-accent-soft: #37334e; }
+  .season-sky--s6 { background: linear-gradient(180deg, #221d49, #474367 80px, #101722 229px); }
+  .page--season-s6:not(.page--classic-calculator-colors) {
+    --result: #d3c2ff;
+    --result-soft: #37334e;
+    --season-result-ink: #e0d5ff;
+    --season-selected-ink: #24213c;
+  }
   .page--season-s5 { --season-accent: #ebc282; --season-accent-soft: #3f4035; }
 
   .page--season-s1:not(.page--classic-calculator-colors) {
