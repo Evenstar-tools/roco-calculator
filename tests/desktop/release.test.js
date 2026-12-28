@@ -30,7 +30,6 @@ test("桌面独立使用 S6，保留网页正式、抢先及国际服配置", co
   put("config/preview-release.json", web);
   put("config/season-preview.json", preview);
   put("dist/client/index.html", "S5");
-  mkdirSync(path.join(root, "node_modules"));
   for (const file of ["public/sw.js", "public/sitemap.xml", "scripts/minify-service-worker.mjs",
     "scripts/verify-performance-budget.mjs"]) put(file, "");
   const work = createDesktopWorkspace(root);

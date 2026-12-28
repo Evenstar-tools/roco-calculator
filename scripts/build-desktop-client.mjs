@@ -27,8 +27,6 @@ export function createDesktopWorkspace(root) {
     "scripts/minify-service-worker.mjs", "scripts/verify-performance-budget.mjs"]) {
     copyFileSync(path.join(root, file), path.join(work, file));
   }
-  symlinkSync(path.join(root, "node_modules"), path.join(work, "node_modules"),
-    process.platform === "win32" ? "junction" : "dir");
   return work;
 }
 
@@ -36,6 +34,8 @@ export function buildDesktopClient(root = process.cwd()) {
   root = realpathSync(root);
   const pin = readDesktopRelease(root);
   const work = createDesktopWorkspace(root);
+  symlinkSync(path.join(root, "node_modules"), path.join(work, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir");
   // git archive 必须在仓库根执行，否则 Git 仅导出当前子目录。
   const run = (command, args, options) =>
     execute(command, args, command === "git" ? { ...options, cwd: root } : options);
