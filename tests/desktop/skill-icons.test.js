@@ -34,17 +34,30 @@ test("桌面暂存内置图标并保留网页产物，两端均无额外页脚",
   const png = Buffer.from("89504e470d0a1a0a", "hex");
   const remoteId = "skill_0000000000000001";
   const localId = "skill_0000000000000002";
+  const webpUrl = "/assets/skills/skill_preview_s6_7050580.webp";
+  const slots = "assets/SkillQueryPanel-local.css";
+  const svg = '<svg width="100%"><rect fill="none"/></svg>';
+  const background = '.sq-selected{background:url("data:image/svg+xml,' + encodeURIComponent(svg) + '")}';
+  writeFileSync(path.join(web, slots), background, "utf8");
   const runtime = JSON.stringify({ skills: [
     { id: remoteId, name: "远程技能", iconUrl: "https://example.com/icon.png" },
+    { id: "skill_preview_s6_7050580", name: "跳水", iconUrl: webpUrl },
     { id: localId, name: "临时技能", iconUrl: `/assets/skills/${localId}.png` },
   ] });
   writeFileSync(path.join(web, "data/runtime.json"), runtime);
+  writeFileSync(path.join(web, webpUrl), Buffer.from("524946460c000000574542505650385800000000", "hex"));
   writeFileSync(path.join(web, `assets/skills/${localId}.png`), png);
   expect(() => verifyDesktopSkillIcons(web)).toThrow("未内置");
   expect(() => prepareDesktopClient(root)).toThrow();
   writeFileSync(path.join(root, `data/desktop-skill-icons/${remoteId}.png`), png);
   const staged = prepareDesktopClient(root);
-  expect(verifyDesktopSkillIcons(staged)).toBe(2);
+  expect(verifyDesktopSkillIcons(staged)).toBe(3);
+  expect(readFileSync(path.join(staged, slots), "utf8")).toContain('url("./SkillQueryPanel-local-slot-0.svg")');
+  expect(readFileSync(path.join(staged, "assets/SkillQueryPanel-local-slot-0.svg"), "utf8")).toBe(svg);
+  expect(readFileSync(path.join(web, slots), "utf8")).toBe(background);
+  writeFileSync(path.join(staged, webpUrl), png);
+  expect(() => verifyDesktopSkillIcons(staged)).toThrow("损坏：跳水");
+  writeFileSync(path.join(staged, webpUrl), readFileSync(path.join(web, webpUrl)));
   expect(existsSync(path.join(staged, "plugins"))).toBe(false);
   expect(readFileSync(path.join(web, "plugins/wild-spirit-detector/index.html"), "utf8")).toBe("CN Web plugin page");
   expect(readFileSync(path.join(staged, "assets/plugins/keep.txt"), "utf8")).toBe("shared plugin-named resource");

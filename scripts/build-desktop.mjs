@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { prepareDesktopClient } from "./desktop-skill-icons.mjs";
+import { desktopBuilderConfig, verifyDesktopApp } from "./desktop-release.mjs";
+import { verifyDesktopSkillIcons } from "./desktop-skill-icons.mjs";
 import {
   verifyPackagedBundle,
   verifySourceBundle,
@@ -22,11 +23,12 @@ const electronVersion = JSON.parse(
   readFileSync(path.join(projectRoot, "node_modules", "electron", "package.json"), "utf8"),
 ).version;
 
-verifySourceBundle(projectRoot);
-const clientRoot = prepareDesktopClient(projectRoot);
+const { version, clientRoot } = verifyDesktopApp(projectRoot);
+verifySourceBundle(projectRoot, clientRoot);
+verifyDesktopSkillIcons(clientRoot);
 const buildConfig = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).build;
-const configPath = `${clientRoot}.json`;
-writeFileSync(configPath, JSON.stringify({ ...buildConfig, extraResources: [{ from: clientRoot, to: "client" }] }), "utf8");
+const configPath = path.join(outputDirectory, "desktop-builder.json");
+writeFileSync(configPath, JSON.stringify(desktopBuilderConfig(buildConfig, { version, clientRoot })), "utf8");
 
 function runBuilder(argumentsList) {
   const result = spawnSync(process.execPath, [builderCli, ...argumentsList], {
@@ -34,6 +36,7 @@ function runBuilder(argumentsList) {
     env: process.env,
     stdio: "inherit",
   });
+  if (result.status === 0) verifyPackagedBundle(projectRoot, { clientRoot, version });
   return result.status ?? 1;
 }
 
@@ -58,15 +61,11 @@ if (hasReusableElectron) {
       `--config.electronDist=${extractedElectron}`,
       `--config.directories.output=${outputDirectory}`,
     ]);
-  if (status === 0) verifyPackagedBundle(projectRoot);
   process.exit(status);
 }
 
 const initialStatus = runBuilder(baseArguments);
-if (initialStatus === 0) {
-  verifyPackagedBundle(projectRoot);
-  process.exit(0);
-}
+if (initialStatus === 0) process.exit(0);
 
 const extractionCompleted = isReusableElectron(extractedElectron);
 if (!extractionCompleted) process.exit(initialStatus);
@@ -76,5 +75,4 @@ const retryStatus = runBuilder([
     `--config.electronDist=${extractedElectron}`,
     `--config.directories.output=${outputDirectory}`,
   ]);
-if (retryStatus === 0) verifyPackagedBundle(projectRoot);
 process.exit(retryStatus);

@@ -58,19 +58,19 @@ export function assertDesktopIdentity(packageJson) {
   }
 }
 
-export function verifySourceBundle(projectRoot) {
+export function verifySourceBundle(projectRoot, clientRoot = path.join(projectRoot, "dist/client")) {
   const packageJsonPath = path.join(projectRoot, "package.json");
   assertDesktopIdentity(JSON.parse(readFileSync(packageJsonPath, "utf8")));
   assertNoLegacyBrand([
     packageJsonPath,
     path.join(projectRoot, "desktop"),
-    path.join(projectRoot, "dist", "client"),
+    clientRoot,
   ]);
 }
 
-export function verifyPackagedBundle(projectRoot) {
+export function verifyPackagedBundle(projectRoot, { clientRoot = path.join(projectRoot, "dist/client"), version } = {}) {
   const resources = path.join(projectRoot, "release", "win-unpacked", "resources");
-  if (existsSync(path.join(projectRoot, "dist/client/pre/index.html")) &&
+  if (existsSync(path.join(clientRoot, "pre/index.html")) &&
       !existsSync(path.join(resources, "client/pre/index.html"))) {
     throw new Error("桌面包缺少预览入口：pre/index.html");
   }
@@ -79,6 +79,9 @@ export function verifyPackagedBundle(projectRoot) {
   const extracted = mkdtempSync(path.join(tmpdir(), "rock-calculator-asar-"));
   try {
     extractAll(asarPath, extracted);
+    if (version && JSON.parse(readFileSync(path.join(extracted, "package.json"), "utf8")).version !== version) {
+      throw new Error("Windows 安装包版本与桌面配置不一致");
+    }
     assertNoLegacyBrand([extracted, path.join(resources, "client")]);
   } finally {
     rmSync(extracted, { force: true, recursive: true });

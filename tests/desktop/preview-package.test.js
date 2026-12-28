@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { verifyPackagedBundle } from "../../scripts/verify-package-branding.mjs";
+import { readDesktopRelease } from "../../scripts/desktop-release.mjs";
 
 test("桌面打包门禁验证两频道图标，并拒绝遗漏已构建的预览入口", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "desktop-preview-package-"));
@@ -25,10 +26,12 @@ test("桌面打包门禁验证两频道图标，并拒绝遗漏已构建的预�
   writeFileSync(sourcePreview, '<div id="root"></div>', "utf8");
   const app = path.join(root, "app");
   mkdirSync(app);
-  writeFileSync(path.join(app, "package.json"), JSON.stringify({ name: "rock-calculator" }), "utf8");
+  const { version } = readDesktopRelease(process.cwd());
+  writeFileSync(path.join(app, "package.json"), JSON.stringify({ name: "rock-calculator", version }), "utf8");
   await createPackage(app, path.join(resources, "app.asar"));
 
-  expect(() => verifyPackagedBundle(root)).not.toThrow();
+  expect(() => verifyPackagedBundle(root, { version })).not.toThrow();
+  expect(() => verifyPackagedBundle(root, { version: "0.0.0" })).toThrow("版本与桌面配置不一致");
   const previewIcon = path.join(client, `pre/assets/skills/${skillId}.png`);
   writeFileSync(previewIcon, "broken", "utf8");
   expect(() => verifyPackagedBundle(root)).toThrow("损坏：预览技能");
