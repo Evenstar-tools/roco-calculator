@@ -107,7 +107,8 @@ export function buildFormulaAudit(result) {
         Number(result.staticPowerSourceAdds?.inheritedBurst) || 0,
       markFixed: Number(result.staticPowerSourceAdds?.mark) || 0,
       traitFixed: Number(traitFixedPower?.input) || 0,
-      static: result.staticPower ?? sameType?.before ?? displayPower?.before ?? manualPower?.after,
+      static: result.staticPower ?? sameType?.before ?? displayPower?.before ??
+        (manualPower?.label === "手动静态威力" ? manualPower.after : undefined),
       effective: sameType?.before ?? displayPower?.before ?? manualPower?.after,
       fixedSteps: stepByLabel(result, "手动显示威力") ? [] : fixedSteps,
       percentBefore: percentPower?.before,
@@ -465,7 +466,7 @@ export function FormulaAudit({ result, bySource = false }) {
         <span>{entityName("skill", { name: audit.skillName })}</span>
       </header>
 
-      {!showTable && <FormulaRow title={tc("静态威力")} tone="power">
+      {!showTable && power.static != null && <FormulaRow title={tc("静态威力")} tone="power">
         <AuditChip label={power.manual ? "手动" : "技能"} tone="power" value={displayNumber(power.static)} />
       </FormulaRow>}
 

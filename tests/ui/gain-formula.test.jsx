@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { FormulaAudit, buildFormulaAudit } from "../../src/components/AdvancedOptions.jsx";
+import { displayedSkillPower } from "../../src/components/SingleSkillEditor.jsx";
 
 test("威力和魔攻原位标来源，去掉公式顶部的使用摘要", () => {
   const source = { kind: "skill", id: "coax", name: "撒娇", count: 1, amount: 10 };
@@ -15,6 +16,14 @@ test("威力和魔攻原位标来源，去掉公式顶部的使用摘要", () =>
   expect(buildFormulaAudit(result).formulaPower.internal).toBe(97.5);
   expect(buildFormulaAudit(result).formulaPower.displayed).toBe(97);
   expect(container.querySelectorAll(".formula-audit__row")[1]).toHaveTextContent("基础50+撒娇×110→加成后威力97.5");
+});
+
+test("占星术只填面板时不反填一个同值的静态威力", () => {
+  const result = { status: "exact", skillName: "占星术", panelPower: 80, displayPower: 80, effectivePower: 80, powerSource: "manual-panel",
+    formulaSteps: [{ label: "手动显示威力", before: 80, input: 80, after: 80 }] };
+  expect(buildFormulaAudit(result).power.static).toBeUndefined();
+  expect(displayedSkillPower({ basePower: null }, result)).toBeUndefined();
+  expect(buildFormulaAudit({ ...result, staticPower: 40 }).power.static).toBe(40);
 });
 
 test("旧记录缺少威力基础时不把攻击面板变化当作固定威力", () => {

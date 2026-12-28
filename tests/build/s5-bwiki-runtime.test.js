@@ -112,6 +112,9 @@ describe("isolated BWIKI S5 runtime", () => {
   it("serves the announced December stats and marks only the ranked-only spirit and skill pairs", () => {
     const nature = JSON.parse(readFileSync(new URL("../../public/tools/s5-nature/data/catalog.json", import.meta.url), "utf8"));
     const restored = withWebPreview(restoreS5RuntimeRelations(packS5RuntimeRelations(runtime)));
+    const shark = restored.spirits.find(row => row.fullName === "乐乐鲨");
+    expect(shark.raceStats).toMatchObject({ hp: 103, physicalAttack: 101, magicalAttack: 42, total: 488 });
+    expect(shark.raceStats).toEqual(nature.spirits.find(row => row.id === shark.id).raceStats);
     for (const [name, expected] of [
       ["阿布", { speed: 90, total: 568 }],
       ["超能阿布", { speed: 90, total: 568 }],

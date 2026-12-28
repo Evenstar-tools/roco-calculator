@@ -37,6 +37,7 @@ export function displayedSkillPower(skill, result) {
   ) {
     return Number(result.resolvedPower);
   }
+  if (result?.powerSource === "manual-panel" && skill?.basePower == null) return undefined;
   return result?.skillPower ?? result?.effectivePower;
 }
 

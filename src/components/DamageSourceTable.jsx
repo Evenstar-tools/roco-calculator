@@ -8,6 +8,7 @@ function factor(name, value) {
 
 function MainPower({ audit, expanded }) {
   const { power, formulaPower } = audit;
+  if (power.manualPanel && power.static == null) return <>手动显示威力 {fmt(formulaPower.displayed)}</>;
   const factors = formulaPower.factors.filter(item => item.value !== 1);
   const label = power.manual ? "手动静态" : "静态威力";
   return <>
