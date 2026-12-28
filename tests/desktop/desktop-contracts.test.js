@@ -47,7 +47,7 @@ describe("desktop identity contracts", () => {
       'app.commandLine.appendSwitch("disable-direct-composition")',
     );
     expect(desktopMain).toContain('window.once("ready-to-show"');
-    const { sourceRevision } = JSON.parse(await readFile("config/preview-release.json", "utf8"));
+    const { sourceRevision } = JSON.parse(await readFile("config/desktop-release.json", "utf8"));
     const releaseManifest = JSON.parse(execFileSync("git", ["show", `${sourceRevision}:public/manifest.webmanifest`], { encoding: "utf8" }));
     expect(desktopMain).toContain(`const APP_TITLE = ${JSON.stringify(releaseManifest.name)};`);
     expect(desktopMain).toContain("icon: getAppIconPath()");

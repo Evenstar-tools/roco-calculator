@@ -1,8 +1,8 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getWishPowerIconUrl } from "../src/data/wish-power-icons.js";
 
-const localIconPattern = /^\/assets\/skills\/(?:skill_[a-zA-Z0-9_-]+|wish-power\/\d+)\.png$/u;
+const localIconPattern = /^\/assets\/skills\/(?:skill_[a-zA-Z0-9_-]+\.(?:png|webp)|wish-power\/\d+\.png)$/u;
 
 function clientChannels(clientRoot) {
   const channels = [{ root: clientRoot, runtime: "data/runtime.json" }];
@@ -24,7 +24,11 @@ function verifySkillIcons(channelRoot, skills) {
   for (const skill of skills) {
     if (!localIconPattern.test(skill.iconUrl ?? "")) throw new Error(`技能图标未内置：${skill.name}`);
     const bytes = readFileSync(path.join(channelRoot, skill.iconUrl));
-    if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error(`技能图标损坏：${skill.name}`);
+    const valid = skill.iconUrl.endsWith(".webp")
+      ? bytes.length >= 20 && bytes.toString("ascii", 0, 4) === "RIFF" &&
+        bytes.readUInt32LE(4) + 8 === bytes.length && /^WEBPVP8[ XL]$/u.test(bytes.toString("ascii", 8, 16))
+      : bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    if (!valid) throw new Error(`技能图标损坏：${skill.name}`);
   }
 }
 
@@ -60,12 +64,31 @@ function prepareSkillIcons(projectRoot, channelRoot, skills) {
   }
 }
 
-export function prepareDesktopClient(projectRoot) {
+// 技能检索的虚线槽位在网页里是内联 SVG。桌面只允许同源图片。
+function stageQueryBackground(root) {
+  const assets = path.join(root, "assets");
+  if (!existsSync(assets)) return;
+  for (const file of readdirSync(assets).filter(name => /^SkillQueryPanel-[\w-]+\.css$/u.test(name))) {
+    const css = readFileSync(path.join(assets, file), "utf8");
+    let index = 0;
+    const local = css.replace(/url\("data:image\/svg\+xml,([^"]+)"\)/gu, (_, encoded) => {
+      const svg = decodeURIComponent(encoded);
+      if (!/^<svg [^<>]+><rect [^<>]+\/><\/svg>$/u.test(svg)) {
+        throw new Error("请核对技能检索新增的内联图片");
+      }
+      const name = file.slice(0, -4) + "-slot-" + index++ + ".svg";
+      writeFileSync(path.join(assets, name), svg, "utf8");
+      return 'url("./' + name + '")';
+    });
+    if (local !== css) writeFileSync(path.join(assets, file), local, "utf8");
+  }
+}
+
+export function prepareDesktopClient(projectRoot, webRoot = path.resolve(projectRoot, "dist/client")) {
   const output = path.join(projectRoot, "release");
   mkdirSync(output, { recursive: true });
   // 独立暂存桌面资源，不改动用于网页发布的 dist/client。
   const clientRoot = mkdtempSync(path.join(output, "desktop-client-"));
-  const webRoot = path.resolve(projectRoot, "dist/client");
   // The root plugin introductions are Web-only; other plugin-named assets remain bundled.
   cpSync(webRoot, clientRoot, {
     recursive: true,
@@ -73,6 +96,7 @@ export function prepareDesktopClient(projectRoot) {
   });
   for (const channel of clientChannels(clientRoot)) {
     // 网页底部导航只用于网站发现；桌面副本从加载前移除，避免闪现。
+    stageQueryBackground(channel.root);
     for (const relativePath of channel.catalog ? [] : ["index.html", "dianlu/index.html"]) {
       const pagePath = path.join(channel.root, relativePath);
       const html = readFileSync(pagePath, "utf8");

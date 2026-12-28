@@ -21,8 +21,7 @@ import {
 const APP_SCHEME = "app";
 const APP_ORIGIN = "app://calculator/";
 const APP_NAME = "洛克计算器";
-const APP_TITLE = "洛克计算器 · S5「圣龙宝藏」";
-const PREVIEW_TITLE = "洛克计算器 · S5 抢先体验";
+const APP_TITLE = "洛克计算器 · S6「共绘祈愿」";
 const APP_USER_MODEL_ID = "cn.rock.calculator";
 
 protocol.registerSchemesAsPrivileged([
@@ -57,6 +56,7 @@ function getMimeType(filePath) {
       ".jpeg": "image/jpeg",
       ".jpg": "image/jpeg",
       ".js": "text/javascript",
+      ".mjs": "text/javascript",
       ".json": "application/json",
       ".png": "image/png",
       ".svg": "image/svg+xml",
@@ -121,7 +121,7 @@ function createMainWindow({ visible = true, entryPath = "/" } = {}) {
     minWidth: 900,
     minHeight: 640,
     show: false,
-    title: entryPath === "/pre/" ? PREVIEW_TITLE : APP_TITLE,
+    title: APP_TITLE,
     icon: getAppIconPath(),
     backgroundColor: "#f4f6fb",
     webPreferences: {
@@ -134,8 +134,9 @@ function createMainWindow({ visible = true, entryPath = "/" } = {}) {
 
   window.setMenuBarVisibility(false);
   const updateWindowTitle = () => {
-    const isPreview = window.webContents.getURL().startsWith(`${APP_ORIGIN}pre/`);
-    window.setTitle(isPreview ? PREVIEW_TITLE : APP_TITLE);
+    const international = /^(?:\/global\/|\/jp\/|\/en\/)/u.test(new URL(window.webContents.getURL() || APP_ORIGIN).pathname);
+    const clientTitle = international ? APP_NAME + " · 国际服" : APP_TITLE;
+    window.setTitle(app.isPackaged ? clientTitle + " · Windows v" + app.getVersion() : clientTitle);
   };
   window.webContents.on("page-title-updated", (event) => {
     event.preventDefault();
@@ -181,8 +182,7 @@ async function collectOfflineSmokeResult(window, entryPath = "/") {
         defenderPicker: Boolean(
           document.querySelector('[aria-label="防御方精灵"]')
         ),
-        loading: document.body.textContent.includes("正在加载 S4「季中」数据") ||
-          document.body.textContent.includes("正在加载 S5"),
+        loading: document.body.textContent.includes("正在加载 S6"),
         siteFooterCount: document.querySelectorAll("footer.site-links").length,
       }))()
     `);
@@ -197,7 +197,9 @@ async function collectOfflineSmokeResult(window, entryPath = "/") {
         return response.json();
       })
       .then((snapshot) => ({
-        dataVersion: snapshot.meta?.id ?? "",
+        dataVersion: snapshot.meta?.catalogVersion ?? snapshot.meta?.id ?? "",
+        seasonId: snapshot.meta?.seasonId,
+        catalogVersion: snapshot.meta?.catalogVersion,
         declaredSkills: snapshot.meta?.counts?.skills ?? null,
         declaredSpirits: snapshot.meta?.counts?.spirits ?? null,
         learnsets: snapshot.learnsets.length,
@@ -255,7 +257,8 @@ async function collectOfflineSmokeResult(window, entryPath = "/") {
   // 数量期望来自打包内 runtime.json 自身声明的 meta.counts：
   // 只校验内部一致性，赛季增删精灵不需要改桌面代码。
   const ok =
-    (entryPath !== "/pre/" || shell?.heading.includes("S5")) &&
+    data.seasonId === "S6" &&
+    !window.webContents.getURL().startsWith(`${APP_ORIGIN}pre/`) &&
     shell?.attackerPicker === true &&
     shell?.defenderPicker === true &&
     shell?.loading === false &&
@@ -275,7 +278,10 @@ async function collectOfflineSmokeResult(window, entryPath = "/") {
   return {
     ok,
     mode: "offline",
-    origin: new URL(entryPath, APP_ORIGIN).href,
+    origin: window.webContents.getURL(),
+    appVersion: app.getVersion(),
+    seasonId: data.seasonId,
+    catalogVersion: data.catalogVersion,
     heading: shell?.heading ?? "",
     attackerPicker: shell?.attackerPicker ?? false,
     defenderPicker: shell?.defenderPicker ?? false,
