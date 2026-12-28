@@ -6,6 +6,11 @@ import {
 
 const choiceCache = new WeakMap();
 
+export function skillForSpirit(skill, spiritId) {
+  const cost = skill?.costBySpiritId?.[spiritId];
+  return cost == null ? skill : { ...skill, cost };
+}
+
 function entryId(entry) {
   if (typeof entry === "string") return entry;
   return entry?.skillId ?? entry?.id ?? null;
@@ -70,7 +75,7 @@ export function getSkillChoices(snapshot, spiritId) {
   const rankedBans = new Set(spirits[spiritId]?.rankedBannedSkillIds);
   const bossTrial = spirits[spiritId]?.previewDefaults?.authority === "boss-trial";
   const legal = legalIds
-    .map((id) => byId[id])
+    .map((id) => skillForSpirit(byId[id], spiritId))
     .filter(Boolean)
     .map((skill) => ({ ...skill, learnable: true, ...(bloodlineIds.has(skill.id) ? { bloodlineSkill: true } : {}),
       ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));

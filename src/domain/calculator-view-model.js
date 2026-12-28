@@ -8,7 +8,7 @@ import { calculateMatchup } from "./calculate.js";
 import { linkedNegativeStatusContext } from "./negative-status-context.js";
 import { resolveBattleSpirit } from "./battle-form.js";
 import { getNatureMultipliers } from "./natures.js";
-import { getSkillChoices } from "./skill-loadout.js";
+import { getSkillChoices, skillForSpirit } from "./skill-loadout.js";
 import { calculateAllPanelStats, hasCompleteRaceStats } from "./stat.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import {
@@ -212,7 +212,7 @@ function describeTraitWithSkillPowerBonuses(description, bonuses) {
 
 export function getPanelView(spirit, side, stages = {}) {
   const panel = calculateAllPanelStats({
-    raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
+    spirit, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: side.displayIvs,
     natureMultipliers: getNatureMultipliers(side.nature),
     level: typeof side.combatLevel === "number" ? side.combatLevel
@@ -377,13 +377,13 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
   const directionResult = calculation[direction];
   const selected = directionResult.selectedResult;
   const defenderPanels = calculateAllPanelStats({
-    raceStats: defender.raceStats, egg: defender.moeEgg && !defender.moePending,
+    spirit: defender, egg: defender.moeEgg && !defender.moePending,
     displayIvs: defenseSide.displayIvs,
     natureMultipliers: getNatureMultipliers(defenseSide.nature),
     level: defenseSide.level,
   });
   const attackerPanels = calculateAllPanelStats({
-    raceStats: attacker.raceStats, egg: attacker.moeEgg && !attacker.moePending,
+    spirit: attacker, egg: attacker.moeEgg && !attacker.moePending,
     displayIvs: attackSide.displayIvs,
     natureMultipliers: getNatureMultipliers(attackSide.nature),
     level: attackSide.level,
@@ -773,7 +773,7 @@ export function buildCalculatorViewModel({
     : null;
   const attackerPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: attacker.raceStats, egg: attacker.moeEgg && !attacker.moePending,
+        spirit: attacker, egg: attacker.moeEgg && !attacker.moePending,
         displayIvs: state.sides.attacker.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.attacker.nature),
         level: state.sides.attacker.level,
@@ -781,7 +781,7 @@ export function buildCalculatorViewModel({
     : null;
   const defenderPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: defender.raceStats, egg: defender.moeEgg && !defender.moePending,
+        spirit: defender, egg: defender.moeEgg && !defender.moePending,
         displayIvs: state.sides.defender.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.defender.nature),
         level: state.sides.defender.level,
@@ -807,7 +807,8 @@ export function buildCalculatorViewModel({
   const activeChoices =
     attackSideKey === "attacker" ? attackerChoices : defenderChoices;
   const selectedSingle =
-    getSkill(snapshot, attackSide.skills.single) ?? (canCalculate ? activeChoices[0] ?? snapshot.skills[0] : null);
+    skillForSpirit(getSkill(snapshot, attackSide.skills.single), attackSide.spiritId) ??
+    (canCalculate ? activeChoices[0] ?? snapshot.skills[0] : null);
   let calculation;
   if (!configurationReady) {
     calculation = unresolvedCalculation(

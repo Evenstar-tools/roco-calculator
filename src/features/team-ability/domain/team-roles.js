@@ -11,7 +11,7 @@ export function teamPanel(spirit, member) {
       spirit.calculationStatus === "pending-race-stats" || spirit.previewIdentity?.raceStatsPlaceholder ||
       member.ivsPending || !QUICK_STATS.every(key => Number.isFinite(member.displayIvs[key]))) return null;
   const stats = calculateAllPanelStats({
-    raceStats: spirit.raceStats, displayIvs: member.displayIvs,
+    spirit, displayIvs: member.displayIvs,
     natureMultipliers: getNature(member.natureId).multipliers, level: 60,
   });
   return {

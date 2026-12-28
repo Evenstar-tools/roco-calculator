@@ -112,7 +112,7 @@ export function carriedSkillTotalCost(side, mode, skillsById, costOverrides, { r
     const context = { ...directionContext, ...details.context, ...costOverrides?.context, ...details.overrides?.context };
     const manualCost = input ? finiteNumber(context[input.id], context.actualSkillCost) : undefined;
     if (manualCost !== undefined) return Math.min(input.max ?? Infinity, Math.max(0, manualCost));
-    const { cost } = s6TrackedCost(skill, context, inputs);
+    const { cost } = s6TrackedCost(skill, context, inputs, side.spiritId ?? side.spirit?.id);
     if (cost == null || cost === "" || !Number.isFinite(Number(cost))) return null;
     if (requireKnown && (!Number.isSafeInteger(cost) || cost < 0)) return null;
     const anger = side.s6Turn?.anger;
@@ -148,7 +148,7 @@ export function resolveCombatant(
   const panelStats =
     side.panelStats ??
     calculateAllPanelStats({
-      raceStats: spirit.raceStats,
+      spirit,
       displayIvs: side.displayIvs,
       natureMultipliers: resolveNatureMultipliers(side, snapshot),
       level,

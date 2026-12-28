@@ -129,7 +129,7 @@ export function createSpeedTargets({
         profileLabel: profile.label,
         qualifier: `${variant.level !== 60 ? `${variant.level}级·` : ""}${spirit.raceStats.speed}种族·${profile.label}`,
         speed: calculatePanelStat({
-          kind: "speed", race: spirit.raceStats.speed,
+          spirit, kind: "speed", race: spirit.raceStats.speed,
           displayIv: profile.displayIv, natureMultiplier: profile.natureMultiplier,
           level: variant.level,
         }),
@@ -174,7 +174,7 @@ export function createSpeedSpecialTargets({ profileId = "positive-max", snapshot
         : null;
       const carriedSkills = [sourceSkill?.id, extraElectricSkill?.id].filter(Boolean);
       const baseSpeed = calculatePanelStat({
-        kind: "speed", race: spirit.raceStats.speed,
+        spirit, kind: "speed", race: spirit.raceStats.speed,
         displayIv: profile.displayIv, natureMultiplier: profile.natureMultiplier,
       });
       const hasBeastFlowerTrait = (spirit.traitIds ?? []).some((traitId) =>

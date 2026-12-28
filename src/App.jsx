@@ -892,7 +892,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const direction = side === "attacker" ? "reverse" : "forward";
     const source = stateRef.current.sides[side];
     const official = getSpirit(snapshot, source);
-    const officialHp = official ? calculateAllPanelStats({ raceStats: official.raceStats,
+    const officialHp = official ? calculateAllPanelStats({ spirit: official,
       displayIvs: source.displayIvs, natureMultipliers: getNatureMultipliers(source.nature),
       level: resolveS5PreviewBattleLevel(snapshot, stateRef.current, side) }).hp : null;
     const hp = balance.getHpInputMode(direction) === "percent" && officialHp !== null
@@ -1196,7 +1196,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
     const healthDirection =
       side === "attacker" ? latest.directions.reverse : latest.directions.forward;
     const panelStats = calculateAllPanelStats({
-      raceStats: spirit.raceStats,
+      spirit,
       displayIvs: latest.sides[side].displayIvs,
       natureMultipliers: getNatureMultipliers(latest.sides[side].nature),
       level: resolveS5PreviewBattleLevel(snapshot, latest, side),

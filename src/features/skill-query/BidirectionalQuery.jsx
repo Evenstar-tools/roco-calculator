@@ -3,7 +3,8 @@ import { ArrowLeft, CaretDown, CaretRight, CheckCircle, Eye, EyeSlash, Magnifyin
 import { SkillIcon } from "../../components/SkillIcon.jsx";
 import { ElementIcon } from "../../components/ElementIcon.jsx";
 import { EntityChangeHint } from "../../components/EntityChangeHint.jsx";
-import { categoryNames } from "./catalog.js";
+import { categoryNames, skillCostLabel } from "./catalog.js";
+import { skillForSpirit } from "../../domain/skill-loadout.js";
 import { matchesSource, previewFinalForms, querySpiritFamilies, skillMatchesQuery, spiritSkills } from "./query-model.js";
 import SkillQueryEffect from "./SkillQueryEffect.jsx";
 import SpiritStatRadar from "./SpiritStatRadar.jsx";
@@ -261,7 +262,8 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const typeSelect = (value, update, label, options = types) => <select aria-label={t(label)} value={value} onChange={(event) => update(event.target.value)}><option value="">{t("全部属性")}</option>{options.filter(Boolean).map((item) => <option key={item} value={item}>{typeName(item)}</option>)}</select>;
   const categorySelect = (value, update, label) => <select aria-label={t(label)} value={value} onChange={(event) => update(event.target.value)}><option value="">{t("全部种类")}</option>{Object.entries(categoryNames).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select>;
   const skillKind = skill => <><ElementIcon type={skill.type} size={16} />{skill.type ? typeName(skill.type) : t("系别待确认")} · {skill.category ? t(categoryNames[skill.category] ?? skill.category) : t("种类待确认")}</>;
-  const spiritSkillCard = (skill, index) => {
+  const spiritSkillCard = (row, index) => {
+    const skill = skillForSpirit(row, spiritId);
     const isNew = !placeholder && gains.some(gain => gain.spiritId === spiritId && gain.skillIds.includes(skill.id));
     const icon = <SkillIcon skill={iconSkill(skill)} size={hideEffects ? 38 : 44} loading={index < 12 ? "eager" : "lazy"} />;
     const name = <strong>{skill.name}{isNew && <em>{t("新学")}</em>}</strong>;
@@ -294,7 +296,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
   const backLabel = t(onBackToSource ? "返回属性查询" : showNew ? "返回新精灵" : "返回匹配结果");
   const skillCard = (skill, index) => <button key={skill.id} data-skill-id={skill.id} aria-label={t(selected.includes(skill.id) ? "取消{name}" : "添加{name}", { name: skill.name })} aria-pressed={selected.includes(skill.id)} aria-disabled={!selected.includes(skill.id) && selected.length === 4} onClick={() => add(skill.id)}>
     <span className="sq-card-heading"><SkillIcon skill={iconSkill(skill)} size={48} loading={index < 12 ? "eager" : "lazy"} /><span><strong>{skill.name}</strong><small>{skillKind(skill)}</small></span>{selected.includes(skill.id) && <CheckCircle className="sq-card-check" size={18} weight="fill" />}</span>
-    {!placeholder && <span className="sq-card-values"><span>{t("威力")} <b>{skill.basePower ?? "—"}</b></span><span>{t("能耗")} <b>{skill.cost ?? "—"}</b></span></span>}
+    {!placeholder && <span className="sq-card-values"><span>{t("威力")} <b>{skill.basePower ?? "—"}</b></span><span>{t("能耗")} <b>{skillCostLabel(skill)}</b></span></span>}
     {!hideEffects && <span className="sq-card-description">{skill.description || t("技能效果待补充")}</span>}
   </button>;
   const effectToggle = <button className="sq-effect-toggle" aria-label={t(hideEffects ? "显示效果说明" : "隐藏效果说明")} title={t(hideEffects ? "显示效果说明" : "隐藏效果说明")} aria-pressed={hideEffects} onClick={toggleEffects}>{hideEffects ? <Eye size={20} /> : <EyeSlash size={20} />}</button>;
@@ -320,7 +322,7 @@ export default function BidirectionalQuery({ season, skills = [], spirits = [], 
     <div className="sq-rail" ref={rail}>
     <aside className={`sq-selection${selected.length === 0 ? " sq-selection--empty" : ""}`} hidden={direction !== "skill" || Boolean(spirit) || learners} aria-label={t("已选技能")}>
       <div className="sq-selected-heading"><strong>{t("已选 {count} / 4", { count: selected.length })}</strong>{selected.length > 0 && <button onClick={() => setSelected([])}>{t("清空")}</button>}</div>
-      <div className="sq-selected">{chosen.map(skill => <div key={skill.id}><SkillIcon skill={iconSkill(skill)} size={32} /><span><strong title={skill.name}>{skill.name}</strong>{!placeholder && <small>{t("威力 {power} · 能耗 {cost}", { power: skill.basePower ?? "—", cost: skill.cost ?? "—" })}</small>}</span>{!placeholder && <EntityChangeHint className="sq-change-hint" changeInfo={skill.changeInfo} />}<button aria-label={t("移除{name}", { name: skill.name })} onClick={() => add(skill.id)}><X size={18} /></button></div>)}</div>
+      <div className="sq-selected">{chosen.map(skill => <div key={skill.id}><SkillIcon skill={iconSkill(skill)} size={32} /><span><strong title={skill.name}>{skill.name}</strong>{!placeholder && <small>{t("威力 {power} · 能耗 {cost}", { power: skill.basePower ?? "—", cost: skillCostLabel(skill) })}</small>}</span>{!placeholder && <EntityChangeHint className="sq-change-hint" changeInfo={skill.changeInfo} />}<button aria-label={t("移除{name}", { name: skill.name })} onClick={() => add(skill.id)}><X size={18} /></button></div>)}</div>
       {selected.length === 4 && <p className="sq-limit" role="status">{t("已选满 4 个技能，请先移除一个。")}</p>}
       {!phone && selected.length > 0 && <button className="sq-show-results" onClick={() => setLearners(true)}>{t("查看匹配家族（{count}）", { count: families.length })}</button>}
     </aside>

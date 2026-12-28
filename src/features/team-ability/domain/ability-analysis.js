@@ -18,6 +18,7 @@ const DURABILITY_OBJECTIVES = Object.freeze([
 
 function panelStatsFor(configuration, displayIvs = configuration.displayIvs, natureId) {
   return calculateAllPanelStats({
+    spirit: configuration.spirit,
     raceStats: configuration.raceStats,
     level: configuration.level ?? 60,
     displayIvs,

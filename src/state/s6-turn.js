@@ -281,7 +281,7 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   const isAttack = ["physical", "magical", "dual"].includes(skill.category);
   const sameType = (user.types ?? spirit.types)?.includes(skill.type);
   const turn = user.s6Turn ?? {};
-  const ownCost = result?.skillCost ?? s6TrackedCost(skill, context, getSkillEffectInputs(skill)).cost;
+  const ownCost = result?.skillCost ?? s6TrackedCost(skill, context, getSkillEffectInputs(skill), user.spiritId).cost;
   const notices = [];
   let next = state;
   if (turn.firstAction) next = change(next, side, { firstAction: false });

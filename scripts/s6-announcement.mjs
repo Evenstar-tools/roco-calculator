@@ -318,6 +318,10 @@ function addCandidates(snapshot, baseline, record) {
         throw new Error("首领种族值不完整：" + name);
       }
       row.raceStats = Object.fromEntries(bosses.statOrder.map((stat, index) => [stat, leader.stats[index]]));
+      if (leader.neutralPanel60) {
+        row.previewIdentity.neutralPanel60 = Object.fromEntries(Object.entries(leader.neutralPanel60)
+          .map(([stat, value]) => [stat, { race: row.raceStats[stat], value }]));
+      }
       row.raceStats.total = leader.stats.reduce((sum, value) => sum + value, 0);
       row.calculationStatus = null;
       row.types = [...base.types];

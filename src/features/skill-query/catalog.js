@@ -1,3 +1,8 @@
+export function skillCostLabel(skill) {
+  if (!skill.costBySpiritId) return skill.cost ?? "—";
+  return [...new Set([skill.cost, ...Object.values(skill.costBySpiritId)])].sort((a, b) => a - b).join(" / ");
+}
+
 // 查询目录与计算包一起换季，拒绝缓存中的旧季目录或跨服资料。
 export function assertCatalogRelease(catalog, release) {
   const valid = ["serverId", "dataVersion", "rulesVersion"].every((key) => catalog[key] === release[key]) &&

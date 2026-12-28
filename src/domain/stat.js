@@ -32,6 +32,7 @@ export function hasCompleteRaceStats(raceStats) {
 }
 
 export function calculatePanelStat({
+  spirit,
   kind,
   race,
   displayIv = DEFAULT_DISPLAY_IV,
@@ -45,6 +46,10 @@ export function calculatePanelStat({
   const normalizedIv = normalizeDisplayIv(displayIv);
   const isHp = kind === "hp";
   if (!isHp && numericLevel === 60) {
+    // 首领对照只覆盖原种族、60 级、该项零个体且无性格修正的面板。
+    const observed = spirit?.previewIdentity?.neutralPanel60?.[kind];
+    if (observed && normalizedIv === 0 && Number(natureMultiplier) === 1 &&
+        Number(race) === observed.race && Number.isInteger(observed.value)) return observed.value;
     // 60级速度和双攻双防分别缩放种族、个体。锤头鹳魔攻75/60为176，
     // 彩蝶鲨双防105/0为175，两种配法合并成等效种族105会抹去这个差异。
     const raceTerm = Math.fround(Math.fround(Number(race) / 100) * 110);
@@ -73,7 +78,8 @@ export function calculatePanelStat({
 }
 
 export function calculateAllPanelStats({
-  raceStats,
+  spirit,
+  raceStats = spirit?.raceStats,
   egg = false,
   displayIvs = {},
   natureMultipliers = {},
@@ -86,6 +92,7 @@ export function calculateAllPanelStats({
     STAT_KEYS.map((kind) => [
       kind,
       calculatePanelStat({
+        spirit,
         kind,
         race: raceStats[kind],
         displayIv: displayIvs[kind] ?? DEFAULT_DISPLAY_IV,

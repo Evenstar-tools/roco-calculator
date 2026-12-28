@@ -125,7 +125,7 @@ export function TeamMemberEditor({
     ? calculateAllPanelStats({
         displayIvs: member.displayIvs,
         natureMultipliers: getNatureMultipliers(member.natureId),
-        raceStats: spirit.raceStats,
+        spirit,
       })
     : null;
   const durability = panel
@@ -369,7 +369,7 @@ export function TeamMemberEditor({
 
             <div className="team-member-editor__skills" ref={listRef}>
               {skillEntries.map((entry, skillIndex) => {
-                const skill = skillById.get(entryId(entry));
+                const skill = legalSkills.find(item => item.id === entryId(entry)) ?? skillById.get(entryId(entry));
                 const description = global && skill ? localizeGlobalSkill(skill, locale).description : skill?.description;
                 const bloodline = bloodlineSkillIds.has(skill?.id);
                 const conflict = conflictIds.has(skill?.id);

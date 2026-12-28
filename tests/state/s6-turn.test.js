@@ -8,6 +8,8 @@ import { selectSpirit, switchBattleForm } from "../../src/state/calculator-sessi
 import { applyBattleActivation, applyYarnTransformation } from "../../src/state/battle-activation.js";
 import { s6TurnAction } from "../../src/state/s6-turn.js";
 import { isValidS6Turn } from "../../src/state/s6-turn-storage.js";
+import { getSkillChoices } from "../../src/domain/skill-loadout.js";
+import { carriedSkillTotalCost } from "../../src/domain/skill-result/loadout.js";
 
 let snapshot;
 beforeAll(async () => { snapshot = withCalculatorExtras(await buildS6PreviewRuntime()); }, 20000);
@@ -225,6 +227,35 @@ it("画地为牢只禁非本系，计算与使用都限制，三回合后恢复"
   expect(results(state)[0].reason).toContain("1回合");
   expect(results(turn(state, "end"))[0].actualPower).toBe(65);
 });
+it("占星术可按本次显示威力直接计算，清空后仍需输入，静态威力另算加成", () => {
+  const slot = entry("占星术", { s6BaseCost: 3 });
+  const state = battle("绿草精灵", "迪莫", [slot]);
+  expect(results(state)[0]).toMatchObject({ status: "needs_input", reason: expect.stringContaining("显示威力") });
+  slot.overrides = { powerOverride: { mode: "panel", value: 80 } };
+  const hit = results(state)[0];
+  expect(hit).toMatchObject({ status: "exact", panelPower: 80, skillCost: 3, powerSource: "manual-panel" });
+  expect(hit.totalDamage).toBeGreaterThan(0);
+  expect(hit.staticPower).toBeUndefined();
+  state.marks.attacker.positive = { id: "reassembly", stacks: 1 };
+  expect(results(state)[0]).toMatchObject({ status: "needs_input", reason: expect.stringContaining("重组") });
+  slot.overrides.powerOverride.mode = "static";
+  expect(results(state)[0]).toMatchObject({ status: "exact", staticPower: 80, powerSource: "manual-static" });
+  expect(results(state)[0].reassemblyDamage).toBeGreaterThan(0);
+  delete slot.overrides;
+  expect(results(state)[0].status).toBe("needs_input");
+});
+
+it("降灵按自学与技能石编号区分能耗，选招、实战和携带总费一致", () => {
+  const skills = Object.fromEntries(snapshot.skills.map(skill => [skill.id, skill]));
+  for (const [name, cost] of [["小红侍", 4], ["绯纱魅影", 4], ["迪莫", 2]]) {
+    const state = battle(name, "立方人", [entry("降灵")]);
+    const user = state.sides.attacker;
+    expect(getSkillChoices(snapshot, user.spiritId).find(row => row.name === "降灵").cost).toBe(cost);
+    expect(carriedSkillTotalCost(user, "four", skills)).toBe(cost);
+    expect(results(state)[0].skillCost).toBe(cost);
+  }
+});
+
 it("甜味信息素按实际能耗跨档结余，未知费用不会使嗅迹加威力", () => {
   let state = battle("蜜糖砂翁", "立方人", [entry("嗅迹"), entry("占星术", {}, 40), entry("虫茧"), entry("信息素")]);
   state = use(state, 1);

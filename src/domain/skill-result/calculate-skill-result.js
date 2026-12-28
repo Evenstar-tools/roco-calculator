@@ -143,7 +143,7 @@ export function calculateSkillResult({
     if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
   }
   const linkedInputs = Object.keys(linked).length ? { linkedMoeConditions: linked } : {};
-  skill = s6TrackedCost(skill, rawContext, skillControls);
+  skill = s6TrackedCost(skill, rawContext, skillControls, attacker.spiritId ?? attacker.spirit?.id);
   // 只减当前行动，不把整套携带技能的总能耗按四次减免处理。
   const shieldDiscount = attacker.s6NextAction === "思维之盾" ? 5 : 0;
   const anger = attacker.s6Turn?.anger;
@@ -159,6 +159,9 @@ export function calculateSkillResult({
     slotOverrides.powerOverride ??
     details.powerOverride ??
     (mode === "single" ? directionOverrides.powerOverride : undefined);
+  const randomPower = skill.s6CardRule && skill.name === "占星术" && skill.basePower == null;
+  const randomPanel = randomPower && finiteNumber(pendingPowerOverride?.value) !== undefined &&
+    resolvePowerOverride({ current: pendingPowerOverride }).mode === "panel";
   if (skill.s6CardRule && skill.name === "投毒" && poisonCastReady(attacker, rawContext.s6PoisonLayers)) {
     const input = skillControls.find(row => row.contextKey === "s5PoisonPowerGrowthCount");
     const count = projectTriggerContext(rawContext, skillControls)[input.contextKey] ?? 0;
@@ -169,6 +172,7 @@ export function calculateSkillResult({
     ["physical", "magical", "status", "defense"].includes(skill.category);
   const pendingAttackPowerReady =
     (skill.category === "status" || skill.category === "defense") ||
+    randomPanel ||
     finiteNumber(skill.basePower) !== undefined ||
     (pendingPowerOverride?.mode === "static" &&
       finiteNumber(pendingPowerOverride.value) !== undefined);
@@ -182,8 +186,8 @@ export function calculateSkillResult({
             !(pendingPowerOverride?.mode === "static" && finiteNumber(pendingPowerOverride.value) !== undefined)))))
   ) {
     return unresolvedResult(skill, {
-      status: "unsupported",
-      reason: "技能参数待确认，暂不可计算",
+      status: randomPower ? "needs_input" : "unsupported",
+      reason: randomPower ? "请填写占星术本次静态威力或显示威力" : "技能参数待确认，暂不可计算",
       source: skill.provenance?.previewStatus ?? skill.provenance,
     }, { ...linkedInputs, ...(skill.cost != null && skill.introducedSeason === "S6" ? {
       skillCost: pendingCost(),
@@ -578,10 +582,7 @@ export function calculateSkillResult({
     mode === "single" ? directionOverrides.basePowerOverride : undefined,
   );
   const powerOverride = resolvePowerOverride({
-    current:
-      slotOverrides.powerOverride ??
-      details.powerOverride ??
-      (mode === "single" ? directionOverrides.powerOverride : undefined),
+    current: pendingPowerOverride,
     legacyBasePower,
     legacyDisplayedPower: finiteNumber(
       slotOverrides.displayedPower,
@@ -714,11 +715,16 @@ export function calculateSkillResult({
     ),
   );
 
-  const powerResolution = usesLockedPower
+  // 占星术只知道本次面板时，主招直接使用面板。重组另取克制前威力，不能用面板代替。
+  if (randomPanel && sourceMarkEffects.reassemblyMultiplier > 0) {
+    return unresolvedResult(skill, { status: "needs_input", reason: "占星术触发重组，请填写本次静态威力" },
+      { ...linkedInputs, skillCost: resolvedSkillCost });
+  }
+  const powerResolution = usesLockedPower || randomPanel
     ? {
         status: "exact",
         steps: [],
-        value: finiteNumber(lockedPower) ?? 0,
+        value: randomPanel ? powerOverride.value : finiteNumber(lockedPower) ?? 0,
       }
     : resolveSkillPower(skill, context);
   if (powerResolution.status !== "exact") {
@@ -1845,8 +1851,8 @@ export function calculateSkillResult({
     ...(usageSummary ? { usageSummary } : {}),
     skillId: skill.id,
     skillName: skill.name,
-    resolvedPower: powerResolution.value,
-    staticPower,
+    resolvedPower: randomPanel ? undefined : powerResolution.value,
+    staticPower: randomPanel ? undefined : staticPower,
     staticPowerPercentAdds: staticPowerOverride
       ? []
       : [...skillPercentageAdds, ...statusPercentageAdds],
@@ -1856,7 +1862,7 @@ export function calculateSkillResult({
           inheritedBurst: inheritedBurstFixedPowerAdd,
           mark: inheritedChargeFixedPowerAdd,
         },
-    actualPower,
+    actualPower: randomPanel ? undefined : actualPower,
     displayPower: panelPower,
     panelPower,
     powerSource: powerOverride.source,
@@ -1865,7 +1871,7 @@ export function calculateSkillResult({
     skillCost: resolvedCost,
     ...(manualCostInput === undefined && sandstormReduction(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost)) > 0
       ? { sandstormCostReduction: sandstormReduction(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost)) } : {}),
-    skillPower: actualPower,
+    skillPower: randomPanel ? undefined : actualPower,
     effectivePower: panelPower,
     automaticHitCountAdd,
     hitCount: normalizeDamageHitCount(hitCount),

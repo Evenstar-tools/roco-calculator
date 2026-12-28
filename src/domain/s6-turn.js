@@ -1,4 +1,5 @@
 import { projectTriggerContext } from "./trigger-controls.js";
+import { skillForSpirit } from "./skill-loadout.js";
 import { isDamageSkill } from "./wing-extension.js";
 
 export const fieldShieldPercent = 60;
@@ -53,7 +54,8 @@ export function s6CostReduction(user, skill, context, controls) {
   return discount;
 }
 
-export function s6TrackedCost(skill, context, controls) {
+export function s6TrackedCost(skill, context, controls, spiritId) {
+  skill = skillForSpirit(skill, spiritId);
   if (skill.id === "skill_preview_s6_full_impact") {
     const { s6ImpactUses } = projectTriggerContext(context, controls);
     return { ...skill, cost: skill.cost + 2 * Math.max(0, Math.trunc(Number(s6ImpactUses) || 0)) };

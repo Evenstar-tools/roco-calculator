@@ -15,6 +15,7 @@ import { carriedSkillTotalCost } from "../../src/domain/skill-result/loadout.js"
 import { getSkillEffectInputs, getSkillEffectRule } from "../../src/domain/skill-effects.js";
 import { getTraitEffectInputs, getTraitEffectRule } from "../../src/domain/trait-effects.js";
 import { tigerAttack } from "../../src/domain/s6-tiger.js";
+import { calculateAllPanelStats } from "../../src/domain/stat.js";
 import { resolveSkillPower } from "../../src/domain/skill-rules.js";
 import { chooseDefaultSkillIds, getRankedSkillIds, getSkillChoices } from "../../src/domain/skill-loadout.js";
 import { buildCalculatorViewModel, getTraitView } from "../../src/domain/calculator-view-model.js";
@@ -24,7 +25,7 @@ import { createInitialState } from "../../src/state/defaults.js";
 import { resolveSpiritFormRole } from "../../src/features/team-ability/domain/spirit-form-role.js";
 import { canRecommendSpirit } from "../../src/domain/spirit-discovery.js";
 import { previewFinalForms } from "../../src/features/skill-query/query-model.js";
-import { unpackCatalog, skillLearners } from "../../src/features/skill-query/catalog.js";
+import { unpackCatalog, skillLearners, skillCostLabel } from "../../src/features/skill-query/catalog.js";
 import { withS5AnnouncementCatalog } from "../../src/features/skill-query/s5-announcement-catalog.js";
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
@@ -101,15 +102,41 @@ it("首领逐形态绑定六维，按各自的学习表正反查，排除特性�
   }
 });
 
+it("首领仅在视频对应的60级零个体中性面板校正五项", () => {
+  for (const [name, stat, value] of [
+    ["失光迷鹭", "magicalDefense", 197], ["领海至尊", "physicalDefense", 197],
+    ["伊莎贝拉", "speed", 197], ["伊莎贝拉（毒花的样子）", "speed", 197],
+    ["伊莎贝拉（毒花的样子）", "magicalAttack", 219],
+  ]) {
+    const spirit = owner(name);
+    const config = { raceStats: spirit.raceStats, displayIvs: { [stat]: 0 } };
+    const panel = (extra) => calculateAllPanelStats({ ...config, ...extra })[stat];
+    expect(panel({ spirit }), name).toBe(value);
+    expect(panel({}), name).toBe(value + 1);
+    for (const extra of [{ level: 59 }, { displayIvs: { [stat]: 60 } },
+      { natureMultipliers: { [stat]: 1.1 } }, { raceStats: { ...spirit.raceStats, [stat]: 100 } }]) {
+      expect(panel({ spirit, ...extra }), name).toBe(panel(extra));
+    }
+  }
+});
+
 it("逐形态核对六维、特性和学习途径，两个同名技能按学习者往返阵容码", () => {
   const forms = [...catalogData.forms, ...catalogData.supplement.forms];
   expect(new Set(forms.map(form => form.id)).size).toBe(118);
   expect(skill("降灵").cost).toBe(2);
+  expect(skillCostLabel(skill("降灵", current))).toBe("2 / 4");
+  expect(skillCostLabel(skill("降灵", previous))).toBe(2);
   for (const form of forms) {
     const row = owner(form.name);
     expect(row.id).toBe(mapping.spirits[form.id]);
     expect(row.previewIdentity.gameId).toBe(form.id);
     expect(row.traitName).toBe(catalogData.traits[form.traitId].name);
+    const icon = catalogData.traits[form.traitId].icon;
+    if (icon) {
+      const trait = current.traits.find(item => item.id === row.traitIds[0]);
+      expect(trait.iconUrl, row.fullName).toBe("/assets/traits/" + icon);
+      expect(readFileSync("public" + trait.iconUrl).toString("ascii", 8, 12)).toBe("WEBP");
+    }
     expect(catalogData.statKeys.map(k => row.raceStats[k])).toEqual(form.stats);
     const methods = [
       ...Object.entries(form.levels).map(([id, level]) => [Number(id), "默认学习 Lv." + level]),
@@ -129,8 +156,13 @@ it("逐形态核对六维、特性和学习途径，两个同名技能按学习�
   }
   for (const form of catalogData.supplement.forms) expect(owner(form.name, previous)).toBeUndefined();
   const water = owner("水灵（陪伴阿布的样子）");
-  expect(water.rankedBannedSkillIds).toContain(skill("润泽").id);
-  expect(skillLearners(current, skill("润泽").id).some(s => s.id === water.id)).toBe(true);
+  for (const form of [water, owner("圣水守护（陪伴阿布的样子）")]) {
+    const id = skill("润泽").id;
+    expect(form.rankedBannedSkillIds).toContain(id);
+    expect(getRankedSkillIds(runtime, form.id)).not.toContain(id);
+    expect(getSkillChoices(runtime, form.id).find(row => row.id === id)).toMatchObject({ learnable: true, rankedBanned: true });
+    expect(skillLearners(current, id).some(s => s.id === form.id)).toBe(true);
+  }
   expect(owner("魔力猫（陪伴阿布的样子）", current).familyId).not.toBe(owner(water.fullName, current).familyId);
 });
 

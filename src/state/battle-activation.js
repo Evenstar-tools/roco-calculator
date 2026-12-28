@@ -205,7 +205,7 @@ function panelStatsForSide(state, snapshot, side) {
   const configuration = state.sides[side];
   const spirit = getSpirit(snapshot, configuration);
   return calculateAllPanelStats({
-    raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
+    spirit, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: configuration.displayIvs,
     natureMultipliers: getNatureMultipliers(configuration.nature),
     level: resolveS5PreviewBattleLevel(snapshot, state, side),

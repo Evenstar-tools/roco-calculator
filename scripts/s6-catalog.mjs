@@ -15,7 +15,8 @@ export function mappedSkill(skills, id) {
   return skill;
 }
 
-// 同名异号的降灵、光合作用各共用一种计算规则，只在导出时选择对应编号。
+// 同名异号共用技能规则和检索条目，能耗按学习编号绑定，阵容码保留原编号。
+const previewCosts = { 7001050: 4 }; // 小红帽 12/27，小红侍、绯纱魅影的自学降灵。7170140 仍为 2 费。
 function bindSkills(snapshot) {
   for (const { id, ...detail } of supplement.skills) {
     const local = mapping.skills[id];
@@ -104,6 +105,10 @@ export function bindS6Catalog(snapshot, baseline, record) {
       calculationStatus: null, traitName: trait.name, traitDescription: trait.description, traitIds: [trait.id],
       provenance: { ...spirit.provenance, candymo: source(id) } });
     Object.assign(identity, { gameId: id, traitGameId: traitId });
+    if (binding.icon) {
+      check(binding.icon === "candymo-s6-" + traitId + ".webp", name + " 特性图标");
+      trait.iconUrl = "/assets/traits/" + binding.icon;
+    }
     if (trait.introducedSeason === "S6") trait.provenance = { ...trait.provenance, candymo: source(traitId) };
     if (identity.kind === "boss") identity.unknowns = ["正式服复核"];
     const pool = pools.get(spirit.id);
@@ -113,6 +118,10 @@ export function bindS6Catalog(snapshot, baseline, record) {
       const skill = skills.get(mapping.skills[gameId]);
       check(skill && !Object.hasOwn(acquisitions, skill.id) && (!element || skill.type === element), name + " " + gameId);
       acquisitions[skill.id] = [method];
+      if (Object.hasOwn(previewCosts, gameId)) {
+        check(skill.name === "降灵" && skill.cost === 2, name + " 降灵能耗需复核");
+        skill.costBySpiritId = { ...skill.costBySpiritId, [spirit.id]: previewCosts[gameId] };
+      }
       if (baseline.spirits[spirit.id] && !previous.has(skill.id)) baseline.relations.push([spirit.id, skill.id]);
     };
     for (const [skill, level] of Object.entries(form.levels).sort((a, b) => a[1] - b[1])) {

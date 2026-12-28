@@ -28,6 +28,7 @@
       "officialAt": 319,
       "statsAt": 27,
       "stats": [116, 39, 103, 99, 125, 95],
+      "neutralPanel60": { "magicalDefense": 197 },
       "icon": "s6-heron.png",
       "trait": "同调拟态",
       "description": "双方每使用1种不同的共鸣魔法，自己获得80%减伤，持续2回合。（场下触发时可储存）"
@@ -39,6 +40,7 @@
       "officialAt": 265,
       "statsAt": 42,
       "stats": [137, 55, 139, 125, 141, 50],
+      "neutralPanel60": { "physicalDefense": 197 },
       "icon": "Feature_200112.webp",
       "trait": "鲸涛",
       "description": "携带的技能受能耗变化效果的影响翻倍，首领化的当回合全技能能耗-3。"
@@ -61,6 +63,7 @@
       "officialAt": 295,
       "statsAt": 69,
       "stats": [100, 147, 137, 108, 89, 125],
+      "neutralPanel60": { "speed": 197 },
       "icon": "Feature_200133.webp",
       "trait": "网布窥天",
       "description": "1号位技能替换为「虫群」；主动击败敌方后，己方队伍获得5次随机奉献。"
@@ -71,7 +74,8 @@
       "from": "恶魔红钻（毒花的样子）",
       "sameBossAs": "伊莎贝拉",
       "statsAt": 82,
-      "stats": [92, 155, 145, 108, 89, 125]
+      "stats": [92, 155, 145, 108, 89, 125],
+      "neutralPanel60": { "magicalAttack": 219, "speed": 197 }
     }
   ]
 }

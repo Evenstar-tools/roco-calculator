@@ -81,54 +81,67 @@
     },
     "200341": {
       "name": "诞生时的记忆",
+      "icon": "candymo-s6-200341.webp",
       "localId": "trait_preview_s6_dragon"
     },
     "200342": {
       "name": "饮鸩止渴",
+      "icon": "candymo-s6-200342.webp",
       "localId": "trait_preview_s6_venoroc"
     },
     "200343": {
       "name": "童心",
+      "icon": "candymo-s6-200343.webp",
       "localId": "trait_preview_s6_rocker"
     },
     "200344": {
       "name": "弹溜溜",
+      "icon": "candymo-s6-200344.webp",
       "localId": "trait_preview_s6_prism"
     },
     "200345": {
       "name": "致：未来",
+      "icon": "candymo-s6-200345.webp",
       "localId": "trait_preview_s6_boat"
     },
     "200346": {
       "name": "纸鸢乘风",
+      "icon": "candymo-s6-200346.webp",
       "localId": "trait_preview_s6_kite"
     },
     "200347": {
       "name": "膨化",
+      "icon": "candymo-s6-200347.webp",
       "localId": "trait_preview_s6_popcorn"
     },
     "200348": {
       "name": "交叉步法",
+      "icon": "candymo-s6-200348.webp",
       "localId": "trait_preview_s6_skate"
     },
     "200349": {
       "name": "团毛球",
+      "icon": "candymo-s6-200349.webp",
       "localId": "trait_preview_s6_weave"
     },
     "200350": {
       "name": "理毛线",
+      "icon": "candymo-s6-200350.webp",
       "localId": "trait_preview_s6_knit"
     },
     "200351": {
       "name": "甜味信息素",
+      "icon": "candymo-s6-200351.webp",
       "localId": "trait_preview_s6_honey"
     },
     "200352": {
       "name": "伏击",
+      "icon": "candymo-s6-200352.webp",
       "localId": "trait_preview_s6_mantis-blade"
     },
     "200353": {
       "name": "狐夹芙尾",
+      "icon": "candymo-s6-200353.webp",
       "localId": "trait_preview_s6_flash-fox"
     },
     "200354": {
@@ -137,58 +150,72 @@
     },
     "200355": {
       "name": "灵光一闪",
+      "icon": "candymo-s6-200355.webp",
       "localId": "trait_preview_s6_light-master"
     },
     "200356": {
       "name": "菌丝领主",
+      "icon": "candymo-s6-200356.webp",
       "localId": "trait_preview_s6_ghost-mushroom"
     },
     "200357": {
       "name": "亡灵头纱",
+      "icon": "candymo-s6-200357.webp",
       "localId": "trait_preview_s6_lace-mushroom"
     },
     "200358": {
       "name": "转守为攻",
+      "icon": "candymo-s6-200358.webp",
       "localId": "trait_preview_s6_drill-storm"
     },
     "200359": {
       "name": "花羽粉",
+      "icon": "candymo-s6-200359.webp",
       "localId": "trait_preview_s6_flower-fin"
     },
     "200360": {
       "name": "霸王餐",
+      "icon": "candymo-s6-200360.webp",
       "localId": "trait_preview_s6_fly-hawk"
     },
     "200361": {
       "name": "血与火之诗",
+      "icon": "candymo-s6-200361.webp",
       "localId": "trait_preview_s6_red-fire"
     },
     "200362": {
       "name": "拖龙骨",
+      "icon": "candymo-s6-200362.webp",
       "localId": "trait_preview_s6_sun-boat"
     },
     "200363": {
       "name": "孤岛放逐",
+      "icon": "candymo-s6-200363.webp",
       "localId": "trait_preview_s6_raft"
     },
     "200364": {
       "name": "定向保护",
+      "icon": "candymo-s6-200364.webp",
       "localId": "trait_preview_s6_radar-robot"
     },
     "200365": {
       "name": "飞身刺",
+      "icon": "candymo-s6-200365.webp",
       "localId": "trait_preview_s6_secret-sword"
     },
     "200366": {
       "name": "药毒同源",
+      "icon": "candymo-s6-200366.webp",
       "localId": "trait_preview_s6_funeral-bird"
     },
     "200367": {
       "name": "段折翼",
+      "icon": "candymo-s6-200367.webp",
       "localId": "trait_preview_s6_song-bird"
     },
     "200368": {
       "name": "反折鳍",
+      "icon": "candymo-s6-200368.webp",
       "localId": "trait_preview_s6_song-fish"
     },
     "200369": {
@@ -197,10 +224,12 @@
     },
     "200370": {
       "name": "魔法彩铅",
+      "icon": "candymo-s6-200370.webp",
       "localId": "trait_preview_s6_color-tip"
     },
     "200371": {
       "name": "修正擦除",
+      "icon": "candymo-s6-200371.webp",
       "localId": "trait_preview_s6_eraser"
     },
     "200373": {
@@ -9037,6 +9066,7 @@
       {
         "id": 5079,
         "name": "圣水守护（陪伴阿布的样子）",
+        "banned": [7050220],
         "dexNo": 10,
         "types": [
           "水"

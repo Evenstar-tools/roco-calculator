@@ -63,7 +63,7 @@ function skillForVariant(snapshot, setup, variant) {
 
 export function panelFor(snapshot, side, level = 60) {
   const spirit = snapshot.spirits.find((entry) => entry.id === side.spiritId);
-  return calculateAllPanelStats({ raceStats: spirit.raceStats, displayIvs: side.displayIvs, natureMultipliers: getNatureMultipliers(side.nature), level });
+  return calculateAllPanelStats({ spirit, displayIvs: side.displayIvs, natureMultipliers: getNatureMultipliers(side.nature), level });
 }
 
 export function withDeerBattleLevels(snapshot, state) {

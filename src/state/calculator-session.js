@@ -89,7 +89,7 @@ export function projectBattleLevelHealth(state, { snapshot, side, hpInputMode, f
   if (!force && !variableLevel) return state;
   const spirit = getSpirit(snapshot, configuration);
   if (!hasCompleteRaceStats(spirit?.raceStats)) return state;
-  const panel = calculateAllPanelStats({ raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
+  const panel = calculateAllPanelStats({ spirit, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: configuration.displayIvs, natureMultipliers: getNatureMultipliers(configuration.nature),
     level: resolveS5PreviewBattleLevel(snapshot, state, side) });
   const direction = side === "attacker" ? "reverse" : "forward";
@@ -926,7 +926,7 @@ export function switchBattleForm(state, { side, snapshot, spiritId }) {
   const healthDirection = side === "attacker" ? "reverse" : "forward";
   const health = state.directions[healthDirection];
   const nextSides = { ...state.sides, [side]: nextSide };
-  const maxHp = calculateAllPanelStats({ raceStats: target.raceStats, displayIvs: current.displayIvs,
+  const maxHp = calculateAllPanelStats({ spirit: target, displayIvs: current.displayIvs,
     natureMultipliers: getNatureMultipliers(current.nature),
     level: resolveS5PreviewBattleLevel(snapshot, { ...state, sides: nextSides }, side) }).hp;
   const clampHp = Number.isFinite(health.currentHp) && health.currentHp > maxHp;
@@ -1009,7 +1009,7 @@ export function selectBetLowHp(state, { side, skill, index, key, value, snapshot
     : patchFourSkill(state, { side, index, patch: { context: { [key]: value } }, snapshot });
   const spirit = getSpirit(snapshot, state.sides[side]);
   if (!hasCompleteRaceStats(spirit?.raceStats)) return result;
-  const maxHp = calculateAllPanelStats({ raceStats: spirit.raceStats, egg: spirit.moeEgg && !spirit.moePending,
+  const maxHp = calculateAllPanelStats({ spirit, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: state.sides[side].displayIvs,
     natureMultipliers: getNatureMultipliers(state.sides[side].nature),
     level: resolveS5PreviewBattleLevel(snapshot, state, side) }).hp;

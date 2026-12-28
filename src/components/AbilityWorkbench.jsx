@@ -192,6 +192,7 @@ function serializedConfiguration(configuration) {
 function calculationConfiguration(configuration, spirit) {
   return {
     ...configuration,
+    spirit,
     natureId: configuration.natureId ?? configuration.nature ?? "neutral",
     raceStats: spirit.raceStats,
   };
@@ -1104,7 +1105,7 @@ export function AbilityWorkbench({
         ? calculateAllPanelStats({
             displayIvs: configured.displayIvs,
             natureMultipliers: getNatureMultipliers(configured.natureId),
-            raceStats: configured.raceStats,
+            spirit: configured.spirit,
             level: configured.level ?? 60,
           })
         : null,
@@ -1118,7 +1119,7 @@ export function AbilityWorkbench({
             natureMultipliers: getNatureMultipliers(
               baselineConfigured.natureId,
             ),
-            raceStats: baselineConfigured.raceStats,
+            spirit: baselineConfigured.spirit,
             level: baselineConfigured.level ?? 60,
           })
         : null,
