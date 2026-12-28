@@ -830,9 +830,10 @@ export function calculateSkillResult({
       (sum, value) => sum + (Number(value) || 0),
       0,
     ));
-  // An unpublished power entered for a preview card supplies the missing base.
-  const staticPowerOverride = powerOverride.mode === "static" &&
-    !(skill.id?.startsWith("skill_preview_s6_") && skill.calculationStatus === "pending-skill-data" && skill.basePower == null);
+  // 占星术填的是这次摇出的静态威力。仅其他未公布数值的预览卡用手填值代替基础威力。
+  const missingPreviewBase = !randomPower && skill.id?.startsWith("skill_preview_s6_") &&
+    skill.calculationStatus === "pending-skill-data" && skill.basePower == null;
+  const staticPowerOverride = powerOverride.mode === "static" && !missingPreviewBase;
   const staticPower = normalizedPower(
     staticPowerOverride
       ? powerOverride.value

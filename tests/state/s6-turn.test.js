@@ -239,8 +239,10 @@ it("占星术可按本次显示威力直接计算，清空后仍需输入，静�
   state.marks.attacker.positive = { id: "reassembly", stacks: 1 };
   expect(results(state)[0]).toMatchObject({ status: "needs_input", reason: expect.stringContaining("重组") });
   slot.overrides.powerOverride.mode = "static";
-  expect(results(state)[0]).toMatchObject({ status: "exact", staticPower: 80, powerSource: "manual-static" });
-  expect(results(state)[0].reassemblyDamage).toBeGreaterThan(0);
+  const rolled = results(state)[0];
+  expect(rolled).toMatchObject({ status: "exact", staticPower: 80, panelPower: 50, powerSource: "manual-static" });
+  expect(rolled.formulaSteps.some(step => step.label === "手动静态威力")).toBe(true);
+  expect(rolled.reassemblyDamage).toBeGreaterThan(0);
   delete slot.overrides;
   expect(results(state)[0].status).toBe("needs_input");
 });
