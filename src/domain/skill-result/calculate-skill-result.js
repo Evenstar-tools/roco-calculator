@@ -815,8 +815,6 @@ export function calculateSkillResult({
     powerAfterBloodlineFixed + contractFixedPowerAdd;
   // 虎啸按需读取对方能耗，手动模式不能把派生的 enemyTotalSkillCost 当作输入值。
   const tiger = tigerAttack(attacker, defender, rawContext, skill, sourceMarkEffects.momentumPowerPercent);
-  // 例如虎啸叠三层蓄势，55 × (1 - 0.3 + 0.9) 应为 88。先消除浮点尾差，再向下取整。
-  const settledPower = value => chop || sting || tiger ? Number(value.toFixed(9)) : value;
   const automaticActualPower =
     powerAfterContractFixed *
     (1 + percentageAdds.reduce((sum, value) => sum + (Number(value) || 0), 0));
@@ -832,7 +830,7 @@ export function calculateSkillResult({
   const staticPower = normalizedPower(
     staticPowerOverride
       ? powerOverride.value
-      : Math.floor(settledPower(automaticStaticPower)),
+      : floorEffectiveSkillPower(automaticStaticPower),
   );
   const manualPowerAfterMarkFixed = staticPower + externalMarkFixedPowerAdd;
   const manualPowerAfterTraitFixed =
@@ -859,7 +857,7 @@ export function calculateSkillResult({
       0,
     ));
   const actualPower = floorEffectiveSkillPower(
-    settledPower(staticPowerOverride ? manualActualPower : automaticActualPower),
+    staticPowerOverride ? manualActualPower : automaticActualPower,
   );
   const reductionWithTrait = (multiplier) =>
     Math.max(0, finiteNumber(direction.reduction) ?? 1) *

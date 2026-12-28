@@ -14,20 +14,39 @@ export const DAMAGE_ROUNDING_POLICY = Object.freeze({
   oneHitDamage: "floor",
 });
 
+// 60 × (1 + 30% + 75%) 可能得到 122.99999999999999。
+// 只修正运算尾差。按数值大小限制容差，并给大数设上限，保留真实小数。
+function snapBoundary(value, boundary) {
+  const tolerance = Math.min(1e-9, 8 * Number.EPSILON * Math.max(1, Math.abs(value)));
+  return Math.abs(value - boundary) <= tolerance ? boundary : value;
+}
+
+export function snapToInteger(value) {
+  return snapBoundary(value, Math.round(value));
+}
+
+export function roundHalfUp(value) {
+  return Math.round(snapBoundary(value, Math.floor(value) + 0.5));
+}
+
+function floorDamageValue(value) {
+  return Math.floor(snapToInteger(finiteNumber(value, 0)));
+}
+
 export function floorEffectiveSkillPower(value) {
-  return Math.floor(finiteNumber(value, 0));
+  return floorDamageValue(value);
 }
 
 export function roundDisplayedPower(value) {
-  return Math.floor(finiteNumber(value, 0));
+  return floorDamageValue(value);
 }
 
 export function roundDamageNumerator(value) {
-  return Math.round(finiteNumber(value, 0));
+  return roundHalfUp(finiteNumber(value, 0));
 }
 
 export function floorOneHitDamage(value) {
-  return Math.floor(finiteNumber(value, 0));
+  return floorDamageValue(value);
 }
 
 export function normalizeDamageHitCount(value) {

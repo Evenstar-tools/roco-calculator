@@ -4432,6 +4432,54 @@ describe("calculateMatchup", () => {
     });
   });
 
+  // 2026-12-28 游戏显示威力。先截断加成后威力，再合算本系与克制，最后截断显示值。
+  test.each([
+    ["天洪", 150, 1.25, [375, 655, 487, 767]],
+    ["水炮", 110, 1.25, [275, 480, 357, 562]],
+    ["水弹枪", 80, 1.25, [200, 350, 260, 410]],
+    ["肥皂泡", 60, 1, [120, 210, 156, 246]],
+  ])("%s 在无加成、雨天、蓄势、雨天叠蓄势时的克制面板", (name, basePower, stabMultiplier, expected) => {
+    const data = { ...snapshot, skills: snapshot.skills.map(skill =>
+      skill.id === "skill_water" ? { ...skill, name, basePower } : skill) };
+    const input = battleInput({ mode: "four" });
+    const direction = input.directions.reverse;
+    direction.overrides = { stabMultiplier, typeMultiplier: 2 };
+    const values = expected.map((_, index) => {
+      direction.context = { weatherRainTurns: index % 2 };
+      input.marks.defender.positive = { id: "momentum", stacks: index < 2 ? 0 : 1 };
+      return calculateMatchup(data, input).reverse.selectedResult.displayPower;
+    });
+    expect(values).toEqual(expected);
+  });
+
+  test("肥皂泡手填静态威力仍叠加雨天和蓄势，手填面板只结算一次", () => {
+    const input = battleInput();
+    input.marks.defender.positive = { id: "momentum", stacks: 1 };
+    const direction = input.directions.reverse;
+    direction.context = { weatherRainTurns: 1 };
+    direction.overrides = { attackerStat: 229, defenderDefense: 172, stabMultiplier: 1, typeMultiplier: 2 };
+    for (const [mode, value] of [["static", 60], ["panel", 246]]) {
+      direction.overrides.powerOverride = { mode, value };
+      expect(calculateMatchup(snapshot, input).reverse.selectedResult)
+        .toMatchObject({ displayPower: 246, totalDamage: 295 });
+    }
+  });
+
+  test("90 威力加 40% 为 126，静态威力与重组附伤均排除雨天", () => {
+    const input = battleInput();
+    input.marks.defender.positive = { id: "reassembly", stacks: 1 };
+    const direction = input.directions.reverse;
+    direction.fixedPowerAdd = 20;
+    direction.skillPowerPercentAdds = [0.4];
+    direction.overrides = { attackerStat: 100, defenderDefense: 100, stabMultiplier: 1, typeMultiplier: 1 };
+    const dry = calculateMatchup(snapshot, input).reverse.selectedResult;
+    direction.context = { weatherRainTurns: 1 };
+    const wet = calculateMatchup(snapshot, input).reverse.selectedResult;
+    expect(dry).toMatchObject({ staticPower: 126, actualPower: 126 });
+    expect(wet).toMatchObject({ staticPower: 126, actualPower: 193, reassemblyDamage: dry.reassemblyDamage });
+    expect(wet.reassemblyDamage).toBeGreaterThan(0);
+  });
+
   test.each(["single", "four"])("rain adds in the shared power zone without a separate multiplier (%s)", (mode) => {
     const rainy = calculateMatchup(
       snapshot,

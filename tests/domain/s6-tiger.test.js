@@ -50,6 +50,8 @@ it("虎啸只降主招威力，魔法多段命中后也只追加一次冰系物�
   expect(fire.traitDamage).toBe(iceDamage);
   expect(water.totalDamage).toBe(water.mainDamage + iceDamage);
   expect(status.traitDamage ?? 0).toBe(0);
+  state.directions.forward.context = { weatherRainTurns: 1 };
+  expect(results(state)[1]).toMatchObject({ actualPower: 145, traitDamage: iceDamage });
   state.directions.forward.reduction = 0;
   expect(results(state)[1].totalDamage).toBe(0);
 });

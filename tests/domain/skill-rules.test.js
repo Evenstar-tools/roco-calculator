@@ -23,6 +23,13 @@ function skill(overrides = {}) {
 }
 
 describe("resolveSkillPower", () => {
+  test("条件倍率向下取整与能量衰减四舍五入分别处理浮点边界", () => {
+    const boosted = skill({ basePower: 90, ruleId: "boolean_power_multiplier",
+      ruleParams: { multiplier: 1.4, rounding: "floor" } });
+    expect(resolveSkillPower(boosted, { conditionTriggered: true }).value).toBe(126);
+    expect(resolveSkillPower(skill({ name: "坟场搏击", basePower: 105 }), { enemyEnergy: 7 }).value).toBe(32);
+  });
+
   test("恋恋不舍按已达三次减益的独立条件一次加30，重算和普通使用次数不会再次成长", () => {
     const current = skill({ name: "恋恋不舍", type: "萌", category: "magical", cost: 4, basePower: 110 });
     const [control] = getSkillEffectInputs(current);

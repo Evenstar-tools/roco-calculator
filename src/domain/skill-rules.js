@@ -1,3 +1,4 @@
+import { floorEffectiveSkillPower, roundHalfUp } from "./damage.js";
 import { getSkillEffectRule } from "./skill-effects.js";
 import { getSkillEffectInputs, readOverchargeCount } from "./skill-effects.js";
 import { projectTriggerContext } from "./trigger-controls.js";
@@ -175,7 +176,7 @@ function resolveEnemyTotalSkillCostPower(skill, context) {
   }
 
   const totalCost = Math.max(0, Number(context[contextKey]));
-  const value = Math.round(totalCost * Number(params.multiplier ?? 10));
+  const value = roundHalfUp(totalCost * Number(params.multiplier ?? 10));
   return exact(value, [
     {
       label: params.label ?? "敌方四技能总能耗",
@@ -244,7 +245,7 @@ function resolveCounterMultiplier(skill, context) {
   const triggered = context[contextKey] === true;
   const basePower = Number(skill.basePower);
   const multiplier = Number(params.multiplier ?? 1);
-  const value = Math.round(
+  const value = roundHalfUp(
     basePower * (triggered ? multiplier : 1),
   );
   return exact(value, [
@@ -268,7 +269,7 @@ function resolveCounterPowerAndBurn(skill, context) {
   const basePower = Number(skill.basePower);
   const baseBurnStacks = Number(params.baseBurnStacks ?? 0);
   const multiplier = triggered ? Number(params.multiplier ?? 1) : 1;
-  const value = Math.round(basePower * multiplier);
+  const value = roundHalfUp(basePower * multiplier);
   const appliedBurnStacks = Math.round(baseBurnStacks * multiplier);
 
   return exact(value, [
@@ -309,7 +310,7 @@ function resolveHpScaled(skill, context) {
   const direction = params.direction === "decrease" ? -1 : 1;
   const value = Math.max(
     0,
-    Math.round(Number(skill.basePower) + direction * lostIntervals * changePerInterval),
+    roundHalfUp(Number(skill.basePower) + direction * lostIntervals * changePerInterval),
   );
 
   return exact(value, [
@@ -336,7 +337,7 @@ function resolvePositionPowerAdd(skill, context) {
   const triggered = (params.positions ?? []).includes(position);
   const value = Math.max(
     0,
-    Math.round(Number(skill.basePower) + (triggered ? Number(params.add) : 0)),
+    roundHalfUp(Number(skill.basePower) + (triggered ? Number(params.add) : 0)),
   );
   return exact(value, [
     {
@@ -389,7 +390,7 @@ function resolveBooleanPowerAdd(skill, context) {
       : 0;
   const value = Math.max(
     0,
-    Math.round(
+    roundHalfUp(
       Number(skill.basePower) +
         (triggered ? Number(params.add) : 0) +
         sproutFixedPower,
@@ -416,7 +417,7 @@ function resolveBooleanPowerMultiplier(skill, context) {
   const rawValue =
     Number(skill.basePower) * (triggered ? Number(params.multiplier) : 1);
   const value =
-    params.rounding === "floor" ? Math.floor(rawValue) : Math.round(rawValue);
+    params.rounding === "floor" ? floorEffectiveSkillPower(rawValue) : roundHalfUp(rawValue);
   return exact(value, [
     {
       label: params.label ?? "条件威力倍率",
@@ -481,7 +482,7 @@ function resolveEnemySkillPowerMultiplier(skill, context) {
     );
   }
   const enemyPower = Math.max(0, Number(context[contextKey]));
-  const value = Math.round(enemyPower * Number(params.multiplier ?? 1));
+  const value = roundHalfUp(enemyPower * Number(params.multiplier ?? 1));
   return exact(value, [
     {
       label: "敌方技能威力倍率",
@@ -507,7 +508,7 @@ function resolveEnergyPercentageDecrease(skill, context) {
     0,
     1 - energy * Number(params.percentPerEnergy ?? 0),
   );
-  const value = Math.round(Number(skill.basePower) * multiplier);
+  const value = roundHalfUp(Number(skill.basePower) * multiplier);
   return exact(value, [
     {
       label: "敌方能量威力衰减",
@@ -535,7 +536,7 @@ function resolveStackPlusCounterAdd(skill, context) {
   );
   const value = Math.max(
     0,
-    Math.round(
+    roundHalfUp(
       Number(skill.basePower) + stackCount * perStack,
     ),
   );
@@ -563,7 +564,7 @@ function resolveCostScaled(skill, context) {
       : actualCost - baseCost;
   const value = Math.max(
     0,
-    Math.round(
+    roundHalfUp(
       Number(skill.basePower) +
         Math.max(0, difference) * Number(params.perCost ?? 0),
     ),
@@ -654,7 +655,7 @@ function resolveEnergyScaled(skill, context) {
   );
   const value = Math.max(
     0,
-    Math.round(
+    roundHalfUp(
       (Number(skill.basePower) + energy * perEnergy) *
         (1 + energy * multiplierPerEnergy),
     ),
@@ -699,7 +700,7 @@ function resolveStackScaled(skill, context) {
     : 0;
   const value = Math.max(
     0,
-    Math.round(Number(skill.basePower) + appliedStackCount * perStack + flatBonus),
+    roundHalfUp(Number(skill.basePower) + appliedStackCount * perStack + flatBonus),
   );
   return exact(value, [
     {
@@ -744,7 +745,7 @@ function resolveThunderstormBurst(skill, context) {
     : 0;
   const value = Math.max(
     0,
-    Math.round(
+    roundHalfUp(
       Number(skill.basePower) + burstKinds * Number(params.perStack ?? 10),
     ),
   );
@@ -867,7 +868,7 @@ function resolveThresholdPowerMultiplier(skill, context) {
     params.operator,
   );
   const basePower = Number(skill.basePower);
-  const value = Math.round(
+  const value = roundHalfUp(
     triggered ? basePower * Number(params.multiplier ?? 1) + Number(params.add ?? 0) : basePower,
   );
   return exact(value, [
@@ -895,7 +896,7 @@ function resolveExponentialScaled(skill, context) {
   }
   const count = Math.max(0, Math.floor(Number(rawCount)));
   const basePower = Number(skill.basePower);
-  const value = Math.round(
+  const value = roundHalfUp(
     basePower * Number(params.multiplier ?? 2) ** count,
   );
   return exact(value, [

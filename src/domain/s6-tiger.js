@@ -1,4 +1,4 @@
-import { calculateDamage } from "./damage.js";
+import { calculateDamage, floorEffectiveSkillPower } from "./damage.js";
 import { resolveS6DamageType } from "./s6-card-traits.js";
 import { projectTraitRuntimeContext } from "./trait-runtime.js";
 import { normalizeTriggerControls } from "./trigger-controls.js";
@@ -57,7 +57,7 @@ export function tigerAttack(attacker, defender, context, skill, momentumPercent 
 export function tigerStrike({ name, factor, cost, manualCost, afterIce, hits, momentumEnabled, momentumPercent = 0, attacker, defender, context, typeChart, level, attackerStat,
   defenderDefense, reduction, finalMultiplier, resolveDefense }) {
   const basePower = cost * factor;
-  const power = momentumPercent ? Math.floor(basePower * (100 + momentumPercent) / 100) : basePower;
+  const power = momentumPercent ? floorEffectiveSkillPower(basePower * (100 + momentumPercent) / 100) : basePower;
   const skill = { name, type: "冰", category: "physical", basePower: power };
   const { type } = resolveS6DamageType(attacker, defender, skill, context);
   const defense = resolveDefense({ attacker, defender, skill: { ...skill, damageType: type }, defenderTraits: defender.traits, context });
