@@ -1,3 +1,4 @@
+import { withS6BossSkills } from "./battle-form.js";
 import { getServerRelease } from "./server-environment.js";
 import { withS5PreviewBattleLevels } from "./battle-level.js";
 import { resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
@@ -7,7 +8,7 @@ import { calculateMatchup } from "./calculate.js";
 import { linkedNegativeStatusContext } from "./negative-status-context.js";
 import { resolveBattleSpirit } from "./battle-form.js";
 import { getNatureMultipliers } from "./natures.js";
-import { getSkillChoices } from "./skill-loadout.js";
+import { getSkillChoices, skillForSpirit } from "./skill-loadout.js";
 import { calculateAllPanelStats, hasCompleteRaceStats } from "./stat.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
 import {
@@ -87,6 +88,7 @@ export function getSkillSlotView(snapshot, entry) {
   if (!entry || typeof entry !== "object") return skill;
   return {
     ...skill,
+    ...(entry.fixedSlotSource ? { fixedSlotSource: entry.fixedSlotSource } : {}),
     slotContext: entry.context ?? {},
     slotHitCount: entry.hitCount,
     slotPowerOverride: entry.overrides?.powerOverride ?? null,
@@ -99,6 +101,8 @@ function negativeStatusContext(state, targetSideKey, enabled) {
   const targetNegativeMark = state.marks?.[targetSideKey]?.negative;
   return {
     ...linkedNegativeStatusContext(state, targetSideKey === "attacker" ? "defender" : "attacker"),
+    s6ParasiteLayers: state.negativeStatuses?.[targetSideKey]?.parasitism ?? 0,
+    s6PoisonLayers: state.negativeStatuses?.[targetSideKey]?.poison ?? 0,
     targetPoisonMarkStacks:
       enabled && targetNegativeMark?.id === "poison"
         ? Math.max(0, Math.floor(Number(targetNegativeMark.stacks) || 0))
@@ -208,7 +212,7 @@ function describeTraitWithSkillPowerBonuses(description, bonuses) {
 
 export function getPanelView(spirit, side, stages = {}) {
   const panel = calculateAllPanelStats({
-    raceStats: spirit.raceStats,
+    spirit, egg: spirit.moeEgg && !spirit.moePending,
     displayIvs: side.displayIvs,
     natureMultipliers: getNatureMultipliers(side.nature),
     level: typeof side.combatLevel === "number" ? side.combatLevel
@@ -257,14 +261,17 @@ function previewPanelForSide(snapshot, state, sideKey, panelStats) {
   const incoming = state.directions[sideKey === "attacker" ? "reverse" : "forward"];
   const opponentKey = sideKey === "attacker" ? "defender" : "attacker";
   const ownTraits = getEffectiveTraits(snapshot, { ...side, spirit: getSpirit(snapshot, side) });
-  const opponentCost = carriedSkillTotalCost(state.sides[opponentKey], state.mode,
+  const costSide = state.sides[opponentKey];
+  const opponentCost = carriedSkillTotalCost({ ...costSide, traits: getEffectiveTraits(snapshot,
+    { ...costSide, spirit: getSpirit(snapshot, costSide) }) }, state.mode,
     getSnapshotIndexes(snapshot).skills, state.directions[opponentKey === "attacker" ? "forward" : "reverse"].overrides,
     { requireKnown: true, costIncrease: ownTraits.some(trait => trait.name === "冰封") ? 1 : 0,
       directionContext: state.directions[opponentKey === "attacker" ? "forward" : "reverse"].context });
   let physical = Number(outgoing.overrides.physicalAttackLevelStageAdd ?? 0),
     magical = Number(outgoing.overrides.magicalAttackLevelStageAdd ?? 0),
     physicalDefense = 0, magicalDefense = 0, speedFlat = 0, speedStage = 0;
-  let hasPreviewTrait = physical !== 0 || magical !== 0;
+  if (side.s6Turn?.tailwind) speedFlat += 80;
+  let hasPreviewTrait = physical !== 0 || magical !== 0 || speedFlat !== 0;
   const opponent = state.sides[opponentKey];
   const opponentDiceTraits = getEffectiveTraits(snapshot, { ...opponent, spirit: getSpirit(snapshot, opponent) })
     .filter(trait => trait.previewIdentity?.mechanicKey === "diliutun");
@@ -370,13 +377,13 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
   const directionResult = calculation[direction];
   const selected = directionResult.selectedResult;
   const defenderPanels = calculateAllPanelStats({
-    raceStats: defender.raceStats,
+    spirit: defender, egg: defender.moeEgg && !defender.moePending,
     displayIvs: defenseSide.displayIvs,
     natureMultipliers: getNatureMultipliers(defenseSide.nature),
     level: defenseSide.level,
   });
   const attackerPanels = calculateAllPanelStats({
-    raceStats: attacker.raceStats,
+    spirit: attacker, egg: attacker.moeEgg && !attacker.moePending,
     displayIvs: attackSide.displayIvs,
     natureMultipliers: getNatureMultipliers(attackSide.nature),
     level: attackSide.level,
@@ -419,6 +426,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
   const attackerStatusModifiers = resolveNegativeStatusModifiers(traits);
   const statusModifiers = {
     ...globalStatusModifiers,
+    poisonBenchHealing: traits.some(t => t.name === "药毒同源"),
     healFromBurn: attackerStatusModifiers.healFromBurn,
     healFromPoison: attackerStatusModifiers.healFromPoison,
   };
@@ -443,6 +451,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
         : selectedSkill;
     const context = {
       targetPoisonMarkStacks,
+      s6FlowerPoison: attackSide.s6Turn?.flowerPoison ?? 0,
       ...(directionState.context ?? {}),
       ...(entry && typeof entry === "object" ? entry.context ?? {} : {}),
     };
@@ -497,6 +506,7 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
           totalDamage: 0,
         }
       : rawResult;
+    const poisonImmediate = selectedSkill?.s6CardRule && selectedSkill.name === "破溃" && baselineStatuses?.poison > 0;
     const settlementInput = {
       applications: application.stacks,
       attacker: {
@@ -510,14 +520,16 @@ export function asResultRailModel({ calculation, direction, snapshot, state, inc
         types: defender.types,
       },
       directDamage: resultForSettlement.totalDamage,
-      enabled: statusEnabled && resultForSettlement.status === "exact",
+      enabled: (statusEnabled || poisonImmediate) && resultForSettlement.status === "exact",
       modifiers: {
         ...statusModifiers,
+        poisonImmediate,
+        poisonImmediateOnly: !statusEnabled,
         burnImmediateTriggers:
           application.special === "double-burn-and-trigger" ? 1 : 0,
       },
-      statuses: baselineStatuses,
-      thunderWeather: context.weatherThunder === true,
+      statuses: statusEnabled ? baselineStatuses : { poison: baselineStatuses?.poison },
+      thunderWeather: statusEnabled && context.weatherThunder === true,
       typeChart: snapshot.typeChart,
     };
     const negativeStatusSettlement = calculateNegativeStatusSettlement(
@@ -725,7 +737,7 @@ export function buildCalculatorViewModel({
   serverId = snapshot?.meta?.serverId ?? snapshot?.serverId ?? "cn",
 }) {
   // Owner levels are derived for this evaluation only; the saved session stays unchanged.
-  state = withS5PreviewBattleLevels(snapshot, state);
+  state = withS5PreviewBattleLevels(snapshot, withS6BossSkills(snapshot, state));
   const spirits = spiritIndex?.values?.() ?? snapshot.spirits;
   const selectableSpirits = spirits.map((spirit) => ({
     ...getSpiritCardView(snapshot, spirit),
@@ -761,7 +773,7 @@ export function buildCalculatorViewModel({
     : null;
   const attackerPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: attacker.raceStats,
+        spirit: attacker, egg: attacker.moeEgg && !attacker.moePending,
         displayIvs: state.sides.attacker.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.attacker.nature),
         level: state.sides.attacker.level,
@@ -769,7 +781,7 @@ export function buildCalculatorViewModel({
     : null;
   const defenderPanelStats = configurationReady
     ? calculateAllPanelStats({
-        raceStats: defender.raceStats,
+        spirit: defender, egg: defender.moeEgg && !defender.moePending,
         displayIvs: state.sides.defender.displayIvs,
         natureMultipliers: getNatureMultipliers(state.sides.defender.nature),
         level: state.sides.defender.level,
@@ -795,7 +807,8 @@ export function buildCalculatorViewModel({
   const activeChoices =
     attackSideKey === "attacker" ? attackerChoices : defenderChoices;
   const selectedSingle =
-    getSkill(snapshot, attackSide.skills.single) ?? (canCalculate ? activeChoices[0] ?? snapshot.skills[0] : null);
+    skillForSpirit(getSkill(snapshot, attackSide.skills.single), attackSide.spiritId) ??
+    (canCalculate ? activeChoices[0] ?? snapshot.skills[0] : null);
   let calculation;
   if (!configurationReady) {
     calculation = unresolvedCalculation(

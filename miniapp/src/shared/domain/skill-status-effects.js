@@ -6,6 +6,8 @@ import {
 } from "./trigger-controls.js";
 import { resolveSkillMarkApplications } from "./marks.js";
 import { getDefaultHitCount } from "./skill-effects.js";
+import { s6DispelEffects } from "./s6-dispel.js";
+import { s6NewStatusEffects, s6PresetStatusEffects } from "./s6-status-skills.js";
 
 const booleanInput = (key, label) => ({
   defaultValue: false,
@@ -24,6 +26,47 @@ const numberInput = (key, label, min, max, defaultValue) => ({
 });
 
 const STATUS_EFFECTS = Object.freeze({
+  梦回童年: { operations: () => ({ targetMoeLayers: 5 }) },
+  短休: {
+    inputs: [booleanInput("s6ShortRestCharged", "已完成蓄力或免蓄力")],
+    operations: context => context.s6ShortRestCharged ? { healPercent: 70 } : {},
+    pendingReason: "请先确认已完成蓄力或免蓄力",
+  },
+  结网: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    operations: () => ({ s6WebIgnoreResistance: true }),
+  },
+  玻璃珠: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功（对方当前选中的攻击技能）")],
+    requiresCounter: true,
+    operations: () => ({ s6GlassReplace: true }),
+  },
+  蜷缩: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    operations: () => ({ markApplications: [
+      { id: "thorn", polarity: "negative", stacks: 1, target: "opponent" },
+    ] }),
+  },
+  ...s6NewStatusEffects,
+  毛线团: {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+    requiresCounter: true,
+    ownAttack: 5,
+    operations: () => ({ ownMoeLayers: 1 }),
+  },
+  御风: {
+    inputs: [booleanInput("counterDefenseSucceeded", "应对防御成功")],
+    resolve: context => ({ ownHitCountAdd: context.counterDefenseSucceeded ? 4 : 1 }),
+  },
+  摇晃: { ownFixedPower: 30 },
+  墓地鬼火: {
+    inputs: [numberInput("enemyEnergy", "敌方能量", 0, 10)],
+    ownAttackStat: "magical",
+    resolve: context => context.enemyEnergy === undefined ? {} : { ownAttack: 14 - context.enemyEnergy },
+    pendingReason: "请填写行动时的敌方能量（0–10）",
+  },
   筑梦: { operations: () => ({ weather: "dream" }) },
   热桥: {
     inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
@@ -288,7 +331,7 @@ const STATUS_EFFECTS = Object.freeze({
       booleanInput("applySpeedBoost", "速度+60"),
       booleanInput("applyAttackBoost", "物攻+90%"),
     ],
-    resolve(context) {
+    resolve(context, speed = 60) {
       let speedMultiplier = context.applySpeedBoost === true ? 1 : 0;
       let attackMultiplier = context.applyAttackBoost === true ? 1 : 0;
       if (context.choiceTrait === "有求必应") {
@@ -302,7 +345,7 @@ const STATUS_EFFECTS = Object.freeze({
       }
       return {
         ownAttack: attackMultiplier * 9,
-        ownSpeedFlat: speedMultiplier * 60,
+        ownSpeedFlat: speedMultiplier * speed,
       };
     },
   },
@@ -599,6 +642,11 @@ function multiplyDeltas(deltas, count) {
 }
 
 const STATUS_DELTA_LABELS = Object.freeze([
+  ["ownEnergyGain", "己方能量", ""],
+  ["ownMoeLayers", "己方萌化", "层"],
+  ["targetMoeLayers", "敌方萌化", "层"],
+  ["s6Donations", "随机奉献", "次"],
+  ["healPercent", "己方生命", "%"],
   ["ownAttack", "己方双攻", "层"],
   ["ownDefense", "己方双防", "层"],
   ["ownFixedPower", "全技能威力", ""],
@@ -625,6 +673,9 @@ function describeDeltas(deltas = {}, operations = {}) {
     if (!Number.isFinite(value) || value === 0) return [];
     return [`${label} ${value > 0 ? "+" : ""}${value}${unit}`];
   });
+  if (operations.s6BanTurns) labels.push(`敌方非本系禁用 ${operations.s6BanTurns} 回合`);
+  if (operations.s6Discount) labels.push(`全技能能耗 -${operations.s6Discount}`);
+  if (operations.s6StealEnergy) labels.push(`偷取能量 ${operations.s6StealEnergy}`);
   return labels.join(" · ");
 }
 
@@ -750,8 +801,42 @@ function stageDeltas(effect, multiplier, context) {
 }
 
 export function getSkillStatusEffect(skill) {
+  if (skill?.s6CardRule && Object.hasOwn(s6DispelEffects, skill.name)) return s6DispelEffects[skill.name];
+  if (skill?.s6CardRule && ["引力偏转", "电磁偏转"].includes(skill.name)) return {
+    inputs: [booleanInput("defenseCounterSucceeded", "应对攻击成功")],
+  };
+  if (skill?.s6CardRule && skill.name === "泥浆铠甲") return {
+    ...STATUS_EFFECTS.泥浆铠甲, inputs: [booleanInput("defenseCounterSucceeded", "应对防御成功")],
+  };
+  if (skill?.s6CardRule && skill.name === "耍赖") return {
+    defaultHitCount: 2, ownAttackPerHit: 1,
+    inputs: [booleanInput("attackerDebuffed", "自身有减益")],
+    resolve: context => ({ ownAttack: context.effectiveHitCount ?? (context.attackerDebuffed ? 3 : 2) }),
+  };
+  if (skill?.s6CardRule && Object.hasOwn(s6PresetStatusEffects, skill.name)) return s6PresetStatusEffects[skill.name];
   if (usesS3MidseasonRules(skill) && ["筑梦", "热桥", "地缚灵", "画龙点睛", "矿物置换", "分光", "续杯", "咒火"].includes(skill?.name)) return null;
   const effect = STATUS_EFFECTS[skill?.name] ?? null;
+  if (skill?.s6Adjusted) {
+    switch (skill.name) {
+      case "快速移动": return { ...effect, resolve: context => ({
+        ownSpeedFlat: context.counterDefenseSucceeded === true ? 140 : 70,
+      }) };
+      case "示弱": return { ownSpeedFlat: 80 };
+      case "加固": return { ownDefense: 12 };
+      case "鼓劲": return { ownDefense: 14 };
+      case "焚尽": return { ...effect, resolve: context => ({
+        ownAttack: integerInput(context.dispelledMarkStacks, 0, 99) * 3,
+      }) };
+      case "蒸汽进行曲": return { ...effect,
+        inputs: [booleanInput("applySpeedBoost", "速度+90"), effect.inputs[1]],
+        resolve: context => effect.resolve(context, 90),
+      };
+    }
+  }
+  if (skill?.s6Switch && effect?.inputs) return { ...effect,
+    inputs: effect.inputs.map(input => input.key === "enemySwitchedThisTurn"
+      ? { ...input, label: "敌方本回合先手更换精灵" } : input),
+  };
   // 焚毁在国服 S5 改为魔攻，历史/国际服仍为物攻；以该实体的当期明确文案选择。
   if (skill?.name === "焚毁" && /获得魔攻/u.test(skill.description ?? "")) {
     return { ...effect, ownAttackStat: "magical" };
@@ -941,6 +1026,6 @@ export function resolveSkillStatusActivation(skill, context = {}) {
           ? "请填写队伍不同系别数（1–18）"
         : skill?.name === "马步" && context.applyAttackBoost === true
           ? "自身生命需高于80%"
-          : "该技能当前没有可应用的能力或威力变化",
+          : effect.pendingReason ?? "该技能当前没有可应用的能力或威力变化",
   };
 }

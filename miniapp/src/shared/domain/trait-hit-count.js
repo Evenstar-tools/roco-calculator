@@ -3,6 +3,11 @@ import { normalizeTriggerControls } from "./trigger-controls.js";
 import { projectTraitRuntimeContext } from "./trait-runtime.js";
 
 const RULES = Object.freeze({
+  自由飘: {
+    inputs: [],
+    resolve: ({ moeLayers }) => moeLayers * 3,
+    stepInput: ({ moeLayers }) => ({ moeLayers }),
+  },
   乘风连击: {
     inputs: [
       {
@@ -190,6 +195,7 @@ export function resolveGlobalFixedHitCount({
 }
 
 export function resolveTraitHitCountBonus({
+  moeLayers = 0,
   traits = [],
   context = {},
   skill = null,
@@ -217,6 +223,7 @@ export function resolveTraitHitCountBonus({
       ) {
         projected.attackerHpPercent = Number(context.attackerHpPercent);
       }
+      if (trait.name === "自由飘") projected.moeLayers = moeLayers;
       const hitCountAdd = Math.max(
         0,
         Math.floor(Number(rule.resolve(projected)) || 0),

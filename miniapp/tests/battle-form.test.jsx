@@ -56,9 +56,17 @@ test("真实工作区入口切形态保留状态且可撤回，不写预设", ()
   render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled onPresetAllocationChange={onPresetAllocationChange} />);
   fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
   fireEvent.click(screen.getByRole("button", { name: "切换形态气球猫" }));
-  expect(store.getState().sides.attacker.battleForm.spiritId).toBe(spirit("气球猫").id);
+  const switched = store.getState();
+  expect(createCombatantView(snapshot, switched.sides.attacker).spirit.fullName).toBe("气球猫");
+  const restored = decodeSharePayload(encodeSharePayload(switched), snapshot);
+  expect(createCombatantView(snapshot, restored.sides.attacker).spirit.fullName).toBe("气球猫");
+  const values = new Map();
+  const persistence = createPersistence({ storage: { get: key => values.get(key), set: (key, value) => values.set(key, value), remove: key => values.delete(key) } });
+  persistence.save(switched);
+  expect(createCombatantView(snapshot, persistence.load(snapshot).sides.attacker).spirit.fullName).toBe("气球猫");
   expect(store.getState().directions).toEqual(initial.directions);
   expect(onPresetAllocationChange).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
   expect(store.getState().sides.attacker.battleForm).toEqual(initial.sides.attacker.battleForm);
+  expect(createCombatantView(snapshot, store.getState().sides.attacker).spirit.fullName).toBe("奇梦咪");
 });

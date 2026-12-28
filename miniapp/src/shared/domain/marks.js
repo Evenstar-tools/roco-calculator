@@ -1,4 +1,5 @@
 const POSITIVE_MARKS = [
+  { id: "grating", name: "光栅", summary: "每层抵消一层减益" },
   {
     id: "wet",
     name: "湿润",
@@ -94,6 +95,8 @@ const MARKS_BY_NAME = new Map(
 );
 
 export function resolveSkillMarkApplications(skill) {
+  // 两种毒印应对和万毒鸩羽的条件均由技能结算，文案中的印记不能再无条件施加一遍。
+  if (skill?.s6CardRule && ["绝情蛊", "花香瘴", "万毒鸩羽"].includes(skill.name)) return [];
   const description = String(skill?.description ?? "").replace(/\s+/g, "");
   if (!description) return [];
   const applications = [];
@@ -119,8 +122,38 @@ export function resolveSkillMarkApplications(skill) {
   return applications;
 }
 
+// 只处理本次实际施加的能力减益。既有减益、异常状态和印记不变。
+export function absorbGrating(marks, deltas, operations) {
+  const mark = marks?.positive;
+  if (mark?.id !== "grating") return;
+  for (const [bucket, field, unit = 1] of [
+    [deltas, "targetAttack"], [operations, "targetPhysicalAttackStageAdd"], [operations, "targetMagicalAttackStageAdd"],
+    [deltas, "targetDefense"], [deltas, "targetSpeedFlat", 10],
+  ]) {
+    if (!(bucket[field] < 0)) continue;
+    const layers = Math.min(mark.stacks, Math.ceil(-bucket[field] / unit));
+    bucket[field] = Math.min(0, bucket[field] + layers * unit);
+    mark.stacks -= layers;
+    if (!mark.stacks) {
+      marks.positive = createEmptyMarkSlot();
+      break;
+    }
+  }
+}
+
 export function createEmptyMarkSlot() {
   return { id: null, stacks: 0 };
+}
+
+// 按实际触发判断，减伤或取整到 0 的附伤也只结算一次。
+export function usedReassembly(result) {
+  return result?.markSettlements?.some(mark => mark.markId === "reassembly" && mark.status === "applied");
+}
+
+export function withoutReassembly(marks) {
+  return marks?.positive?.id === "reassembly"
+    ? { ...marks, positive: createEmptyMarkSlot() }
+    : marks;
 }
 
 export function createMarksState() {
@@ -289,14 +322,16 @@ export function resolveSourceMarkEffects({
         text: `龙噬触发 ${positive.triggerCount} 次 · 双攻 +${positive.triggerCount * 40}%`,
       }));
     } else if (positive.id === "momentum" && attacking) {
-      effects.powerPercentAdd += positive.stacks * 0.3;
+      const percentPerStack = 30;
+      effects.momentumPowerPercent = positive.stacks * percentPerStack;
+      effects.powerPercentAdd += positive.stacks * (percentPerStack / 100);
       effects.settlements.push(
         settlement({
           mark,
           side,
           stacks: positive.stacks,
           status: "applied",
-          text: `蓄势 ×${positive.stacks} 技能威力 +${positive.stacks * 30}%`,
+          text: `蓄势 ×${positive.stacks} 技能威力 +${effects.momentumPowerPercent}%`,
         }),
       );
     } else if (positive.id === "attack" && attacking) {

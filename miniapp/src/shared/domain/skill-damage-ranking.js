@@ -153,7 +153,7 @@ export function buildDamageComparisonInput({ snapshot, state, spirit, direction 
     context.enemyFreezeStacks = statuses.freeze;
     context.enemyFrozen = statuses.freeze > 0;
   }
-  const panelStats = calculateAllPanelStats({ raceStats: spirit.raceStats, displayIvs: template.displayIvs, natureMultipliers: getNatureMultipliers(template.natureId) });
+  const panelStats = calculateAllPanelStats({ spirit, displayIvs: template.displayIvs, natureMultipliers: getNatureMultipliers(template.natureId) });
   return {
     ...state,
     ...(snapshot.meta?.serverId === "global" ? { serverId: "global" } : {}),

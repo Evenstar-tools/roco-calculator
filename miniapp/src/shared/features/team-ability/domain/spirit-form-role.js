@@ -1,4 +1,5 @@
 import { FORM_ROLE_MANIFEST } from "../../../data/form-role-manifest-v1.js";
+import { hasS6CardStats } from "../../../domain/spirit-discovery.js";
 import { hasCompleteRaceStats } from "../../../domain/stat.js";
 
 const CANDYMO_S5_FORM_IDS = new Map([
@@ -84,6 +85,15 @@ export function resolveSpiritFormRole(spirit, { spiritFilterRevision } = {}) {
       formRole: curated.formRole,
       formRoleStatus: curated.formRoleStatus,
     };
+  }
+  if (hasS6CardStats(spirit)) {
+    const card = spirit.previewIdentity.cardEvidence;
+    const formRole = spirit.previewIdentity.kind === "boss" ? "boss" : "final";
+    return { evolutionFamilyId: "s6-" + card.familyKey, formRole, formRoleStatus: "preview" };
+  }
+  const identity = spirit?.previewIdentity;
+  if (["s6-announcement", "s6-supplement"].includes(identity?.catalogId) && identity.gameId && identity.kind === "family" && identity.cardEvidence?.familyKey) {
+    return { evolutionFamilyId: "s6-" + identity.cardEvidence.familyKey, formRole: "growth", formRoleStatus: "preview" };
   }
   const recordedS5 = resolveRecordedS5FormRole(spirit);
   if (recordedS5) return recordedS5;

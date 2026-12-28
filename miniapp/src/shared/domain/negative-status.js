@@ -149,10 +149,16 @@ export function calculateNegativeStatusSettlement({
   const burnDamage = Math.floor(
     Math.min(maxHp, 1000) * stacks.burn * 0.02 * burnMultiplier,
   ) * burnTriggerCount;
-  const poisonTriggerCount = modifiers.poisonExtraTrigger ? 2 : 1;
-  const poisonDamage = Math.floor(
-    maxHp * stacks.poison * 0.03 * poisonMultiplier,
-  ) * poisonTriggerCount;
+  // 破溃只触发已有中毒一次，不施加新层。开启回合末结算时，正常毒伤另计。
+  const immediatePoison = modifiers.poisonImmediate && current.poison > 0;
+  const poisonTick = layers => Math.floor(maxHp * layers * 0.03 * poisonMultiplier);
+  const instantLoss = immediatePoison ? poisonTick(current.poison) : 0;
+  const endTriggers = modifiers.poisonImmediateOnly ? 0 : modifiers.poisonExtraTrigger ? 2 : 1;
+  const endPoison = poisonTick(stacks.poison) * endTriggers;
+  const poisonDamage = instantLoss + endPoison;
+  const benchHealing = modifiers.poisonBenchHealing
+    ? Math.min(remainingAfterDirect, instantLoss) + Math.min(endPoison, Math.max(0, remainingAfterDirect - instantLoss - burnDamage))
+    : 0;
   const parasitismDamage = parasiteImmune
     ? 0
     : Math.floor(maxHp * stacks.parasitism * 0.02);
@@ -198,6 +204,7 @@ export function calculateNegativeStatusSettlement({
       immune: poisonImmune,
       multiplier: poisonMultiplier,
       stacks: stacks.poison,
+      triggerCount: endTriggers + (immediatePoison ? 1 : 0),
     }),
     buildDamageEntry({
       damage: parasitismDamage,
@@ -260,6 +267,8 @@ export function calculateNegativeStatusSettlement({
     maxHp,
     totalHealing,
     traitHealing,
+    ...(benchHealing ? { poisonBenchHealing: benchHealing } : {}),
+    ...(immediatePoison ? { poisonImmediate: true } : {}),
   };
 }
 
@@ -317,6 +326,7 @@ export function projectNegativeStatusTurns({
   const passiveModifiers = {
     ...modifiers,
     burnImmediateTriggers: 0,
+    poisonImmediate: false,
   };
   return {
     current,

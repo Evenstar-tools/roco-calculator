@@ -44,10 +44,10 @@ describe("miniapp shell", () => {
     expect(writeClassicCalculatorColors(true, blocked)).toBe(true);
   });
 
-  test.each([[0, "s1"], [0.2, "s2"], [0.4, "s3"], [0.6, "s4"], [0.99999, "s5"]])("random theme draw %s persists the mode, not %s", (random, id) => {
+  test.each([[0, "s1"], [0.2, "s2"], [0.4, "s3"], [0.6, "s4"], [0.8, "s5"], [0.99999, "s6"]])("random theme draw %s persists the mode, not %s", (random, id) => {
     const values = new Map();
     const storage = { get: (key) => values.get(key), set: (key, value) => values.set(key, value) };
-    expect(readSeasonTheme(storage)).toEqual({ preference: "s5", id: "s5" });
+    expect(readSeasonTheme(storage)).toEqual({ preference: "s6", id: "s6" });
     expect(writeSeasonTheme("random", storage, () => random)).toEqual({ preference: "random", id });
     expect(values.get(SEASON_THEME_STORAGE_KEY)).toBe("random");
     expect(readSeasonTheme(storage, () => random)).toEqual({ preference: "random", id });
@@ -55,19 +55,19 @@ describe("miniapp shell", () => {
     expect(readSeasonTheme(storage)).toEqual({ preference: id, id });
   });
 
-  test("invalid or blocked theme storage restores S5 without blocking the current page", () => {
-    expect(readSeasonTheme({ get: () => "s99" })).toEqual({ preference: "s5", id: "s5" });
+  test("invalid or blocked theme storage restores S6 without blocking the current page", () => {
+    expect(readSeasonTheme({ get: () => "s99" })).toEqual({ preference: "s6", id: "s6" });
     const blocked = { get: () => { throw new Error("blocked"); }, set: () => { throw new Error("blocked"); } };
-    expect(readSeasonTheme(blocked)).toEqual({ preference: "s5", id: "s5" });
+    expect(readSeasonTheme(blocked)).toEqual({ preference: "s6", id: "s6" });
     expect(writeSeasonTheme("s2", blocked)).toEqual({ preference: "s2", id: "s2" });
     expect(writeSeasonTheme("random", blocked, () => 0)).toEqual({ preference: "random", id: "s1" });
     expect(writeSeasonTheme("random", blocked, () => 0, "s1")).toEqual({ preference: "random", id: "s2" });
   });
 
-  test.each(["s1", "s2", "s3", "s4", "s5"])("random entry excludes previous %s without writing history during initialization", (previous) => {
+  test.each(["s1", "s2", "s3", "s4", "s5", "s6"])("random entry excludes previous %s without writing history during initialization", (previous) => {
     const values = new Map([[SEASON_THEME_STORAGE_KEY, "random"], [SEASON_THEME_LAST_RANDOM_STORAGE_KEY, previous]]);
     const storage = { get: (key) => values.get(key), set: vi.fn((key, value) => values.set(key, value)) };
-    const alternatives = [0, 0.25, 0.5, 0.999].map((random) => readSeasonTheme(storage, () => random).id);
+    const alternatives = [0, 0.2, 0.4, 0.6, 0.999].map((random) => readSeasonTheme(storage, () => random).id);
     expect(alternatives).toEqual(SEASON_THEMES.filter(({ id }) => id !== previous).map(({ id }) => id));
     expect(storage.set).not.toHaveBeenCalled();
     const entered = readSeasonTheme(storage, () => 0);
@@ -84,10 +84,10 @@ describe("miniapp shell", () => {
     expect(background.querySelectorAll("img")).toHaveLength(1);
     expect(background.querySelector("img").getAttribute("src")).toContain(`https://rococalc.top/assets/season/${seasonId}-`);
     expect(background.querySelector(".season-sky__wolf")).toBeNull();
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S5");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
   });
 
-  test.each(["s1", "s2", "s3", "s4"])("the S5 default preserves saved %s preferences", (id) => {
+  test.each(["s1", "s2", "s3", "s4", "s5"])("the S6 default preserves saved %s preferences", (id) => {
     const storage = { get: (key) => key === SEASON_THEME_STORAGE_KEY ? id : undefined };
     expect(readSeasonTheme(storage)).toEqual({ preference: id, id });
   });
@@ -97,6 +97,7 @@ describe("miniapp shell", () => {
     ["s2", "s2-carnival.webp"],
     ["s3", "s3-storybook.webp"],
     ["s5", "s5-dragon-treasure.webp"],
+    ["s6", "s6-wishes-1200.webp"],
   ])("%s remote scene failure leaves the decorative fallback and settings usable", (seasonId, asset) => {
     const view = render(<><SeasonBackdrop seasonId={seasonId} /><AppHeader seasonTheme={{ preference: seasonId, id: seasonId }} /></>);
     const background = view.container.querySelector(`.season-sky--${seasonId}`);
@@ -120,7 +121,7 @@ describe("miniapp shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     const picker = screen.getByRole("combobox", { name: "赛季主题" });
     expect(picker).toHaveValue("3");
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["S1 暗夜拾光", "S2 狂欢怪谈", "S3 铅字幻梦", "S4 月涌狂想", "S5 圣龙宝藏"]);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["S1 暗夜拾光", "S2 狂欢怪谈", "S3 铅字幻梦", "S4 月涌狂想", "S5 圣龙宝藏", "S6 共绘祈愿"]);
     fireEvent.change(picker, { target: { value: "4" } });
     expect(change).toHaveBeenLastCalledWith("s5");
     const shuffle = screen.getByRole("button", { name: "每次进入随机主题" });
@@ -149,9 +150,9 @@ describe("miniapp shell", () => {
       const { default: appConfig } = await import("../src/app.config.js");
       expect(config.enableShareAppMessage).toBe(true);
       expect(config.navigationBarTitleText).toBe(appConfig.window.navigationBarTitleText);
-      expect(config.navigationBarTitleText).toBe("洛克计算器 · S5「圣龙宝藏」");
+      expect(config.navigationBarTitleText).toBe("洛克计算器 · S6「共绘祈愿」");
       expect(readFileSync(resolve(process.cwd(), "src/index.html"), "utf8"))
-        .toContain("<title>洛克计算器 · S5</title>");
+        .toContain("<title>洛克计算器 · S6</title>");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -182,7 +183,7 @@ describe("miniapp shell", () => {
       expect(image.getAttribute("src")).toMatch(/assets\/season\/s4-.+\.webp/u);
     }
     expect(screen.queryAllByRole("img")).toHaveLength(0);
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S5");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
     fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭设置" }));
@@ -214,10 +215,10 @@ describe("miniapp shell", () => {
 
   test("renders the calculator title without requesting identity", () => {
     const view = render(<IndexPage />);
-    expect(screen.getByText("洛克计算器 · S5")).toBeInTheDocument();
+    expect(screen.getByText("洛克计算器 · S6")).toBeInTheDocument();
     expect(screen.queryByText("微信登录")).not.toBeInTheDocument();
     view.rerender(<ErrorState message="测试加载失败" />);
-    expect(screen.getByText("洛克计算器 · S5")).toBeInTheDocument();
+    expect(screen.getByText("洛克计算器 · S6")).toBeInTheDocument();
     expect(screen.getByText("测试加载失败")).toBeInTheDocument();
   });
 

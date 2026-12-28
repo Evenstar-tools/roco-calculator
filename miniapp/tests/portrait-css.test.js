@@ -44,7 +44,7 @@ describe("reference-first responsive CSS", () => {
     expect(appHeaderSource).toContain('mode="selector"');
     expect(appHeaderSource).toContain('aria-label="每次进入随机主题"');
     expect(existsSync(resolve(process.cwd(), "src/assets/icons/shuffle.png"))).toBe(true);
-    for (const id of ["s1", "s2", "s3", "s5"]) {
+    for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
       expect(styles["season.css"]).toContain(`.page--season-${id}`);
       expect(styles["season.css"]).toContain(`.season-sky--${id}`);
     }
@@ -53,7 +53,7 @@ describe("reference-first responsive CSS", () => {
   test("classic calculation colors do not clear the selected scene or header palette", () => {
     const season = styles["season.css"];
     expect(appHeaderSource).toContain('aria-label="计算界面保持经典配色"');
-    for (const id of ["s1", "s2", "s3", "s5"]) {
+    for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
       expect(season).toContain(`.page--season-${id}:not(.page--classic-calculator-colors)`);
     }
     expect(season).toContain("color: var(--season-title, #ecd78c)");

@@ -24,7 +24,8 @@ export function withS5PreviewCalculationGuard(view, snapshot, state) {
         const opponentKey = sideKey === "attacker" ? "defender" : "attacker";
         const opponentDirection = opponentKey === "attacker" ? "forward" : "reverse";
         context = { ...context, automaticEnemyTotalSkillCost: carriedSkillTotalCost(
-          state.sides[opponentKey], state.mode, getSnapshotIndexes(snapshot).skills,
+          { ...state.sides[opponentKey], traits: getEffectiveTraits(snapshot,
+            { ...state.sides[opponentKey], spirit: view.sides[opponentKey]?.spirit }) }, state.mode, getSnapshotIndexes(snapshot).skills,
           state.directions[opponentDirection]?.overrides,
           { requireKnown: true, costIncrease: traits.some(item => item.name === "冰封") ? 1 : 0,
             directionContext: state.directions[opponentDirection]?.context },

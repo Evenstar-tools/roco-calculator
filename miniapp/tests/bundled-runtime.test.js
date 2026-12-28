@@ -19,7 +19,7 @@ let publicRuntime;
 beforeAll(async () => { publicRuntime = (await getReleaseData()).runtime; }, 30_000);
 
 describe("bundled miniapp runtime", () => {
-  test("发布门禁同时拒绝错误源码、头像、技能与学习面，不拿旧 Web 数据替代 S5", () => {
+  test("发布门禁同时拒绝错误源码、头像、技能与学习面，不拿旧 Web 数据替代 S6", () => {
     const payload = JSON.parse(readFileSync(bundledRuntimePath, "utf8"));
     const options = { runtime: publicRuntime, payload, sourceRevision: releaseSource.sourceRevision,
       sourceRoot: releaseSource.source };
@@ -123,7 +123,7 @@ describe("bundled miniapp runtime", () => {
     ).toBe(
       `https://rococalc.top${publicRuntime.spirits.find(({ id }) => id === "spirit_db5a2cb398dc0385").asset.localUrl}`,
     );
-    expect(bundled.meta).toMatchObject({ seasonId: "S5", miniappSourceRevision: releaseSource.sourceRevision });
+    expect(bundled.meta).toMatchObject({ seasonId: "S6", miniappSourceRevision: releaseSource.sourceRevision });
   }, 30_000);
 
   test("decodes the compressed runtime without losing records", () => {

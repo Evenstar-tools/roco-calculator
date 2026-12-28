@@ -19,8 +19,12 @@ export function expandBundledRuntime(payload) {
 
   const learnsets = learnsetSkillIndexes.map((skillIndexes, spiritIndex) => {
     const defaultIndexes = defaultSkillIndexes[spiritIndex];
+    const { bloodlineIndexes, acquisitionPairs, ...metadata } = learnsetMetadata[spiritIndex] ?? {};
+    if (bloodlineIndexes) metadata.bloodlineSkillIds = skillIndexesToIds(bloodlineIndexes);
+    if (acquisitionPairs) metadata.acquisitions = Object.fromEntries(acquisitionPairs
+      .map(([index, methods]) => [skillIndexesToIds([index])[0], methods]));
     return {
-      ...learnsetMetadata[spiritIndex],
+      ...metadata,
       spiritId: spirits[spiritIndex].id,
       skillIds: skillIndexesToIds(skillIndexes),
       ...(Array.isArray(defaultIndexes)

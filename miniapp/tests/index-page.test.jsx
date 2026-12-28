@@ -161,7 +161,7 @@ describe("IndexPage", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "赛季主题" }), { target: { value: "2" } });
     expect(first.container.querySelector(".page")).toHaveClass("page--season-s3", "page--classic-calculator-colors");
     expect(first.container.querySelector(".season-sky")).toHaveClass("season-sky--s3");
-    expect(first.container.querySelector(".app-header__title")).toHaveTextContent("S5");
+    expect(first.container.querySelector(".app-header__title")).toHaveTextContent("S6");
     fireEvent.click(screen.getByRole("button", { name: "关闭设置" }));
     expect(screen.getByRole("button", { name: "四技能模式" })).toHaveAttribute("aria-pressed", "true");
     first.unmount();
@@ -178,7 +178,7 @@ describe("IndexPage", () => {
 
   test("random switch fixes the current season when disabled and never repeats the previous entry", async () => {
     Taro.setStorageSync(SEASON_THEME_STORAGE_KEY, "random");
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.4);
     const services = createUserSettingServices();
     const first = render(<IndexPage services={services} />);
     await screen.findByLabelText("攻击方配置");
@@ -205,7 +205,7 @@ describe("IndexPage", () => {
     expect(first.container.querySelector(".page")).toHaveClass("page--season-s2");
     fireEvent.click(screen.getByRole("button", { name: "关闭设置" }));
     expect(screen.getByRole("button", { name: "四技能模式" })).toHaveAttribute("aria-pressed", "true");
-    expect(first.container.querySelector(".app-header__title")).toHaveTextContent("S5");
+    expect(first.container.querySelector(".app-header__title")).toHaveTextContent("S6");
     first.unmount();
     random.mockReturnValue(0);
     const second = render(<IndexPage services={services} />);
@@ -239,7 +239,7 @@ describe("IndexPage", () => {
 
   test("first native page show does not draw twice, foreground visits avoid repeats and a fixed theme stays fixed", async () => {
     Taro.setStorageSync(SEASON_THEME_STORAGE_KEY, "random");
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.4);
     const view = render(<IndexPage services={createUserSettingServices()} />);
     await screen.findByLabelText("攻击方配置");
     expect(view.container.querySelector(".page")).toHaveClass("page--season-s3");

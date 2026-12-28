@@ -8,10 +8,11 @@ export const SEASON_THEMES = Object.freeze([
   { id: "s3", label: "S3 铅字幻梦" },
   { id: "s4", label: "S4 月涌狂想" },
   { id: "s5", label: "S5 圣龙宝藏" },
+  { id: "s6", label: "S6 共绘祈愿" },
 ]);
 
 function normalizePreference(value) {
-  return value === "random" || SEASON_THEMES.some(({ id }) => id === value) ? value : "s5";
+  return value === "random" || SEASON_THEMES.some(({ id }) => id === value) ? value : "s6";
 }
 
 function resolveSelection(value, random, excludeId) {

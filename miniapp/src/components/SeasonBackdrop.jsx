@@ -9,11 +9,12 @@ const scenes = {
   s2: `${PUBLIC_ASSET_ORIGIN}/assets/season/s2-carnival.webp`,
   s3: `${PUBLIC_ASSET_ORIGIN}/assets/season/s3-storybook.webp`,
   s4: moonNight,
+  s6: PUBLIC_ASSET_ORIGIN + "/assets/season/s6-wishes-1200.webp",
   s5: `${PUBLIC_ASSET_ORIGIN}/assets/season/s5-dragon-treasure.webp`,
 };
 
-export default function SeasonBackdrop({ seasonId = "s5" }) {
-  const id = Object.prototype.hasOwnProperty.call(scenes, seasonId) ? seasonId : "s5";
+export default function SeasonBackdrop({ seasonId = "s6" }) {
+  const id = Object.prototype.hasOwnProperty.call(scenes, seasonId) ? seasonId : "s6";
   const [failedScene, setFailedScene] = useState(null);
   return (
     <View aria-hidden="true" className={`season-sky season-sky--${id}`}>

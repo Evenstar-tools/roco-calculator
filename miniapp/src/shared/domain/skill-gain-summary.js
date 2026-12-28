@@ -3,6 +3,7 @@ import { markDefinition } from "./marks.js";
 import { getSkillStatusEffectInputs, pressureValveUseCount } from "./skill-status-effects.js";
 import { projectTriggerContext } from "./trigger-controls.js";
 import { refractionEnergyReduction } from "./refraction.js";
+import { fieldShieldPercent } from "./s6-turn.js";
 
 const signed = (value) => `${value > 0 ? "+" : ""}${Number(value.toFixed(2))}`;
 const directionFor = (side) => side === "attacker" ? "forward" : "reverse";
@@ -41,7 +42,7 @@ export function recordSkillActivation(state, side, skill, context = {}, operatio
   if (operations.targetFreezeStacks > 0) {
     records[skill.id].freeze = state.negativeStatuses?.[side === "attacker" ? "defender" : "attacker"]?.freeze;
   }
-  if (operations.defenseReductionPercent > 0) records[skill.id].reduction = operations.defenseReductionPercent;
+  if (operations.defenseReductionPercent > 0 && !operations.s6FieldShield) records[skill.id].reduction = operations.defenseReductionPercent;
   overrides.skillActivations = records;
   return state;
 }
@@ -69,6 +70,7 @@ function effectLabel(source, opposite) {
     physicalAttackLevelStageAdd: `${prefix}物攻`,
     magicalAttackLevelStageAdd: `${prefix}魔攻`,
     defenseLevelStage: opposite ? "防御" : "敌方防御",
+    physicalDefenseLevelStageAdd: opposite ? "物防" : "敌方物防",
     magicalDefenseLevelStageAdd: opposite ? "魔防" : "敌方魔防",
     attackerSpeedFlat: `${prefix}速度`,
     hitCountAdd: `${prefix}连击`,
@@ -93,6 +95,13 @@ export function attachSkillGainSummaries(result, state, side, skills) {
     const record = records[skill.id];
     const ownSources = activeContributions(self, side, skill.id);
     const otherSources = activeContributions(opposite, side, skill.id);
+    // 仅物防的增益由公共防御层和等值魔防偏移表示，界面只展示实际变化。
+    const common = otherSources.find(item => item.field === "defenseLevelStage");
+    const offset = otherSources.findIndex(item => item.field === "magicalDefenseLevelStageAdd" && item.amount === -common?.amount);
+    if (common && offset >= 0) {
+      common.field = "physicalDefenseLevelStageAdd";
+      otherSources.splice(offset, 1);
+    }
     const effects = [...ownSources.map((source) => effectLabel(source, false)),
       ...otherSources.map((source) => effectLabel(source, true))].filter(Boolean);
     if (skill.name === "折射" && refractionEnergyReduction(self.overrides) > 0) {
@@ -104,14 +113,17 @@ export function attachSkillGainSummaries(result, state, side, skills) {
     for (const mark of record?.marks ?? []) {
       const current = state.marks?.[mark.side]?.[mark.polarity];
       if (current?.id === mark.id && current.stacks === mark.stacks && mark.stacks > 0) {
-        effects.push(`${mark.side === side ? "" : "敌方"}${markDefinition(mark.id).name}${mark.stacks}层`);
+        const label = mark.id === "poison" && skill.s6CardRule ? "中毒印记" : markDefinition(mark.id).name;
+        effects.push(`${mark.side === side ? "" : "敌方"}${label}${mark.stacks}层`);
       }
     }
     const weather = record?.weather;
     const weatherActive = weather === "rain" ? self.context?.weatherRainTurns > 0
       : self.context?.[{ thunder: "weatherThunder", sandstorm: "weatherSandstorm", blizzard: "weatherBlizzard" }[weather]] === true;
     if (weatherActive) effects.push({ rain: "雨天", thunder: "雷鸣", sandstorm: "沙暴", blizzard: "暴风雪" }[weather]);
-    if (record?.reduction && Math.abs(Number(opposite.reduction) - (1 - record.reduction / 100)) < 1e-8) {
+    if (skill.s6CardRule && skill.name === "力场护盾") {
+      if (state.sides[side].s6Turn?.fieldShield) effects.push(`减伤${fieldShieldPercent}%`);
+    } else if (record?.reduction && Math.abs(Number(opposite.reduction) - (1 - record.reduction / 100)) < 1e-8) {
       effects.push(`减伤${Math.round((1 - opposite.reduction) * 100)}%`);
     }
     if (record && row.usageSummary?.scope !== "skill") {

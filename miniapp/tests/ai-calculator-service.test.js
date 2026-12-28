@@ -111,7 +111,7 @@ describe("微信AI伤害接口复用真实小程序链路", () => {
     expect(Object.values(actual.assumptions.displayIvs)).toEqual([60, 60, 60, 60, 60, 60]);
     expect(actual.assumptions.attackerLevel).toBe(["阿布", "超能阿布", "冥古龙"].includes(attacker) ? 99 : 60);
     if (skill === "午夜噪音") expect(actual.hitCount).toBe(5);
-    expect(actual.meta).toMatchObject({ dataVersion: snapshot.meta.id, rulesVersion: snapshot.meta.rulesVersion, seasonId: "S5" });
+    expect(actual.meta).toMatchObject({ dataVersion: snapshot.meta.id, rulesVersion: snapshot.meta.rulesVersion, seasonId: "S6" });
   });
 
   test("指定合法性格、等级与阶段值仍复用S5等级/结算，不静默吞掉非法等级", () => {
@@ -165,10 +165,10 @@ describe("微信AI伤害接口复用真实小程序链路", () => {
   });
 
   test("缺少技能条件提供needs_input和可填写参数；状态技能和未适配规则不伪造零伤害", () => {
-    const missing = ai.calculateRocoDamage({ attacker: "缇塔", defender: "龙鱼", skill: "飞踢" });
+    const missing = ai.calculateRocoDamage({ attacker: spiritNamed("缇塔").id, defender: "龙鱼", skill: "飞踢" });
     expect(missing.isError).toBe(true);
     expect(data(missing)).toMatchObject({ code: "needs_input", inputs: [{ key: "skillPosition" }] });
-    const completed = ai.calculateRocoDamage({ attacker: "缇塔", defender: "龙鱼", skill: "飞踢", skillValues: { skillPosition: 2 } });
+    const completed = ai.calculateRocoDamage({ attacker: spiritNamed("缇塔").id, defender: "龙鱼", skill: "飞踢", skillValues: { skillPosition: 2 } });
     expect(completed.isError).toBe(false);
     for (const skill of ["羽化加速", "花炮", "防御"]) {
       const result = ai.calculateRocoDamage({ ...sample, skill });
@@ -187,6 +187,7 @@ describe("微信AI伤害接口复用真实小程序链路", () => {
   test("实体必须是ID或唯一完整名，不能猜形态或接受不存在学习面", () => {
     for (const [patch, code] of [
       [{ attacker: "岚鸟" }, "ambiguous_entity"],
+      [{ attacker: "缇塔" }, "ambiguous_entity"],
       [{ attacker: "乌拉塔" }, "ambiguous_entity"],
       [{ attacker: "不存在的精灵" }, "not_found"],
       [{ skill: "愿力冲击" }, "ambiguous_entity"],

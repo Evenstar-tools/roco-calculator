@@ -1,3 +1,4 @@
+import { usedReassembly, withoutReassembly } from "../marks.js";
 import { buildChoiceSkillSequence } from "../choice-skill-sequence.js";
 import { gainSourcesFor } from "../gain-provenance.js";
 import {
@@ -31,6 +32,31 @@ import {
   mergeChoiceTraitResults,
   mergeGaleTurbineResults,
 } from "./results.js";
+
+// Only compare announced, unconditional attack priority. Ties still use the
+// usual speed/weather rule, and an explicitly recorded action order wins.
+function withAttackOrder(skill, attacker, defender, context, direction) {
+  const opponent = defender.selectedAction;
+  const boost = Number(attacker.s6NextAction === "野性感官") - Number(defender.s6NextAction === "野性感官");
+  if (!(boost || skill?.s6CardRule || opponent?.s6CardRule) || !isDamageSkill(skill) || !isDamageSkill(opponent)) return context;
+  const priority = move => {
+    if (move.s6CardRule && move.name === "龙之突进") return -1;
+    if (move.s6CardRule && move.name === "追债") {
+      const fields = move === skill ? { ...direction.context, ...context } : defender.s6ActionContext ?? {};
+      return Object.entries(fields).some(([key, selected]) => key.includes("enemyHealed") && selected === true) ? -1 : 0;
+    }
+    return /^(?:造成[物魔][理法]?伤害?[。，])?先手\+1(?:[。，]|$)/u.test(move.description ?? "") ? 1 : 0;
+  };
+  const difference = priority(skill) - priority(opponent) + boost;
+  if (!difference) return context;
+  const saved = { ...direction.context, ...context };
+  const result = { ...context };
+  for (const [key, value] of [["actedBeforeEnemy", difference > 0], ["actedAfterEnemy", difference < 0]]) {
+    const manual = Object.keys(saved).find(field => field === key || field === "skill." + key || field.startsWith("skill." + key + "."));
+    result[key] = manual ? saved[manual] : value;
+  }
+  return result;
+}
 
 export function calculateDirection({
   snapshot,
@@ -122,28 +148,6 @@ export function calculateDirection({
       skill.category !== "defense"
         ? sequence.executions
         : [{ context: details.context }];
-    const passResults = executions.map((execution) =>
-      calculateSkillResult({
-        snapshot,
-        mode,
-        skill,
-        entry: entryWithContext(entry, execution.context),
-        direction: directionWithPressureValve,
-        attacker,
-        attackerDefenseLevelStage,
-        attackerCurrentHp,
-        attackerHpPercent,
-        defender,
-        defenderCurrentHp,
-        defenderHpPercent,
-        level,
-        skillPosition: mode === "four" ? index + 1 : undefined,
-        sourceMarks,
-        sourceSide,
-        targetMarks,
-        targetSide,
-      }),
-    );
     const companionIndex =
       mode === "four" && isGaleTurbine(skill)
         ? galeTurbineCompanionIndex(details.context, entries.length)
@@ -156,12 +160,13 @@ export function calculateDirection({
       skill: resolveSkillEntity(companionEntry, skillsById),
       traits: attacker.traits,
     });
+    let companionResult;
     if (
       companionIndex !== null &&
       companionSkill?.type === "翼" &&
       isDamageSkill(companionSkill)
     ) {
-      const companionResult = calculateSkillResult({
+      companionResult = calculateSkillResult({
         snapshot,
         mode,
         skill: companionSkill,
@@ -181,6 +186,34 @@ export function calculateDirection({
         targetMarks,
         targetSide,
       });
+    }
+    // 前置招式、选择特性的第二次执行均在同一条出招序列里。其他技能格独立预览。
+    let remainingMarks = usedReassembly(companionResult) ? withoutReassembly(sourceMarks) : sourceMarks;
+    const passResults = executions.map((execution) => {
+      const result = calculateSkillResult({
+        snapshot,
+        mode,
+        skill,
+        entry: entryWithContext(entry, withAttackOrder(skill, attacker, defender, execution.context, direction)),
+        direction: directionWithPressureValve,
+        attacker,
+        attackerDefenseLevelStage,
+        attackerCurrentHp,
+        attackerHpPercent,
+        defender,
+        defenderCurrentHp,
+        defenderHpPercent,
+        level,
+        skillPosition: mode === "four" ? index + 1 : undefined,
+        sourceMarks: remainingMarks,
+        sourceSide,
+        targetMarks,
+        targetSide,
+      });
+      if (usedReassembly(result)) remainingMarks = withoutReassembly(remainingMarks);
+      return result;
+    });
+    if (companionResult) {
       return mergeGaleTurbineResults({
         companionResult,
         currentHp,

@@ -1,4 +1,5 @@
-import { Button, Image, Text, View } from "@tarojs/components";
+import SeasonAssetImage from "./SeasonAssetImage.jsx";
+import { Button, Text, View } from "@tarojs/components";
 import { getNature, STAT_LABELS } from "../shared/domain/natures.js";
 import { createShareSummary } from "../view-models/share-summary.js";
 import { damagePresentation } from "../view-models/result-presentation.js";
@@ -51,7 +52,7 @@ function CombatantSummary({ imageUrl, label, name, side }) {
   return (
     <View className="shared-result__combatant">
       {imageUrl ? (
-        <Image
+        <SeasonAssetImage
           alt={`${name}图标`}
           className="shared-result__spirit-image"
           mode="aspectFit"

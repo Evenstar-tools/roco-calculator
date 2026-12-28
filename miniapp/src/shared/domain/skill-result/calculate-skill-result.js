@@ -1,3 +1,7 @@
+import { flashFor, s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
+import { resolveS6DamageType, resolveS6Memory, s6SlotCost } from "../s6-card-traits.js";
+import { poisonCastReady, venomFeathers } from "../s6-poison.js";
+import { tigerAttack, tigerStrike } from "../s6-tiger.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -18,7 +22,7 @@ import {
   starfallStacksFromMarkSlot,
   targetNegativeMarkSettlement,
 } from "../marks.js";
-import { buildRefractionHint, reducedSkillCost, refractionEnergyReduction } from "../refraction.js";
+import { buildRefractionHint, refractionEnergyReduction } from "../refraction.js";
 import { getS5PreviewDiceSkillModifiers, getS5PreviewSkillCostReduction, getS5PreviewTraitEvaluation } from "../s5-preview-traits.js";
 import { readSilverEnergySpent } from "../../features/s5-preview/energy-input-migration.js";
 import { gainSourcesFor, limitGainSources, summarizeGains } from "../gain-provenance.js";
@@ -107,17 +111,68 @@ export function calculateSkillResult({
     source: skill.provenance?.previewStatus ?? skill.provenance,
   });
   const details = entryDetails(entry);
-  const directionOverrides = direction.overrides ?? {};
+  const sting = ["physical", "magical", "dual"].includes(skill.category) && attacker.s6Sting;
+  if (sting) {
+    attacker = { ...attacker, s6Turn: sting.turn };
+    attackerDefenseLevelStage = sting.defense.defenseLevelStage;
+  }
+  const directionOverrides = sting ? sting.attack : direction.overrides ?? {};
   const slotOverrides = details.overrides ?? {};
+  const rawContext = {
+    ...direction.context,
+    ...details.context,
+    ...directionOverrides.context,
+    ...slotOverrides.context,
+  };
+  const blocked = s6BlockedReason(attacker, skill, defender) ??
+    s6GateIssue(attacker, skill, mode, (skillPosition ?? 1) - 1, defender.selectedAction);
+  if (blocked) return unresolvedResult(skill, { status: "unsupported", reason: blocked });
+  const currentPanel = attacker.panelStats;
+  // 攻击招式按破壳后初始形态的双攻计算。预览本身不改变场上形态。
+  if (attacker.eggAttackStats && ["physical", "magical", "dual"].includes(skill.category)) {
+    const { physicalAttack, magicalAttack } = attacker.eggAttackStats;
+    attacker = { ...attacker, panelStats: { ...attacker.panelStats, physicalAttack, magicalAttack } };
+  }
+  const skillControls = getSkillEffectInputs(skill);
+  const memory = resolveS6Memory(attacker, defender, rawContext);
+  const linked = s6LinkedConditions(attacker, defender, memory);
+  if (skill.s6CardRule && skill.name === "捕获叶" && rawContext.s6ParasiteLayers > 0) linked.s6Parasite = rawContext.s6ParasiteLayers;
+  if (skill.s6CardRule && skill.name === "鸩毒" && rawContext.s6PoisonLayers != null) linked.enemyPoisonStacks = rawContext.s6PoisonLayers;
+  if (skill.s6CardRule && ["巴掌", "超级糖果", "赤子之心"].includes(skill.name)) delete linked.attackerMoeActive;
+  for (const { id, contextKey } of skillControls) {
+    if (Object.hasOwn(linked, contextKey)) rawContext[id] = rawContext[contextKey] = linked[contextKey];
+  }
+  const linkedInputs = Object.keys(linked).length ? { linkedMoeConditions: linked } : {};
+  skill = s6TrackedCost(skill, rawContext, skillControls, attacker.spiritId ?? attacker.spirit?.id);
+  // 只减当前行动，不把整套携带技能的总能耗按四次减免处理。
+  const shieldDiscount = attacker.s6NextAction === "思维之盾" ? 5 : 0;
+  const anger = attacker.s6Turn?.anger;
+  const enraged = anger?.turns && anger.skillId !== skill.id;
+  const surcharge = (attacker.skillCostIncrease ?? 0) + (attacker.s6Turn?.costUp ?? 0) + (enraged ? 3 : 0);
+  const fixedOne = skill.s6CardRule && skill.name === "捕捉足";
+  const pendingCost = () => {
+    const { factor, discount } = s6SlotCost(attacker, skillPosition ?? rawContext.skillPosition, rawContext);
+    return fixedOne ? 1 : Math.max(0, skill.cost +
+      (surcharge - shieldDiscount - discount - s6CostReduction(attacker, skill, rawContext, skillControls)) * factor);
+  };
   const pendingPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
     (mode === "single" ? directionOverrides.powerOverride : undefined);
+  const randomPower = skill.s6CardRule && skill.name === "占星术" && skill.basePower == null;
+  const randomPanel = randomPower && finiteNumber(pendingPowerOverride?.value) !== undefined &&
+    resolvePowerOverride({ current: pendingPowerOverride }).mode === "panel";
+  if (skill.s6CardRule && skill.name === "投毒" && poisonCastReady(attacker, rawContext.s6PoisonLayers)) {
+    const input = skillControls.find(row => row.contextKey === "s5PoisonPowerGrowthCount");
+    const count = projectTriggerContext(rawContext, skillControls)[input.contextKey] ?? 0;
+    rawContext[input.id] = rawContext[input.contextKey] = Number(count) + 1;
+  }
   const pendingCategoryReady =
     typeof skill.type === "string" &&
     ["physical", "magical", "status", "defense"].includes(skill.category);
   const pendingAttackPowerReady =
     (skill.category === "status" || skill.category === "defense") ||
+    randomPanel ||
     finiteNumber(skill.basePower) !== undefined ||
     (pendingPowerOverride?.mode === "static" &&
       finiteNumber(pendingPowerOverride.value) !== undefined);
@@ -131,10 +186,12 @@ export function calculateSkillResult({
             !(pendingPowerOverride?.mode === "static" && finiteNumber(pendingPowerOverride.value) !== undefined)))))
   ) {
     return unresolvedResult(skill, {
-      status: "unsupported",
-      reason: "技能参数待确认，暂不可计算",
+      status: randomPower ? "needs_input" : "unsupported",
+      reason: randomPower ? "请填写占星术本次静态威力或显示威力" : "技能参数待确认，暂不可计算",
       source: skill.provenance?.previewStatus ?? skill.provenance,
-    });
+    }, { ...linkedInputs, ...(skill.cost != null && skill.introducedSeason === "S6" ? {
+      skillCost: pendingCost(),
+    } : {}) });
   }
 
   const usesLockedPower = finiteNumber(lockedPower) !== undefined;
@@ -143,12 +200,6 @@ export function calculateSkillResult({
     sourceMarks?.negative,
     "negative",
   );
-  const rawContext = {
-    ...direction.context,
-    ...details.context,
-    ...directionOverrides.context,
-    ...slotOverrides.context,
-  };
   for (const [owner, role] of [[attacker, "attacker"], [defender, "defender"]]) {
     for (const trait of owner.traits.filter(item => item.previewIdentity?.mechanicKey === "diliutun")) {
       const evaluation = getS5PreviewTraitEvaluation(trait, role, rawContext);
@@ -188,7 +239,7 @@ export function calculateSkillResult({
       rawContext[control.contextKey] = evaluation.totalCount;
     }
   }
-  const positionControl = getSkillEffectInputs(skill).find(
+  const positionControl = skillControls.find(
     (input) => input.contextKey === "skillPosition",
   );
   const positionContext = mode === "four"
@@ -202,15 +253,15 @@ export function calculateSkillResult({
   );
   rawContext.skillPosition = resolvedPosition;
   if (positionControl) rawContext[positionControl.id] = resolvedPosition;
-  const positionInputs = mode === "single" &&
-    skill.category !== "status" && skill.category !== "defense" &&
-    attacker.traits.some((trait) => trait.name === "向心力")
+  const positionTrait = mode === "single" && attacker.traits.find(trait =>
+    trait.name === "向心加速度" || (trait.name === "向心力" && skill.category !== "status" && skill.category !== "defense"));
+  const positionInputs = positionTrait
     ? [{ key: "skillPosition", label: "技能位置", type: "number", min: 1, max: 4 }]
     : [];
   if (positionInputs.length > 0 && finiteNumber(rawContext.skillPosition) === undefined) {
     return unresolvedResult(skill, {
       status: "needs_input",
-      reason: "向心力需要技能位置才能确定威力加成",
+      reason: positionTrait.name + "需要技能位置才能确定加成",
       inputs: positionInputs,
     });
   }
@@ -239,13 +290,13 @@ export function calculateSkillResult({
     skill,
   });
   const attackerSpeed =
-    contractShapeSpeed(attacker.panelStats.speed, attackerContract) +
+    contractShapeSpeed(attacker.panelStats.speed, attackerContract) + (attacker.s6Turn?.tailwind ? 80 : 0) +
     (finiteNumber(directionOverrides.attackerSpeedFlat) ?? 0) +
     attackerBloodline.ownerSpeedFlat +
     defenderBloodline.targetSpeedFlat +
     defenderContract.targetSpeedFlat;
   const defenderSpeed =
-    contractShapeSpeed(defender.panelStats.speed, defenderContract) +
+    contractShapeSpeed(defender.panelStats.speed, defenderContract) + (defender.s6Turn?.tailwind ? 80 : 0) +
     (finiteNumber(directionOverrides.defenderSpeedFlat) ?? 0) +
     defenderBloodline.ownerSpeedFlat +
     attackerBloodline.targetSpeedFlat +
@@ -374,6 +425,7 @@ export function calculateSkillResult({
     targetCurrentHp: normalizedDefenderCurrentHp,
   });
   const ordinaryTraitHitCount = resolveTraitHitCountBonus({
+    moeLayers: attacker.s6Turn?.moe,
     traits: attacker.traits,
     context,
     skill,
@@ -426,30 +478,39 @@ export function calculateSkillResult({
       ),
     );
   const crabCostReduction = getS5PreviewSkillCostReduction(attacker.traits, context, skill);
-  const traitCostReduction = crabCostReduction + diceModifiers.costReduction;
-  const totalCostReduction = refractionEnergyReduction(directionOverrides) + traitCostReduction;
+  const slotCost = s6SlotCost(attacker, resolvedPosition, rawContext);
+  const costIncrease = surcharge * slotCost.factor;
+  const cardDiscount = s6CostReduction(attacker, skill, rawContext, skillControls);
+  const traitCostReduction = crabCostReduction + diceModifiers.costReduction + cardDiscount + shieldDiscount + slotCost.discount;
+  const totalCostReduction = (refractionEnergyReduction(directionOverrides) + traitCostReduction) * slotCost.factor;
   const sandstormCostApplies = context.weatherSandstorm === true && skill.type === "地";
-  const costIncrease = attacker.skillCostIncrease ?? 0;
   const hasCostAdjustment = totalCostReduction > 0 || sandstormCostApplies || costIncrease > 0;
   const fixedReducedCost = (cost) => {
-    const reduced = reducedSkillCost(cost, directionOverrides, costIncrease);
-    return reduced === undefined ? undefined : Math.max(0, reduced - traitCostReduction);
+    if (finiteNumber(cost) === undefined) return undefined;
+    return Math.max(0, Number(cost) + costIncrease - totalCostReduction);
   };
   // Resolve a skill's own dynamic cost and fixed reductions first. Sandstorm
   // halves the remaining Earth cost once; an explicit actual cost is final.
   const reducedCost = (cost) => {
+    if (fixedOne) return 1;
     const reduced = fixedReducedCost(cost);
     return reduced === undefined ? undefined : sandstormCostApplies ? Math.floor(reduced / 2) : reduced;
   };
   const sandstormReduction = (cost) => sandstormCostApplies && fixedReducedCost(cost) !== undefined
     ? fixedReducedCost(cost) - reducedCost(cost) : 0;
   const costFormulaSteps = (cost, manualCost) => {
+    if (fixedOne) return [formulaStep("捕捉足固定能耗", {}, 1, 1, "s6-region-card")];
     if (manualCost !== undefined) return [formulaStep("实际能耗（手动）", { reduction: 0 }, cost, manualCost, "manual-cost")];
     if (!hasCostAdjustment || reducedCost(cost) === undefined) return [];
     return [
-      ...(costIncrease > 0 ? [formulaStep("冰封·能耗+1", { increase: costIncrease }, cost, cost + costIncrease, "trait:ice-seal")] : []),
+      ...(costIncrease > 0 ? [formulaStep(
+        slotCost.factor === 2 ? slotCost.source + "·能耗+" + costIncrease : attacker.s6Turn?.costUp ? "全技能能耗+" + costIncrease : enraged ? "激怒等能耗增加" : "冰封·能耗+1",
+        { increase: costIncrease }, cost, cost + costIncrease,
+        attacker.s6Turn?.costUp ? "s6-region-card" : enraged ? "trait:s6-anger" : "trait:ice-seal",
+      )] : []),
       ...(totalCostReduction > 0 ? [formulaStep(
-        `能耗减免（${[refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
+        `能耗减免（${[slotCost.source, refractionEnergyReduction(directionOverrides) > 0 ? "折射·水" : null,
+          shieldDiscount > 0 ? "思维之盾" : null, cardDiscount > 0 ? "技能效果" : null,
           crabCostReduction > 0 ? "蟹蟹椰" : null, diceModifiers.costReduction > 0 ? "游戏的本质" : null].filter(Boolean).join("、")}）`,
         { reduction: totalCostReduction }, cost + costIncrease, fixedReducedCost(cost),
         traitCostReduction > 0 ? "s5-trait-cost" : "refraction-energy",
@@ -458,9 +519,12 @@ export function calculateSkillResult({
         fixedReducedCost(cost), reducedCost(cost), "weather:sandstorm")] : []),
     ];
   };
+  const pending = attacker.spirit?.moePending || defender.spirit?.moePending;
+  const moeIssue = pending ? pending + "种族值待确认" : memory?.egg ? "请重新确认旧存档中的精灵蛋形态" : null;
   if (skill.category === "status" || skill.category === "defense") {
     const skillCost = reducedCost(skill.cost);
     const result = statusOrDefenseSkillResult({
+      level, targetSide, typeChart: snapshot.typeChart, moeIssue,
       attacker,
       attackerBloodline,
       attackerContract,
@@ -484,11 +548,18 @@ export function calculateSkillResult({
       traitHitCount,
       markAttackLevelBonus,
     });
-    return { ...result, skillCost,
+    return { ...result, ...linkedInputs, skillCost,
       ...(sandstormReduction(skill.cost) > 0 ? { sandstormCostReduction: sandstormReduction(skill.cost) } : {}),
       formulaSteps: [...costFormulaSteps(skill.cost), ...(result.formulaSteps ?? [])],
     };
   }
+  if (moeIssue) return unresolvedResult(skill, {
+    status: "unsupported", reason: moeIssue, skillCost: reducedCost(skill.cost),
+  });
+  const damageType = resolveS6DamageType(attacker, defender, skill, rawContext);
+  if (damageType.source && !damageType.type) return unresolvedResult(skill, {
+    status: "needs_input", reason: "魔法彩铅：请选择本次随机的伤害系别",
+  }, { typeLabel: "随机" });
   const sourceMarkEffects = resolveSourceMarkEffects({
     actedBeforeEnemy: context.actedBeforeEnemy,
     weatherDream: context.weatherDream === true,
@@ -511,10 +582,7 @@ export function calculateSkillResult({
     mode === "single" ? directionOverrides.basePowerOverride : undefined,
   );
   const powerOverride = resolvePowerOverride({
-    current:
-      slotOverrides.powerOverride ??
-      details.powerOverride ??
-      (mode === "single" ? directionOverrides.powerOverride : undefined),
+    current: pendingPowerOverride,
     legacyBasePower,
     legacyDisplayedPower: finiteNumber(
       slotOverrides.displayedPower,
@@ -554,6 +622,9 @@ export function calculateSkillResult({
     ? skill
     : { ...skill, cost: resolvedSkillCost };
 
+  // 童心只忽略对方攻防的能力等级。保留自己的等级、技能威力、系别与伤害修正。
+  const ignoreAttackStages = defender.traits.some(trait => trait.name === "童心");
+  const ignoreDefenseStages = attacker.traits.some(trait => trait.name === "童心");
   const attackLevelStage = finiteNumber(
     slotOverrides.attackLevelStage,
     directionOverrides.attackLevelStage,
@@ -567,11 +638,11 @@ export function calculateSkillResult({
   const magicalDefenseLevelStageAdd = finiteNumber(
     directionOverrides.magicalDefenseLevelStageAdd,
   ) ?? 0;
-  const traitResolutionForCategory = (category) =>
+  const traitResolutionForCategory = (category, resolvedType = damageType.type) =>
     resolveTraitMultipliers({
       attackerTraits: attacker.traits,
       defenderTraits: defender.traits,
-      skill: { ...skillForCostConditions, category },
+      skill: { ...skillForCostConditions, category, damageType: resolvedType },
       attacker,
       defender,
       context,
@@ -585,6 +656,7 @@ export function calculateSkillResult({
     directionOverrides[`${category}AttackLevelStageAdd`],
   ) ?? 0;
   const attackStageForCategory = (category) => {
+    if (ignoreAttackStages) return 0;
     const categoryResolution = categoryTraitResolutions[category];
     return (
       (attackLevelStage ?? 0) +
@@ -633,25 +705,31 @@ export function calculateSkillResult({
   context.attackerPhysicalDefense = Math.floor(
     abilityAdjustedStat(
       attacker.panelStats.physicalDefense,
-      (finiteNumber(attackerDefenseLevelStage) ?? 0) + categoryTraitResolutions.physical.attackerDefenseLevelBonus,
+      ignoreAttackStages ? 0 : (finiteNumber(attackerDefenseLevelStage) ?? 0) + categoryTraitResolutions.physical.attackerDefenseLevelBonus,
     ),
   );
   context.defenderPhysicalDefense = Math.floor(
     abilityAdjustedStat(
       defender.panelStats.physicalDefense,
-      (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenderDefenseLevelBonus,
+      ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenderDefenseLevelBonus,
     ),
   );
 
-  const powerResolution = usesLockedPower
+  // 占星术只知道本次面板时，主招直接使用面板。重组另取克制前威力，不能用面板代替。
+  if (randomPanel && sourceMarkEffects.reassemblyMultiplier > 0) {
+    return unresolvedResult(skill, { status: "needs_input", reason: "占星术触发重组，请填写本次静态威力" },
+      { ...linkedInputs, skillCost: resolvedSkillCost });
+  }
+  const powerResolution = usesLockedPower || randomPanel
     ? {
         status: "exact",
         steps: [],
-        value: finiteNumber(lockedPower) ?? 0,
+        value: randomPanel ? powerOverride.value : finiteNumber(lockedPower) ?? 0,
       }
     : resolveSkillPower(skill, context);
   if (powerResolution.status !== "exact") {
-    return unresolvedResult(skill, powerResolution);
+    return unresolvedResult(skill, powerResolution,
+      skill.introducedSeason === "S6" ? { ...linkedInputs, skillCost: resolvedSkillCost } : {});
   }
 
   // 听桥采用来招已结算的显示威力，反击方不再叠加固定威力。
@@ -665,7 +743,12 @@ export function calculateSkillResult({
     directionOverrides.fixedPowerAddsBySlot?.[skillPosition],
     0,
   ) ?? 0;
-  const fixedPowerAdd = baseFixedPowerAdd + scopedFixedPowerAdd;
+  // 下劈仅把正向威力增益多计一份。基础威力、减益和物攻能力等级照常计算。
+  const chop = skill.s6CardRule && skill.name === "下劈";
+  const chopFixed = chop ? Math.max(0, baseFixedPowerAdd) + Math.max(0, scopedFixedPowerAdd) : 0;
+  const flash = usesLockedPower ? null : flashFor(attacker, skill);
+  const fixedPowerAdd = baseFixedPowerAdd + scopedFixedPowerAdd + chopFixed +
+    (flash === "天旋地转" ? 30 : flash === "电弧" ? 40 : flash === "引雷" ? 20 : 0);
   const inheritedBurstFixedPowerAdd =
     finiteNumber(powerResolution.inheritedFixedPowerAdd) ?? 0;
   const markFixedPowerAdd = usesLockedPower ? 0 : sourceMarkEffects.fixedPowerAdd;
@@ -679,16 +762,20 @@ export function calculateSkillResult({
     powerResolution.powerPercentAdds,
   );
   const typeStatusPercent = finiteNumber(directionOverrides.skillPowerPercentAddsByType?.[skill.type]) ?? 0;
+  const quenchPercent = attacker.s6Turn?.quench ? 1 : 0;
   const statusPercentageAdds = [
     ...asMultiplierList(direction.skillPowerPercentAdds),
     ...asMultiplierList(directionOverrides.skillPowerPercentAdds),
     ...asMultiplierList(details.skillPowerPercentAdds),
     ...asMultiplierList(slotOverrides.skillPowerPercentAdds),
     ...(typeStatusPercent === 0 ? [] : [typeStatusPercent]),
+    ...(quenchPercent ? [quenchPercent] : []),
     ...asMultiplierList(
       directionOverrides.skillPowerPercentAddsBySlot?.[skillPosition],
     ),
   ];
+  const chopPercent = chop ? statusPercentageAdds.reduce((total, value) => total + Math.max(0, value), 0) : 0;
+  if (chopPercent) statusPercentageAdds.push(chopPercent);
   const traitPercentageAdds =
     traitResolution.powerPercentAdd === 0
       ? []
@@ -732,6 +819,8 @@ export function calculateSkillResult({
   const contractFixedPowerAdd = usesLockedPower ? 0 : attackerContract.fixedPowerAdd;
   const powerAfterContractFixed =
     powerAfterBloodlineFixed + contractFixedPowerAdd;
+  // 虎啸按需读取对方能耗，手动模式不能把派生的 enemyTotalSkillCost 当作输入值。
+  const tiger = tigerAttack(attacker, defender, rawContext, skill, sourceMarkEffects.momentumPowerPercent);
   const automaticActualPower =
     powerAfterContractFixed *
     (1 + percentageAdds.reduce((sum, value) => sum + (Number(value) || 0), 0));
@@ -741,11 +830,14 @@ export function calculateSkillResult({
       (sum, value) => sum + (Number(value) || 0),
       0,
     ));
-  const staticPowerOverride = powerOverride.mode === "static";
+  // 占星术填的是这次摇出的静态威力。仅其他未公布数值的预览卡用手填值代替基础威力。
+  const missingPreviewBase = !randomPower && skill.id?.startsWith("skill_preview_s6_") &&
+    skill.calculationStatus === "pending-skill-data" && skill.basePower == null;
+  const staticPowerOverride = powerOverride.mode === "static" && !missingPreviewBase;
   const staticPower = normalizedPower(
     staticPowerOverride
       ? powerOverride.value
-      : Math.floor(automaticStaticPower),
+      : floorEffectiveSkillPower(automaticStaticPower),
   );
   const manualPowerAfterMarkFixed = staticPower + externalMarkFixedPowerAdd;
   const manualPowerAfterTraitFixed =
@@ -774,19 +866,30 @@ export function calculateSkillResult({
   const actualPower = floorEffectiveSkillPower(
     staticPowerOverride ? manualActualPower : automaticActualPower,
   );
+  const reductionWithTrait = (multiplier) =>
+    Math.max(0, finiteNumber(direction.reduction) ?? 1) *
+    multiplier *
+    Math.max(
+      0,
+      finiteNumber(
+        slotOverrides.damageReductionMultiplier,
+        directionOverrides.damageReductionMultiplier,
+      ) ?? 1,
+    );
+  const damageReductionMultiplier = reductionWithTrait(traitResolution.damageReductionMultiplier);
   const traitAdjustedPower = actualPower;
 
   const baseCombatPanel = {
     attacker: {
       magicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.magicalAttack,
+          currentPanel.magicalAttack,
           attackStageForCategory("magical"),
         ),
       ),
       physicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.physicalAttack,
+          currentPanel.physicalAttack,
           attackStageForCategory("physical"),
         ),
       ),
@@ -796,13 +899,13 @@ export function calculateSkillResult({
       magicalDefense: Math.floor(
         abilityAdjustedStat(
           defender.panelStats.magicalDefense,
-          (defenseLevelStage ?? 0) + categoryTraitResolutions.magical.defenseLevelBonus + magicalDefenseLevelStageAdd,
+          ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.magical.defenseLevelBonus + magicalDefenseLevelStageAdd,
         ),
       ),
       physicalDefense: Math.floor(
         abilityAdjustedStat(
           defender.panelStats.physicalDefense,
-          (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenseLevelBonus,
+          ignoreDefenseStages ? 0 : (defenseLevelStage ?? 0) + categoryTraitResolutions.physical.defenseLevelBonus,
         ),
       ),
       speed: context.defenderSpeed,
@@ -851,9 +954,10 @@ export function calculateSkillResult({
       direction.typeMultiplier,
       direction.typeEffectiveness,
     ) ??
-    getTypeMultiplier(skill.type, defender.types, snapshot.typeChart);
+    getTypeMultiplier(damageType.type, defender.types, snapshot.typeChart);
+  const webPierces = attacker.s6Turn?.web === true && resolvedTypeMultiplier < 1;
   const typeMultiplier =
-    powerResolution.ignoreResistance && resolvedTypeMultiplier < 1
+    webPierces || (powerResolution.ignoreResistance && resolvedTypeMultiplier < 1)
       ? 1
       : resolvedTypeMultiplier;
   const categoryKey =
@@ -884,14 +988,14 @@ export function calculateSkillResult({
     bloodlineDefenseLevelBonus !== 0 ||
     contractAttackLevelBonus !== 0 ||
     contractDefenseLevelBonus !== 0;
-  const totalAttackLevelStage =
+  const totalAttackLevelStage = ignoreAttackStages ? 0 :
     (attackLevelStage ?? 0) +
     categoryAttackLevelStageAdd +
     markAttackLevelBonus +
     traitResolution.attackLevelBonus +
     bloodlineAttackLevelBonus +
     contractAttackLevelBonus;
-  const totalDefenseLevelStage =
+  const totalDefenseLevelStage = ignoreDefenseStages ? 0 :
     (defenseLevelStage ?? 0) +
     categoryDefenseLevelStageAdd +
     traitResolution.defenseLevelBonus +
@@ -933,6 +1037,15 @@ export function calculateSkillResult({
   const panelPower = panelPowerOverride
     ? powerOverride.value
     : roundDisplayedPower(automaticPanelPower);
+  if (skill.s6CardRule && skill.name === "万毒鸩羽") {
+    // 显示威力已计入攻防能力等级，施毒不再乘伤害减免。
+    const venom = venomFeathers(panelPower);
+    return unresolvedResult(skill, { status: "exact", reason: null }, {
+      ...linkedInputs, venom, staticPower, actualPower, panelPower, displayPower: panelPower,
+      powerSource: powerOverride.source, skillCost: resolvedSkillCost, totalDamage: 0, hpPercent: 0, statusOnly: true,
+      venomHint: "显示威力 " + panelPower + " · 中毒 " + venom.layers + " 层 · 中毒印记 " + venom.marks + " 层",
+    });
+  }
   // 手动显示威力已包含初始能力等级，只替换主技能，追加伤害仍用实际攻防。
   const mainAttackerStat = panelPowerOverride ? baseAttackerStat : attackerStat;
   const mainDefenderDefense = panelPowerOverride ? baseDefenderDefense : defenderDefense;
@@ -942,16 +1055,6 @@ export function calculateSkillResult({
       ? powerAfterType * otherPowerMultiplier
       : automaticPanelPower;
   const displayedPower = panelPower;
-  const damageReductionMultiplier =
-    Math.max(0, finiteNumber(direction.reduction) ?? 1) *
-    traitResolution.damageReductionMultiplier *
-    Math.max(
-      0,
-      finiteNumber(
-        slotOverrides.damageReductionMultiplier,
-        directionOverrides.damageReductionMultiplier,
-      ) ?? 1,
-    );
   const manualHitCount = finiteNumber(
     slotOverrides.hitCount,
     mode === "single" ? directionOverrides.hitCount : undefined,
@@ -978,7 +1081,7 @@ export function calculateSkillResult({
         },
       ]
     : [];
-  const finalDamageMultiplier =
+  const externalFinalMultiplier =
     Math.max(
       0,
       finiteNumber(
@@ -986,8 +1089,8 @@ export function calculateSkillResult({
         directionOverrides.finalDamageMultiplier,
         direction.finalDamageMultiplier,
       ) ?? 1,
-    ) *
-    traitResolution.finalDamageMultiplier *
+    );
+  const finalDamageMultiplier = externalFinalMultiplier * traitResolution.finalDamageMultiplier *
     Math.max(
       0,
       finiteNumber(powerResolution.finalDamageMultiplier) ?? 1,
@@ -1096,13 +1199,20 @@ export function calculateSkillResult({
         attackerContract.targetStarfallStacksAdd,
     ),
   );
+  // 星陨、重组按幻系独立吃保护，整招结束时只记录主攻系别。
+  const reassemblyMultiplier = sourceMarkEffects.reassemblyMultiplier;
+  const separateGuard = (starfallStacks || reassemblyMultiplier) && damageType.type !== "幻" &&
+    defender.traits.some(trait => trait.name === "定向保护");
   const additionalDamageInput = {
     skill,
+    category: categoryKey,
     attackerStat,
     defenderDefense,
     defenderTypes: defender.types,
     typeChart: snapshot.typeChart,
-    damageReductionMultiplier,
+    damageReductionMultiplier: separateGuard
+      ? reductionWithTrait(traitResolutionForCategory(resolvedSkillCategory, "幻").damageReductionMultiplier)
+      : damageReductionMultiplier,
     finalDamageMultiplier,
     level,
     attackDefenseLevelMultiplier: usesActualCombatPanelForDamage
@@ -1114,18 +1224,38 @@ export function calculateSkillResult({
     ...additionalDamageInput,
     stacks: starfallStacks,
   });
-  const reassemblyMultiplier = sourceMarkEffects.reassemblyMultiplier;
   // 雨天仅增强水系主技能，不转移到独立的幻系重组追加段。
   const reassemblyPower = rainPowerPercentAdd === 0 ? actualPower : floorEffectiveSkillPower(
     (staticPowerOverride ? manualPowerAfterContractFixed : powerAfterContractFixed) *
       (1 + (staticPowerOverride ? manualPercentageAddsWithoutWeather : percentageAddsWithoutWeather)
         .reduce((sum, value) => sum + (Number(value) || 0), 0)),
   );
+  const reassemblyStab = attacker.types.includes("幻") ? 1.25 : 1;
   const reassembly = starfallDamage({
     ...additionalDamageInput,
     stacks: reassemblyMultiplier,
-    powerOverride:
-      reassemblyPower * reassemblyMultiplier * (attacker.types.includes("幻") ? 1.25 : 1),
+    powerOverride: reassemblyPower * reassemblyMultiplier * reassemblyStab,
+  });
+  const defenseStageFor = (category) => ignoreDefenseStages ? 0 :
+    (defenseLevelStage ?? 0) +
+    (category === "magical" ? magicalDefenseLevelStageAdd : 0) +
+    (categoryTraitResolutions[category]?.status === "exact"
+      ? categoryTraitResolutions[category].defenseLevelBonus
+      : 0) +
+    defenderBloodline.defenseLevelBonusByCategory[category] +
+    attackerBloodline.targetDefenseLevelBonusByCategory[category] +
+    defenderContract.defenseLevelBonusByCategory[category] +
+    attackerContract.targetDefenseLevelBonusByCategory[category];
+  const triggeredTiger = mainDamage.total > 0 ? tiger : undefined;
+  const resolvedCost = effectiveCostInput ?? reducedCost(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost));
+  if (triggeredTiger?.cost === null) return unresolvedResult(skill, {
+    status: "needs_input", reason: triggeredTiger.name + " · 请补齐敌方技能能耗，或关闭自动能耗填写合计",
+  }, { ...linkedInputs, skillCost: resolvedCost, combatPanel: baseCombatPanel });
+  const roar = !triggeredTiger ? null : tigerStrike({
+    ...triggeredTiger, attacker, defender, context, typeChart: snapshot.typeChart, level,
+    attackerStat: Math.floor(abilityAdjustedStat(attacker.panelStats.physicalAttack, attackStageForCategory("physical"))),
+    defenderDefense: defenseStatForDamage(defender.panelStats.physicalDefense, defenseStageFor("physical")),
+    reduction: reductionWithTrait(1), finalMultiplier: externalFinalMultiplier, resolveDefense: resolveTraitMultipliers,
   });
   const clownTrick = clownTrickFor(mainDamage.total);
   const baronGreed = hasSequentialBaronSettlement
@@ -1182,6 +1312,14 @@ export function calculateSkillResult({
   if (clownTrick.settlement) {
     traitSettlements.push(clownTrick.settlement);
   }
+  if (roar) {
+    const lines = [
+      `${roar.name} · 敌方总能耗 ${roar.cost} × ${roar.factor} = ${roar.basePower} 威力`,
+      ...(roar.momentumPercent ? [`蓄势试算 +${roar.momentumPercent}% · 每次威力 ${roar.power}`] : []),
+      `追加冰系物伤 ${roar.hitDamages.join(" + ")}`,
+    ];
+    traitSettlements.push({ ...roar, status: "applied", side: sourceSide, lines, text: lines.join(" · ") });
+  }
   if (baronGreed.settlement) {
     traitSettlements.push(baronGreed.settlement);
   }
@@ -1189,6 +1327,7 @@ export function calculateSkillResult({
     mainDamage.total +
     additionalDamage.total +
     reassembly.total +
+    (roar?.damage ?? 0) +
     clownTrick.damage;
   const currentHp = Math.min(
     defender.panelStats.hp,
@@ -1407,6 +1546,10 @@ export function calculateSkillResult({
       mainAttackerStat,
       "panel-stat",
     ),
+    ...(damageType.source ? [formulaStep(damageType.source + "·伤害系别", skill.type,
+      skill.type, damageType.type, "trait")] : []),
+    ...(webPierces ? [formulaStep("结网·无视系别抵抗", damageType.type,
+      resolvedTypeMultiplier, typeMultiplier, "skill")] : []),
     ...powerFormulaSteps,
     ...(manualHitCount !== undefined && !fixedHitCount ? [
       formulaStep("手动连击", manualHitCount, powerResolution.hitCount ?? getDefaultHitCount(skill), baseHitCount, "manual-override"),
@@ -1449,6 +1592,7 @@ export function calculateSkillResult({
         stacks: starfallStacks,
         power: additionalDamage.power,
         typeMultiplier: additionalDamage.typeMultiplier,
+        hitFormula: additionalDamage.hitFormula,
       },
       mainDamage.total,
       additionalDamage.total,
@@ -1460,6 +1604,10 @@ export function calculateSkillResult({
             "重组追加伤害",
             {
               multiplier: reassemblyMultiplier,
+              basePower: reassemblyPower,
+              excludesRain: rainPowerPercentAdd !== 0,
+              stab: reassemblyStab,
+              hitFormula: reassembly.hitFormula,
               power: reassembly.power,
               typeMultiplier: reassembly.typeMultiplier,
             },
@@ -1469,6 +1617,7 @@ export function calculateSkillResult({
           ),
         ]
       : []),
+    ...(roar ? [formulaStep(roar.name + "追加冰系物伤", roar, mainDamage.total, roar.damage, "reviewed-trait:s6-tiger")] : []),
     ...(clownTrick.active
       ? [
           formulaStep(
@@ -1517,32 +1666,23 @@ export function calculateSkillResult({
       ? ["reviewed-trait:contract-shape-v1"]
       : []),
     ...(clownTrick.active ? ["reviewed-trait:clown-trick-v1"] : []),
+    ...(roar ? ["reviewed-trait:s6-tiger"] : []),
     ...(baronGreed.active ? ["reviewed-trait:baron-greed-v2"] : []),
   ].filter(Boolean);
 
   const attackStageFor = (category) => attackStageForCategory(category);
-  const defenseStageFor = (category) =>
-    (defenseLevelStage ?? 0) +
-    (category === "magical" ? magicalDefenseLevelStageAdd : 0) +
-    (categoryTraitResolutions[category]?.status === "exact"
-      ? categoryTraitResolutions[category].defenseLevelBonus
-      : 0) +
-    defenderBloodline.defenseLevelBonusByCategory[category] +
-    attackerBloodline.targetDefenseLevelBonusByCategory[category] +
-    defenderContract.defenseLevelBonusByCategory[category] +
-    attackerContract.targetDefenseLevelBonusByCategory[category];
   const combatPanel = {
     attacker: {
       ...baseCombatPanel.attacker,
       magicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.magicalAttack,
+          currentPanel.magicalAttack,
           attackStageFor("magical"),
         ),
       ),
       physicalAttack: Math.floor(
         abilityAdjustedStat(
-          attacker.panelStats.physicalAttack,
+          currentPanel.physicalAttack,
           attackStageFor("physical"),
         ),
       ),
@@ -1649,18 +1789,22 @@ export function calculateSkillResult({
   const staticPercentSources = [
     ...stateGains(`skillPowerPercentAddsBySlot.${skillPosition}`, scopedPercent),
     ...stateGains(`skillPowerPercentAddsByType.${skill.type}`, typeStatusPercent),
+    ...namedGain("淬火", quenchPercent, "skill"),
+    ...namedGain("下劈", chopPercent, "skill"),
     ...namedGain(skill.name, skillPercentageAdds.reduce((sum, value) => sum + value, 0), "skill"),
   ];
-  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent - typeStatusPercent;
+  const extraStatusPercent = statusPercentageAdds.reduce((sum, value) => sum + value, 0) - scopedPercent - typeStatusPercent - quenchPercent - chopPercent;
   staticPercentSources.push(...namedGain("未记录", extraStatusPercent, "unknown"));
   const gainSources = {
     fixed: panelPowerOverride || staticPowerOverride ? [] : [
       ...stateGains("fixedPowerAdd", baseFixedPowerAdd, slotOverrides.fixedPowerAdd !== undefined || details.fixedPowerAdd !== undefined),
       ...stateGains(`fixedPowerAddsBySlot.${skillPosition}`, scopedFixedPowerAdd),
+      ...namedGain("下劈", chopFixed, "skill"),
     ],
     staticPercent: panelPowerOverride || staticPowerOverride ? [] : staticPercentSources,
     powerPercent: panelPowerOverride ? [] : [
       ...traitGains("powerPercentAdd"),
+      ...(tiger && sourceMarkEffects.momentumPowerPercent ? namedGain("蓄势", sourceMarkEffects.momentumPowerPercent / 100, "mark") : []),
       ...namedGain("雨天", rainPowerPercentAdd, "weather"),
     ],
     traitFixed: panelPowerOverride || usesLockedPower ? [] : [
@@ -1703,12 +1847,13 @@ export function calculateSkillResult({
     traitContributions: traitResolution.contributions ?? [],
     automaticHitCount: fixedHitCount?.hitCount ?? resolveHitCount(powerResolution.hitCount ?? getDefaultHitCount(skill), automaticHitCountAdd),
     ...(positionInputs.length > 0 ? { inputs: positionInputs } : {}),
+    ...linkedInputs,
     gainSummary: summarizeGains(gainSources),
     ...(usageSummary ? { usageSummary } : {}),
     skillId: skill.id,
     skillName: skill.name,
-    resolvedPower: powerResolution.value,
-    staticPower,
+    resolvedPower: randomPanel ? undefined : powerResolution.value,
+    staticPower: randomPanel ? undefined : staticPower,
     staticPowerPercentAdds: staticPowerOverride
       ? []
       : [...skillPercentageAdds, ...statusPercentageAdds],
@@ -1718,20 +1863,16 @@ export function calculateSkillResult({
           inheritedBurst: inheritedBurstFixedPowerAdd,
           mark: inheritedChargeFixedPowerAdd,
         },
-    actualPower,
+    actualPower: randomPanel ? undefined : actualPower,
     displayPower: panelPower,
     panelPower,
     powerSource: powerOverride.source,
     donationPoisonStacks: powerResolution.donationPoisonStacks,
     ...(effectiveCostInput !== undefined ? { effectiveCostInput, manualCostOverride: manualCostInput !== undefined } : {}),
-    skillCost: effectiveCostInput ?? reducedCost(finiteNumber(
-      powerResolution.resolvedCost,
-      costResolution.resolvedCost,
-      skill.cost,
-    )),
+    skillCost: resolvedCost,
     ...(manualCostInput === undefined && sandstormReduction(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost)) > 0
       ? { sandstormCostReduction: sandstormReduction(finiteNumber(powerResolution.resolvedCost, costResolution.resolvedCost, skill.cost)) } : {}),
-    skillPower: actualPower,
+    skillPower: randomPanel ? undefined : actualPower,
     effectivePower: panelPower,
     automaticHitCountAdd,
     hitCount: normalizeDamageHitCount(hitCount),
@@ -1743,9 +1884,10 @@ export function calculateSkillResult({
         ),
     totalDamage,
     mainDamage: mainDamage.total,
+    damageReductionMultiplier,
     additionalDamage: additionalDamage.total,
     reassemblyDamage: reassembly.total,
-    traitDamage: clownTrick.damage,
+    traitDamage: clownTrick.damage + (roar?.damage ?? 0),
     combatPanel,
     markSettlements,
     traitSettlements,
@@ -1763,7 +1905,7 @@ export function calculateSkillResult({
     status: "exact",
     formulaSteps,
     sources,
-    typeLabel: skill.type,
+    typeLabel: damageType.type,
     typeMultiplier,
     warnings: traitResolution.warnings,
   };

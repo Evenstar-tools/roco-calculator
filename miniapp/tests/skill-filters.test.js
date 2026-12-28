@@ -106,7 +106,7 @@ describe("skill category filters", () => {
     }).map((skill) => skill.id)).toEqual(["future"]);
   });
 
-  test("classifies the bundled 53-skill Dimo learnset by the real project data", () => {
+  test("classifies the bundled 54-skill Dimo learnset by the real project data", () => {
     const runtime = expandBundledRuntime(JSON.parse(readFileSync(resolve(
       process.cwd(),
       "src/data/bundled-runtime.json",
@@ -119,8 +119,8 @@ describe("skill category filters", () => {
     const dimoSkills = learnset.skillIds.map((id) => skillsById.get(id));
 
     expect(buildSkillCategoryOptions(dimoSkills)).toEqual([
-      { count: 53, key: "all", label: "全部" },
-      { count: 24, key: "physical", label: "物理" },
+      { count: 54, key: "all", label: "全部" },
+      { count: 25, key: "physical", label: "物理" },
       { count: 19, key: "magical", label: "魔法" },
       { count: 8, key: "status", label: "状态" },
       { count: 2, key: "defense", label: "防御" },

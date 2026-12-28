@@ -251,7 +251,7 @@ function reduceCalculatorAction(state, action) {
     }
     case "side/set-spirit":
       return updateSide(state, action, (side) => ({
-        ...Object.fromEntries(Object.entries(side).filter(([key]) => key !== "battleForm")),
+        ...Object.fromEntries(Object.entries(side).filter(([key]) => key !== "battleForm" && key !== "s6Turn")),
         acquiredTraitIds: [],
         acquiredTraitValues: {},
         skills: Array.isArray(action.legalSkillIds)

@@ -6,6 +6,11 @@ import {
 
 const choiceCache = new WeakMap();
 
+export function skillForSpirit(skill, spiritId) {
+  const cost = skill?.costBySpiritId?.[spiritId];
+  return cost == null ? skill : { ...skill, cost };
+}
+
 function entryId(entry) {
   if (typeof entry === "string") return entry;
   return entry?.skillId ?? entry?.id ?? null;
@@ -27,6 +32,22 @@ export function getBloodlineSkillIds(learnset) {
     const methods = learnset.acquisitions?.[id] ?? [];
     return methods.length > 0 && methods.every(method => /血脉/.test(method));
   });
+}
+
+// Applies to both the ranked catalog and its preset editor. Manual move
+// selection keeps the unrestricted learnset and the existing warning labels.
+export function getRankedExcludedSkillIds(snapshot, spiritId) {
+  const { spirits, learnsets } = getSnapshotIndexes(snapshot);
+  const spirit = spirits[spiritId];
+  return new Set([
+    ...(spirit?.rankedBannedSkillIds ?? []),
+    ...(spirit?.stage === "首领" ? getBloodlineSkillIds(learnsets[spiritId]) : []),
+  ]);
+}
+
+export function getRankedSkillIds(snapshot, spiritId) {
+  const excluded = getRankedExcludedSkillIds(snapshot, spiritId);
+  return getLegalSkillIds(snapshot, spiritId).filter(id => !excluded.has(id));
 }
 
 export function getBossBloodlineConflicts(snapshot, member) {
@@ -52,23 +73,26 @@ export function getSkillChoices(snapshot, spiritId) {
   const { skills: byId, spirits, learnsets } = getSnapshotIndexes(snapshot);
   const bloodlineIds = new Set(getBloodlineSkillIds(learnsets[spiritId]));
   const rankedBans = new Set(spirits[spiritId]?.rankedBannedSkillIds);
+  const bossTrial = spirits[spiritId]?.previewDefaults?.authority === "boss-trial";
   const legal = legalIds
-    .map((id) => byId[id])
+    .map((id) => skillForSpirit(byId[id], spiritId))
     .filter(Boolean)
     .map((skill) => ({ ...skill, learnable: true, ...(bloodlineIds.has(skill.id) ? { bloodlineSkill: true } : {}),
       ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const other = Object.values(byId)
     .filter((skill) => !legalSet.has(skill.id))
-    .map((skill) => ({ ...skill, learnable: false, ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
+    .map((skill) => ({ ...skill, learnable: false, ...(bossTrial ? { pendingLearnset: true } : {}), ...(rankedBans.has(skill.id) ? { rankedBanned: true } : {}) }));
   const choices = [...legal, ...other];
   choicesBySpirit.set(spiritId, choices);
   return choices;
 }
 
-/** Explicit CN placeholder configuration does not assert a learnable relation. */
+/** Explicit trial configurations do not assert a learnable relation. */
 export function getUserPreviewDefaultSkillIds(snapshot, spiritId) {
   const spirit = getSnapshotIndexes(snapshot).spirits[spiritId];
   const defaults = spirit?.previewDefaults;
+  if (snapshot.meta?.seasonId === "S6" && spirit?.previewIdentity?.kind === "boss" &&
+      defaults?.authority === "boss-trial") return defaults.skillIds;
   return (snapshot.meta?.serverId ?? snapshot.serverId ?? "cn") === "cn" &&
     /^s5(?:[-_:]|$)/iu.test(spirit?.previewIdentity?.catalogId ?? "") &&
     spirit.previewIdentity.formalIdPending === true && defaults?.authority === "user" &&
@@ -78,10 +102,10 @@ export function getUserPreviewDefaultSkillIds(snapshot, spiritId) {
 export function chooseDefaultSkillIds(snapshot, spiritId) {
   const capacity = getSpiritSkillSlotCapacity(snapshot, spiritId);
   const legalIds = getLegalSkillIds(snapshot, spiritId);
-  const byId = getSnapshotIndexes(snapshot).skills;
+  const { spirits, learnsets, skills: byId } = getSnapshotIndexes(snapshot);
   const userDefaultIds = getUserPreviewDefaultSkillIds(snapshot, spiritId);
-  const explicitDefaultIds = userDefaultIds ?? getSnapshotIndexes(snapshot)
-    .learnsets[spiritId]?.defaultSkillIds;
+  const rankedDefaults = snapshot.meta?.seasonId === "S6" ? spirits[spiritId]?.previewDefaults?.skillIds : null;
+  const explicitDefaultIds = userDefaultIds ?? rankedDefaults ?? learnsets[spiritId]?.defaultSkillIds;
   if (Array.isArray(explicitDefaultIds)) {
     const legalSet = new Set(legalIds);
     const used = new Set();
