@@ -62,6 +62,16 @@ describe("default CLI follows the pinned CN Web release", () => {
     expect(run(["search", "spirit", "圣龙阿布"]).results).toEqual([]);
   }, 120_000);
 
+  test("国服雨天叠一层蓄势，非本系肥皂泡打两倍克制显示 246", () => {
+    const calculated = run(["calculate", "--input", "-"], {
+      weather: "rain",
+      marks: { attacker: { positive: { id: "momentum", stacks: 1 } } },
+      attacker: { spirit: "格兰球", skill: "肥皂泡" },
+      defender: { spirit: "火神", skill: "火苗" },
+    });
+    expect(calculated.results.forward.selected).toMatchObject({ displayPower: 246, effectivePower: 246 });
+  }, 120_000);
+
   test("calculate and explain use the Web default special level, not the old level-60 core", () => {
     const input = {
       attacker: { spirit: "冥古龙", skill: "荒芜之噬" },
