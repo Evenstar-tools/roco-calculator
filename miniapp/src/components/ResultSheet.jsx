@@ -174,6 +174,7 @@ function NegativeStatusSettlement({ canRepeat, onRepeatChange, repeated, settlem
 function ResultSummary({
   damagePercent,
   damagePercentText,
+  maxHp,
   presentation,
   damageTone,
   remainingHp,
@@ -181,7 +182,6 @@ function ResultSummary({
 }) {
   return (
     <View aria-label="伤害摘要" className="result-sheet__summary">
-      <Text className="result-sheet__skill-name">{result.skillName}</Text>
       {result.powerSummary ? (
         <Text className="result-sheet__power-summary">
           {result.powerSummary}
@@ -212,6 +212,7 @@ function ResultSummary({
             : "--"}
         </Text>
       </View>
+      {Number.isFinite(maxHp) ? <Text className="result-sheet__denominator">目标 HP 上限 {maxHp}</Text> : null}
       {presentation.detail ? <Text className="result-sheet__coverage-detail">{presentation.detail}</Text> : null}
     </View>
   );
@@ -253,10 +254,12 @@ export default function ResultSheet({
 
   const exact = view?.status === "exact";
   const result = view?.selectedResult;
+  const skillRow = view?.rows?.[view.rows.length === 1 ? 0 : selectedIndex];
+  const heading = result?.skillName || skillRow?.skillName || skillConditionSkill?.name;
   const presentation = damagePresentation(result);
   const damagePercent = presentation.percent;
   const damagePercentText = Number.isFinite(damagePercent)
-    ? `${damagePercent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
+    ? `${presentation.freezePercent > 0 ? "含冻结 " : presentation.statusDamage > 0 ? "合计 " : ""}${damagePercent.toFixed(1)}%`
     : "--% HP";
   const damageTone = resultTone(damagePercent);
   const remainingHp = Number.isFinite(presentation.remainingHp)
@@ -273,7 +276,7 @@ export default function ResultSheet({
       >
         <View className="result-sheet__header">
           <View className="result-sheet__heading">
-            <Text className="result-sheet__title">伤害结果</Text>
+            <Text className="result-sheet__title">{heading || "伤害结果"}</Text>
             <View className="result-sheet__direction">
               <Text className="result-sheet__attacker">
                 {view?.attackerName ?? "攻击方"}
@@ -304,6 +307,7 @@ export default function ResultSheet({
             <ResultSummary
               damagePercent={damagePercent}
               damagePercentText={damagePercentText}
+              maxHp={view.defenderMaxHp}
               presentation={presentation}
               damageTone={damageTone}
               remainingHp={remainingHp}
@@ -318,11 +322,8 @@ export default function ResultSheet({
               settlement={result?.negativeStatusSettlement}
             />
           ) : null}
-          {exact && view?.rows?.length > 1 ? (
+          {view?.rows?.length > 1 ? (
             <View className="result-sheet__comparison">
-              <Text className="result-sheet__section-title">
-                技能结果
-              </Text>
               <SkillResultRows
                 onSelect={onSelectSkill}
                 rows={view.rows}
@@ -349,7 +350,7 @@ export default function ResultSheet({
                 statusActivation={skillConditionStatusActivation}
               />
             ) : null}
-            parameterSummary={skillConditionSkill?.name}
+            parameterSummary={skillConditionSkill?.name !== heading ? skillConditionSkill?.name : null}
           />
           {result?.gainSummary ? (
             <View className="result-sheet__conditions" aria-label="计算条件">
@@ -444,7 +445,9 @@ export default function ResultSheet({
                 </View>
               ) : null}
               {result.formulaSteps?.length ? (
-                <ResultFormulaAudit result={result} />
+                <ConditionSection title="伤害计算过程">
+                  <ResultFormulaAudit result={result} />
+                </ConditionSection>
               ) : null}
             </>
           ) : (
@@ -455,9 +458,9 @@ export default function ResultSheet({
               <Text className="result-sheet__unresolved-title">
                 {view?.message === "非伤害技能不计算伤害" ? "非伤害技能" : "伤害暂未解析"}
               </Text>
-              <Text className="result-sheet__message">
-                {view?.message}
-              </Text>
+              {view?.message && view.message !== "非伤害技能不计算伤害" ? (
+                <Text className="result-sheet__message">{view.message}</Text>
+              ) : null}
             </View>
           )}
           {showTypeAnalysis && view?.typeAnalysis ? (

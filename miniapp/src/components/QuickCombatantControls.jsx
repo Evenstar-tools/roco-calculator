@@ -20,9 +20,9 @@ export default function QuickCombatantControls({
   onIvChange,
   onNatureChange,
   side,
+  sideLabel = SIDE_LABELS[side] ?? "当前",
 }) {
   const [failedBadges, setFailedBadges] = useState({});
-  const sideLabel = SIDE_LABELS[side] ?? "当前";
   const displayIvs = configuration?.displayIvs ?? {};
   const nature = getNature(configuration?.nature);
   const invested = QUICK_STATS.filter((stat) => displayIvs[stat] === 60);

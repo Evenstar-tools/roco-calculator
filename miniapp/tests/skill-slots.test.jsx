@@ -448,14 +448,15 @@ describe("mini program skill workflow", () => {
     fireEvent.click(within(dialog).getByRole("button", {
       name: "筛选物理技能，共 2 项",
     }));
-    expect(within(dialog).getByText("物理 2 项")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选物理技能，共 2 项" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByText(/^已选 /u)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /猛烈撞击/u })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /闪光/u })).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", {
       name: "筛选物理技能，共 2 项",
     }));
-    expect(within(dialog).getByText("共 5 项")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 5 项" })).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(within(dialog).getByRole("button", {
       name: "筛选魔法技能，共 1 项",
@@ -483,7 +484,7 @@ describe("mini program skill workflow", () => {
     expect(within(dialog).getByText("当前筛选无结果")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "清除筛选" }));
     expect(search).toHaveValue("");
-    expect(within(dialog).getByText("共 5 项")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 5 项" })).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(within(dialog).getByRole("button", { name: /猛烈撞击/u }));
     expect(onChange).toHaveBeenCalledWith("slam");
@@ -491,7 +492,7 @@ describe("mini program skill workflow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "选择攻击方技能 1" }));
     dialog = screen.getByRole("dialog", { name: "攻击方技能 1选项" });
-    expect(within(dialog).getByText("共 5 项")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 5 项" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(dialog).getByRole("button", {
       name: "筛选物理技能，共 2 项",
     }));
@@ -600,7 +601,7 @@ describe("mini program skill workflow", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "选择攻击方技能 1" }),
     );
-    expect(screen.getByText("共 1 项", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "筛选全部技能，共 1 项" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("愿力冲击")).not.toBeInTheDocument();
 
     fireEvent.input(screen.getByLabelText("搜索攻击方技能 1"), {
@@ -608,6 +609,44 @@ describe("mini program skill workflow", () => {
     });
     expect(screen.getByText("1 项匹配", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("愿力冲击", { exact: true })).toBeInTheDocument();
+  });
+
+  test("四招空槽整格只打开自己的选择器，不借用已配招式或待核结果", () => {
+    const choices = [{ id: "broadcast", name: "广播", category: "magical", type: "机械", basePower: 140 }];
+    const onChange = vi.fn();
+    const onSelect = vi.fn();
+    const onOpenResult = vi.fn();
+    const empty = { skillId: null, skillName: null, status: "unresolved", reason: "未选择技能" };
+    render(<SkillSlots choices={choices} label="防御方" onChange={onChange}
+      onSelect={onSelect} onOpenResult={onOpenResult} selectedIndex={0}
+      values={["broadcast", null, { skillId: "broadcast", fixedSlotSource: "trait" }, null]}
+      rows={[{ skillName: "广播", status: "unresolved" }, empty, { skillName: "广播", status: "exact", totalDamage: 193, hpPercent: 45.4 }, empty]} />);
+    expect(screen.getAllByText("＋ 选技能")).toHaveLength(2);
+    expect(screen.getAllByText("待确认")).toHaveLength(1);
+    expect(screen.getByText("193")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看防御方技能 3固定技能" })).toHaveTextContent("固定");
+    expect(screen.queryByText("仅显示可学习技能")).toBeNull();
+    for (const slot of [2, 4]) {
+      const label = `防御方技能 ${slot}`;
+      const trigger = screen.getByRole("button", { name: `选择${label}` });
+      expect(trigger).toHaveTextContent("＋ 选技能");
+      fireEvent.click(trigger);
+      expect(onSelect).not.toHaveBeenCalled();
+      const dialog = screen.getByRole("dialog", { name: label + "选项" });
+      if (slot === 2) {
+        fireEvent.click(within(dialog).getByText("关闭"));
+        expect(onChange).not.toHaveBeenCalled();
+      } else {
+        fireEvent.click(within(dialog).getByRole("button", { name: /^广播/u }));
+        expect(onChange).toHaveBeenCalledWith(3, "broadcast");
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(3);
+      }
+    }
+    fireEvent.click(screen.getByLabelText("查看防御方技能 3固定技能"));
+    expect(onSelect).toHaveBeenLastCalledWith(2);
+    fireEvent.click(screen.getByLabelText("选择防御方技能 1"));
+    expect(onSelect).toHaveBeenLastCalledWith(0);
+    expect(onOpenResult).not.toHaveBeenCalled();
   });
 
   test("lets an empty skill prompt use the full trigger width", () => {
@@ -696,7 +735,7 @@ describe("mini program skill workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "四技能模式" }));
     fireEvent.click(screen.getByRole("button", { name: "选择攻击方技能 1" }));
     const dialog = screen.getByRole("dialog", { name: "攻击方技能 1选项" });
-    expect(within(dialog).getByText("共 4 项")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 4 项" })).toHaveAttribute("aria-pressed", "true");
     expect(within(dialog).queryByRole("button", { name: /不可学习/u }))
       .not.toBeInTheDocument();
 
@@ -762,6 +801,7 @@ describe("mini program skill workflow", () => {
       />,
     );
 
+    expect(screen.queryByText("＋ 选技能")).not.toBeInTheDocument();
     expect(screen.getByText("抓挠")).toBeInTheDocument();
     expect(screen.getByText("物理")).toBeInTheDocument();
     expect(screen.getByText("35")).toBeInTheDocument();
@@ -916,6 +956,8 @@ describe("mini program skill workflow", () => {
       store.getState().directions.forward.context.counterTriggered,
     ).toBe(true);
 
+    expect(screen.queryByLabelText("静态威力")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
     fireEvent.input(screen.getByLabelText("静态威力"), {
       target: { value: "95" },
     });
@@ -936,6 +978,33 @@ describe("mini program skill workflow", () => {
       .toBeInTheDocument();
   });
 
+  test.each([["four", "技能 2"], ["single", "单技能"]])("反向%s的选招、参数和换宠按当前出招身份显示", (mode, suffix) => {
+    const snapshot = createSnapshot();
+    snapshot.spirits[1].types = ["普通", "机械"];
+    const store = createCalculatorStore(snapshot);
+    store.dispatch({ type: "mode/set", value: mode });
+    store.dispatch({ type: "side/set-spirit", side: "defender", value: "spirit-b", legalSkillIds: ["skill-d"] });
+    render(<BattleWorkspace snapshot={snapshot} store={store} />);
+    const right = screen.getByLabelText("防守方宠物摘要");
+    expect(within(right).getByText("普通 · 机械")).toBeInTheDocument();
+    expect(right.querySelector(".element-icon")).toBeNull();
+    expect(screen.getByLabelText("攻击方宠物摘要").querySelector(".element-icon")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
+    fireEvent.click(screen.getByRole("button", { name: `选择出招方${suffix}` }));
+    const dialog = screen.getByRole("dialog", { name: `出招方${suffix}选项` });
+    expect(within(dialog).getByText(`出招方${suffix}`)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(`搜索出招方${suffix}`)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByText("关闭"));
+    for (const role of ["目标方", "出招方"]) {
+      fireEvent.click(screen.getByLabelText(`打开${role}详细参数`));
+      expect(screen.getByLabelText(`${role}参数设置`)).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(`完成${role}参数设置`));
+      fireEvent.click(screen.getByLabelText(`${role}宠物摘要`));
+      expect(screen.getByPlaceholderText(`搜索${role}宠物`)).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(`关闭${role}宠物搜索`));
+    }
+  });
+
   test("calculates reverse direction from the defender skill without swapping configurations", () => {
     const snapshot = createSnapshot();
     const store = createCalculatorStore(snapshot);
@@ -953,9 +1022,29 @@ describe("mini program skill workflow", () => {
     );
 
     expect(store.getState().sides).toBe(before);
-    expect(screen.getByLabelText("防守方宠物摘要"))
+    expect(screen.getByLabelText("出招方宠物摘要"))
       .toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByText("潮汐冲击")).not.toHaveLength(0);
     expect(screen.getByLabelText("确定性伤害")).not.toBeEmptyDOMElement();
   });
+});
+
+test("四招换位保留技能的专属条件、选中位置与单次撤回", () => {
+  const snapshot = createSnapshot();
+  const store = createCalculatorStore(snapshot);
+  store.dispatch({ type: "mode/set", value: "four" });
+  const slot = { skillId: "skill-a", hitCount: 3, overrides: { powerOverride: { mode: "static", value: 81 } } };
+  store.dispatch({ type: "side/set-four-skill", side: "attacker", index: 0, value: slot });
+  store.dispatch({ type: "side/set-four-skill", side: "attacker", index: 2, value: "skill-b" });
+  const before = store.getState();
+  render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+  fireEvent.click(screen.getByRole("button", { name: "技能排序" }));
+  fireEvent.click(screen.getByRole("button", { name: /与第3格/u }));
+  const after = store.getState();
+  expect(after.directions.forward.selectedSkillIndex).toBe(2);
+  expect(after.sides.attacker.skills.four[2]).toEqual(slot);
+  expect(after.sides.attacker.skills.four[0]).toBe("skill-b");
+  expect(after.sides.defender).toEqual(before.sides.defender);
+  fireEvent.click(screen.getByRole("button", { name: "撤回上一步" }));
+  expect(store.getState()).toEqual(before);
 });

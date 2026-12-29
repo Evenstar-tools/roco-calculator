@@ -10,7 +10,7 @@ import {
 function FormulaChip({ label, tone = "neutral", value }) {
   return (
     <View className={`result-formula__chip result-formula__chip--${tone}`}>
-      <Text className="result-formula__chip-label">{label}</Text>
+      {label ? <Text className="result-formula__chip-label">{label}</Text> : null}
       <Text className="result-formula__chip-value">{value}</Text>
     </View>
   );
@@ -64,10 +64,6 @@ function BloodlineFormulaAudit({ audit }) {
   const bloodline = audit.bloodline;
   return (
     <View aria-label="伤害计算过程" className="result-formula">
-      <View className="result-formula__header">
-        <Text className="result-formula__title">伤害计算过程</Text>
-        <Text className="result-formula__skill">{audit.skillName}</Text>
-      </View>
       <FormulaRow title="立即回复" tone="power">
         <FormulaChip
           label="最大生命 × 15%"
@@ -144,10 +140,6 @@ export default function ResultFormulaAudit({ result }) {
 
   return (
     <View aria-label="伤害计算过程" className="result-formula">
-      <View className="result-formula__header">
-        <Text className="result-formula__title">伤害计算过程</Text>
-        <Text className="result-formula__skill">{audit.skillName}</Text>
-      </View>
 
       <FormulaRow title="静态威力" tone="power">
         <FormulaChip
@@ -159,7 +151,7 @@ export default function ResultFormulaAudit({ result }) {
 
       <FormulaRow title="显示威力" tone="display">
         <FormulaChip
-          label={power.manualPanel || (hasPowerStages ? power.manual ? "手动静态" : power.hasPrimary ? "基础" : "加成基数" : factors.length || displayNeedsRounding ? "加成后威力" : "显示威力")}
+          label={power.manualPanel || (hasPowerStages ? power.manual ? "手动静态" : power.hasPrimary ? "基础" : "加成基数" : factors.length || displayNeedsRounding ? "加成后威力" : null)}
           tone={hasPowerStages || factors.length || displayNeedsRounding ? "display" : "result"}
           value={displayFormulaNumber(power.manualPanel ? power.effective : hasPowerStages ? power.base ?? power.percentBefore : factors.length || displayNeedsRounding ? power.effective : audit.formulaPower.displayed)}
         />

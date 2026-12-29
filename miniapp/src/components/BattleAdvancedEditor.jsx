@@ -74,7 +74,7 @@ export default function BattleAdvancedEditor({ direction, onChange }) {
           <View className="battle-advanced__bloodline-heading">
             <Text className="battle-advanced__label">血脉魔法</Text>
             <Text className="battle-advanced__bloodline-note">
-              当前仅光合治愈参与伤害结算
+              仅光合治愈计入伤害
             </Text>
           </View>
           <View className="battle-advanced__bloodline-options">
@@ -119,7 +119,7 @@ export default function BattleAdvancedEditor({ direction, onChange }) {
                 },
               })}
             >
-              {bloodlineTriggered ? "本次已使用，再点取消" : "本次使用"}
+              {bloodlineTriggered ? "已使用 · 点此取消" : "本次使用"}
             </Button>
           ) : null}
         </View>

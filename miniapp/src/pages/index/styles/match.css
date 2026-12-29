@@ -1,0 +1,226 @@
+/*postcss-pxtransform disable*/
+
+/* One row per task. Keep the current season and classic palettes. */
+.app-header .app-header__actions { gap: 4px; align-items: center; padding: 0 2px; border-radius: 14px; background: rgba(20, 23, 54, .62); }
+.app-header .app-header__action { margin: 0; width: auto; min-width: 48px; min-height: 44px; font-size: 14px; }
+.app-header .app-header__tools { background: transparent; border-radius: 12px; }
+.settings-sheet.tools-sheet { height: auto; max-height: 82vh; }
+.tools-sheet .settings-sheet__body { height: auto; max-height: 60vh; }
+.tools-sheet__group { padding: 8px 16px 14px; }
+.tools-sheet__label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 13px; }
+.tools-sheet__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tools-sheet__button {
+  display: flex; align-items: center; justify-content: flex-start; min-height: 48px;
+  padding: 8px 12px; border-radius: 10px; background: var(--surface-muted);
+  font-size: 14px; font-weight: 650; color: var(--text-primary);
+}
+.tools-sheet__grid .tools-sheet__button { width: 100%; margin: 0; }
+.combatant-card__fallback {
+  display: flex; flex: none; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 50%; color: var(--side-color); background: var(--side-soft);
+  font-weight: 700; font-size: 18px;
+}
+/* 新宠标记和形态说明不与宠名挤在同一行。 */
+.duel-avatar { display: grid; justify-items: center; }
+.duel-avatar .entity-new-badge { padding: 0 2px; }
+.duel-form { flex-wrap: wrap; }
+.duel-form__name { width: 100%; text-align: center; font-size: 12px; line-height: 17px; color: var(--text-secondary); }
+.duel-stats { display: flex; align-items: center; gap: 12px; padding: 7px 10px; color: var(--text-secondary); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.duel-params { flex: 1; padding: 0; min-height: 44px; font-size: inherit; line-height: inherit; color: inherit; background: transparent; font-weight: 500; }
+.duel-params__row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.duel-params__link { color: var(--result); font-weight: 650; }
+.duel-params__value { color: var(--text-primary); font-size: 16px; font-weight: 700; }
+.duel-hp { display: grid; justify-items: center; color: var(--text-secondary); white-space: nowrap; }
+.duel-hp__input { width: 62px; height: 44px; text-align: center; background: var(--result-soft); color: var(--result); border-radius: 9px; font-size: 18px; font-weight: 700; }
+@media (min-width: 768px) {
+  .duel-params { display: flex; justify-content: space-around; }
+  .duel-params__row { flex-direction: column; justify-content: center; gap: 4px; }
+  .page--compact-demo .combatant-card { display: flex; flex-direction: column; }
+  .page--compact-demo .combatant-card__summary { flex: 1; }
+}
+.panel-durability { display: grid; gap: 6px; padding: 10px; background: var(--surface-muted); border-radius: 12px; font-size: 14px; font-weight: 700; }
+.panel-durability .panel-analysis { width: auto; margin: 0; min-height: 44px; color: var(--result); font-weight: 650; font-size: 14px; }
+.panel-durability__stats { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 13px; font-weight: 500; }
+.spirit-picker .spirit-picker__result-name, .skill-picker .skill-picker__option-name {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+}
+.page--compact-demo .weui-input::placeholder { color: var(--text-secondary); }
+.spirit-picker__preset { min-height: 44px; font-size: 14px; color: var(--result); }
+.spirit-picker__cancel { min-height: 44px; min-width: 48px; color: var(--result); font-size: 14px; }
+.combatant-card--identity-only .spirit-picker--open .spirit-picker__results {
+  max-height: min(62vh, 520px, calc(100vh - var(--spirit-keyboard, 0px) - 136px - env(safe-area-inset-top, 0px)));
+}
+.exchange-tip { grid-column: 1 / -1; padding: 6px 4px; color: var(--text-secondary); font-size: 13px; }
+.slot-exchange, .exchange-target {
+  display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border-radius: 10px; font-size: 14px; font-weight: 650; color: var(--result);
+}
+.exchange-target { min-height: 56px; gap: 6px; padding: 4px; background: var(--result-soft); line-height: 1.3; }
+.exchange-target--locked { color: var(--text-secondary); background: var(--surface-muted); }
+.exchange-target__number { font-weight: 500; font-size: 12px; }
+.skill-result-row__status { font-size: 11px; line-height: 15px; color: var(--text-secondary); }
+.power-summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 6px;
+  border-top: 1px solid var(--border-neutral); border-radius: 0; font-size: 13px; color: var(--result);
+}
+.result-sheet__denominator { display: block; color: var(--text-secondary); font-size: 13px; }
+.result-bar__unknown { color: var(--text-secondary); font-weight: 650; font-size: 15px; }
+.result-bar__remaining.is-lethal { color: var(--attacker); }
+.result-sheet .result-sheet__summary + .result-sheet__comparison { padding-top: 0; margin-top: 10px; border: 0; }
+.result-sheet .result-sheet__primary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.result-sheet .result-sheet__health-value { display: none; }
+.result-sheet .result-sheet__health { grid-template-columns: 1fr; }
+.result-sheet .result-sheet__damage { font-size: 40px; }
+.result-sheet .result-sheet__damage-percent { font-size: 20px; }
+.result-sheet .result-sheet__remaining { font-size: 15px; }
+
+.conditions-ribbon.conditions-ribbon--inline { display: block; }
+.conditions-ribbon--inline .conditions-ribbon__main {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 5px; min-height: 44px; border-top: 1px solid var(--border-neutral); border-radius: 0;
+}
+.conditions-ribbon--inline .conditions-ribbon__heading { flex: none; font-size: 15px; }
+.conditions-ribbon--inline .conditions-ribbon__summary { display: block; font-size: 13px; color: var(--text-secondary); }
+.conditions-ribbon--inline .conditions-ribbon__count--empty { font-size: 19px; }
+@media (max-width: 767px) {
+  .page--compact-demo { --result-bar-height: 91px; padding-right: 9px; padding-left: 9px; }
+  .page--compact-demo .workspace-layout__main { gap: 8px; }
+  /* 交换只占双方头像中间的位置，生命和参数两行共用整屏宽度。 */
+  .page--compact-demo .battle-workspace__duel {
+    position: relative; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; align-items: stretch;
+  }
+  .page--compact-demo .combatant-card {
+    display: flex; flex-direction: column; border: 0;
+    border-radius: 13px; background: var(--surface-card); box-shadow: none;
+  }
+  .page--compact-demo .combatant-card__summary { position: relative; flex: 1; min-height: 62px; gap: 5px; padding: 6px 26px 6px 10px; background: var(--side-soft); border-radius: 13px 13px 0 0; }
+  .page--compact-demo .combatant-card--defender .combatant-card__summary { flex-direction: row-reverse; padding-right: 10px; padding-left: 26px; }
+  .page--compact-demo .combatant-card__identity { flex: 1; }
+  .page--compact-demo .combatant-card__name-row { justify-content: space-between; }
+  .page--compact-demo .combatant-card--defender .combatant-card__name-row { flex-direction: row-reverse; }
+  .page--compact-demo .combatant-card--defender .combatant-card__types { justify-content: flex-end; }
+  .page--compact-demo .combatant-card__image { width: 44px; height: 44px; flex-basis: 44px; }
+  .page--compact-demo .combatant-card__name { font-size: 16px; -webkit-line-clamp: unset; line-height: 19px; line-break: strict; }
+  .page--compact-demo .combatant-card__types, .page--compact-demo .combatant-card__label { font-size: 12px; line-height: 16px; }
+  .page--compact-demo .combatant-card__name-row > .entity-change-hint { position: static; }
+  .page--compact-demo .direction-switch { position: absolute; z-index: 1; top: 9px; left: 50%; margin-left: -22px; padding-top: 0; }
+  .page--compact-demo .direction-switch__button { border: 1px solid var(--border-neutral); background: var(--surface-card); }
+  .duel-traits { display: contents; }
+  .duel-traits__side { display: contents; }
+  .page--compact-demo .workspace-layout__main > .active-ability-stage {
+    display: block; min-width: 0; padding: 4px; border: 0; border-radius: 13px 13px 0 0;
+  }
+  .page--compact-demo .workspace-layout__main > .active-ability-stage .active-ability-stage__heading,
+  .page--compact-demo .active-ability-stage__side { display: none; }
+  .page--compact-demo .active-ability-stage__label { font-size: 13px; line-height: 18px; }
+  .page--compact-demo .active-ability-stage__stepper {
+    grid-template-columns: 44px minmax(0, 1fr) 44px; border: 0; border-radius: 10px;
+    background: var(--surface-muted);
+  }
+  .page--compact-demo .active-ability-stage__button { width: auto; color: var(--result); background: transparent; font-size: 18px; }
+  .page--compact-demo .active-ability-stage__value-line--stage { font-size: 14px; line-height: 17px; }
+  .page--compact-demo .active-ability-stage__value-line--percent { font-size: 11px; line-height: 13px; }
+  .page--compact-demo .conditions-ribbon {
+    margin-top: -8px; padding: 5px 9px; border: 0; border-radius: 0 0 13px 13px;
+  }
+
+  .page--compact-demo .workspace-section--skills { padding: 6px 8px; border: 0; border-radius: 13px; gap: 6px; }
+  .page--compact-demo .mode-switch { width: 122px; flex: none; border: 0; padding: 0; background: var(--surface-muted); }
+  .page--compact-demo .mode-switch__button { font-size: 14px; }
+  .page--compact-demo .quick-undo { min-width: 44px; width: auto; border: 0; padding: 0 6px; background: transparent; }
+  .page--compact-demo .skill-slots--matrix { gap: 6px; padding: 0; }
+  .page--compact-demo .skill-slots--matrix .skill-context-note { display: grid; }
+  .page--compact-demo .skill-slots--matrix .skill-result-row,
+  .page--compact-demo .skill-slots--matrix .skill-picker__trigger,
+  .page--compact-demo .skill-slots--matrix .skill-result-row__result { min-height: 64px; }
+  .page--compact-demo .skill-result-row .skill-picker__trigger { min-height: 66px; }
+  .page--compact-demo .skill-panel > .skill-result-row .skill-picker__name { font-size: 17px; line-height: 22px; }
+  .page--compact-demo .skill-result-row { border: 0; border-radius: 10px; background: var(--surface-muted); box-shadow: none; }
+  .page--compact-demo .skill-result-row--selected { background: var(--result-soft); box-shadow: inset 3px 0 0 var(--result); }
+  .page--compact-demo .skill-result-row__result { background: transparent; border: 0; }
+  .page--compact-demo .skill-result-row .skill-picker__trigger { background: transparent; border: 0; }
+  .page--compact-demo .skill-result-row .skill-picker__name { font-size: 14px; line-height: 18px; }
+  .page--compact-demo .skill-result-row .skill-picker__trigger .skill-picker__meta { font-size: 12px; line-height: 16px; }
+  .page--compact-demo .skill-context-note, .page--compact-demo .active-skill-conditions {
+    padding: 4px; border: 0; background: transparent;
+  }
+  .page--compact-demo .skill-context-note__description,
+  .page--compact-demo .condition-editor__skill-description { font-size: 14px; line-height: 21px; }
+  .page--compact-demo .condition-editor__skill-note { padding: 2px; }
+  .page--compact-demo .result-bar {
+    grid-template-areas: "matchup action" "metrics action" "health health"; gap: 3px 8px; padding: 5px 12px calc(9px + var(--safe-area-bottom)); border-top-color: var(--border-neutral); }
+  .page--compact-demo .result-bar__matchup { display: flex; align-items: center; gap: 8px; }
+  .page--compact-demo .result-bar__names { font-size: 14px; line-height: 20px; flex: 0 1 auto; max-width: 70%; }
+  .page--compact-demo .result-bar__name-short { flex-shrink: 0; }
+  .page--compact-demo .result-bar__skill-row { overflow: hidden; gap: 4px; }
+  .page--compact-demo .result-bar .dc-result-actions { align-self: center; }
+  .page--compact-demo .result-bar--compare { grid-template-areas: "matchup action" "metrics metrics" "health health"; }
+  .page--compact-demo .result-bar__skill { font-size: 14px; line-height: 17px; }
+  .page--compact-demo .result-bar__metrics { flex-wrap: wrap; gap: 3px 12px; }
+  .page--compact-demo .result-bar__primary-value { gap: 8px; }
+  .page--compact-demo .result-bar__damage { font-size: 36px; line-height: 40px; font-variant-numeric: tabular-nums; }
+  .page--compact-demo .result-bar__remaining { font-size: 17px; margin-left: auto; font-weight: 700; }
+  .page--compact-demo .result-bar__track-value { display: none; }
+  .page--compact-demo .result-bar__track { grid-template-columns: minmax(0, 1fr); }
+  .page--compact-demo .result-bar__track-line { height: 5px; }
+  .page--compact-demo .result-bar__action { background: var(--result-soft); border: 0; color: var(--result); }
+}
+
+@media (max-width: 359px) {
+  .page--compact-demo { padding-right: 6px; padding-left: 6px; }
+  .page--compact-demo .combatant-card__image { width: 32px; height: 32px; flex-basis: 32px; }
+  .page--compact-demo .combatant-card__summary { gap: 3px; min-height: 54px; padding: 4px 24px 4px 7px; }
+  .page--compact-demo .combatant-card--defender .combatant-card__summary { padding-right: 7px; padding-left: 24px; }
+  .page--compact-demo .combatant-card__name { font-size: 15px; line-height: 18px; }
+  .page--compact-demo .direction-switch { top: 5px; }
+  .page--compact-demo .duel-form { row-gap: 0; }
+  .duel-stats { padding: 4px 7px; gap: 8px; font-size: 12px; }
+  .duel-hp__input { width: 55px; }
+  .page--compact-demo .mode-switch { width: 104px; }
+  .page--compact-demo .mode-switch__button { font-size: 13px; white-space: nowrap; }
+  .page--compact-demo .quick-undo__icon { display: none; }
+  .page--compact-demo .workspace-layout__main > .active-ability-stage { padding: 4px 2px; }
+  .page--compact-demo .active-ability-stage__stepper { grid-template-columns: 42px minmax(0, 1fr) 42px; }
+  .page--compact-demo .active-ability-stage__label { font-size: 12px; }
+  .page--compact-demo .skills-toolbar { gap: 3px; }
+  .page--compact-demo .skills-toolbar__actions { gap: 2px; }
+  .page--compact-demo .skill-slots--matrix { gap: 4px; }
+  .page--compact-demo .skill-result-row .skill-picker__name { font-size: 13px; line-height: 17px; }
+  .page--compact-demo .skill-result-row .skill-picker__trigger .skill-picker__meta { font-size: 11px; }
+  .page--compact-demo .result-bar__remaining { font-size: 15px; }
+  .page--compact-demo .result-bar__metrics { gap: 2px 6px; }
+}
+
+.spirit-picker .spirit-picker__cancel, .spirit-picker .spirit-picker__preset, .spirit-picker .picker-search-clear { margin: 0; width: auto; flex: none; padding: 0 8px; display: flex; align-items: center; }
+.spirit-picker .spirit-picker__form-heading { display: flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.duel-hp .duel-hp__input { display: flex; align-items: center; justify-content: center; line-height: 44px; }
+.duel-hp .duel-hp__input .weui-input { width: 100%; height: 44px; padding: 0; line-height: 44px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.skills-toolbar .slot-exchange, .skills-toolbar .quick-undo, .skills-toolbar .team-analysis-quick { width: auto; min-width: 44px; flex: none; white-space: nowrap; margin: 0; }
+.skills-toolbar .skills-toolbar__actions { flex: none; }
+.skills-toolbar .slot-exchange { padding: 0 4px; }
+.page--compact-demo .skill-slots--matrix .exchange-target { margin: 0; width: 100%; color: var(--result); }
+.page--compact-demo .skill-slots--matrix .exchange-target--locked { color: var(--text-secondary); }
+.spirit-picker__search-field .spirit-picker__input input,
+.spirit-picker__search-field .spirit-picker__input .weui-input { height: 44px; line-height: 44px; }
+.dc-sheet .dc-summary { display: flex; align-items: center; justify-content: space-between; }
+.dc-sheet .dc-button.dc-export { min-height: 44px; margin: 0; width: auto; flex: none; padding: 0 12px; color: var(--result); }
+
+/* On a short webview the system bar and the dock both reduce the usable area. */
+@media (max-width: 767px) and (max-height: 660px), (max-width: 359px) and (max-height: 720px) {
+  .page--compact-demo { --result-bar-height: 78px; padding-top: calc(2px + env(safe-area-inset-top, 0px)); }
+  .page--compact-demo .app-header-shell { margin-bottom: 2px; }
+  .page--compact-demo .workspace-layout__main { gap: 4px; }
+  .page--compact-demo .workspace-layout__main > .active-ability-stage { padding: 2px; }
+  .page--compact-demo .conditions-ribbon { margin-top: -4px; padding: 0 8px 1px; }
+  .page--compact-demo .workspace-section--skills { padding: 3px 5px; gap: 3px; }
+  .page--compact-demo .skill-slots--matrix { gap: 3px; }
+  .exchange-target { min-height: 44px; }
+  .exchange-tip { padding: 4px; }
+  .page--compact-demo .skill-slots--matrix .skill-result-row,
+  .page--compact-demo .skill-slots--matrix .skill-picker__trigger,
+  .page--compact-demo .skill-slots--matrix .skill-result-row__result { min-height: 50px; padding-top: 2px; padding-bottom: 2px; }
+  .page--compact-demo .result-bar { gap: 2px 6px; padding: 4px 10px calc(6px + var(--safe-area-bottom)); }
+  .page--compact-demo .result-bar__damage { font-size: 32px; line-height: 35px; }
+  .page--compact-demo .result-bar__percent { font-size: 17px; }
+  .tools-sheet .settings-sheet__body { height: 58vh; max-height: 58vh; }
+}

@@ -1,3 +1,4 @@
+import { isRandomPower, requiresSkillPower } from "../view-models/skill-filters.js";
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
 import { useEffect, useState } from "react";
 import { Button, Input, Text, View } from "@tarojs/components";
@@ -174,6 +175,7 @@ function BurstSourceSelector({ context, inputs, onChange }) {
 }
 
 export default function SkillConditionEditor({
+  collapsible = false,
   context,
   direction,
   feedback,
@@ -187,9 +189,13 @@ export default function SkillConditionEditor({
 }) {
   const inputs = presentation?.inputs ?? getVisibleSkillInputs(skill, context);
   const burstInputs = inputs.filter((input) => input.burstSource === true);
-  const regularInputs = inputs.filter((input) => input.burstSource !== true);
+  const linkedEnergy = Number.isInteger(presentation?.linkedEnemyEnergy)
+    && inputs.some((input) => (input.contextKey ?? input.key) === "enemyEnergy");
+  const regularInputs = inputs.filter((input) => input.burstSource !== true
+    && !(linkedEnergy && (input.contextKey ?? input.key) === "enemyEnergy"));
   const pureStatusSkill = isPureStatusSkill(skill);
-  const pendingSkillData = skill?.calculationStatus === "pending-skill-data";
+  const randomPower = isRandomPower(skill);
+  const staticOnly = requiresSkillPower(skill) && !randomPower;
   const powerOverride = result?.powerSource === "legacy-displayed"
     ? { mode: "panel", value: result.panelPower }
     : direction.overrides?.powerOverride;
@@ -197,13 +203,13 @@ export default function SkillConditionEditor({
   const resetLegacy = result?.powerSource === "legacy-displayed" || direction.overrides?.powerMode === "displayed"
     ? { powerMode: "base", displayedPower: null }
     : null;
-  const [powerMode, setPowerMode] = useState(
-    savedMode === "panel" ? "panel" : "static",
-  );
+  const defaultMode = !staticOnly && savedMode === "panel" ? "panel" : "static";
+  const [manualOpen, setManualOpen] = useState(false);
+  const [powerMode, setPowerMode] = useState(defaultMode);
 
   useEffect(() => {
-    setPowerMode(!pendingSkillData && savedMode === "panel" ? "panel" : "static");
-  }, [pendingSkillData, savedMode, skill?.id]);
+    setPowerMode(defaultMode);
+  }, [defaultMode, savedMode, skill?.id]);
 
   const manualPower = powerOverride?.mode === powerMode
     ? powerOverride.value
@@ -324,6 +330,9 @@ export default function SkillConditionEditor({
           ) : null}
         </View>
       ) : null}
+      {linkedEnergy ? (
+        <Text className="condition-editor__skill-effect">敌方能量 {presentation.linkedEnemyEnergy} · 回合联动</Text>
+      ) : null}
       {regularInputs.map((input, index) => (
         <View key={input.id ?? input.contextKey ?? input.key}>
         <ConditionField
@@ -351,7 +360,7 @@ export default function SkillConditionEditor({
             <View className="condition-editor__status-copy">
               <Text className="condition-editor__label">状态效果</Text>
               <Text className="condition-editor__status-help">
-                状态技能不直接参与伤害威力计算
+                不直接造成伤害
               </Text>
             </View>
             {statusActivation?.available ? (
@@ -425,9 +434,20 @@ export default function SkillConditionEditor({
           ) : null}
         </View>
       ) : (
+      <>
+        {collapsible ? (
+          <Button className="power-summary" aria-expanded={manualOpen} hoverClass="button-hover"
+            onClick={() => setManualOpen(!manualOpen)}>
+            <Text>威力与连击</Text>
+            <Text>{randomPower && !powerOverride ? "本次威力待填" : !powerOverride && result?.discSwapSummary
+              ? result.discSwapSummary
+              : `${powerOverride ? powerLabel : "威力自动"} ${powerValue === "" ? "—" : powerValue}`} · {hitCount} 连击 {manualOpen ? "⌃" : "⌄"}</Text>
+          </Button>
+        ) : null}
+        {!collapsible || manualOpen ? (
       <View className="condition-editor__manual">
         <View aria-label="威力口径" className="condition-editor__power-modes">
-          {(pendingSkillData
+          {(staticOnly
             ? [["static", "静态威力"]]
             : [["static", "静态威力"], ["panel", "显示威力"]]
           ).map(([mode, label]) => (
@@ -444,7 +464,7 @@ export default function SkillConditionEditor({
           ))}
         </View>
         <View aria-label="基础技能参数" className="condition-editor__base-reference">
-          <Text>{result?.discSwapSummary ?? `基础威力 ${basePower ?? "待补"}`}</Text>
+          <Text>基础威力 {randomPower ? "随机" : basePower ?? "待补"}</Text>
           <Text>技能默认 {defaultHitCount} 连击</Text>
         </View>
         <View aria-label="威力与连击参数" className="condition-editor__manual-fields">
@@ -518,6 +538,8 @@ export default function SkillConditionEditor({
           </View>
         </View>
       </View>
+        ) : null}
+      </>
       )}
       {onApply ? (
         <View className="condition-editor__activation">

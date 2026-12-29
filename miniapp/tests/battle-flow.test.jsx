@@ -25,6 +25,45 @@ function broadcast(mode, ignoreTraits = false) {
   return () => createCalculationView(snapshot, store.getState(), "forward").rows;
 }
 
+test("怨灵能耗可变但威力已知，选招、搜索和结果一致", () => {
+  battle();
+  tap("攻击方宠物摘要");
+  fireEvent.input(screen.getByLabelText("搜索攻击方宠物"), { target: { value: "小灵菇" } });
+  tap("选择小灵菇");
+  tap("选择攻击方单技能");
+  const dialog = within(screen.getByRole("dialog"));
+  const search = dialog.getByRole("textbox");
+  fireEvent.input(search, { target: { value: "能量0" } });
+  expect(dialog.queryByText("怨灵")).toBeNull();
+  fireEvent.input(search, { target: { value: "威力120" } });
+  fireEvent.click(dialog.getByText("怨灵"));
+  const card = screen.getByLabelText("选择攻击方单技能");
+  expect(card).toHaveTextContent("威力 120");
+  expect(card).not.toHaveTextContent(/参数待确认|能量 0/u);
+});
+
+test("占星术未给本次威力不出伤，手填显示威力只算一次，清空回到待填", () => {
+  const store = battle();
+  const row = () => createCalculationView(snapshot, store.getState(), "forward").rows[0];
+  tap("攻击方宠物摘要");
+  fireEvent.input(screen.getByLabelText("搜索攻击方宠物"), { target: { value: "星星眼" } });
+  tap("选择星星眼");
+  tap("选择攻击方单技能");
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("占星术"));
+  expect(row().status).toBe("unresolved");
+  const card = screen.getByLabelText("选择攻击方单技能");
+  expect(card).toHaveTextContent("威力随机");
+  fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
+  fireEvent.click(screen.getByRole("button", { name: "显示威力" }));
+  const input = value => fireEvent.input(screen.getByLabelText("显示威力"), { target: { value } });
+  input("149");
+  expect(row()).toMatchObject({ status: "exact", powerSource: "manual-panel", panelPower: 149 });
+  expect(card).toHaveTextContent("显示威力 149");
+  input("");
+  expect(row().status).toBe("unresolved");
+  expect(card).toHaveTextContent("威力随机");
+});
+
 test("广播按换碟自动加 20，面板锁定只覆盖一次，清空和恢复自动都回到计算值", () => {
   const rows = broadcast("single");
   const automatic = () => {
@@ -34,9 +73,14 @@ test("广播按换碟自动加 20，面板锁定只覆盖一次，清空和恢�
     });
     expect(rows()[0].gainSources.traitFixed).toMatchObject([{ name: "换碟", amount: 20 }]);
     expect(screen.getByLabelText("确定性伤害")).toHaveTextContent(String(rows()[0].totalDamage));
+    expect(screen.queryByText(/换碟加成待核|待填威力|换目标请重填/u)).toBeNull();
   };
   automatic();
-  expect(screen.getByLabelText("基础技能参数")).toHaveTextContent("换碟 +20 · 威力 160");
+  const summary = screen.getByRole("button", { name: /威力与连击/u });
+  expect(summary).toHaveAttribute("aria-expanded", "false");
+  expect(summary).toHaveTextContent(/换碟.*\+20.*160/u);
+  expect(screen.queryByLabelText("显示威力")).toBeNull();
+  fireEvent.click(summary);
   expect(screen.getByLabelText("静态威力")).toHaveValue(140);
   fireEvent.click(screen.getByRole("button", { name: "显示威力" }));
   const enter = value => fireEvent.input(screen.getByLabelText("显示威力"), { target: { value } });
@@ -111,8 +155,13 @@ test.each(["forward", "reverse"])("单招 %s 从午夜噪音切广播不沿用�
   if (direction === "reverse") tap("切换计算方向");
   const row = () => createCalculationView(snapshot, store.getState(), direction).rows[0];
   const change = name => {
-    tap(`选择${side}单技能`);
+    tap(`选择${direction === "forward" ? "攻击方" : "出招方"}单技能`);
     fireEvent.click(within(screen.getByRole("dialog")).getByText(name));
+  };
+  const expand = () => {
+    if (!screen.queryByLabelText("连击数")) {
+      fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
+    }
   };
   expect(row()).toMatchObject({ skillName: "午夜噪音", hitCount: 5 });
   change("广播");
@@ -122,16 +171,17 @@ test.each(["forward", "reverse"])("单招 %s 从午夜噪音切广播不沿用�
   tap("撤回上一步");
   expect(row()).toMatchObject({ skillName: "午夜噪音", hitCount: 5 });
   change("广播");
+  expand();
   tap("增加连击数");
-  expect(screen.getByLabelText("基础技能参数")).toHaveTextContent("技能默认 1 连击");
   expect(row()).toMatchObject({ hitCount: 2, totalDamage: once * 2 });
   change("午夜噪音");
   expect(row().hitCount).toBe(5);
+  expand();
   fireEvent.input(screen.getByLabelText("连击数"), { target: { value: "1" } });
   expect(row().hitCount).toBe(1);
-  expect(screen.getByLabelText("基础技能参数")).toHaveTextContent("技能默认 5 连击");
   change("广播");
   expect(row()).toMatchObject({ hitCount: 2, totalDamage: once * 2 });
+  expand();
   tap("恢复默认连击数");
   expect(row()).toMatchObject({ hitCount: 1, totalDamage: once });
   fireEvent.click(screen.getByRole("button", { name: "显示威力" }));
@@ -141,6 +191,7 @@ test.each(["forward", "reverse"])("单招 %s 从午夜噪音切广播不沿用�
   expect(row()).toMatchObject({ hitCount: 1, powerSource: "automatic", panelPower: 200, totalDamage: once });
   change("午夜噪音");
   expect(row().hitCount).toBe(1);
+  expand();
   tap("恢复默认连击数");
   expect(row().hitCount).toBe(5);
 });
@@ -165,6 +216,11 @@ test("两个广播默认都自动计算，手调不串格，换目标恢复自�
   expect(screen.getByLabelText("显示威力")).toHaveValue(149);
   tap("关闭伤害结果");
   expect(screen.getByLabelText("选择攻击方技能 1")).toHaveTextContent("149");
+  fireEvent.click(screen.getByRole("button", { name: "技能排序" }));
+  tap("与第2格广播换位");
+  expect(rows().slice(0, 2)).toMatchObject([auto, locked]);
+  tap("撤回上一步");
+  expect(rows().slice(0, 2)).toMatchObject([locked, auto]);
   tap("防守方宠物摘要");
   fireEvent.input(screen.getByLabelText("搜索防守方宠物"), { target: { value: "水灵" } });
   tap("选择水灵");
@@ -173,8 +229,81 @@ test("两个广播默认都自动计算，手调不串格，换目标恢复自�
   expect(rows().slice(0, 2)).toMatchObject([locked, auto]);
 });
 
-test("忽略换碟时广播使用基础威力，不计入特性加值", () => {
+test.each(["160", "0"])("反向双广播威力 %s：空槽取消不换焦点，填招一次撤回还原技能和伤害", power => {
+  const state = createCalculatorStore(snapshot).getState();
+  const defender = { ...state.sides.defender, spiritId,
+    skills: { single: broadcastId, four: [broadcastId, null, broadcastId, null] } };
+  const reverse = { ...state.directions.reverse, selectedSkillIndex: 2 };
+  const store = createCalculatorStore(snapshot, { ...state, mode: "four",
+    sides: { ...state.sides, defender }, directions: { ...state.directions, reverse } });
+  render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+  tap("切换计算方向");
+  const original = store.getState();
+  const bar = () => screen.getByLabelText("当前伤害结果");
+  tap("选择出招方技能 4");
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("关闭"));
+  expect(store.getState()).toEqual(original);
+  expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
+  expect(bar()).toHaveTextContent("广播3/4");
+
+  tap("展开伤害结果");
+  fireEvent.click(screen.getByRole("button", { name: "显示威力" }));
+  fireEvent.input(screen.getByLabelText("显示威力"), { target: { value: power } });
+  expect(screen.getByLabelText("显示威力")).toHaveValue(Number(power));
+  tap("关闭伤害结果");
+  const before = store.getState();
+  const result = bar().textContent;
+  const row = createCalculationView(snapshot, before, "reverse").rows[2];
+  expect(row).toMatchObject({ status: "exact", powerSource: "manual-panel" });
+  expect(screen.getByLabelText("确定性伤害")).toHaveTextContent(String(row.totalDamage));
+  expect(screen.getByLabelText("选择出招方技能 3")).toHaveTextContent(power);
+  tap("选择出招方技能 2");
+  fireEvent.input(screen.getByLabelText("搜索出招方技能 2"), { target: { value: "音波弹" } });
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("音波弹"));
+  expect(bar()).toHaveTextContent("音波弹2/4");
+  expect(store.getState().directions.reverse.selectedSkillIndex).toBe(1);
+  tap("撤回上一步");
+  expect(store.getState()).toEqual(before);
+  expect(bar().textContent).toBe(result);
+  expect(screen.getByLabelText("选择出招方技能 2")).toHaveTextContent("＋ 选技能");
+  tap("撤回上一步");
+  expect(store.getState()).toEqual(original);
+  expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
+});
+
+test("忽略换碟时广播沿用自动威力，不强制展开", () => {
   const rows = broadcast("single", true);
   expect(rows()[0]).toMatchObject({ status: "exact", actualPower: 140, powerSource: "automatic" });
-  expect(screen.getByLabelText("基础技能参数")).not.toHaveTextContent("换碟");
+  expect(screen.queryByLabelText("显示威力")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /威力与连击/u })).toHaveAttribute("aria-expanded", "false");
+});
+
+test.each(["单技能", "技能 1"])("打开当前%s不占撤回，换招一次撤回即可还原", label => {
+  const store = battle();
+  if (label === "技能 1") tap("四技能模式");
+  const before = store.getState();
+  const open = () => tap("选择攻击方" + label);
+  open();
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("关闭"));
+  expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
+  open();
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("光球"));
+  expect(store.getState().sides.attacker.skills).not.toEqual(before.sides.attacker.skills);
+  tap("撤回上一步");
+  expect(store.getState()).toEqual(before);
+  expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
+});
+
+test("切到非伤害招式后，仍能从同一详情切回伤害结果", () => {
+  const store = battle();
+  tap("四技能模式");
+  tap("选择攻击方技能 3");
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("力量增效"));
+  tap("展开伤害结果");
+  const results = within(screen.getByLabelText("技能结果"));
+  expect(results.getByLabelText("查看力量增效结果")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(results.getByLabelText("查看抓挠结果"));
+  expect(store.getState().directions.forward.selectedSkillIndex).toBe(0);
+  expect(screen.getByLabelText("查看抓挠结果")).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("关闭伤害结果")).toBeVisible();
 });

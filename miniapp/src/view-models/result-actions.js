@@ -79,7 +79,7 @@ function traitTriggerHint(controls) {
   const boolean = controls.find((control) => control.type === "boolean");
   return boolean
     ? `开启“${boolean.label}”后按当前参数结算`
-    : "满足特性条件后按当前参数结算";
+    : null;
 }
 
 function skillAction(snapshot, state, side, candidate, calculation, traitViews) {

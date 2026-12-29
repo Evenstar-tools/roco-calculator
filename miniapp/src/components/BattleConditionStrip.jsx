@@ -3,6 +3,7 @@ import CurrentHpInput from "./CurrentHpInput.jsx";
 
 export default function BattleConditionStrip({
   currentHp,
+  hideHealth,
   maxHp,
   onCurrentHpChange,
   onOpen,
@@ -14,7 +15,7 @@ export default function BattleConditionStrip({
   const count = Number(summary?.count) || 0;
 
   return (
-    <View className="conditions-ribbon">
+    <View className={hideHealth ? "conditions-ribbon conditions-ribbon--inline" : "conditions-ribbon"}>
       <Button
         aria-expanded={open}
         aria-label="编辑战斗条件"
@@ -29,16 +30,16 @@ export default function BattleConditionStrip({
               ? "conditions-ribbon__count"
               : "conditions-ribbon__count conditions-ribbon__count--empty"}
           >
-            {count > 0 ? `${count} 项` : "未设置"}
+            {count > 0 ? `${count} 项` : "›"}
           </Text>
         </View>
         <Text className="conditions-ribbon__summary">
           {labels.length
             ? labels.slice(0, 3).join(" · ")
-            : "点击添加特性、印记或环境"}
+            : "特性 · 印记 · 环境"}
         </Text>
       </Button>
-      <View className="conditions-ribbon__health">
+      {!hideHealth ? <View className="conditions-ribbon__health">
         <Text className="conditions-ribbon__health-label">目标 HP</Text>
         <CurrentHpInput
           label="目标当前生命"
@@ -51,7 +52,7 @@ export default function BattleConditionStrip({
         <Text className="conditions-ribbon__health-max">
           {Number.isFinite(maxHp) ? `/ ${maxHp}` : "/ --"}
         </Text>
-      </View>
+      </View> : null}
     </View>
   );
 }

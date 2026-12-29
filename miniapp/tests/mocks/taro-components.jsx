@@ -43,6 +43,7 @@ export function Image({ alt, ...props }) {
 
 export function Input({
   adjustPosition,
+  cursorSpacing,
   confirmType,
   focus,
   onConfirm,
@@ -53,6 +54,7 @@ export function Input({
     <input
       autoFocus={focus || undefined}
       data-adjust-position={adjustPosition === false ? "false" : "true"}
+      data-cursor-spacing={cursorSpacing}
       data-confirm-type={confirmType}
       data-keyboard-height-handler={
         typeof onKeyboardHeightChange === "function" ? "true" : "false"

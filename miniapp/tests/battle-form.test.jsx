@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import snapshot from "../src/data/bundled-runtime.js";
+import { FormPreferenceProvider } from "../src/state/form-preferences.jsx";
+import AppHeader from "../src/components/AppHeader.jsx";
 import SpiritPicker from "../src/components/SpiritPicker.jsx";
 import BattleWorkspace from "../src/components/BattleWorkspace.jsx";
 import { createCalculatorStore } from "../src/state/calculator-store.js";
@@ -26,6 +28,10 @@ test("小程序再次打开显示同族，切形态与普通搜索独立", () =>
   fireEvent.click(screen.getByRole("button", { name: "切换形态气球猫" }));
   expect(onFormChange).toHaveBeenCalledWith(spirit("气球猫").id);
   expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("保留本场配置"));
+  fireEvent.click(screen.getByRole("button", { name: "选择气球猫" }));
+  expect(onChange).toHaveBeenCalledWith(spirit("气球猫").id);
+  expect(onFormChange).toHaveBeenCalledTimes(1);
   fireEvent.input(screen.getByLabelText("搜索攻击方宠物"), { target: { value: "迪莫" } });
   fireEvent.click(screen.getByRole("button", { name: "选择迪莫", exact: true }));
   expect(onChange).toHaveBeenCalledWith(spirit("迪莫").id);
@@ -69,4 +75,49 @@ test("真实工作区入口切形态保留状态且可撤回，不写预设", ()
   fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
   expect(store.getState().sides.attacker.battleForm).toEqual(initial.sides.attacker.battleForm);
   expect(createCombatantView(snapshot, store.getState().sides.attacker).spirit.fullName).toBe("奇梦咪");
+});
+
+
+test("形态记忆默认关闭，开启后区分攻守，关闭时清除，写入失败不误报", () => {
+  const store = new Map();
+  const storage = { get: (key) => store.get(key), set: (key, value) => store.set(key, value), remove: (key) => store.delete(key) };
+  const onError = vi.fn();
+  const renderView = (side) => (
+    <FormPreferenceProvider storage={storage} onError={onError}>
+      <AppHeader />
+      <SpiritPicker key={side} side={side} spirits={snapshot.spirits} value={spirit("梦想三三").id}
+        formSide={{ spiritId: spirit("梦想三三").id }} onChange={vi.fn()} onFormChange={vi.fn()} open />
+    </FormPreferenceProvider>
+  );
+  const toggle = () => {
+    fireEvent.click(screen.getByText("设置"));
+    const button = screen.getByRole("switch", { name: "记住切形态偏好" });
+    fireEvent.click(button);
+    fireEvent.click(document.querySelector(".settings-sheet__close"));
+  };
+  const expectPreset = (label) => expect(document.querySelector(".spirit-picker__preset")).toHaveTextContent(label);
+  let page = render(renderView("attacker"));
+  const choosePreset = () => fireEvent.click(document.querySelector(".spirit-picker__preset"));
+  choosePreset();
+  expectPreset("载入目标预设");
+  expect(store.size).toBe(0);
+  page.unmount();
+  page = render(renderView("attacker"));
+  expectPreset("保留本场配置");
+  toggle();
+  choosePreset();
+  expect(store.size).toBe(1);
+  page.unmount();
+  page = render(renderView("attacker"));
+  expectPreset("载入目标预设");
+  page.rerender(renderView("defender"));
+  expectPreset("保留本场配置");
+  toggle();
+  expect(store.size).toBe(0);
+  page.rerender(renderView("attacker"));
+  expectPreset("保留本场配置");
+  storage.set = () => {};
+  toggle();
+  expect(onError).toHaveBeenCalledWith("切形态偏好保存失败");
+  expect(store.size).toBe(0);
 });

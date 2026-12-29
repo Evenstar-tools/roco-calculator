@@ -25,7 +25,7 @@ const ResultBar = forwardRef(function ResultBar(
   const presentation = damagePresentation(result);
   const damagePercent =
     exact && Number.isFinite(result?.hpPercent)
-      ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
+      ? `${presentation.freezePercent > 0 ? "含冻结 " : presentation.statusDamage > 0 ? "合计 " : ""}${presentation.percent.toFixed(1)}%`
       : "--";
   const damageTone = resultTone(exact ? presentation.percent : null);
   const remainingHp =
@@ -38,6 +38,7 @@ const ResultBar = forwardRef(function ResultBar(
   const targetMaxHp = Number.isFinite(view?.defenderMaxHp)
     ? view.defenderMaxHp
     : null;
+  const unresolved = view?.message === "非伤害技能不计算伤害" ? "非伤害技能" : view?.message ?? "请选择技能";
   const skillCount = Math.max(1, view?.rows?.length ?? 0);
   const skillPosition = mode === "four"
     ? `${Math.min(skillCount - 1, Math.max(0, selectedSkillIndex)) + 1}/${skillCount}`
@@ -69,20 +70,20 @@ const ResultBar = forwardRef(function ResultBar(
   }, [onHeightChange, view, mode, onOpenComparison]);
 
   return (
-    <View aria-label="当前伤害结果" className="result-bar">
+    <View aria-label="当前伤害结果" className={onOpenComparison ? "result-bar result-bar--compare" : "result-bar"}>
       <View className="result-bar__matchup">
         <View className="result-bar__names">
-          <Text className="result-bar__attacker-name">
+          <Text className={`result-bar__attacker-name${view?.attackerName?.length <= 4 ? " result-bar__name-short" : ""}`}>
             {view?.attackerName ?? "攻击方"}
           </Text>
           <Text className="result-bar__arrow">→</Text>
-          <Text className="result-bar__defender-name">
+          <Text className={`result-bar__defender-name${view?.defenderName?.length <= 4 ? " result-bar__name-short" : ""}`}>
             {view?.defenderName ?? "防守方"}
           </Text>
         </View>
         <View className="result-bar__skill-row">
           <Text className="result-bar__skill">
-            {exact ? result.skillName : view?.message ?? "请选择技能"}
+            {result?.skillName ?? view?.rows?.[selectedSkillIndex]?.skillName ?? (exact ? "" : unresolved)}
           </Text>
           {skillPosition ? (
             <Text className="result-bar__skill-position">{skillPosition}</Text>
@@ -90,6 +91,7 @@ const ResultBar = forwardRef(function ResultBar(
         </View>
       </View>
       <View className="result-bar__metrics">
+        {exact ? <>
         <View className="result-bar__primary-value">
           <Text aria-label="确定性伤害" className="result-bar__damage">
             {exact ? presentation.damage ?? "—" : "--"}
@@ -97,18 +99,20 @@ const ResultBar = forwardRef(function ResultBar(
           <View className="result-bar__metric-copy">
             <Text className="result-bar__metric-label">{presentation.statusDamage > 0 ? "合计伤害" : "伤害"}</Text>
             <Text
+              aria-label={presentation.detail ?? `伤害占目标生命上限 ${damagePercent}`}
               className={`result-bar__percent result-bar__percent--${damageTone}`}
             >
               {damagePercent}
             </Text>
           </View>
         </View>
-        <Text className="result-bar__remaining result-bar__mobile-remaining">
-          {presentation.outcome ?? `剩余 ${remainingHp} HP`}
+        <Text className={`result-bar__remaining result-bar__mobile-remaining${presentation.lethal ? " is-lethal" : ""}`}>
+          {presentation.freezeLethal ? "冻结击倒" : presentation.outcome ? "可击倒" : `余 ${remainingHp} HP`}
         </Text>
+        </> : <Text className="result-bar__unknown">{unresolved}</Text>}
       </View>
       <View className="result-bar__health">
-        <View aria-label="伤害占目标生命比例" className="result-bar__track">
+        <View aria-label={presentation.detail ?? "伤害占目标生命比例"} className="result-bar__track">
           <View className="result-bar__track-line">
             <DamageSegments presentation={presentation} className={`result-bar__track-fill result-bar__track-fill--${damageTone}`} />
           </View>

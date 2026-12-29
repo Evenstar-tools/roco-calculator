@@ -1,0 +1,14 @@
+/*postcss-pxtransform disable*/
+.rt-body.rt-reference {
+  height: calc(100vh - 54px);
+  padding-top: 6px;
+  padding-bottom: var(--safe-area-bottom);
+}
+.rt-native .rt-body.rt-reference { height: 100vh; }
+.rt-reference .rt-tabs { flex: none; }
+.rt-ref-list { min-height: 0; height: 0; flex: 1; overflow-y: auto; }
+.rt-ref-entry { padding: 11px 0; border-bottom: 1px solid var(--border-neutral); }
+.rt-ref-scope { font-size: 12px; color: var(--result); font-weight: 600; }
+.rt-ref-entry .rt-desc { margin-top: 5px; color: var(--text-primary); }
+.rt-ref-note { display: block; margin-top: 3px; line-height: 1.55; }
+.rt-ref-footer { display: block; padding: 12px 0 20px; }

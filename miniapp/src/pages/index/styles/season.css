@@ -275,6 +275,7 @@
     --result: #dcc68d;
     --result-soft: #29384b;
     --success: #82cead;
+    --success-ink: var(--success);
     --success-soft: #1b3937;
     --danger: #f58f83;
     --warning: #e6cb8e;

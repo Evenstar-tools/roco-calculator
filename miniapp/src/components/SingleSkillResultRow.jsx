@@ -6,6 +6,7 @@ export default function SingleSkillResultRow({
   choices,
   compact = false,
   fallbackSkill,
+  fixed,
   label,
   onChange,
   onOpen,
@@ -22,7 +23,7 @@ export default function SingleSkillResultRow({
   const nonDamage = row?.message === "非伤害技能不计算伤害";
   const damageLabel = exact ? presentation.damage ?? "—" : nonDamage ? "—" : "--";
   const percentValue = exact ? `${presentation.percent.toFixed(1)}%` : null;
-  const percentLabel = exact ? `${percentValue}${presentation.freezePercent > 0 ? "" : " HP"}` : nonDamage ? "不计伤害" : "--% HP";
+  const percentLabel = exact ? percentValue : nonDamage ? "不计伤害" : "待确认";
   const skillName = row?.skillName ?? fallbackSkill?.name ?? "当前技能";
   const displaySkill = row
     ? {
@@ -40,9 +41,11 @@ export default function SingleSkillResultRow({
         type: row.skillType ?? row.type ?? fallbackSkill?.type,
       }
     : fallbackSkill;
+  const vacant = compact && !value && !fixed && !exact && choices.length > 0 &&
+    !displaySkill?.name && !displaySkill?.skillName && !displaySkill?.skillId;
   const damageLength = String(damageLabel).length;
   const percentLength = percentLabel.length;
-  const longMetrics = damageLength >= 5 || percentLength >= 9;
+  const longMetrics = damageLength >= 5 || percentLength >= 6;
 
   return (
     <View
@@ -52,17 +55,19 @@ export default function SingleSkillResultRow({
     >
       <SkillPicker
         choices={choices}
+        fixed={fixed}
         compact={compact}
         fallbackSkill={displaySkill}
         label={label}
         onChange={onChange}
         onOpen={onOpen}
         showSkillIcons={showSkillIcons}
+        vacant={vacant}
         value={value}
       />
-      <Button
+      {!vacant && <Button
         aria-hidden={resultsHidden}
-        aria-label={`查看${skillName}伤害 ${damageLabel} ${percentLabel}`}
+        aria-label={`查看${skillName}伤害 ${damageLabel} ${presentation.detail ?? (exact ? percentLabel + " HP" : percentLabel)}`}
         aria-pressed={selected}
         className={[
           "skill-result-row__result",
@@ -84,9 +89,12 @@ export default function SingleSkillResultRow({
         <Text className={[
           "skill-result-row__percent",
           nonDamage ? "skill-result-row__percent--muted" : "",
-          percentLength >= 9 ? "skill-result-row__percent--compact" : "",
-        ].filter(Boolean).join(" ")}>{compact && exact ? percentValue : percentLabel}</Text>
-      </Button>
+          percentLength >= 6 ? "skill-result-row__percent--compact" : "",
+        ].filter(Boolean).join(" ")}>{percentLabel}</Text>
+        {exact && presentation.hasStatusImpact ? (
+          <Text className="skill-result-row__status">{presentation.freezePercent > 0 ? "含冻结" : "含异常"}</Text>
+        ) : null}
+      </Button>}
     </View>
   );
 }

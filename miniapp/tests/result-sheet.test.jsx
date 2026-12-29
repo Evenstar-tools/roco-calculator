@@ -33,7 +33,7 @@ test("冻结百分比不用含义不明的覆盖标签，混合异常摘要保�
     ...result, skillName: "无异常技能", negativeStatusSettlement: null,
   }], defenderHp: 1000, defenderMaxHp: 1000 };
   const { container } = render(<><ResultBar view={view} /><ResultSheet view={view} open /></>);
-  expect(container.querySelector(".result-sheet__damage-percent").textContent).toBe("74.0%");
+  expect(container.querySelector(".result-sheet__damage-percent").textContent).toBe("含冻结 74.0%");
   const summary = container.querySelector(".result-row__status");
   expect([...summary.children].map((entry) => entry.textContent)).toEqual([
     "灼烧×2", "中毒×2", "寄生×2", "引电×2", "冻结斩杀线15%",
@@ -398,6 +398,8 @@ describe("result bar and sheet", () => {
     expect(screen.getByText(/冻土/u)).toBeInTheDocument();
     expect(screen.getByText("计算提醒")).toBeInTheDocument();
     expect(screen.getByText("伤害计算过程")).toBeInTheDocument();
+    expect(screen.queryByText("每段伤害")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "展开伤害计算过程" }));
     expect(screen.getByText("每段伤害")).toBeInTheDocument();
     expect(screen.getByText("总伤害")).toBeInTheDocument();
   });
@@ -469,6 +471,8 @@ describe("result bar and sheet", () => {
       />,
     );
 
+    expect(screen.queryByText("重组追加")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "展开伤害计算过程" }));
     expect(screen.getByText("重组追加")).toBeInTheDocument();
     expect(screen.getByText("重组（应对防御）：追加 300% 幻系伤害 27"))
       .toBeInTheDocument();
@@ -557,6 +561,8 @@ describe("result bar and sheet", () => {
     expect(onSelectBloodline).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("dialog", { name: "伤害结果" }))
       .toBeInTheDocument();
+    expect(screen.queryByText("立即回复")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "展开伤害计算过程" }));
     expect(screen.getByText("立即回复")).toBeInTheDocument();
     expect(screen.getByText("后续回复")).toBeInTheDocument();
     expect(screen.getByText("名义合计（未扣溢出）")).toBeInTheDocument();
@@ -719,7 +725,7 @@ describe("result bar and sheet", () => {
 
     const summary = screen.getByLabelText("伤害摘要");
     expect(within(summary).getByText("288")).toBeInTheDocument();
-    expect(within(summary).getByText("74.6% HP")).toBeInTheDocument();
+    expect(summary.querySelector(".result-sheet__damage-percent")).toHaveTextContent(/^74\.6%$/);
     expect(within(summary).getByText("剩余 98 HP")).toBeInTheDocument();
     expect(
       within(summary).getByRole("img", {
@@ -734,6 +740,7 @@ describe("result bar and sheet", () => {
     expect(within(selectedSkill).getByText("74.6%")).toBeInTheDocument();
     expect(selectedSkill.querySelector(".result-row__track")).not.toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "展开伤害计算过程" }));
     const process = screen.getByLabelText("伤害计算过程");
     expect(within(process).getByText("静态威力")).toBeInTheDocument();
     expect(process.querySelector(".result-formula__row--display .result-formula__row-title")).toHaveTextContent("显示威力");
@@ -772,7 +779,7 @@ describe("result bar and sheet", () => {
     );
 
     const current = screen.getByLabelText("伤害摘要");
-    const comparison = screen.getByText("技能结果");
+    const comparison = screen.getByLabelText("技能结果");
     const adjustments = screen.getByLabelText("结果调整工作台");
     expect(
       current.compareDocumentPosition(comparison) &
@@ -839,7 +846,7 @@ describe("result bar and sheet", () => {
       />,
     );
 
-    expect(screen.getByText("21.7% HP")).toBeInTheDocument();
+    expect(screen.getByLabelText("伤害占目标生命上限 21.7%")).toHaveTextContent(/^21\.7%$/);
     expect(
       screen.queryByRole("button", { name: "分享当前计算" }),
     ).not.toBeInTheDocument();
@@ -874,7 +881,7 @@ describe("result bar and sheet", () => {
 
     const dock = screen.getByLabelText("当前伤害结果");
     expect(within(dock).getByText("2/4")).toBeInTheDocument();
-    expect(within(dock).getByText("剩余 330 HP")).toHaveClass(
+    expect(within(dock).getByText("余 330 HP")).toHaveClass(
       "result-bar__mobile-remaining",
     );
     expect(within(dock).getByRole("button", { name: "展开伤害结果" }))

@@ -6,6 +6,7 @@ import Taro, {
   useShareAppMessage,
 } from "@tarojs/taro";
 import { View } from "@tarojs/components";
+import { FormPreferenceProvider } from "../../state/form-preferences.jsx";
 import AppHeader from "../../components/AppHeader.jsx";
 import SeasonBackdrop from "../../components/SeasonBackdrop.jsx";
 import BattleWorkspace from "../../components/BattleWorkspace.jsx";
@@ -21,6 +22,9 @@ import { BUNDLED_PET_IMAGE_OVERRIDES } from "../../data/bundled-pet-image-overri
 import { S4_PREVIEW_PET_IMAGE_OVERRIDES } from "../../data/s4-preview-pet-image-overrides.js";
 import previewSnapshot from "../../data/preview-runtime.json";
 import { PREVIEW_PET_IMAGES } from "../../data/preview-pet-images.js";
+import { openTool } from "../../services/tool-bridge.js";
+import { openLibrary } from "../../services/library-bridge.js";
+import { openSquad } from "../../services/squad-bridge.js";
 import { createCloudAdapter } from "../../services/cloud-adapter.js";
 import { createDataService } from "../../services/data-service.js";
 import { createStorageAdapter } from "../../services/storage-adapter.js";
@@ -49,7 +53,7 @@ import { createFavoritesRepository } from "../../state/favorites.js";
 import { createPersistence } from "../../state/persistence.js";
 import bundledRuntime from "../../data/bundled-runtime.js";
 import "./index.css";
-import RankingSheet from "../../components/RankingSheet.jsx";
+import { openRanking } from "../../services/ranking-bridge.js";
 
 const EXPANDED_COMMON_SPIRIT_CONFIG = expandBundledConfigLibrary(
   commonSpiritConfig,
@@ -131,8 +135,7 @@ export default function IndexPage({ services }) {
     }
   });
   const autosave = useRef(null);
-  const [rankingKind, setRankingKind] = useState(null);
-  const [visitedRankings, setVisitedRankings] = useState([]);
+  const rankingFilters = useRef({ speed: {}, durability: {} });
   const loadId = useRef(0);
   const router = useRouter();
   const compactDemo = router?.params?.legacyLayout !== "1";
@@ -355,25 +358,24 @@ export default function IndexPage({ services }) {
   }, [pageState, updateShareMessage]);
 
   const returnToLocalCalculation = useCallback(() => {
+    const { shareSession: session, snapshot, services, memoryEnabled } = pageState;
+    if (!snapshot || !session) return;
     autosave.current?.cancel();
-    if (pageState.shareSession?.status === "active") {
-      pageState.services?.persistence?.setNegativeStatusEnabled?.(
-        pageState.shareSession.localNegativeStatusEnabled,
-      );
+    const enabled = session.localNegativeStatusEnabled ?? pageState.negativeStatusEnabled;
+    const store = createCalculatorStore(snapshot, session.localState);
+    store.dispatch({ type: "calculation-option/set-negative-status", value: enabled });
+    if (session.status === "active") {
+      try {
+        services?.persistence?.setNegativeStatusEnabled?.(enabled);
+        // Accepted edits may already have autosaved over the local snapshot.
+        if (memoryEnabled && session.localState && session.start !== pageState.store.getState()) {
+          services?.persistence?.save(store.getState());
+        }
+      } catch {
+        Taro.showToast({ icon: "none", title: "本机配置未能保存" });
+      }
     }
-    setPageState((current) => {
-      if (!current.snapshot || !current.shareSession) return current;
-      const enabled = current.shareSession.localNegativeStatusEnabled
-        ?? current.negativeStatusEnabled;
-      const store = createCalculatorStore(current.snapshot, current.shareSession.localState);
-      store.dispatch({ type: "calculation-option/set-negative-status", value: enabled });
-      return {
-        ...current,
-        shareSession: null,
-        negativeStatusEnabled: enabled,
-        store,
-      };
-    });
+    setPageState({ ...pageState, shareSession: null, negativeStatusEnabled: enabled, store });
   }, [pageState]);
 
   const continueSharedCalculation = useCallback(() => {
@@ -384,7 +386,7 @@ export default function IndexPage({ services }) {
     setPageState((current) => current.shareSession?.status === "preview"
       ? {
           ...current,
-          shareSession: { ...current.shareSession, status: "active" },
+          shareSession: { ...current.shareSession, status: "active", start: current.store.getState(), revision: 0 },
         }
       : current);
   }, [pageState]);
@@ -404,7 +406,10 @@ export default function IndexPage({ services }) {
         value: pageState.shareSession.sharedState,
       });
       setPageState((current) => current.store === pageState.store
-        ? { ...current, negativeStatusEnabled: enabled }
+        ? {
+            ...current, negativeStatusEnabled: enabled,
+            shareSession: { ...current.shareSession, revision: current.shareSession.revision + 1 },
+          }
         : current);
     } catch {
       Promise.resolve(Taro.showToast({
@@ -709,7 +714,7 @@ export default function IndexPage({ services }) {
     );
   }
 
-  return (
+  const calculator = (
     <View className={`page page--season-${seasonTheme.id}${classicCalculatorColorsEnabled ? " page--classic-calculator-colors" : ""}${compactDemo ? " page--compact-demo" : ""}`}
       style={resultBarHeight ? { "--result-bar-space": `${resultBarHeight}px` } : undefined}>
       <SeasonBackdrop seasonId={seasonTheme.id} />
@@ -742,7 +747,33 @@ export default function IndexPage({ services }) {
         onNegativeStatusChange={changeNegativeStatusEnabled}
         onQuickUndoChange={changeQuickUndoEnabled}
         onReset={resetCurrentPage}
-        onOpenRanking={(kind) => { setVisitedRankings((current) => [...new Set([...current, kind])]); setRankingKind(kind); }}
+        onOpenTool={async (key) => {
+          if (key === "library") {
+            const { snapshot, petImages, store, services, configLibrary, favoriteIds } = pageState;
+            await openLibrary({
+              snapshot, petImages, store, services, configLibrary, favoriteIds,
+              onLibraryChange: ({ configLibrary, favoriteIds }) => {
+                setPageState((current) => current.store === store ? { ...current, configLibrary, favoriteIds } : current);
+              },
+            });
+            return;
+          }
+          if (key === "squad") {
+            const { snapshot, petImages, store, services, configLibrary, teamAnalysisMembers } = pageState;
+            await openSquad({ snapshot, petImages, store, services, configLibrary, teamAnalysisMembers,
+              onTeamAnalysisMembersChange: changeTeamAnalysisMembers });
+            return;
+          }
+          try {
+            await openTool(key, pageState.store?.getState(), pageState.configLibrary);
+          } catch {
+            Taro.showToast({ icon: "none", title: "工具打开失败，请重试" });
+          }
+        }}
+        onOpenRanking={(kind) => openRanking({
+          kind, snapshot: pageState.snapshot, petImages: pageState.petImages,
+          filters: rankingFilters.current[kind], season: seasonTheme.id, classicCalculatorColorsEnabled,
+        })}
         onTeamAnalysisChange={changeTeamAnalysisEnabled}
         onTypeAnalysisChange={changeTypeAnalysisEnabled}
         quickUndoEnabled={pageState.quickUndoEnabled}
@@ -756,6 +787,8 @@ export default function IndexPage({ services }) {
         />
       ) : null}
       <BattleWorkspace
+        key={pageState.shareSession?.revision ?? "local"}
+        initialDirection={pageState.shareSession?.direction ?? pageState.localDirection}
         onResultBarHeightChange={setResultBarHeight}
         damageComparisonEnabled={pageState.damageComparisonEnabled === true}
         compactDemo={compactDemo}
@@ -779,7 +812,14 @@ export default function IndexPage({ services }) {
         teamAnalysisMembers={pageState.teamAnalysisMembers}
         onTeamAnalysisMembersChange={changeTeamAnalysisMembers}
       />
-      {visitedRankings.map((kind) => <View key={kind} style={{ display: rankingKind === kind ? "block" : "none" }}><RankingSheet kind={kind} snapshot={pageState.snapshot} petImages={pageState.petImages} onClose={() => setRankingKind(null)} /></View>)}
     </View>
+  );
+  return (
+    <FormPreferenceProvider
+      storage={createStorageAdapter(createRuntimeTaro())}
+      onError={(title) => Taro.showToast({ icon: "none", title })}
+    >
+      {calculator}
+    </FormPreferenceProvider>
   );
 }

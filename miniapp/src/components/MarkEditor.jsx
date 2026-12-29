@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button, Input, Text, View } from "@tarojs/components";
+import Taro from "@tarojs/taro";
+import { openTool } from "../services/tool-bridge.js";
 import {
   MARK_DEFINITIONS,
+  dragonBiteAttackLevelBonus,
   normalizeMarksState,
 } from "../shared/domain/marks.js";
 
@@ -15,12 +18,50 @@ const POLARITY_LABELS = {
   positive: "正面",
 };
 
+export function StatusHelp({ group, label }) {
+  function open(event) {
+    event.stopPropagation();
+    openTool("reference", { group }).catch(() => Taro.showToast({ title: "说明打开失败，请重试", icon: "none" }));
+  }
+  return <Button className="condition-editor__status-toggle" aria-label={label} onClick={open}>说明</Button>;
+}
+
 function eventValue(event) {
   return event?.detail?.value ?? event?.target?.value ?? "";
 }
 
 function normalizeSideMarks(marks, side) {
   return normalizeMarksState({ [side]: marks })[side];
+}
+
+function DragonBiteTriggers({ onChange, sideLabel, value }) {
+  const { stacks, triggerCount } = value;
+  function change(count) {
+    if (stacks) onChange({ ...value, triggerCount: count });
+  }
+  function step(delta) {
+    const down = delta < 0;
+    const disabled = !stacks || triggerCount === (down ? 0 : 99);
+    return <Button
+      aria-label={`${sideLabel}${down ? "减少" : "增加"}龙噬触发次数`}
+      className={"condition-editor__step-button" + (disabled ? " condition-editor__step-button--disabled" : "")}
+      disabled={disabled}
+      onClick={() => change(triggerCount + delta)}
+    >{down ? "−" : "+"}</Button>;
+  }
+  return <>
+    <View className="condition-editor__field-heading">
+      <Text className="condition-editor__label">已触发次数</Text>
+      <Text className="condition-editor__power-status">双攻 +{dragonBiteAttackLevelBonus({ positive: value }) * 10}%</Text>
+    </View>
+    <View className="condition-editor__number-stepper">
+      {step(-1)}
+      <Input aria-label={`${sideLabel}龙噬触发次数`} className="condition-editor__input"
+        disabled={!stacks} type="number" min={0} max={99} value={triggerCount}
+        onInput={event => change(eventValue(event))} />
+      {step(1)}
+    </View>
+  </>;
 }
 
 function MarkSlot({ onChange, polarity, sideLabel, value }) {
@@ -30,6 +71,7 @@ function MarkSlot({ onChange, polarity, sideLabel, value }) {
   );
 
   function select(id) {
+    if (id === "dragon-bite" && value.id === id) return;
     onChange({
       id,
       stacks: id ? Math.max(1, value.stacks) : 0,
@@ -38,7 +80,10 @@ function MarkSlot({ onChange, polarity, sideLabel, value }) {
 
   return (
     <View className="mark-editor__slot">
-      <Text className="condition-editor__label">{label}印记</Text>
+      <View className="condition-editor__field-heading">
+        <Text className="condition-editor__label">{label}印记</Text>
+        <StatusHelp group={polarity} label={`查看${sideLabel}${label}印记说明`} />
+      </View>
       <View className="condition-editor__choices mark-editor__choices">
         <Button
           aria-label={`${sideLabel}${label}印记无`}
@@ -92,24 +137,20 @@ function MarkSlot({ onChange, polarity, sideLabel, value }) {
           min={0}
           onInput={(event) => {
             if (!selected) return;
-            onChange({
-              id: selected.id,
-              stacks: Math.min(
-                selected.id === "reassembly" ? 3 : 99,
-                Math.max(0, Math.floor(Number(eventValue(event)) || 0)),
-              ),
-            });
+            onChange({ ...value, stacks: eventValue(event) });
           }}
           type="number"
           value={selected ? value.stacks : 0}
         />
       </View>
+      {selected?.id === "dragon-bite" && (
+        <DragonBiteTriggers onChange={onChange} sideLabel={sideLabel} value={value} />
+      )}
     </View>
   );
 }
 
-export default function MarkEditor({ marks, onChange, side }) {
-  const sideLabel = SIDE_LABELS[side] ?? side;
+export default function MarkEditor({ marks, onChange, side, sideLabel = SIDE_LABELS[side] ?? side }) {
   const [draft, setDraft] = useState(() =>
     normalizeSideMarks(marks, side),
   );

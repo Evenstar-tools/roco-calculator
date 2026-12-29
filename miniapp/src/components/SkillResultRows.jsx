@@ -48,7 +48,7 @@ export default function SkillResultRows({
                 ? `${presentation.percent.toFixed(1)}%`
                 : row.status === "exact"
                   ? `${row.totalDamage} 伤害`
-                  : row.message}
+                  : row.message === "非伤害技能不计算伤害" ? "非伤害技能" : row.message}
             </Text>
             {statusSummary ? (
               <View className="result-row__status">

@@ -15,7 +15,7 @@ export default function CurrentHpInput({ className, label, maxHp, onChange, rese
   }
 
   return (
-    <Input aria-label={label} className={className} confirmType="done" inputMode="numeric"
+    <Input aria-label={label} className={className} confirmType="done" inputMode="numeric" adjustPosition cursorSpacing={130}
       max={maxHp ?? undefined} min="0" placeholder="输入" type="number" value={draft}
       onInput={event => {
         const text = String(event?.detail?.value ?? event?.target?.value ?? "");

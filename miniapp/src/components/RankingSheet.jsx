@@ -41,24 +41,37 @@ function Check({ children, checked, onClick, tone = "normal", mixed = false }) {
   </Button>;
 }
 
-export default function RankingSheet({ kind, onClose, snapshot, petImages = {} }) {
-  const [query, setQuery] = useState("");
-  const [queryMode, setQueryMode] = useState("auto");
-  const [iconOnly, setIconOnly] = useState(true);
+export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImages = {}, filters }) {
+  const [query, setQuery] = useState(filters?.query ?? "");
+  const [queryMode, setQueryMode] = useState(filters?.queryMode ?? "auto");
+  const [iconOnly, setIconOnly] = useState(filters?.iconOnly ?? true);
   const [anchor, setAnchor] = useState("");
   const [jump, setJump] = useState(0);
-  const [attackType, setAttackType] = useState("");
+  const [attackType, setAttackType] = useState(filters?.attackType ?? "");
   const bins = useMemo(() => getDurabilityMultipliers(snapshot.typeChart), [snapshot.typeChart]);
-  const [multipliers, setMultipliers] = useState(bins);
-  const [metric, setMetric] = useState("combined");
-  const [templateId, setTemplateId] = useState("standard-hp-v1");
-  const [role, setRole] = useState("all");
+  const [multipliers, setMultipliers] = useState(filters?.multipliers ?? bins);
+  const [metric, setMetric] = useState(filters?.metric ?? "combined");
+  const [templateId, setTemplateId] = useState(filters?.templateId ?? "standard-hp-v1");
+  const [role, setRole] = useState(filters?.role ?? "all");
   const [profiles, setProfiles] = useState(readSpeedProfiles);
   const pickProfiles = (next) => { setProfiles(next); saveSpeedProfiles(next); };
   const [more, setMore] = useState(false);
   const [detail, setDetail] = useState(null);
-  const [limit, setLimit] = useState(60);
+  const [limit, setLimit] = useState(filters?.limit ?? 60);
+  useEffect(() => {
+    if (filters) Object.assign(filters, { query, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit });
+  }, [filters, query, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit]);
+  function locateSpeed({ speed, profileId }) {
+    setProfiles([profileId]);
+    setQueryMode("auto");
+    setQuery(String(speed));
+    setLimit(60);
+    setJump((value) => value + 1);
+  }
   const speed = kind === "speed";
+  const searchHint = !speed ? "名称、图鉴号或别名"
+    : queryMode === "base" ? "种族速度，如 120"
+    : queryMode === "text" ? "名称、图鉴号或别名" : "精灵名或实速，如 267";
   const ranking = useMemo(() => speed ? null : createDurabilityRanking({
     spirits: snapshot.spirits, spiritFilterRevision: snapshot.meta?.revisions?.spiritFilter,
     attackType, multipliers, typeChart: snapshot.typeChart, query, sortBy: metric, templateId,
@@ -88,7 +101,7 @@ export default function RankingSheet({ kind, onClose, snapshot, petImages = {} }
   const reset = () => { setQuery(""); setQueryMode("auto"); setAttackType(""); setMultipliers(bins); setRole("all"); setTemplateId("standard-hp-v1"); if (speed) pickProfiles([...SPEED_DEFAULT_PROFILES]); };
 
   return <View className="ranking-sheet" role="dialog" aria-modal="true" aria-label={speed ? "速度线排行" : "耐久排行"}>
-    <View className="ranking-sheet__heading"><Text>{detail ? "榜单配置详情" : speed ? "速度线排行" : "耐久排行"}</Text><View className="ranking-inline">{speed && !detail && !more ? <Button className="ranking-eye" aria-label={iconOnly ? "显示精灵文字" : "隐藏精灵文字"} aria-pressed={iconOnly} onClick={() => setIconOnly(!iconOnly)}><Image mode="aspectFit" src={iconOnly ? eye : eyeSlash} /></Button> : null}<Button onClick={() => detail ? setDetail(null) : more ? setMore(false) : onClose()}>{detail || more ? "返回" : "关闭"}</Button></View></View>
+    <View className="ranking-sheet__heading"><Text>{detail ? "榜单配置详情" : speed ? "速度线排行" : "耐久排行"}</Text><View className="ranking-inline">{speed && !detail && !more && onTrial ? <Button onClick={() => onTrial(locateSpeed)} aria-label="速度档位试算">试算</Button> : null}{speed && !detail && !more ? <Button className="ranking-eye" aria-label={iconOnly ? "显示精灵文字" : "隐藏精灵文字"} aria-pressed={iconOnly} onClick={() => setIconOnly(!iconOnly)}><Image mode="aspectFit" src={iconOnly ? eye : eyeSlash} /></Button> : null}<Button onClick={() => detail ? setDetail(null) : more ? setMore(false) : onClose()}>{detail || more ? "返回" : "关闭"}</Button></View></View>
     {detail ? <ScrollView scrollY className="ranking-sheet__scroll"><View className="ranking-detail">
       {portrait(detail.spirit) ? <SeasonAssetImage className="ranking-detail__image" src={portrait(detail.spirit)} /> : null}
       <Text className="ranking-detail__name">{detail.spirit.fullName}</Text><Text>{detail.spirit.types?.join(" · ")}</Text>
@@ -109,16 +122,31 @@ export default function RankingSheet({ kind, onClose, snapshot, petImages = {} }
       <Text className="ranking-note">{speed ? "同一精灵的不同速度配置分别保留；特殊条件不是常驻速度。" : "统一 60 级模板，属性有效耐久不含特性、天气与技能效果。"}</Text>
       <Button className="ranking-done" onClick={() => setMore(false)}>完成筛选 · {total}{speed ? "档" : "只"}</Button>
     </View></ScrollView> : <>
-      <View className="ranking-toolbar"><Input aria-label="搜索榜单精灵" placeholder={speed ? "精灵名称或速度值，如 267" : "名称、图鉴号或别名"} value={query} onInput={(event) => { setQuery(event.detail?.value ?? event.target.value); setLimit(60); }} />
-        {!speed ? <Choice label="承受属性" options={[["", "不限属性"], ...(snapshot.typeChart?.types ?? ELEMENT_TYPES).map((type) => [type, type])]} value={attackType} onChange={setAttackType} /> : null}{!speed ? <Button onClick={() => setMore(true)}>筛选</Button> : null}</View>
+      <View className="ranking-toolbar"><Input aria-label="搜索榜单精灵" placeholder={searchHint} value={query} onInput={(event) => { setQuery(event.detail?.value ?? event.target.value); setLimit(60); }} />
+        {!speed ? <Choice label="承受属性" options={[["", "不限属性"], ...(snapshot.typeChart?.types ?? ELEMENT_TYPES).map((type) => [type, type])]} value={attackType} onChange={setAttackType} /> : null}{speed ? <Button onClick={reset}>重置</Button> : <Button onClick={() => setMore(true)}>筛选</Button>}</View>
       {speed ? <View className="ranking-speed-guide">
         <View className="ranking-query-modes">{[["auto", "实际速度"], ["base", "种族速度"], ["text", "名称 / 图鉴"]].map(([id, label]) => <Button key={id} aria-pressed={queryMode === id} className={queryMode === id ? "is-active" : ""} onClick={() => setQueryMode(id)}>{label}</Button>)}</View>
-        {search.invalid ? <Text role="status">请输入非负整数速度值</Text> : reference ? <View className="ranking-reference" role="status"><Text>比 {reference.value} 快 {reference.faster} · 同速 {reference.equal} · 慢 {reference.slower} 个配置</Text><Button onClick={() => setJump(jump + 1)}>定位 {reference.value}</Button></View> : <View className="ranking-reference"><Text>{search.kind === "base" && search.value !== null ? `种族速度 ${search.value} · 按实际速度排列` : "输入名称找精灵，输入速度看快慢"}</Text></View>}
+        {search.invalid ? <Text role="status">请输入非负整数速度值</Text> : reference ? <View className="ranking-reference" role="status"><Text>比 {reference.value} 快 {reference.faster} · 同速 {reference.equal} · 慢 {reference.slower} 个配置</Text><Button onClick={() => setJump(jump + 1)}>定位 {reference.value}</Button></View> : search.kind === "base" && search.value !== null ? <View className="ranking-reference" role="status"><Text>种族速度 {search.value} · 按实际速度排列</Text></View> : null}
       </View> : null}
       {!speed && attackType ? <View className="ranking-multipliers"><Check mixed={multipliers.length > 0 && multipliers.length < bins.length} checked={multipliers.length === bins.length} onClick={() => setMultipliers(multipliers.length === bins.length ? [] : bins)}>全选</Check>{bins.map((value) => <Check key={value} tone={multiplierTone(value)} checked={multipliers.includes(value)} onClick={() => toggle(value, multipliers, setMultipliers)}>×{value}</Check>)}</View> : null}
       {!speed ? <View className="ranking-metrics">{Object.entries(RANKING_METRIC_LABELS).map(([id, label]) => <Button key={id} aria-pressed={metric === id} className={metric === id ? "is-active" : ""} onClick={() => setMetric(id)}>{label}</Button>)}</View> : null}
-      <View className="ranking-summary">{speed ? <ScrollView scrollX className="ranking-profile-pills" aria-label="速度口径">{Object.entries({ ...SPEED_TARGET_PROFILES, special: { label: "特殊口径" } }).map(([id, profile]) => { const checked = profiles.includes(id); return <Button key={id} role="checkbox" aria-checked={checked} disabled={checked && profiles.length === 1} className={`ranking-profile-pill is-${id}${checked ? " is-checked" : ""}`} onClick={() => { if (checked && profiles.length === 1) return; pickProfiles(checked ? profiles.filter((item) => item !== id) : [...profiles, id]); }}><Text className="ranking-profile-pill__letter">{SPEED_PROFILE_LETTERS[id]}</Text>{profile.label}</Button>; })}</ScrollView> : <Text>{`${multiplierSummary(attackType, multipliers, bins)} · ${total}只`}</Text>}<Button onClick={reset}>重置</Button></View>
-      <View className="ranking-columns"><Text>{speed ? "速度档位 / 精灵" : "名次 / 精灵"}</Text><Text>{speed ? "配置口径" : `${attackType ? "有效" : ""}${RANKING_METRIC_LABELS[metric]} ↓`}</Text></View>
+      {speed ? <View className="ranking-profile-pills" aria-label="速度口径">
+        {Object.entries({ ...SPEED_TARGET_PROFILES, special: { label: "特殊口径" } }).map(([id, profile]) => {
+          const checked = profiles.includes(id);
+          return <Button key={id} role="checkbox" aria-checked={checked} disabled={checked && profiles.length === 1}
+            className={`ranking-profile-pill is-${id}${checked ? " is-checked" : ""}`}
+            onClick={() => {
+              if (checked && profiles.length === 1) return;
+              pickProfiles(checked ? profiles.filter((item) => item !== id) : [...profiles, id]);
+            }}>
+            <Text className="ranking-profile-pill__letter" aria-hidden="true">{SPEED_PROFILE_LETTERS[id]}</Text>
+            {profile.label}
+          </Button>;
+        })}
+      </View> : <View className="ranking-summary">
+        <Text>{`${multiplierSummary(attackType, multipliers, bins)} · ${total}只`}</Text><Button onClick={reset}>重置</Button>
+      </View>}
+      {!speed && <View className="ranking-columns"><Text>名次 / 精灵</Text><Text>{`${attackType ? "有效" : ""}${RANKING_METRIC_LABELS[metric]} ↓`}</Text></View>}
       <ScrollView scrollY scrollIntoView={anchor} className="ranking-sheet__scroll">
         {speed ? displayedGroups.slice(0, reference ? undefined : limit).map((group) => <View id={`speed-tier-${group.speed}`} key={group.speed} className={`ranking-speed-group${reference?.value === group.speed ? " is-reference" : ""}`}><View className="ranking-speed-number"><Text>{group.speed}</Text>{group.targets.length ? <Text className="ranking-speed-count">{group.targets.length} 个</Text> : null}{reference ? <Text className="ranking-note">{group.speed === reference.value ? "基准" : `${group.speed > reference.value ? "+" : ""}${group.speed - reference.value}`}</Text> : null}</View><View className={`ranking-speed-targets${iconOnly ? " is-icon-only" : ""}`}>{!group.targets.length ? <Text className="ranking-note">基准位置 · 没有同速配置</Text> : null}{group.targets.map((target) => <Button aria-label={`${target.name}，速度 ${target.speed}，${target.qualifier}`} key={`${target.id}:${target.profileId}`} className="ranking-speed-target" onClick={() => setDetail(target)}>{portrait(target.spirit) ? <SeasonAssetImage mode="aspectFit" src={portrait(target.spirit)} /> : null}{iconOnly ? null : <View><Text>{target.name}</Text><Text className="ranking-note">{target.qualifier}</Text></View>}<Text className={`ranking-speed-badge is-${target.profileId}`}>{speedBadge(target)}</Text></Button>)}</View></View>) : rows.slice(0, limit).map((row) => <Button key={row.spiritId} className="ranking-row" onClick={() => setDetail(row)}><Text className="ranking-row__rank">{row.multiplier === 0 ? "免疫" : row.filteredRank[metric]}</Text>{portrait(row.spirit) ? <SeasonAssetImage src={portrait(row.spirit)} /> : null}<View className="ranking-row__name"><Text>{row.spirit.fullName}</Text><Text className="ranking-note">{row.spirit.types?.join(" · ")}</Text></View><View className="ranking-row__score"><Text>{row.multiplier === 0 ? "—" : row.durability.display[metric].toLocaleString()}</Text>{attackType ? <Text className={`ranking-tone--${multiplierTone(row.multiplier)}`}>{attackType} ×{row.multiplier}</Text> : null}</View></Button>)}
         {total === 0 ? <View className="ranking-empty"><Text>{attackType && multipliers.length === 0 ? "尚未勾选倍率" : "没有符合当前条件的结果"}</Text><Button onClick={reset}>重置筛选</Button></View> : null}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFormPreferences } from "../state/form-preferences.jsx";
 import { Button, Image, Picker, ScrollView, Text, View } from "@tarojs/components";
 import caretRightIcon from "../assets/icons/caret-right.png";
 import caretDownIcon from "../assets/icons/caret-down.png";
@@ -8,6 +9,12 @@ import {
   MINIAPP_RELEASE_LABEL,
   MINIAPP_UPDATE_DATE,
 } from "../version.js";
+
+const TOOL_GROUPS = [
+  ["对战", [["squad", "队伍"], ["library", "配置库"], ["deer", "电鹿斩杀线"], ["transmission", "传动计算器"]]],
+  ["图鉴", [["types", "属性查询"], ["skills", "技能检索"], ["trial", "种族值试算"], ["balance", "平衡调整回顾"]]],
+  ["排行", [["speed", "速度线排行"], ["durability", "耐久排行"]]],
+];
 
 export default function AppHeader({
   commonConfigCount = 0,
@@ -23,6 +30,7 @@ export default function AppHeader({
   onQuickUndoChange,
   onReset,
   onOpenRanking,
+  onOpenTool,
   onTeamAnalysisChange,
   onTypeAnalysisChange,
   quickUndoEnabled = true,
@@ -33,6 +41,8 @@ export default function AppHeader({
   teamAnalysisEnabled = false,
   typeAnalysisEnabled = false,
 }) {
+  const formMemory = useFormPreferences();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const resolvedCommonConfigStatus = commonConfigStatus
     ?? (commonConfigCount > 0 ? "update" : "available");
@@ -51,7 +61,7 @@ export default function AppHeader({
   }
 
   return (
-    <View className={settingsOpen
+    <View className={settingsOpen || toolsOpen
       ? "app-header-shell app-header-shell--settings-open"
       : "app-header-shell"}
     >
@@ -62,6 +72,15 @@ export default function AppHeader({
           </Text>
         </View>
         <View className="app-header__actions">
+          <Button
+            aria-expanded={toolsOpen}
+            aria-label="打开工具箱"
+            className="app-header__action app-header__tools"
+            hoverClass="button-hover"
+            onClick={() => setToolsOpen(true)}
+          >
+            工具
+          </Button>
           <Button
             aria-expanded={settingsOpen}
             aria-label="打开设置"
@@ -75,6 +94,36 @@ export default function AppHeader({
           </Button>
         </View>
       </View>
+      {toolsOpen ? (
+        <View className="settings-sheet__overlay" onClick={() => setToolsOpen(false)}>
+          <View role="dialog" aria-label="工具箱" aria-modal="true" className="settings-sheet tools-sheet"
+            onClick={(event) => event.stopPropagation?.()}>
+            <View className="settings-sheet__header">
+              <Text className="settings-sheet__title">工具箱</Text>
+              <Button aria-label="关闭工具箱" className="settings-sheet__close" onClick={() => setToolsOpen(false)}>关闭</Button>
+            </View>
+            <ScrollView scrollY className="settings-sheet__body">
+              {TOOL_GROUPS.map(([title, items]) => (
+                <View className="tools-sheet__group" key={title}>
+                  <Text className="tools-sheet__label">{title}</Text>
+                  <View className="tools-sheet__grid">
+                    {items.map(([key, label]) => (
+                      <Button key={key} className="tools-sheet__button" aria-label={label} hoverClass="button-hover"
+                        onClick={() => {
+                          setToolsOpen(false);
+                          if (key === "speed" || key === "durability") onOpenRanking?.(key);
+                          else onOpenTool?.(key);
+                        }}>
+                        {label}
+                      </Button>
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
       {settingsOpen ? (
         <View
           aria-label="关闭设置遮罩"
@@ -103,26 +152,7 @@ export default function AppHeader({
             </View>
             <ScrollView className="settings-sheet__body" scrollY>
               <View className="settings-sheet__body-content">
-              <Text className="settings-sheet__group-label">查询工具</Text>
-              {[
-                ["speed", "速度线排行", "按速度档位查看精灵与配置"],
-                ["durability", "耐久排行", "按属性倍率筛选，比较精灵耐久"],
-              ].map(([kind, label, description], index) => <View key={kind}>
-                {index > 0 ? <View className="settings-sheet__divider" /> : null}
-                <Button
-                  aria-label={label}
-                  className="settings-sheet__action-row"
-                  hoverClass="settings-sheet__action-row--pressed"
-                  onClick={() => { setSettingsOpen(false); onOpenRanking?.(kind); }}
-                >
-                  <View className="settings-sheet__copy">
-                    <Text className="settings-sheet__label">{label}</Text>
-                    <Text className="settings-sheet__description">{description}</Text>
-                  </View>
-                  <Image alt="" aria-hidden="true" className="settings-sheet__entry-icon" mode="aspectFit" src={caretRightIcon} />
-                </Button>
-              </View>)}
-              <View className="settings-sheet__divider" />
+              <Text className="settings-sheet__group-label">计算设置</Text>
               <Button
                 aria-label="重置本页"
                 className="settings-sheet__reset"
@@ -230,6 +260,25 @@ export default function AppHeader({
               <View className="settings-sheet__divider" />
               <View className="settings-sheet__row">
                 <View className="settings-sheet__copy">
+                  <Text className="settings-sheet__label">记住切形态偏好</Text>
+                  <Text className="settings-sheet__description">攻守分别记住保留配置或载入预设</Text>
+                </View>
+                <Button
+                  aria-checked={Boolean(formMemory?.preferences)}
+                  aria-label="记住切形态偏好"
+                  className={formMemory?.preferences
+                    ? "settings-sheet__switch settings-sheet__switch--on"
+                    : "settings-sheet__switch"}
+                  hoverClass="settings-sheet__switch--pressed"
+                  onClick={formMemory?.toggle}
+                  role="switch"
+                >
+                  <View className="settings-sheet__switch-thumb" />
+                </Button>
+              </View>
+              <View className="settings-sheet__divider" />
+              <View className="settings-sheet__row">
+                <View className="settings-sheet__copy">
                   <Text className="settings-sheet__label">
                     队伍防守面分析
                   </Text>
@@ -318,7 +367,7 @@ export default function AppHeader({
                 <View className="settings-sheet__copy">
                   <Text className="settings-sheet__label">快捷撤回</Text>
                   <Text className="settings-sheet__description">
-                    显示一步撤回按钮，避免误触后重复录入
+                    撤回上一步操作
                   </Text>
                 </View>
                 <Button

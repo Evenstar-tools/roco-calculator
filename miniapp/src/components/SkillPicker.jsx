@@ -11,6 +11,7 @@ import selectedIcon from "../assets/icons/status-check.png";
 import {
   buildSkillCategoryOptions,
   filterSkillChoices,
+  unresolvedPowerLabel,
   SKILL_CATEGORY_LABELS,
 } from "../view-models/skill-filters.js";
 import searchIcon from "../assets/icons/search.png";
@@ -38,10 +39,11 @@ function mergeDefinedSkillFields(base, override) {
 }
 
 function SkillMeta({ skill, compact, reflectedPower }) {
-  if (skill?.calculationStatus === "pending-skill-data") {
+  const pending = unresolvedPowerLabel(skill);
+  if (pending) {
     return (
       <View className="skill-picker__meta">
-        <Text className="skill-picker__meta-item">参数待确认</Text>
+        <Text className="skill-picker__meta-item">{pending}</Text>
       </View>
     );
   }
@@ -51,7 +53,7 @@ function SkillMeta({ skill, compact, reflectedPower }) {
   const powerText = reflecting || manual || (Number.isFinite(power) && power > 0)
     ? compact ? power : `${manual ? "显示威力" : "威力"} ${power}`
     : "辅助";
-  const cost = Number(skill?.cost);
+  const cost = skill?.cost;
 
   return (
     <View className="skill-picker__meta">
@@ -67,14 +69,13 @@ function SkillMeta({ skill, compact, reflectedPower }) {
 }
 
 function skillSummary(skill) {
-  if (skill.calculationStatus === "pending-skill-data") {
-    return "参数待确认";
-  }
+  const pending = unresolvedPowerLabel(skill);
+  if (pending) return pending;
   const category = SKILL_CATEGORY_LABELS[skill.category] ?? "技能";
   const power = Number(skill.basePower) > 0
     ? `威力 ${skill.basePower}`
     : "辅助";
-  const cost = Number.isFinite(Number(skill.cost))
+  const cost = Number.isFinite(skill.cost)
     ? `能量 ${skill.cost}`
     : "";
   return [skill.type ?? "未知系", category, power, cost]
@@ -86,10 +87,12 @@ export default function SkillPicker({
   choices,
   compact = false,
   fallbackSkill,
+  fixed,
   label,
   onChange,
   onOpen,
   showSkillIcons = true,
+  vacant,
   value,
 }) {
   const [open, setOpen] = useState(false);
@@ -152,6 +155,7 @@ export default function SkillPicker({
   }
 
   function toggle() {
+    if (fixed) { onOpen?.(); return; }
     const nextOpen = !open;
     if (nextOpen) resetFilters();
     setSearchFocused(false);
@@ -173,10 +177,10 @@ export default function SkillPicker({
   }
 
   return (
-    <View className="skill-picker">
+    <View className={vacant ? "skill-picker slot-add" : "skill-picker"}>
       <Button
         aria-expanded={open}
-        aria-label={`选择${label}`}
+        aria-label={fixed ? `查看${label}固定技能` : `选择${label}`}
         className={[
           "skill-picker__trigger",
           !displayed ? "skill-picker__trigger--empty" : "",
@@ -195,12 +199,13 @@ export default function SkillPicker({
             <ElementIcon type={displayed.type} />
           )
         ) : null}
-        <View className="skill-picker__trigger-copy">
+        {vacant ? "＋ 选技能" : <View className="skill-picker__trigger-copy">
           <Text className="skill-picker__label">{label}</Text>
           <View className="skill-picker__name-row">
             <Text className="skill-picker__name">
               {displayed?.name ?? "请选择技能"}
             </Text>
+            {fixed ? <Text className="skill-picker__ranked-ban">固定</Text> : null}
             {displayed?.rankedBanned ? (
               <Text className="skill-picker__ranked-ban">排位禁用</Text>
             ) : null}
@@ -215,7 +220,7 @@ export default function SkillPicker({
           ) : (
             <Text className="skill-picker__meta">仅显示可学习技能</Text>
           )}
-        </View>
+        </View>}
       </Button>
       {open ? (
         <View
@@ -239,13 +244,13 @@ export default function SkillPicker({
           >
             <View className="skill-picker__sheet-header">
               <View className="skill-picker__sheet-heading">
-                <Text className="skill-picker__sheet-title">选择技能</Text>
+                <Text className="skill-picker__sheet-title">{label}</Text>
                 <Text className="skill-picker__sheet-count">
-                  {category === "all"
-                    ? (query.trim()
-                        ? `${filteredChoices.length} 项匹配`
-                        : `共 ${activeCategory.count} 项`)
-                    : `${activeCategory.label} ${filteredChoices.length} 项`}
+                  {query.trim()
+                    ? category === "all"
+                      ? `${filteredChoices.length} 项匹配`
+                      : `${activeCategory.label} ${filteredChoices.length} 项`
+                    : displayed?.name ? `已选 ${displayed.name}` : "空位"}
                 </Text>
               </View>
               <Button

@@ -122,7 +122,7 @@ export default function SharedResultPage({
     <View className="shared-result-page">
       <View className="shared-result__topline">
         <View>
-          <Text className="shared-result__badge">好友分享快照 · 已载入</Text>
+          <Text className="shared-result__badge">对局预览</Text>
           <Text className="shared-result__safety">本次预览不会覆盖你的本机配置</Text>
         </View>
         <Text className="shared-result__completeness">

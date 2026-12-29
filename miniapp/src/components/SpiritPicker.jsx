@@ -1,3 +1,4 @@
+import { useFormPreferences } from "../state/form-preferences.jsx";
 import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Text, View } from "@tarojs/components";
@@ -30,8 +31,17 @@ export default function SpiritPicker({
   onOpenChange,
   open: controlledOpen,
   side,
+  sideLabel = SIDE_LABELS[side] ?? "当前",
 }) {
+  const formMemory = useFormPreferences();
+  const [temporaryPreset, setTemporaryPreset] = useState(null);
+  const loadPreset = temporaryPreset ?? formMemory?.preferences?.[side] ?? false;
+  function togglePreset() {
+    setTemporaryPreset(!loadPreset);
+    formMemory?.remember(side, !loadPreset);
+  }
   const [query, setQuery] = useState("");
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = typeof controlledOpen === "boolean"
@@ -41,16 +51,20 @@ export default function SpiritPicker({
     () => createSpiritSearchIndex({ spirits }),
     [spirits],
   );
-  const sideLabel = SIDE_LABELS[side] ?? "当前";
   const selected = spirits.find((spirit) => spirit.id === value);
   const family = onFormChange ? getBattleFormChoices(spirits, formSide) : [];
   const choosingForm = !query.trim() && family.length > 1;
+  const favorites = useMemo(() => {
+    if (!open || !favoriteIds.length) return [];
+    const ids = new Set(favoriteIds);
+    return spirits.filter((spirit) => ids.has(spirit.id));
+  }, [favoriteIds, open, spirits]);
   const results = choosingForm ? family : query.trim()
     ? searchSpiritsWithFavorites(index, query, favoriteIds)
-    : [];
+    : favorites;
 
   useEffect(() => {
-    if (!open) setSearchFocused(false);
+    if (!open) { setTemporaryPreset(null); setSearchFocused(false); setKeyboardHeight(0); }
   }, [open]);
 
   function setOpen(nextValue) {
@@ -64,7 +78,7 @@ export default function SpiritPicker({
   }
 
   function selectSpirit(spiritId) {
-    if (choosingForm) onFormChange(spiritId);
+    if (choosingForm && !loadPreset) onFormChange(spiritId);
     else onChange(spiritId);
     setQuery("");
     setSearchFocused(false);
@@ -80,6 +94,7 @@ export default function SpiritPicker({
   return (
     <View
       className={open ? "spirit-picker spirit-picker--open" : "spirit-picker"}
+      style={open ? { "--spirit-keyboard": `${keyboardHeight}px` } : undefined}
       onClick={(event) => event.stopPropagation()}
     >
       {open ? (
@@ -106,6 +121,9 @@ export default function SpiritPicker({
         <Input
           aria-label={`搜索${sideLabel}宠物`}
           className="spirit-picker__input"
+          adjustPosition={false}
+          confirmType="search"
+          onKeyboardHeightChange={(event) => setKeyboardHeight(Math.max(0, Number(event?.detail?.height) || 0))}
           focus={searchFocused}
           onBlur={() => setSearchFocused(false)}
           onFocus={() => setSearchFocused(true)}
@@ -130,32 +148,42 @@ export default function SpiritPicker({
             清空
           </Button>
         ) : null}
+        {open ? (
+          <Button className="spirit-picker__cancel" hoverClass="button-hover" onClick={closePicker}>取消</Button>
+        ) : null}
       </View>
-      {open && !query.trim() && !choosingForm ? (
+      {open && !query.trim() && !choosingForm && !favorites.length ? (
         <View className="spirit-picker__hint">
           <Text className="spirit-picker__hint-title">
-            搜索{sideLabel}宠物
+            {selected?.fullName ?? selected?.name ?? sideLabel}
           </Text>
           <Text className="spirit-picker__hint-copy">
-            输入名称关键字，选择后自动带出技能与种族值
+            输入精灵名称搜索
           </Text>
         </View>
       ) : null}
-      {open && (query.trim() || choosingForm) ? (
+      {open && (query.trim() || choosingForm || favorites.length > 0) ? (
         <View
+          key={query.trim()}
           aria-label={`${sideLabel}宠物搜索结果`}
           className="spirit-picker__results"
         >
+          {!query.trim() && favorites.length > 0 && !choosingForm ? (
+            <Text className="spirit-picker__form-heading">我的收藏</Text>
+          ) : null}
           {choosingForm ? (
             <View className="spirit-picker__form-heading">
-              <Text>同族形态</Text><Text>保留本场配置</Text>
+              <Text>同族形态</Text>
+              <Button className="spirit-picker__preset" aria-pressed={loadPreset} onClick={togglePreset}>
+                <Text>{loadPreset ? "载入目标预设" : "保留本场配置"}</Text> ⇄
+              </Button>
             </View>
           ) : null}
           {results.length ? results.map((spirit) => {
             const imageUrl = imageUrls[spirit.id] ?? spirit.imageUrl;
             return (
               <Button
-                aria-label={`${choosingForm ? "切换形态" : "选择"}${spirit.fullName ?? spirit.name}`}
+                aria-label={`${choosingForm && !loadPreset ? "切换形态" : "选择"}${spirit.fullName ?? spirit.name}`}
                 className={[
                   "spirit-picker__result",
                   spirit.id === value
@@ -199,14 +227,14 @@ export default function SpiritPicker({
             );
           }) : (
             <Text className="spirit-picker__empty">
-              未找到匹配宠物，试试全名或换个关键字
+              未找到匹配宠物，试试全名
             </Text>
           )}
           {choosingForm ? (
-            <Button className="spirit-picker__form-reload" onClick={() => {
+            <Button className="spirit-picker__form-reload" aria-label="重新载入当前形态预设" onClick={() => {
               onChange(value);
               closePicker();
-            }}>重新载入当前形态预设</Button>
+            }}>重载当前形态预设</Button>
           ) : null}
         </View>
       ) : null}

@@ -323,7 +323,7 @@ describe("mini-program desktop feature parity", () => {
         bloodlineMagicTriggered: false,
       },
     });
-    expect(screen.getByText("当前仅光合治愈参与伤害结算"))
+    expect(screen.getByText("仅光合治愈计入伤害"))
       .toBeInTheDocument();
   });
 

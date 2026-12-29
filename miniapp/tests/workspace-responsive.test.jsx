@@ -162,6 +162,8 @@ describe("responsive battle workspace", () => {
     expect(store.getState().directions.forward.currentHp).toBeNull();
     fireEvent.input(input, { target: { value: "123" } });
     expect(input).toHaveValue(123);
+    expect(input).toHaveAttribute("data-cursor-spacing", "130");
+    expect(screen.getByRole("button", { name: "编辑战斗条件" })).not.toHaveTextContent(/目标 HP/);
     expect(store.getState().directions.forward.currentHp).toBe(123);
     expect(screen.getByLabelText("结果栏目标当前生命")).toHaveValue(123);
     fireEvent.input(input, { target: { value: "" } });
@@ -216,11 +218,11 @@ describe("responsive battle workspace", () => {
     const store = createCalculatorStore(snapshot);
     render(<BattleWorkspace snapshot={snapshot} store={store} />);
 
-    expect(screen.getByText("当前技能参数")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /威力与连击/ })).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "四技能模式" }));
 
-    expect(screen.queryByText("当前技能参数")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /威力与连击/ })).not.toBeInTheDocument();
   });
 
   test("groups battle conditions and hides duplicate or advanced controls by default", () => {
@@ -231,7 +233,7 @@ describe("responsive battle workspace", () => {
     expect(screen.getByLabelText("当前计算能力等级")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "编辑战斗条件" }));
 
-    expect(screen.getByText("常用条件")).toBeInTheDocument();
+    expect(screen.getByLabelText("常用条件")).toBeInTheDocument();
     expect(screen.queryByLabelText("能力等级")).not.toBeInTheDocument();
     expect(within(screen.getByRole("dialog", { name: "战斗条件" }))
       .queryByLabelText("当前计算能力等级")).not.toBeInTheDocument();
@@ -265,12 +267,44 @@ describe("responsive battle workspace", () => {
     for (const name of ["沙暴", "暴风雪"]) {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByText("自动联动相关技能与特性，无通用伤害加成")).toBeVisible();
+      expect(screen.getByText("仅作用于相关技能和特性，无通用伤害加成")).toBeVisible();
       expect(screen.queryByLabelText("雨天回合")).not.toBeInTheDocument();
     }
 
     fireEvent.click(screen.getByRole("button", { name: "无天气" }));
     expect(screen.queryByLabelText("雨天回合")).not.toBeInTheDocument();
+  });
+
+  test("反向选择霞光梦境会清除雨天，两边同步，切回和撤回不影响目标 HP", () => {
+    const snapshot = createSnapshot();
+    const store = createCalculatorStore(snapshot);
+    render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+    const tap = name => fireEvent.click(screen.getByRole("button", { name }));
+    tap("切换计算方向");
+    tap("编辑战斗条件");
+    const dialog = within(screen.getByRole("dialog", { name: "战斗条件" }));
+    expect(dialog.queryByRole("button", { name: "雷暴" })).toBeNull();
+    fireEvent.input(dialog.getByLabelText("目标当前生命"), { target: { value: "71" } });
+    tap("雨天");
+    tap("霞光梦境");
+    expect(dialog.getByRole("button", { name: "霞光梦境" })).toHaveAttribute("aria-pressed", "true");
+    expect(dialog.getByText("持续 8 回合")).toBeVisible();
+    expect(dialog.queryByLabelText("雨天回合")).toBeNull();
+    for (const { context } of Object.values(store.getState().directions)) {
+      expect(context).toMatchObject({ weatherDream: true, dreamWeather: true, weatherTurns: 8, weatherRainTurns: 0, rainWeather: false });
+    }
+    tap("无天气");
+    expect(store.getState().directions.reverse.context.weatherDream).toBe(false);
+    tap("关闭战斗条件");
+    tap("撤回上一步");
+    expect(store.getState().directions.reverse.currentHp).toBe(71);
+    expect(store.getState().directions.forward.context.weatherDream).toBe(true);
+    tap("切换计算方向");
+    tap("编辑战斗条件");
+    expect(screen.getByRole("button", { name: "霞光梦境" })).toHaveAttribute("aria-pressed", "true");
+    tap("雨天");
+    expect(screen.getByLabelText("雨天回合")).toHaveValue(8);
+    expect(store.getState().directions.reverse.context).toMatchObject({ weatherDream: false, dreamWeather: false });
   });
 
   test("keeps both combatants visible while exposing phone and iPad work surfaces", () => {
@@ -346,18 +380,22 @@ describe("responsive battle workspace", () => {
     expect(attackerSkills.querySelectorAll(".skill-result-row")).toHaveLength(4);
   });
 
-  test("keeps nature and 60-point shortcuts directly on the main surface", () => {
+  test("opens both quick controls from the combatants without changing the attack direction", () => {
     const snapshot = createSnapshot();
     const store = createCalculatorStore(snapshot);
     render(<BattleWorkspace snapshot={snapshot} store={store} />);
 
-    const attackerControls = screen.getByLabelText("攻击方快速属性配置");
+    expect(screen.queryByLabelText("攻击方快速属性配置")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "打开防守方详细参数" }));
     const defenderControls = screen.getByLabelText("防守方快速属性配置");
-
-    expect(within(attackerControls).getByText("性格")).toBeInTheDocument();
-    expect(within(attackerControls).getByText("个体")).toBeInTheDocument();
     expect(within(defenderControls).getByText("性格")).toBeInTheDocument();
     expect(within(defenderControls).getByText("个体")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "完成防守方参数设置" }));
+    expect(screen.getByLabelText("攻击方配置")).toHaveClass("combatant-card--active");
+    fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
+    const attackerControls = screen.getByLabelText("攻击方快速属性配置");
+    expect(within(attackerControls).getByText("性格")).toBeInTheDocument();
+    expect(within(attackerControls).getByText("个体")).toBeInTheDocument();
     expect(attackerControls.querySelector(".quick-controls__axis")).toBeNull();
     expect(attackerControls.querySelectorAll(".quick-controls__stat-label"))
       .toHaveLength(12);
@@ -402,9 +440,10 @@ describe("responsive battle workspace", () => {
     const detailTrigger = screen.getByRole("button", {
       name: "打开攻击方详细参数",
     });
-    expect(detailTrigger.tagName).toBe("DIV");
+    expect(detailTrigger.tagName).toBe("BUTTON");
     fireEvent.click(detailTrigger);
 
+    expect(screen.getByLabelText("面板耐久")).toHaveTextContent(/物理 \d+魔法 \d+综合 \d+/);
     expect(screen.getByRole("dialog", { name: "攻击方参数设置" }))
       .toBeInTheDocument();
   });

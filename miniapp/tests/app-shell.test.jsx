@@ -158,18 +158,22 @@ describe("miniapp shell", () => {
     }
   });
 
-  test("ranking entrances use the menu row anatomy and close settings before navigation", () => {
+  test("tools and rankings share the toolbox and return to the current calculation", () => {
     const onOpenRanking = vi.fn();
-    render(<AppHeader onOpenRanking={onOpenRanking} />);
-    for (const [kind, label] of [["speed", "速度线排行"], ["durability", "耐久排行"]]) {
-      fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
-      const entry = screen.getByRole("button", { name: label });
-      expect(entry.querySelector(".settings-sheet__copy .settings-sheet__label")).toHaveTextContent(label);
-      expect(entry.querySelector(".settings-sheet__description")).not.toBeEmptyDOMElement();
-      expect(entry.querySelector(".settings-sheet__entry-icon")).toHaveAttribute("mode", "aspectFit");
-      fireEvent.click(entry);
-      expect(onOpenRanking).toHaveBeenLastCalledWith(kind);
-      expect(screen.queryByRole("dialog", { name: "设置" })).not.toBeInTheDocument();
+    const onOpenTool = vi.fn();
+    render(<AppHeader onOpenRanking={onOpenRanking} onOpenTool={onOpenTool} />);
+    for (const [kind, label, action] of [
+      ["speed", "速度线排行", onOpenRanking], ["durability", "耐久排行", onOpenRanking],
+      ["types", "属性查询", onOpenTool], ["deer", "电鹿斩杀线", onOpenTool],
+      ["transmission", "传动计算器", onOpenTool], ["squad", "队伍", onOpenTool],
+      ["trial", "种族值试算", onOpenTool], ["library", "配置库", onOpenTool],
+      ["skills", "技能检索", onOpenTool], ["balance", "平衡调整回顾", onOpenTool],
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name: "打开工具箱" }));
+      const tools = screen.getByRole("dialog", { name: "工具箱" });
+      fireEvent.click(within(tools).getByRole("button", { name: label }));
+      expect(action).toHaveBeenLastCalledWith(kind);
+      expect(screen.queryByRole("dialog", { name: "工具箱" })).not.toBeInTheDocument();
     }
   });
 
@@ -291,9 +295,8 @@ describe("miniapp shell", () => {
     expect(settingsText.indexOf("重置本页"))
       .toBeLessThan(settingsText.indexOf("常用精灵配置"));
     expect(dialog.querySelector(".settings-sheet__body-content").firstElementChild)
-      .toHaveTextContent("查询工具");
-    expect(within(dialog).getByRole("button", { name: "耐久排行" })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: "速度线排行" })).toBeEnabled();
+      .toHaveTextContent("计算设置");
+    expect(within(dialog).queryByRole("button", { name: "速度线排行" })).not.toBeInTheDocument();
     expect(settingsText.indexOf("重置本页"))
       .toBeLessThan(settingsText.indexOf("数据来源"));
     expect(screen.getByText("数据来源")).toBeInTheDocument();

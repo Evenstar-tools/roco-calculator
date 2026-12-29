@@ -1,0 +1,98 @@
+.qd-title {
+  display: block;
+  font-size: 20PX;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.qd-help {
+  display: block;
+  line-height: 1.6;
+  color: #48535f;
+  font-size: 14PX;
+}
+.dd-button.qd-button {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 12PX;
+  min-height: 44PX;
+  line-height: 1.3;
+  font-weight: 600;
+  font-size: 14PX;
+  color: #242b34;
+  background: #fff;
+  border: 1PX solid #dfdbd4;
+  border-radius: 10PX;
+}
+.dd-button.qd-button.qd-primary {
+  background: #62519f;
+  border-color: #62519f;
+  color: #fff;
+}
+.tools-sheet .dd-button.qd-import {
+  margin-left: auto;
+  color: #574391;
+  background: #f4efff;
+  border-color: #e3d8fb;
+}
+.qd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background: rgba(18,24,30,0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12PX;
+  box-sizing: border-box;
+}
+.qd-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10PX;
+  padding: 16PX;
+  width: 100%;
+  max-width: 440PX;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: #1d252d;
+  background: #fff;
+  border-radius: 16PX;
+}
+.qd-row { display: flex; justify-content: space-between; align-items: center; }
+.qd-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 116PX;
+  min-height: 68PX;
+  padding: 8PX;
+  border: 1PX solid #cac5bc;
+  border-radius: 9PX;
+  background: #faf9f6;
+  color: #1d252d;
+  font-size: 14PX;
+  line-height: 21PX;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.qd-warning { font-size: 14PX; color: #a32825; line-height: 20PX; }
+.qd-fallback { display: flex; flex-direction: column; flex: 0 0 auto; gap: 6PX; padding-top: 6PX; }
+.qd-fallback .qd-input { height: 80PX; }
+.share-preview .share-preview__header .share-preview__subtitle,
+.share-preview .share-preview__configuration .share-preview__load-note { color: #505a66; font-size: 12PX; }
+/* Dimina wraps the search input. Leave room for the clear action. */
+.ab-search .dd-input-wrapper { min-width: 0; flex: 1; }
+/* The page compiler adds a scope attribute to .ab-page .ab-btn. */
+.ab-page .ab-search .ab-btn.ab-link { flex: 0 0 44PX; white-space: nowrap; }
+/* QD preview */
+.page .shared-result-page {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+}

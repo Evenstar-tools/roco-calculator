@@ -36,11 +36,10 @@ function NatureEffect({ nature }) {
   );
 }
 
-export default function NaturePicker({ onChange, side, value }) {
+export default function NaturePicker({ onChange, side, sideLabel = SIDE_LABELS[side] ?? "当前", value }) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const selected = getNature(value);
-  const sideLabel = SIDE_LABELS[side] ?? "当前";
   const groups = useMemo(
     () =>
       QUICK_STATS.map((stat) => ({

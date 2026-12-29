@@ -1,3 +1,4 @@
+import { DAMAGE_COMPARISON_IMPORT_NOTICE } from "../shared/domain/skill-damage-ranking.js";
 import {
   useEffect,
   useRef,
@@ -32,7 +33,7 @@ import { prepareS5DiscountUse, applyS5DiscountUse } from "../shared/features/s5-
 import { applyMiniappS5Interaction } from "../state/s5-interaction.js";
 import { withMiniappBattleLevelDefaults } from "../state/battle-level-defaults.js";
 import { buildCombatState } from "../shared/build-combat-state.js";
-import { resolveBattleSpirit } from "../shared/domain/battle-form.js";
+import { resolveBattleSpirit, withS6BossSkills } from "../shared/domain/battle-form.js";
 import { supportsS5PreviewBattleLevel } from "../shared/domain/battle-level.js";
 import { getEffectiveTraits } from "../shared/domain/effective-traits.js";
 import { getMoonMemoryTraitControls } from "../shared/domain/moon-memory-trait-options.js";
@@ -55,11 +56,13 @@ import { createSkillPresentation } from "../view-models/skill-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
 import CombatantCard from "./CombatantCard.jsx";
 import BattleAdvancedEditor from "./BattleAdvancedEditor.jsx";
+import { openAbility } from "../services/ability-bridge.js";
+import BattleExtras, { activateTurnSkill } from "./BattleExtras.jsx";
 import BattleConditionStrip from "./BattleConditionStrip.jsx";
 import BattleEnvironmentEditor from "./BattleEnvironmentEditor.jsx";
 import BattleMarksEditor from "./BattleMarksEditor.jsx";
 import ActiveAbilityStageBar from "./ActiveAbilityStageBar.jsx";
-import CombatantParameterSheet from "./CombatantParameterSheet.jsx";
+import CombatantParameterSheet, { SIDE_LABELS } from "./CombatantParameterSheet.jsx";
 import DirectionSwitch from "./DirectionSwitch.jsx";
 import ModeSwitch from "./ModeSwitch.jsx";
 import MoonMemoryTraitEditor from "./MoonMemoryTraitEditor.jsx";
@@ -74,12 +77,8 @@ import TraitConditionEditor from "./TraitConditionEditor.jsx";
 import TeamTypeAnalysisSheet from "./TeamTypeAnalysisSheet.jsx";
 import DamageComparisonSheet from "./DamageComparisonSheet.jsx";
 import { captureDamageComparison, damageComparisonSourceKey, importDamageComparisonCandidate } from "../shared/state/damage-comparison.js";
-import { DAMAGE_COMPARISON_IMPORT_NOTICE } from "../shared/domain/skill-damage-ranking.js";
 
-const SIDE_LABELS = Object.freeze({
-  attacker: "攻击方",
-  defender: "防守方",
-});
+const REVERSED_LABELS = { attacker: "目标方", defender: "出招方" };
 
 const SIDE_DIRECTIONS = Object.freeze({
   attacker: "forward",
@@ -161,6 +160,9 @@ function presentationForSide({
   const positiveMark = state.marks?.[side]?.positive;
   const targetNegativeMark = state.marks?.[side === "attacker" ? "defender" : "attacker"]?.negative;
   return createSkillPresentation({
+    enemyEnergy: snapshot.meta?.seasonId === "S6"
+      ? state.sides[side === "attacker" ? "defender" : "attacker"].s6Turn?.energy
+      : undefined,
     baselineStatuses: state.negativeStatuses?.[side === "attacker" ? "defender" : "attacker"],
     carriedSkills,
     context: mode === "four" ? details.context ?? {} : directionState.context,
@@ -190,6 +192,7 @@ export default function BattleWorkspace({
   favoriteIds = [],
   onFavoriteToggle,
   onPresetAllocationChange,
+  initialDirection = "forward",
   onShareChange,
   onResultBarHeightChange,
   negativeStatusEnabled = false,
@@ -208,7 +211,8 @@ export default function BattleWorkspace({
   const [comparisonPreferences, setComparisonPreferences] = useState(null);
   const [comparisonUndo, setComparisonUndo] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null);
-  const [direction, setDirection] = useState("forward");
+  const [direction, setDirection] = useState(initialDirection);
+  const [swapping, setSwapping] = useState(false);
   const [quickUndoDepth, setQuickUndoDepth] = useState(0);
   const quickUndoHistoryRef = useRef(createUndoHistory({
     coalesceMs: 400,
@@ -233,7 +237,9 @@ export default function BattleWorkspace({
     direction,
   });
   const activeSide = direction === "forward" ? "attacker" : "defender";
-  const activeConfiguration = state.sides[activeSide];
+  const labels = direction === "forward" ? SIDE_LABELS : REVERSED_LABELS;
+  const combatSides = withS6BossSkills(snapshot, state).sides;
+  const activeConfiguration = combatSides[activeSide];
   const activeDirectionState = state.directions[direction];
   const activeSelectedEntry = selectedSlot(
     activeConfiguration,
@@ -359,6 +365,7 @@ export default function BattleWorkspace({
     state,
   });
   const conditionSummary = createConditionSummary({
+    includeHealth: !compactDemo,
     direction,
     skill: selectedSkill,
     state,
@@ -375,7 +382,7 @@ export default function BattleWorkspace({
 
   const panels = ["attacker", "defender"].map((side) => {
     const panelDirection = SIDE_DIRECTIONS[side];
-    const configuration = state.sides[side];
+    const configuration = combatSides[side];
     const panelTraitViews = createDirectionTraitViews(
       snapshot,
       state,
@@ -387,7 +394,7 @@ export default function BattleWorkspace({
       configuration,
       direction: panelDirection,
       directionState: state.directions[panelDirection],
-      label: SIDE_LABELS[side],
+      label: labels[side],
       presentation: presentationForSide({
         calculation: calculations[panelDirection],
         configuration,
@@ -592,10 +599,11 @@ export default function BattleWorkspace({
   }
 
   function updateDirection(targetDirection, value) {
+    // 打开选项、确认技能和查看结果可能指向同一格，空操作不占撤回。
+    const current = store.getState().directions[targetDirection];
+    if (Object.keys(value).every(key => current[key] === value[key])) return;
     const action = { direction: targetDirection, type: "direction/update", value };
     const before = store.getState();
-    // 确认同一技能来源时无需再记录一次撤回。
-    if (Object.keys(value).every(key => before.directions[targetDirection][key] === value[key])) return;
     const side = targetDirection === "forward" ? "attacker" : "defender";
     // 单招槽内的快照优先于方向参数。编辑后同步二者，避免连击和威力晚一招才更新。
     if (before.mode === "single" && before.sides[side].skills.single?.skillId &&
@@ -641,8 +649,47 @@ export default function BattleWorkspace({
     const current = state.sides[side].skills.four[index];
     if (typeof value === "string" && getSkill(snapshot, current)?.id === value) return;
     clearReplacedSkillAction(side, "four", index, current, value);
-    dispatchWithUndo({ index, side, type: "side/set-four-skill", value });
+    const action = { index, side, type: "side/set-four-skill", value };
+    if (current == null && typeof value === "string") {
+      // 填空槽时把选招和聚焦记成同一步，撤回直接回到原技能。
+      const next = calculatorReducer(store.getState(), action);
+      const focused = calculatorReducer(next, {
+        type: "direction/update",
+        direction: SIDE_DIRECTIONS[side],
+        value: { selectedDamageSource: "skill", selectedSkillIndex: index },
+      });
+      dispatchWithUndo({ type: "state/replace", value: focused });
+      return;
+    }
+    dispatchWithUndo(action);
   }
+
+  // Transfer the whole slot (including overrides) and keep the same skill selected.
+  // One replacement keeps the transition atomic and one undo restores both positions.
+  function swapSlots(to) {
+    setSwapping(false);
+    const current = store.getState();
+    const side = current.sides[activeSide];
+    const selected = current.directions[direction];
+    const from = selected.selectedSkillIndex;
+    const four = [...side.skills.four];
+    const slots = withS6BossSkills(snapshot, current).sides[activeSide].skills.four;
+    if (slots[from]?.fixedSlotSource || slots[to]?.fixedSlotSource) return;
+    if (current.mode !== "four" || from === to || !four[from] || to < 0 || to >= four.length) return;
+    clearReplacedSkillAction(activeSide, "four", from, four[from], four[to]);
+    clearReplacedSkillAction(activeSide, "four", to, four[to], four[from]);
+    [four[from], four[to]] = [four[to], four[from]];
+    dispatchWithUndo({
+      type: "state/replace",
+      value: {
+        ...current,
+        sides: { ...current.sides, [activeSide]: { ...side, skills: { ...side.skills, four } } },
+        directions: { ...current.directions, [direction]: { ...selected, selectedSkillIndex: to } },
+      },
+    });
+  }
+
+  useEffect(() => setSwapping(false), [direction, state, activeLayer]);
 
   function updateSelectedSlot(targetDirection, side, value) {
     const index = state.directions[targetDirection].selectedSkillIndex;
@@ -851,6 +898,13 @@ export default function BattleWorkspace({
   }
 
   function applyResultAction(action, { automatic = false } = {}) {
+    const before = store.getState();
+    const turn = activateTurnSkill({ state: before, snapshot, action, automatic });
+    if (turn) {
+      if (turn.state !== before) dispatchWithUndo({ type: "state/replace", value: turn.state });
+      if (turn.message) setActionFeedback({ actionKey: action.key, message: turn.message });
+      return;
+    }
     const history = resultActionHistoryRef.current;
     const repeatableUse = action.repeatableUse || (action.negativeStatusApplication && !action.negativeStatusToggle);
     let previousRecord = history.get(action.key);
@@ -1111,12 +1165,12 @@ export default function BattleWorkspace({
     setActiveLayer("result");
   }
 
-  function setTargetHp(currentHp) {
-    const maxHp = calculation.defenderMaxHp;
+  function setTargetHp(currentHp, healthDirection = direction) {
+    const maxHp = calculations[healthDirection].defenderMaxHp;
     const safeHp = Number.isFinite(maxHp)
       ? Math.min(maxHp, Math.max(0, Number(currentHp) || 0))
       : Math.max(0, Number(currentHp) || 0);
-    updateDirection(direction, {
+    updateDirection(healthDirection, {
       context: {
         currentHpPercent:
           Number.isFinite(maxHp) && maxHp > 0
@@ -1138,6 +1192,7 @@ export default function BattleWorkspace({
           <View aria-label="对战对象" className="battle-workspace__duel">
             <CombatantCard
               active={direction === "forward"}
+              sideLabel={labels.attacker}
               configuration={state.sides.attacker}
               favorite={favoriteIds.includes(attacker?.id)}
               favoriteIds={favoriteIds}
@@ -1146,7 +1201,11 @@ export default function BattleWorkspace({
               imageUrls={petImages}
               levelControl={homeLevelControl("attacker")}
               onLevelChange={(value) => setHomeLevel("attacker", value)}
-              onActivate={() => setDirection("forward")}
+              snapshot={snapshot}
+              onParameters={compactDemo ? () => setActiveLayer("parameter-attacker") : undefined}
+              health={calculations.reverse}
+              onHealthChange={(value) => setTargetHp(value, "reverse")}
+              onActivate={compactDemo ? undefined : () => setDirection("forward")}
               onChange={(value) => setSpirit("attacker", value)}
               onFormChange={(value) => setForm("attacker", value)}
               onFavoriteToggle={(id) => onFavoriteToggle?.(id, store.getState().sides.attacker)}
@@ -1159,18 +1218,15 @@ export default function BattleWorkspace({
               spirits={snapshot.spirits ?? []}
             />
             <DirectionSwitch
+              direction={direction}
               onSwap={() => {
                 const next = direction === "forward" ? "reverse" : "forward";
                 setDirection(next);
-                Promise.resolve(Taro.showToast({
-                  duration: 1500,
-                  icon: "none",
-                  title: next === "forward" ? "已切换：攻击方进攻" : "已切换：防守方进攻",
-                })).catch(() => {});
               }}
             />
             <CombatantCard
               active={direction === "reverse"}
+              sideLabel={labels.defender}
               configuration={state.sides.defender}
               favorite={favoriteIds.includes(defender?.id)}
               favoriteIds={favoriteIds}
@@ -1179,7 +1235,11 @@ export default function BattleWorkspace({
               imageUrls={petImages}
               levelControl={homeLevelControl("defender")}
               onLevelChange={(value) => setHomeLevel("defender", value)}
-              onActivate={() => setDirection("reverse")}
+              snapshot={snapshot}
+              onParameters={compactDemo ? () => setActiveLayer("parameter-defender") : undefined}
+              health={calculations.forward}
+              onHealthChange={(value) => setTargetHp(value, "forward")}
+              onActivate={compactDemo ? undefined : () => setDirection("reverse")}
               onChange={(value) => setSpirit("defender", value)}
               onFormChange={(value) => setForm("defender", value)}
               onFavoriteToggle={(id) => onFavoriteToggle?.(id, store.getState().sides.defender)}
@@ -1193,16 +1253,17 @@ export default function BattleWorkspace({
             />
           </View>
 
-          <View aria-label="双方快速配置" className="configuration-grid">
+          <View aria-label="双方快速配置" className={compactDemo ? "duel-traits" : "configuration-grid"}>
             {panels.map((panel) => (
               <View
                 aria-label={`${panel.label}快速配置`}
                 className={[
-                  `side-configuration side-configuration--${panel.side}`,
+                  compactDemo ? "duel-traits__side" : `side-configuration side-configuration--${panel.side}`,
                   panel.direction === direction ? "side-configuration--active" : "",
                 ].filter(Boolean).join(" ")}
                 key={panel.side}
               >
+                {!compactDemo ? <>
                 <View
                   aria-label={`打开${panel.label}详细参数`}
                   className="side-configuration__heading"
@@ -1224,6 +1285,7 @@ export default function BattleWorkspace({
                   onNatureChange={(value) => setNature(panel.side, value)}
                   side={panel.side}
                 />
+                </> : null}
                 <MoonMemoryTraitEditor
                   configuration={panel.configuration}
                   onAdd={(traitId) => dispatchWithUndo({
@@ -1256,6 +1318,17 @@ export default function BattleWorkspace({
             />
           ) : null}
 
+          <BattleConditionStrip
+            hideHealth={compactDemo}
+            currentHp={calculation.defenderHp}
+            maxHp={calculation.defenderMaxHp}
+            onCurrentHpChange={setTargetHp}
+            onOpen={openConditions}
+            open={conditionsOpen}
+            summary={conditionSummary}
+            targetKey={`${direction}:${state.sides[targetSide].spiritId}:${state.sides[targetSide].battleForm?.spiritId ?? ""}`}
+          />
+
           {teamAnalysisEnabled ? (
             <Button
               aria-label="打开队伍防守面分析"
@@ -1281,6 +1354,10 @@ export default function BattleWorkspace({
                 onChange={(value) => store.dispatch({ type: "mode/set", value })}
                 value={state.mode}
               />
+              {state.mode === "four" && selectedSkill && !activeSelectedEntry?.fixedSlotSource ? (
+                <Button className="slot-exchange" aria-pressed={swapping} hoverClass="button-hover"
+                  onClick={() => setSwapping((value) => !value)}>{swapping ? "取消" : "技能排序"}</Button>
+              ) : null}
               {teamAnalysisEnabled || quickUndoEnabled ? (
                 <View aria-label="技能辅助操作" className="skills-toolbar__actions">
                   {teamAnalysisEnabled ? (
@@ -1299,7 +1376,7 @@ export default function BattleWorkspace({
                   {quickUndoEnabled ? (
                     <Button
                       aria-label="撤回上一步"
-                      className="quick-undo"
+                      className={quickUndoDepth ? "quick-undo" : "quick-undo quick-undo--disabled"}
                       disabled={quickUndoDepth === 0}
                       hoverClass="quick-undo--pressed"
                       onClick={undoLastChange}
@@ -1328,6 +1405,7 @@ export default function BattleWorkspace({
                   </Text>
                   {state.mode === "four" ? (
                     <SkillSlots
+                      onSwap={swapping && panel.direction === direction ? swapSlots : undefined}
                       choices={panel.choices}
                       fallbackSkills={panel.configuration.skills.four.map(
                         (entry) => getSkill(snapshot, entry),
@@ -1395,17 +1473,20 @@ export default function BattleWorkspace({
                 </View>
               ))}
             </View>
+            <BattleExtras state={state} snapshot={snapshot} direction={direction} petImages={petImages}
+              onReplace={(value) => dispatchWithUndo({ type: "state/replace", value })} />
             {state.mode === "single" ? (
               <View className="active-skill-conditions">
-                <View className="active-skill-conditions__heading">
+                {!compactDemo ? <View className="active-skill-conditions__heading">
                   <Text className="active-skill-conditions__title">
                     当前技能参数
                   </Text>
                   <Text className="active-skill-conditions__context">
-                    {SIDE_LABELS[activeSide]} · {selectedSkill?.name ?? "未选择技能"}
+                    {labels[activeSide]} · {selectedSkill?.name ?? "未选择技能"}
                   </Text>
-                </View>
+                </View> : null}
                 <SkillConditionEditor
+                  collapsible={compactDemo}
                   context={conditionContext}
                   direction={conditionDirection}
                   onContextChange={updateSkillContext}
@@ -1418,15 +1499,7 @@ export default function BattleWorkspace({
             ) : null}
           </View>
 
-          <BattleConditionStrip
-            currentHp={calculation.defenderHp}
-            maxHp={calculation.defenderMaxHp}
-            onCurrentHpChange={setTargetHp}
-            onOpen={openConditions}
-            open={conditionsOpen}
-            summary={conditionSummary}
-            targetKey={`${direction}:${state.sides[targetSide].spiritId}:${state.sides[targetSide].battleForm?.spiritId ?? ""}`}
-          />
+
         </View>
 
         <ResultBar
@@ -1461,7 +1534,7 @@ export default function BattleWorkspace({
               <View className="conditions-sheet__heading">
                 <Text className="conditions-sheet__title">战斗条件</Text>
                 <Text className="conditions-sheet__subtitle">
-                  {SIDE_LABELS[activeSide]} · {selectedSkill?.name ?? "未选择技能"}
+                  {labels[activeSide]} · {selectedSkill?.name ?? "未选择技能"}
                 </Text>
               </View>
               <Button
@@ -1493,6 +1566,7 @@ export default function BattleWorkspace({
               ) : null}
               {negativeStatusEnabled ? (
                 <NegativeStatusEditor
+                  labels={labels}
                   onChange={(side, key, value) => dispatchWithUndo({
                     key,
                     side,
@@ -1512,6 +1586,7 @@ export default function BattleWorkspace({
                 views={traitViews}
               />
               <BattleMarksEditor
+                labels={labels}
                 marks={state.marks}
                 onChange={setMark}
               />
@@ -1526,7 +1601,19 @@ export default function BattleWorkspace({
 
       {parameterSide ? (
         <CombatantParameterSheet
+          sideLabel={labels[parameterSide]}
           configuration={state.sides[parameterSide]}
+          onAnalyze={() => openAbility({
+            snapshot,
+            store,
+            side: parameterSide,
+            onApply: (next) => {
+              if (store.getState() !== state) return false;
+              dispatchWithUndo({ type: "state/replace", value: next }, { rememberSide: parameterSide });
+              if (!next.sides[parameterSide].battleForm) onPresetAllocationChange?.(next.sides[parameterSide]);
+              return true;
+            },
+          })}
           onClose={() => setActiveLayer(null)}
           onIvChange={(stat, value) => setIv(parameterSide, stat, value)}
           onNatureChange={(value) => setNature(parameterSide, value)}
@@ -1615,11 +1702,16 @@ export default function BattleWorkspace({
           setActiveLayer(null);
         }}
       /> : null}
-      {comparisonUndo?.after === state ? <View className="dc-notice" role="status"><Text>{DAMAGE_COMPARISON_IMPORT_NOTICE}</Text><Button className="dc-button" onClick={() => {
-        if (quickUndoEnabled) undoLastChange();
-        else store.dispatch({ type: "state/replace", value: comparisonUndo.before });
-        setComparisonUndo(null);
-      }}>撤回代入</Button></View> : null}
+      {comparisonUndo?.after === state ? (
+        <View className="dc-notice" role="status">
+          <Text>{DAMAGE_COMPARISON_IMPORT_NOTICE}</Text>
+          <Button className="dc-button" onClick={() => {
+            if (quickUndoEnabled) undoLastChange();
+            else store.dispatch({ type: "state/replace", value: comparisonUndo.before });
+            setComparisonUndo(null);
+          }}>撤回代入</Button>
+        </View>
+      ) : null}
     </View>
   );
 }

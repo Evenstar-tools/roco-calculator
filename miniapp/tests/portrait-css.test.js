@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -19,11 +19,11 @@ const styleFiles = [
   "compact-demo.css",
   "entity-change-hints.css",
   "season.css",
-  "rankings.css",
   "damage-comparison.css",
+  "match.css",
 ];
 const styles = Object.fromEntries(
-  styleFiles.map((file) => [
+  [...styleFiles, "rankings.css"].map((file) => [
     file,
     readSource(`src/pages/index/styles/${file}`),
   ]),
@@ -64,6 +64,7 @@ describe("reference-first responsive CSS", () => {
 
   test("keeps result names and ranking visibility icons readable in dark mode", () => {
     expect(styles["overlays.css"]).toMatch(/\.result-row\s*\{[^}]*color:\s*var\(--text-primary\);/u);
+    expect(readSource("src/ranking/index.css")).toContain('@import "../pages/index/styles/rankings.css";');
     expect(styles["rankings.css"]).toMatch(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*\.ranking-eye image,\.ranking-eye taro-image-core\s*\{\s*filter:\s*brightness\(0\) invert\(\.88\);/u);
   });
 
@@ -610,6 +611,13 @@ describe("reference-first responsive CSS", () => {
 
   test("avoids unsupported compound pseudo selectors in native WXSS", () => {
     expect(allCss).not.toContain(":last-child:nth-child(odd)");
-    expect(styles["damage-comparison.css"]).not.toMatch(/>\s*\*/u);
+    // wcsc compiles subpackages lazily. Bare pseudo-classes after a combinator
+    // leave navigation waiting even when the main page launches successfully.
+    for (const name of readdirSync(resolve(process.cwd(), "src"), { recursive: true })) {
+      if (!name.endsWith(".css")) continue;
+      const css = readSource("src/" + name).replace(/\/\*[\s\S]*?\*\//gu, "");
+      // Taro replaces top-level reset selectors such as *, *::before.
+      expect(css, name).not.toMatch(/[>+~]\s*[:*]/u);
+    }
   });
 });

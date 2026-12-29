@@ -54,6 +54,11 @@ test("速度试查、种族筛选及去字头像详情可操作", () => {
   expect(screen.getByText("基准位置 · 没有同速配置")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "种族速度" }));
   expect(screen.getByText("没有符合当前条件的结果")).toBeInTheDocument();
+  const query = screen.getByLabelText("搜索榜单精灵");
+  fireEvent.input(query, { target: { value: "" } });
+  expect(query.placeholder).toContain("种族速度");
+  fireEvent.click(screen.getByRole("button", { name: "名称 / 图鉴" }));
+  expect(query.placeholder).toContain("图鉴号");
   fireEvent.click(screen.getByRole("button", { name: "重置" }));
   // 默认头像版：不显示名字，点眼睛切出名字。
   expect(screen.queryByText("水测试")).not.toBeInTheDocument();

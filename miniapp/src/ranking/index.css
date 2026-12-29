@@ -1,0 +1,30 @@
+/*postcss-pxtransform disable*/
+@import "../styles/tokens.css";
+@import "../pages/index/styles/season.css";
+@import "../pages/index/styles/rankings.css";
+
+.ranking-sheet .ranking-inline .ranking-action { min-height: 44px; min-width: 44px; }
+.ranking-page { min-height: 100vh; }
+.ranking-page .ranking-profile-pills {
+  flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 12px 8px; gap: 4px; border-bottom: 1px solid var(--border-neutral);
+}
+.ranking-page .ranking-sheet .ranking-profile-pill {
+  display: flex; justify-content: center; min-width: 0; height: auto; min-height: 44px; margin: 0;
+  gap: 3px; padding: 3px 2px; white-space: normal; border-radius: 8px; line-height: 1.35;
+}
+.ranking-profile-pill .ranking-profile-pill__letter { box-sizing: border-box; padding: 0; flex: none; }
+.ranking-page .ranking-sheet .ranking-query-modes .ranking-action,
+.ranking-page .ranking-toolbar .ranking-action, .ranking-page .ranking-reference .ranking-action {
+  min-width: 44px; min-height: 44px; font-size: 13px;
+}
+.ranking-page .ranking-reference { font-size: 13px; margin-top: 4px; }
+.ranking-page .ranking-speed-guide .is-active { border: 1px solid currentColor; color: #60519a; font-weight: 600; }
+@media (max-width: 360px) {
+  .ranking-page .ranking-sheet .ranking-profile-pill { padding: 3px 0; gap: 2px; }
+  .ranking-page .ranking-profile-pill__letter { min-width: 16px; height: 18px; }
+}
+@media (prefers-color-scheme: dark) {
+  .ranking-page .ranking-speed-guide .is-active, .ranking-page .ranking-reference .ranking-action,
+  .ranking-page .ranking-speed-number { color: #d3c2ff; }
+}

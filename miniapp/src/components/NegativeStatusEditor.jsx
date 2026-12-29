@@ -1,29 +1,26 @@
 import { useState } from "react";
 import { Button, Text, View } from "@tarojs/components";
+import { StatusHelp } from "./MarkEditor.jsx";
 import {
   NEGATIVE_STATUS_DEFINITIONS,
   NEGATIVE_STATUS_KEYS,
   normalizeNegativeStatusSide,
 } from "../shared/domain/negative-status.js";
 
-const SIDE_LABELS = Object.freeze({
-  attacker: "攻击方",
-  defender: "防守方",
-});
-
-export default function NegativeStatusEditor({ onChange, statuses }) {
+export default function NegativeStatusEditor({ labels, onChange, statuses }) {
   const [activeSide, setActiveSide] = useState("defender");
   const values = normalizeNegativeStatusSide(statuses?.[activeSide]);
-  const sideLabel = SIDE_LABELS[activeSide];
+  const sideLabel = labels[activeSide];
 
   return (
     <View aria-label="负面状态层数" className="negative-status-editor">
       <View className="negative-status-editor__heading">
         <Text className="negative-status-editor__title">负面状态</Text>
         <Text className="negative-status-editor__hint">参与本次伤害结算</Text>
+        <StatusHelp group="status" label="查看负面状态说明" />
       </View>
       <View aria-label="负面状态对象" className="negative-status-editor__tabs">
-        {Object.entries(SIDE_LABELS).map(([side, label]) => {
+        {Object.entries(labels).map(([side, label]) => {
           const sideValues = normalizeNegativeStatusSide(statuses?.[side]);
           const total = NEGATIVE_STATUS_KEYS.reduce(
             (sum, key) => sum + sideValues[key],

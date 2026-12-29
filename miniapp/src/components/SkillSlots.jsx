@@ -1,5 +1,5 @@
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
-import { Text, View } from "@tarojs/components";
+import { Button, Text, View } from "@tarojs/components";
 import SingleSkillResultRow from "./SingleSkillResultRow.jsx";
 
 export default function SkillSlots({
@@ -9,6 +9,7 @@ export default function SkillSlots({
   onChange,
   onOpenResult,
   onSelect,
+  onSwap,
   presentation,
   resultsHidden = false,
   rows = [],
@@ -22,13 +23,30 @@ export default function SkillSlots({
       aria-label={`${label}四技能`}
       className="skill-slots skill-slots--matrix"
     >
+      {onSwap ? (
+        <Text className="exchange-tip" role="status">
+          第{selectedIndex + 1}格「{rows[selectedIndex]?.skillName ?? fallbackSkills[selectedIndex]?.name}」与哪一格交换？
+        </Text>
+      ) : null}
       {Array.from({ length: slotCount }, (_, index) => {
         const row = rows[index];
+        const fixed = Boolean(values[index]?.fixedSlotSource);
+        if (onSwap) {
+          const name = row?.skillName ?? fallbackSkills[index]?.name ?? "空位";
+          return (
+            <Button key={index} aria-label={`与第${index + 1}格${name}换位`}
+              className={fixed || index === selectedIndex ? "exchange-target exchange-target--locked" : "exchange-target"} disabled={fixed || index === selectedIndex}
+              hoverClass="button-hover" onClick={() => onSwap(index)}>
+              <Text className="exchange-target__number">{index + 1}</Text>{name}{fixed ? " · 固定" : ""}
+            </Button>
+          );
+        }
 
         return (
           <SingleSkillResultRow
             choices={choices}
             compact
+            fixed={fixed}
             fallbackSkill={fallbackSkills[index] ?? row}
             label={`${label}技能 ${index + 1}`}
             key={index}
@@ -36,7 +54,7 @@ export default function SkillSlots({
               onChange(index, value);
               onSelect(index);
             }}
-            onOpen={() => onSelect(index)}
+            onOpen={values[index] == null ? undefined : () => onSelect(index)}
             onOpenResult={() => {
               onSelect(index);
               onOpenResult?.(index);

@@ -255,7 +255,7 @@ export default function TeamTypeAnalysisSheet({
               <View className="team-analysis__empty-state">
                 <Text className="team-analysis__empty-title">先选择队伍成员</Text>
                 <Text className="team-analysis__empty-copy">
-                  配置后按弱点数量排序，快速发现队伍防守缺口。
+                  按弱点数量排序
                 </Text>
               </View>
             ) : rows.length ? (

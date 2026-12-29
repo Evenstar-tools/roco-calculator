@@ -7,7 +7,7 @@ import { MOON_MEMORY_TRAIT_LIMIT } from "../shared/domain/moon-memory.js";
 import { normalizeNegativeStatusState } from "../shared/domain/negative-status.js";
 import { createInitialState } from "../shared/state/defaults.js";
 import { extractTraitValues } from "../shared/state/trait-values.js";
-import { sanitizePublicContext } from "../share/context-schema.js";
+import { restoreDreamWeather, sanitizePublicContext } from "../share/context-schema.js";
 import { withMiniappBattleLevelDefaults } from "./battle-level-defaults.js";
 
 export const MINIAPP_STATE_KEY = "rock-calculator.miniapp.state.v1";
@@ -805,7 +805,8 @@ export function createPersistence({ storage }) {
         return defaults;
       }
 
-      return repairPersistedState(snapshot, withMiniappBattleLevelDefaults(snapshot, migrated.state));
+      const state = withMiniappBattleLevelDefaults(snapshot, migrated.state);
+      return restoreDreamWeather(repairPersistedState(snapshot, state));
     },
 
     save(state) {

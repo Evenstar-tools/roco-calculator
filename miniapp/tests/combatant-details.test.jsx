@@ -164,6 +164,11 @@ describe("combatant parameter surfaces", () => {
     expect(screen.getByLabelText("防守方生命能力")).not.toHaveClass("iv-editor__stat--max");
     expect(screen.getByLabelText("防守方速度能力")).toHaveClass("iv-editor__stat--max");
     expect(screen.getByLabelText("防守方六项能力")).toHaveClass("iv-editor--defender");
+    rerender(<CombatantParameterSheet {...props} sideLabel="目标方" />);
+    const target = within(screen.getByRole("dialog", { name: "目标方参数设置" }));
+    expect(target.getByLabelText("目标方快速属性配置")).toBeInTheDocument();
+    expect(target.getByLabelText("目标方性格")).toBeInTheDocument();
+    expect(target.getByLabelText("目标方速度个体值")).toBeInTheDocument();
   });
 });
 
@@ -361,9 +366,11 @@ describe("combatant details", () => {
     const physicalAttack = within(attacker).getByLabelText(
       "攻击方物攻能力",
     );
-    expect(physicalAttack).toHaveTextContent("面板 231");
-    expect(physicalAttack).toHaveTextContent("种族 128");
-    expect(physicalAttack).toHaveTextContent("个体");
+    expect(within(physicalAttack).getByLabelText("面板 231")).toHaveTextContent("231");
+    expect(within(physicalAttack).getByLabelText("种族 128")).toHaveTextContent("128");
+    expect(within(physicalAttack).getByLabelText("攻击方物攻个体值")).toBe(ivInput);
+    expect(within(attacker).getByLabelText("攻击方六项能力").querySelector(".iv-editor__head"))
+      .toHaveTextContent("能力种族个体面板");
   });
 
   test("filters the long nature list from a dedicated search field", () => {

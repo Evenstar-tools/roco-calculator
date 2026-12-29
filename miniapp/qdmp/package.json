@@ -1,0 +1,13 @@
+{
+  "name": "roco-qdmp-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Qiandao EMP compiler and local verification tools for the shared Taro application",
+  "dependencies": {
+    "@dimina/fe-container-sdk": "1.9.4",
+    "qdmp-cli": "0.1.55",
+    "qdmp-devtools": "0.5.3",
+    "sharp": "0.34.5",
+    "taro-plugin-qd": "1.0.2"
+  }
+}

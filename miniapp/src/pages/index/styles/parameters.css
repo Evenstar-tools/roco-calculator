@@ -170,8 +170,8 @@
 
 .combatant-details {
   display: grid;
-  gap: 14px;
-  padding-top: 14px;
+  gap: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--border-neutral);
 }
 
@@ -228,6 +228,11 @@
   white-space: nowrap;
 }
 
+.nature-picker__effect {
+  display: flex;
+  gap: 8px;
+}
+
 .nature-picker__effect-up {
   color: var(--success);
 }
@@ -249,6 +254,11 @@
 }
 
 .nature-picker__search {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: -8px;
+  z-index: 1;
   width: 100%;
   min-height: var(--touch-target);
   padding: 0 12px;
@@ -296,39 +306,34 @@
 }
 
 .iv-editor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.iv-editor__stat {
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--border-neutral);
+  padding: 4px 10px;
   border-radius: 10px;
   background: var(--surface-muted);
 }
 
-.iv-editor__stat-heading {
-  display: flex;
-  min-width: 0;
+.iv-editor__head,
+.iv-editor__stat {
+  display: grid;
+  grid-template-columns: 1fr 1fr 72px 1fr;
   align-items: center;
-  gap: 6px;
+  min-width: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.iv-editor--attacker .iv-editor__stat--max {
-  border-color: var(--border-neutral);
-  background: var(--surface-muted);
+.iv-editor__head {
+  min-height: 24px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
-.iv-editor--defender .iv-editor__stat--max {
-  border-color: var(--border-neutral);
-  background: var(--surface-muted);
+.iv-editor__stat {
+  padding: 1px 0;
+  border-top: 1px solid var(--border-neutral);
 }
 
 .iv-editor__stat-name {
-  flex: 1;
-  min-width: 0;
   font-weight: 700;
 }
 
@@ -343,20 +348,7 @@
 }
 
 .iv-editor__race {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.iv-editor__input-row {
-  display: flex;
-  margin-top: 8px;
-  align-items: center;
-  gap: 8px;
-}
-
-.iv-editor__input-label {
   color: var(--text-secondary);
-  font-size: 12px;
 }
 
 .iv-editor__input {
@@ -381,14 +373,5 @@
 }
 
 .parameter-sheet .quick-controls__summary {
-  margin: 0;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 0;
-}
-
-@media (min-width: 768px) {
-  .parameter-sheet .iv-editor {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  display: none;
 }

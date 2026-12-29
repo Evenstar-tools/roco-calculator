@@ -1,8 +1,9 @@
 import { Button, Text, View } from "@tarojs/components";
 import CombatantDetails from "./CombatantDetails.jsx";
+import { resolveBattleSpirit } from "../shared/domain/battle-form.js";
 import QuickCombatantControls from "./QuickCombatantControls.jsx";
 
-const SIDE_LABELS = Object.freeze({
+export const SIDE_LABELS = Object.freeze({
   attacker: "攻击方",
   defender: "防守方",
 });
@@ -10,15 +11,16 @@ const SIDE_LABELS = Object.freeze({
 export default function CombatantParameterSheet({
   configuration,
   onClose,
+  onAnalyze,
   onIvChange,
   onNatureChange,
   open,
   side,
+  sideLabel = SIDE_LABELS[side] ?? "当前",
   snapshot,
 }) {
   if (!open) return null;
-  const sideLabel = SIDE_LABELS[side] ?? "当前";
-  const spirit = snapshot?.spirits?.find((entry) => entry.id === configuration?.spiritId);
+  const spirit = resolveBattleSpirit(snapshot, configuration);
   const spiritName = spirit?.fullName ?? spirit?.name;
 
   return (
@@ -50,12 +52,15 @@ export default function CombatantParameterSheet({
             onIvChange={onIvChange}
             onNatureChange={onNatureChange}
             side={side}
+            sideLabel={sideLabel}
           />
           <CombatantDetails
+            onAnalyze={onAnalyze}
             configuration={configuration}
             onIvChange={onIvChange}
             onNatureChange={onNatureChange}
             side={side}
+            sideLabel={sideLabel}
             snapshot={snapshot}
           />
         </View>
