@@ -423,6 +423,18 @@ test("特性选择只在满足条件时显示依赖字段", () => {
   expect(screen.getByRole("combobox", { name: "棱镜效果" })).toBeVisible();
 });
 
+test("单招、四招和精简详情用特性实得值，区分威力与显示威力", () => {
+  const result = {
+    skillName: "广播", powerSource: "automatic", staticPower: 140, actualPower: 160, panelPower: 400,
+    gainSources: { traitFixed: [{ name: "换碟", amount: 20 }] },
+  };
+  expect(describeResolution(result)).toBe("换碟 +20 · 威力 160");
+  expect(describeResolution(result, { includePanel: true })).toBe("换碟 +20 · 威力 160 · 面板 400");
+  expect(describeResolution({ ...result, panelPower: 160 }, { includePanel: true })).toBe("换碟 +20 · 威力 160");
+  expect(describeResolution({ ...result, gainSources: {} })).toBeNull();
+  expect(describeResolution({ ...result, powerSource: "manual-panel", panelPower: 149 })).toBeNull();
+});
+
 test("explains automatic difference-based power with both panel values", () => {
   expect(
     describeResolution({
@@ -2038,6 +2050,7 @@ test("four-skill editor labels every fixed-power bonus inside the disc-swap trai
           { fixedPowerAdd: 20, skillName: "音爆" },
           { fixedPowerAdd: 20, skillName: "金属噪音" },
           { fixedPowerAdd: 5, perHit: true, skillName: "午夜噪音" },
+          { fixedPowerAdd: 20, skillName: "广播" },
         ],
       }}
       defenderName="水灵"
@@ -2052,6 +2065,7 @@ test("four-skill editor labels every fixed-power bonus inside the disc-swap trai
   expect(within(trait).getByText("音爆 +20")).toBeVisible();
   expect(within(trait).getByText("金属噪音 +20")).toBeVisible();
   expect(within(trait).getByText("午夜噪音 每段+5")).toBeVisible();
+  expect(within(trait).getByText("广播 +20")).toBeVisible();
 });
 
 test("four-skill editor reuses the HP switch for blame shift", () => {

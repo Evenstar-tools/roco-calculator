@@ -31,6 +31,7 @@ import {
   getTraitAutomaticStack,
   getTraitEffectInputs,
   getTraitSkillPowerBonuses,
+  hasDiscSwapBroadcast,
 } from "./trait-effects.js";
 
 function isGlobalDraft(snapshot) {
@@ -79,6 +80,54 @@ export function stageMultiplier(stage) {
 export function getSkill(snapshot, entry) {
   const id = typeof entry === "string" ? entry : entry?.skillId ?? entry?.id;
   return getSnapshotIndexes(snapshot).skills[id] ?? null;
+}
+
+// A Broadcast panel value is for one opponent. A saved single-spirit preset
+// has no target, so its live copy must return to automatic power on load.
+export function clearChangedTargetPower(state, next, side, snapshot, loadPreset = false) {
+  if (!snapshot) return next;
+  if (loadPreset) next = clearBroadcastPanel(next, side, snapshot);
+  const target = value => value.battleForm?.spiritId ?? value.spiritId;
+  return target(state.sides[side]) === target(next.sides[side]) ? next
+    : clearBroadcastPanel(next, side === "attacker" ? "defender" : "attacker", snapshot);
+}
+
+function clearBroadcastPanel(next, source, snapshot) {
+  const owner = next.sides[source];
+  const { single, four } = owner.skills;
+  const direction = source === "attacker" ? "forward" : "reverse";
+  const hasPanel = value => value?.powerOverride?.mode === "panel" || value?.powerMode === "displayed";
+  const locked = entry => hasPanel(entry) || hasPanel(entry?.overrides);
+  const broadcast = entry => getSkill(snapshot, entry)?.name === "广播";
+  const memoryId = Object.keys(single?.memoryBySkill ?? {})
+    .find(id => locked(single.memoryBySkill[id]) && broadcast(id));
+  if (!memoryId && !locked(single) && !locked(next.directions[direction]) && !four.some(locked)) return next;
+  // An ignored trait may be re-enabled after changing targets.
+  if (!getEffectiveTraits(snapshot, { ...owner, spirit: getSpirit(snapshot, owner), ignoreTraits: false })
+    .some(hasDiscSwapBroadcast)) return next;
+
+  function clearPanel(value) {
+    // 旧存档可同时有 displayedPower 和新覆盖。只清面板锁，保留静态覆盖。
+    if (value?.powerMode === "displayed") value = { ...value, powerMode: "base", displayedPower: null };
+    return value?.powerOverride?.mode === "panel" ? { ...value, powerOverride: null } : value;
+  }
+  function clear(entry) {
+    const clean = clearPanel(entry);
+    return hasPanel(clean?.overrides) ? { ...clean, overrides: clearPanel(clean.overrides) } : clean;
+  }
+  const clearSingle = broadcast(single);
+  let nextSingle = clearSingle ? clear(single) : single;
+  if (memoryId) {
+    const memory = single.memoryBySkill;
+    nextSingle = { ...nextSingle, memoryBySkill: { ...memory, [memoryId]: clear(memory[memoryId]) } };
+  }
+  const skills = { ...owner.skills, single: nextSingle,
+    four: four.map(entry => broadcast(entry) ? clear(entry) : entry) };
+  return {
+    ...next,
+    sides: { ...next.sides, [source]: { ...owner, skills } },
+    directions: clearSingle ? { ...next.directions, [direction]: clear(next.directions[direction]) } : next.directions,
+  };
 }
 
 export function getSkillSlotView(snapshot, entry) {

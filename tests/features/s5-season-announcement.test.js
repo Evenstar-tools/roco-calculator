@@ -63,7 +63,10 @@ describe("S5公告投影", () => {
         expect(owner.changeInfo.items).toContainEqual(expect.objectContaining({ kind: "trait", before: entry.before, after: entry.after }));
       }
     }
-    expect(named(result.traits, "换碟")).toMatchObject({ s5PendingSkillNames: ["广播"], s5PendingReason: expect.stringContaining("尚未公布") });
+    const disc = named(result.traits, "换碟");
+    expect(disc.description).toContain("广播");
+    expect(disc.s5PendingSkillNames).toBeUndefined();
+    expect(disc.s5PendingReason).toBeUndefined();
   });
 
   test.each([["raw", raw], ["runtime", runtime]])("%s学习面迁移仅替换血脉途径，保留其它学习来源", (_kind, snapshot) => {
@@ -139,7 +142,11 @@ describe("S5公告投影", () => {
     for (const [kind, entries] of [["spirits", runtime.spirits], ["skills", runtime.skills]]) {
       for (const previous of entries.filter(entity => entity.changeInfo)) {
         const updated = result[kind].find(entity => entity.id === previous.id).changeInfo;
-        expect([updated, ...(updated.history ?? [])]).toContainEqual(previous.changeInfo);
+        // 合并时统一 HP 旧名为“生命”，原数字、字段和补丁日期保持不变。
+        const original = previous.changeInfo;
+        const expected = updated === original ? original : { ...original, items: original.items.map(item =>
+          item.kind === "stat" && item.field === "hp" && item.label === "精力" ? { ...item, label: "生命" } : item) };
+        expect([updated, ...(updated.history ?? [])]).toContainEqual(expected);
       }
     }
     const { seasonAnnouncement: _marker, ...withoutMarker } = result;

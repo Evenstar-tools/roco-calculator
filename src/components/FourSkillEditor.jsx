@@ -408,7 +408,7 @@ function SkillSide({
                   ariaLabel={tc("{v0}技能{v1}{v2}", { v0: label, v1: index + 1, v2: powerDisplayMode === "panel" ? "显示威力" : "静态威力" })}
                   className="skill-slot__power-input"
                   disabled={!selected}
-                  isManual={Boolean(selected?.slotPowerOverride)}
+                  isManual={Boolean(selected?.slotPowerOverride) || result?.powerSource === "legacy-displayed" || result?.powerSource === "manual-panel"}
                   mode={powerDisplayMode === "panel" ? "panel" : "static"}
                   onClear={() => onSkillPowerClear?.(side, index)}
                   onCommit={(value) =>

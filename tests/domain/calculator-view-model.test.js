@@ -1075,7 +1075,7 @@ describe("buildCalculatorViewModel", () => {
 });
 
 describe("getTraitView", () => {
-  test("换碟列出四个技能的固定威力加成", () => {
+  test("换碟的固定威力列表只在声明广播的版本包含第五招", () => {
     const trait = {
       description: "自己携带的指定音波技能威力提升。",
       id: "disc-swap",
@@ -1101,6 +1101,11 @@ describe("getTraitView", () => {
         { fixedPowerAdd: 5, perHit: true, skillName: "午夜噪音" },
       ],
     });
+    const current = { ...fixture, traits: [{ ...trait, description: "自己携带的音波弹/音爆/金属噪音/午夜噪音/广播威力提升。" }] };
+    const view = getTraitView(current, current.spirits[0], "attacker");
+    expect(view.skillPowerBonuses).toHaveLength(5);
+    expect(view.skillPowerBonuses.at(-1)).toEqual({ fixedPowerAdd: 20, skillName: "广播" });
+    expect(view.description).toContain("广播 +20");
   });
 });
 

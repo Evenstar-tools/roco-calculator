@@ -109,7 +109,7 @@ export function calculateSkillResult({
   const details = entryDetails(entry);
   const directionOverrides = direction.overrides ?? {};
   const slotOverrides = details.overrides ?? {};
-  const pendingPowerOverride =
+  const requestedPowerOverride =
     slotOverrides.powerOverride ??
     details.powerOverride ??
     (mode === "single" ? directionOverrides.powerOverride : undefined);
@@ -119,8 +119,8 @@ export function calculateSkillResult({
   const pendingAttackPowerReady =
     (skill.category === "status" || skill.category === "defense") ||
     finiteNumber(skill.basePower) !== undefined ||
-    (pendingPowerOverride?.mode === "static" &&
-      finiteNumber(pendingPowerOverride.value) !== undefined);
+    (requestedPowerOverride?.mode === "static" &&
+      finiteNumber(requestedPowerOverride.value) !== undefined);
   if (
     skill.calculationStatus === "pending-skill-data" &&
     (!pendingCategoryReady || !pendingAttackPowerReady ||
@@ -128,7 +128,7 @@ export function calculateSkillResult({
       (skill.id?.startsWith("skill_preview_s5_") &&
         (finiteNumber(skill.cost) === undefined ||
           (finiteNumber(skill.basePower) === undefined &&
-            !(pendingPowerOverride?.mode === "static" && finiteNumber(pendingPowerOverride.value) !== undefined)))))
+            !(requestedPowerOverride?.mode === "static" && finiteNumber(requestedPowerOverride.value) !== undefined)))))
   ) {
     return unresolvedResult(skill, {
       status: "unsupported",
@@ -511,16 +511,12 @@ export function calculateSkillResult({
     mode === "single" ? directionOverrides.basePowerOverride : undefined,
   );
   const powerOverride = resolvePowerOverride({
-    current:
-      slotOverrides.powerOverride ??
-      details.powerOverride ??
-      (mode === "single" ? directionOverrides.powerOverride : undefined),
+    current: requestedPowerOverride,
     legacyBasePower,
-    legacyDisplayedPower: finiteNumber(
-      slotOverrides.displayedPower,
-      details.displayedPower,
-      mode === "single" ? directionOverrides.displayedPower : undefined,
-    ),
+    legacyDisplayedPower:
+      slotOverrides.displayedPower ??
+      details.displayedPower ??
+      (mode === "single" ? directionOverrides.displayedPower : undefined),
     legacyPowerMode:
       slotOverrides.powerMode ??
       details.powerMode ??

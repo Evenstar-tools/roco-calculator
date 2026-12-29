@@ -263,6 +263,22 @@ describe("calculator session", () => {
     }
   });
 
+  test.each([["attacker", "forward"], ["defender", "reverse"]])(
+    "选宠载入无记忆的单招沿用声明连击，%s 的手动一次仍以存档为准",
+    (side, direction) => {
+      const initialState = createProductInitialState(snapshot);
+      const options = { initialState, side, snapshot, spiritId: "beta" };
+      const fresh = selectSpirit(initialState, options).state;
+      expect(fresh.sides[side].skills.single).toBe("skill-b");
+      expect(fresh.directions[direction].hitCount).toBe(5);
+
+      const personalConfiguration = configuration("beta");
+      personalConfiguration.skills.single = { skillId: "skill-b", hitCount: 1 };
+      const saved = selectSpirit(fresh, { ...options, personalConfiguration }).state;
+      expect(saved.directions[direction].hitCount).toBe(1);
+    },
+  );
+
   test("uses preview spirit defaults only when no personal configuration exists", () => {
     const previewSnapshot = structuredClone(snapshot);
     previewSnapshot.spirits[1].previewDefaults = {

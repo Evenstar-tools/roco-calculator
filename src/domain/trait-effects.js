@@ -4,11 +4,15 @@ import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-previ
 const ATTACK_STACK_KEY = "attackerTraitStacks";
 const DEFENSE_STACK_KEY = "defenderTraitStacks";
 
+// 国服换碟 200287 → 20642350 → 2064235，目标技能 7070330。巧变是另一个效果。
+export const DISC_SWAP_BROADCAST = Object.freeze({ fixedPowerAdd: 20, skillName: "广播" });
+
 export const DISC_SWAP_SKILL_POWER_BONUSES = Object.freeze([
   Object.freeze({ fixedPowerAdd: 15, skillName: "音波弹" }),
   Object.freeze({ fixedPowerAdd: 20, skillName: "音爆" }),
   Object.freeze({ fixedPowerAdd: 20, skillName: "金属噪音" }),
   Object.freeze({ fixedPowerAdd: 5, perHit: true, skillName: "午夜噪音" }),
+  DISC_SWAP_BROADCAST,
 ]);
 
 const DISC_SWAP_POWER_BY_SKILL = Object.freeze(
@@ -20,10 +24,16 @@ const DISC_SWAP_POWER_BY_SKILL = Object.freeze(
   ),
 );
 
+// S4 已能学习广播，但 S5 起才列入换碟。用当前特性定义区分，不按精灵名推断。
+export function hasDiscSwapBroadcast(trait) {
+  return trait?.name === "换碟" && trait.description?.includes(DISC_SWAP_BROADCAST.skillName) === true;
+}
+
 export function getTraitSkillPowerBonuses(trait) {
-  return trait?.name === "换碟"
-    ? DISC_SWAP_SKILL_POWER_BONUSES.map((bonus) => ({ ...bonus }))
-    : [];
+  if (trait?.name !== "换碟") return [];
+  return DISC_SWAP_SKILL_POWER_BONUSES
+    .filter(bonus => bonus !== DISC_SWAP_BROADCAST || hasDiscSwapBroadcast(trait))
+    .map(bonus => ({ ...bonus }));
 }
 
 const PENETRATION_INHERITANCE = Object.freeze({
@@ -101,8 +111,9 @@ const RULES = Object.freeze({
     "双攻加成",
   ),
   换碟: automatic("fixed_power", 15, "固定基础威力", {
-    applies: ({ skill }) =>
-      Object.hasOwn(DISC_SWAP_POWER_BY_SKILL, skill?.name),
+    applies: ({ skill }, trait) =>
+      Object.hasOwn(DISC_SWAP_POWER_BY_SKILL, skill?.name) &&
+      (skill.name !== DISC_SWAP_BROADCAST.skillName || hasDiscSwapBroadcast(trait)),
     editableEffect: false,
     fixedPowerBySkillName: DISC_SWAP_POWER_BY_SKILL,
   }),
@@ -1208,7 +1219,7 @@ export function resolveTraitEffectRule(trait, role, input) {
   if (
     !categoryMatches(rule, input) ||
     !typeMatches(rule, input.skill) ||
-    (rule.applies && !rule.applies(input))
+    (rule.applies && !rule.applies(input, trait))
   ) {
     return neutral;
   }

@@ -362,7 +362,18 @@ export function isDynamicInputVisible(input, context = {}) {
   return controllingValue === condition.equals;
 }
 
-export function describeResolution(result) {
+export function describeResolution(result, { includePanel = false } = {}) {
+  // 复用结算中的特性明细；锁定显示威力时没有这笔增益。
+  if (result?.skillName === "广播") {
+    if (result.powerSource === "manual-panel" || result.powerSource === "legacy-displayed") return null;
+    const gain = result.gainSources?.traitFixed?.find(item => item.name === "换碟");
+    if (gain?.amount > 0 && Number.isFinite(result.actualPower)) {
+      const panel = includePanel && result.powerSource === "automatic" &&
+        Number.isFinite(result.panelPower) && result.panelPower !== result.actualPower
+        ? ` · 面板 ${result.panelPower}` : "";
+      return `换碟 +${gain.amount} · 威力 ${result.actualPower}${panel}`;
+    }
+  }
   const steps = result?.formulaSteps ?? [];
   const basePowerIndex = steps.findIndex(
     ({ label }) => label === "基础威力",
@@ -566,7 +577,7 @@ export function SingleSkillEditor({
           <PowerDraftInput
             key={`${selectedSkill?.id}-${normalizedPowerDisplayMode}`}
             ariaLabel={normalizedPowerDisplayMode === "panel" ? tc("显示威力") : tc("静态威力")}
-            isManual={Boolean(activePowerOverride)}
+            isManual={Boolean(activePowerOverride) || result?.powerSource === "legacy-displayed" || result?.powerSource === "manual-panel"}
             mode={normalizedPowerDisplayMode}
             onClear={() => onPowerOverrideChange?.(null)}
             onCommit={(value) => {

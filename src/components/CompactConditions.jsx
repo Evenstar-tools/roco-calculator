@@ -87,7 +87,7 @@ export function CompactConditionDialog({ model, anchor, onClose }) {
     };
   }, [anchor, contentKey]);
   const normalInputs = model.inputs.filter((input) => !input.burstSource);
-  const resolutionHint = model.resolutionHint ?? describeResolution(model.result);
+  const resolutionHint = model.resolutionHint ?? describeResolution(model.result, { includePanel: true });
   return createPortal(<div className="compact-condition-backdrop" onPointerDown={(event) => {
     if (event.target === event.currentTarget) onClose();
   }} onClick={(event) => event.stopPropagation()}>

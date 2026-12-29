@@ -36,6 +36,19 @@ describe("resolvePowerOverride", () => {
     });
   });
 
+  test("panel power keeps numeric zero and decimal digits, without coercing empty saves to zero", () => {
+    const resolve = value => [
+      resolvePowerOverride({ current: { mode: "panel", value } }),
+      resolvePowerOverride({ legacyPowerMode: "displayed", legacyDisplayedPower: value }),
+    ];
+    for (const value of [null, "", " ", false, true, [], -1, 1.5, "1e2", 10000]) {
+      expect(resolve(value).map(row => row.mode)).toEqual(["automatic", "automatic"]);
+    }
+    for (const value of [0, "0", "149", 9999]) {
+      expect(resolve(value).map(row => row.value)).toEqual([Number(value), Number(value)]);
+    }
+  });
+
   test("keeps an old base override on the legacy calculation path", () => {
     expect(resolvePowerOverride({ legacyBasePower: 123 })).toEqual({
       mode: "legacy-base",

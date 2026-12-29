@@ -12,6 +12,7 @@ import {
   getUserPreviewDefaultSkillIds,
 } from "../domain/skill-loadout.js";
 import {
+  clearChangedTargetPower,
   getSkill,
   getSpirit,
   getTraitView,
@@ -739,10 +740,10 @@ export function applyConfiguration(
         type: "direction/update",
         value: rememberedSingle,
       });
-    } else if (snapshot) {
-      const skill = getSkill(snapshot, entrySkillId(entry));
-      if (skill?.id?.startsWith("skill_preview_s5_")) {
-        // S5 defaults arrive as bare ids; keep their declared hits, editable or not yet calculable.
+    } else if (snapshot && typeof entry === "string") {
+      // 初次选宠只带技能 ID，应与直接选招使用同一默认值。有记忆的配置在上方恢复。
+      const skill = getSkill(snapshot, entry);
+      if (skill) {
         nextState = calculatorReducer(nextState, {
           direction,
           type: "direction/update",
@@ -794,7 +795,7 @@ export function applyConfiguration(
     activeDirection: "forward",
     persistence: persistence(remember ? side : null),
     source,
-    state: nextState,
+    state: clearChangedTargetPower(state, nextState, side, snapshot, true),
   };
 }
 
@@ -839,13 +840,13 @@ export function switchBattleForm(state, { side, snapshot, spiritId }) {
   const clampHp = Number.isFinite(health.currentHp) && health.currentHp > maxHp;
   return {
     persistence: persistence(),
-    state: {
+    state: clearChangedTargetPower(state, {
       ...state,
       sides: nextSides,
       directions: clampHp ? { ...state.directions, [healthDirection]: {
         ...health, currentHp: maxHp, context: { ...health.context, currentHpPercent: 100 },
       } } : state.directions,
-    },
+    }, side, snapshot),
   };
 }
 

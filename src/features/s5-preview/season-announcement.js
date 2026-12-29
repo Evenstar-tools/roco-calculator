@@ -1,5 +1,6 @@
 import { withS5OfficialVideoSkills } from "./official-video.js";
 import announcement from "../../../data/candidates/s5-season-announcement-20261027.json";
+import { hasDiscSwapBroadcast } from "../../domain/trait-effects.js";
 import { mergeEntityChangeInfo } from "../../data/entity-change-history.js";
 
 export const S5_SEASON_ANNOUNCEMENT = announcement;
@@ -64,12 +65,11 @@ function project(snapshot, queryOnly = false) {
     for (const entry of announcement.traits) {
       const entity = requireNamed(snapshot.traits, entry.name);
       const description = checkedValue(entity.description, entry.before, entry.after, `${entry.name}.description`);
-      traitChanges.set(entity.id, {
-        ...entity, description,
-        ...(entry.pending ? { s5PendingSkillNames: ["广播"], s5PendingReason: entry.pending } : {}),
-      });
+      const trait = { ...entity, description };
+      const pending = hasDiscSwapBroadcast(trait) ? null : entry.pending;
+      traitChanges.set(entity.id, trait);
       for (const owner of snapshot.spirits.filter(candidate => candidate.traitIds?.includes(entity.id))) {
-        updateSpirit(owner, {}, [{ kind: "trait", label: `特性·${entry.name}`, before: entry.before, after: entry.after, ...(entry.pending ? { note: entry.pending } : {}) }]);
+        updateSpirit(owner, {}, [{ kind: "trait", label: `特性·${entry.name}`, before: entry.before, after: entry.after, ...(pending ? { note: pending } : {}) }]);
       }
     }
   }

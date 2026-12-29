@@ -1,4 +1,5 @@
 import { calculateMatchup } from "./calculate.js";
+import { clearChangedTargetPower } from "./calculator-view-model.js";
 import { withS5PreviewCalculationGuard } from "../features/s5-preview/calculation-guard.js";
 import { getNature, getNatureMultipliers, STAT_LABELS } from "./natures.js";
 import { normalizeMarksState, starfallStacksFromMarkSlot } from "./marks.js";
@@ -120,8 +121,8 @@ export function damageComparisonIssue(snapshot, state, direction = "forward", se
   const power = resolvePowerOverride({
     current: details.overrides?.powerOverride ?? details.powerOverride ?? overrides.powerOverride,
     legacyBasePower: details.overrides?.basePower ?? details.basePowerOverride ?? overrides.basePower,
-    legacyDisplayedPower: details.overrides?.displayedPower ?? overrides.displayedPower,
-    legacyPowerMode: details.overrides?.powerMode ?? overrides.powerMode,
+    legacyDisplayedPower: details.overrides?.displayedPower ?? details.displayedPower ?? overrides.displayedPower,
+    legacyPowerMode: details.overrides?.powerMode ?? details.powerMode ?? overrides.powerMode,
   });
   if (power.mode === "panel") return "显示威力已手动锁定，请先恢复自动计算或改用静态威力";
   if (skill.name === "听桥" || ["enemy_total_skill_cost_power", "enemy_skill_power_multiplier"].includes(skill.ruleId)) {
@@ -154,7 +155,8 @@ export function buildDamageComparisonInput({ snapshot, state, spirit, direction 
     context.enemyFrozen = statuses.freeze > 0;
   }
   const panelStats = calculateAllPanelStats({ raceStats: spirit.raceStats, displayIvs: template.displayIvs, natureMultipliers: getNatureMultipliers(template.natureId) });
-  return {
+  // 承伤预设与其他模板共用换目标入口。预设自身无对手，原攻击者只在目标变化时解锁。
+  return clearChangedTargetPower(state, {
     ...state,
     ...(snapshot.meta?.serverId === "global" ? { serverId: "global" } : {}),
     level: 60,
@@ -172,7 +174,7 @@ export function buildDamageComparisonInput({ snapshot, state, spirit, direction 
       [direction]: { ...cleanTargetValues(attackDirection), context, currentHp: panelStats.hp, reduction: 1, starfallStacks: statuses.starfall, selectedSkillIndex: index, selectedDamageSource: "skill" },
       [other]: { ...initial.directions[other], currentHp: state.directions[other].currentHp, context: { ...weather, currentHpPercent: state.directions[other].context?.currentHpPercent } },
     },
-  };
+  }, targetSide, snapshot, true);
 }
 
 function comparisonFreeze(snapshot, input, direction, selection, result, includeApplications) {

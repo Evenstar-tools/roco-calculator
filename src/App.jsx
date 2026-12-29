@@ -1825,7 +1825,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       }
       onPowerOverrideChange={(powerOverride) =>
         updateRememberedSingleDirection({
-          overrides: { powerOverride },
+          overrides: { powerOverride, powerMode: "base", displayedPower: null },
         })
       }
       onSkillSelect={selectSingleSkill}
@@ -2004,11 +2004,14 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
           overrides: { powerOverride },
         })
       }
-      onSkillPowerClear={(side, index) =>
+      onSkillPowerClear={(side, index) => {
+        const slot = state.sides[side].skills.four[index];
         updateFourSkillEntry(side, index, {
-          overrides: { powerOverride: null },
-        })
-      }
+          ...(slot?.powerOverride?.mode === "panel" ? { powerOverride: null } : {}),
+          ...(slot?.powerMode === "displayed" ? { powerMode: "base", displayedPower: null } : {}),
+          overrides: { powerOverride: null, powerMode: "base", displayedPower: null },
+        });
+      }}
       negativeStatusEnabled={
         state.calculationOptions?.includeNegativeStatusSettlement === true
       }
