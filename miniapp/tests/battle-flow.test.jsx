@@ -38,7 +38,7 @@ test("怨灵能耗可变但威力已知，选招、搜索和结果一致", () =>
   expect(dialog.queryByText("怨灵")).toBeNull();
   fireEvent.input(search, { target: { value: "威力120" } });
   fireEvent.click(dialog.getByText("怨灵"));
-  const card = screen.getByLabelText("选择攻击方单技能");
+  const card = screen.getByLabelText("选择攻击方单技能").closest(".single-pair");
   expect(card).toHaveTextContent("威力 120");
   expect(card).not.toHaveTextContent(/参数待确认|能量 0/u);
 });
@@ -52,7 +52,7 @@ test("占星术未给本次威力不出伤，手填显示威力只算一次，�
   tap("选择攻击方单技能");
   fireEvent.click(within(screen.getByRole("dialog")).getByText("占星术"));
   expect(row().status).toBe("unresolved");
-  const card = screen.getByLabelText("选择攻击方单技能");
+  const card = screen.getByLabelText("选择攻击方单技能").closest(".single-pair");
   expect(card).toHaveTextContent("威力随机");
   fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
   fireEvent.click(screen.getByRole("button", { name: "显示威力" }));

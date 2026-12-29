@@ -306,6 +306,9 @@ export default function BattleWorkspace({
     direction,
   );
   const linkedCharge = linkedChargeControl(state, traitViews.attacker, setTraitValue);
+  const chargePanel = Boolean(linkedCharge && selectedSkill?.name === "过充电");
+  const undoAction = quickUndoHistoryRef.current.peekLabel();
+  const shortUndo = state.mode === "single" && !chargePanel;
   function homeLevelControl(side) {
     if (!supportsS5PreviewBattleLevel(snapshot, state.sides[side])) return null;
     const view = Object.values(traitViews).find(entry => entry?.ownerSide === side);
@@ -1414,13 +1417,18 @@ export default function BattleWorkspace({
                   {quickUndoEnabled ? (
                     <Button
                       aria-label="撤回上一步"
+                      aria-description={undoAction || undefined}
                       className={quickUndoDepth ? "quick-undo" : "quick-undo quick-undo--disabled"}
                       disabled={quickUndoDepth === 0}
                       hoverClass="quick-undo--pressed"
                       onClick={undoLastChange}
                     >
                       <Text aria-hidden="true" className="quick-undo__icon">↶</Text>
-                      <Text className="quick-undo__label"><Text className={quickUndoDepth && teamAnalysisEnabled ? "undo-prefix" : ""}>撤回</Text><Text>{quickUndoHistoryRef.current.peekLabel()}</Text></Text>
+                      <Text className="quick-undo__label">
+                        {shortUndo ? "撤回" : (
+                          <><Text className={quickUndoDepth && teamAnalysisEnabled ? "undo-prefix" : ""}>撤回</Text>{undoAction}</>
+                        )}
+                      </Text>
                     </Button>
                   ) : null}
                 </View>
@@ -1443,6 +1451,7 @@ export default function BattleWorkspace({
                   </Text>
                   {state.mode === "four" ? (
                     <SkillSlots
+                      avoidFooter={compactDemo && panel.direction === direction}
                       onSwap={swapping && panel.direction === direction ? swapSlots : undefined}
                       choices={panel.choices}
                       fallbackSkills={panel.configuration.skills.four.map(
@@ -1476,6 +1485,7 @@ export default function BattleWorkspace({
                     />
                   ) : (
                     <SingleSkillResultRow
+                      chargePanel={chargePanel && panel.direction === direction}
                       choices={panel.choices}
                       fallbackSkill={
                         getSkill(

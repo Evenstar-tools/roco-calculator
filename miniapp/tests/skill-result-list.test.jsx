@@ -32,9 +32,11 @@ describe("single skill result row", () => {
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "选择攻击方单技能" }),
-    );
+    const replace = screen.getByRole("button", { name: "选择攻击方单技能" });
+    expect(replace).not.toHaveTextContent("换招");
+    expect(replace.querySelector(".skill-picker__a11y")).toHaveTextContent("更换攻击方单技能");
+    fireEvent.click(replace.querySelector(".skill-icon"));
+    expect(onOpenResult).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "攻击方单技能选项" }))
       .toBeInTheDocument();
     fireEvent.click(
@@ -47,6 +49,9 @@ describe("single skill result row", () => {
       }),
     );
     expect(onOpenResult).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("光球"));
+    expect(onOpenResult).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("only labels a resolved matrix counter with the inherited power", () => {
@@ -124,7 +129,7 @@ describe("single skill result row", () => {
       />,
     );
 
-    let trigger = screen.getByRole("button", { name: "选择攻击方单技能" });
+    let trigger = screen.getByRole("button", { name: "选择攻击方单技能" }).closest(".single-pair");
     expect(trigger).toHaveTextContent("威力 135");
     expect(trigger).toHaveTextContent("能量 1");
 
@@ -147,7 +152,7 @@ describe("single skill result row", () => {
       />,
     );
 
-    trigger = screen.getByRole("button", { name: "选择攻击方单技能" });
+    trigger = screen.getByRole("button", { name: "选择攻击方单技能" }).closest(".single-pair");
     expect(trigger).toHaveTextContent("能量 3");
   });
 
@@ -180,7 +185,7 @@ describe("single skill result row", () => {
       />,
     );
 
-    const trigger = screen.getByRole("button", { name: "选择攻击方单技能" });
+    const trigger = screen.getByRole("button", { name: "选择攻击方单技能" }).closest(".single-pair");
     expect(trigger).toHaveTextContent("冰球");
     expect(trigger).toHaveTextContent("威力 70");
     expect(trigger).toHaveTextContent("能量 2");

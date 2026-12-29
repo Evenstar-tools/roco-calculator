@@ -27,13 +27,13 @@ const ResultBar = forwardRef(function ResultBar(
   const { fallen, freezeText, hpChange, outcome, percentText, split } = presentation;
   const adjusted = view?.defenderHp < view?.defenderMaxHp;
   const transition = adjusted && !fallen && !presentation.lethal && !freezeText && !split && hpChange;
-  const detail = split || freezeText || (presentation.lethal ? hpChange : "");
+  const metricLabel = split ? (result?.totalDamage > 0 ? "合计" : "异常")
+    : fallen || presentation.damage === null ? presentation.label : "";
   const damagePercent = percentText || "—";
   const source = shortForm(view?.attackerName) ?? "出招";
   const target = shortForm(view?.defenderName) ?? "目标";
   const species = source.split("·")[0] + "·";
   const pairedForms = source !== target && source.startsWith(species) && target.startsWith(species);
-  const stacked = presentation.label === "伤害" && (detail || transition || String(presentation.damage).length > 2);
   const targetHp = Number.isFinite(view?.defenderHp)
     ? view.defenderHp
     : "";
@@ -88,27 +88,23 @@ const ResultBar = forwardRef(function ResultBar(
           ) : null}
         </View>
       </View>
-      <View className={detail ? "result-bar__metrics has-detail" : "result-bar__metrics"}>
+      <View className="result-bar__metrics">
         {exact ? <>
-        <View className={stacked ? "result-bar__primary-value bar-stack" : "result-bar__primary-value"}>
+        <View className="result-bar__primary-value">
           <Text aria-label={fallen ? "理论伤害" : "确定性伤害"} className="result-bar__damage">
-            {exact ? presentation.damage ?? "—" : "--"}
+            {presentation.damage ?? "—"}
           </Text>
-          <View className="result-bar__metric-copy">
-            <Text className="result-bar__metric-label">{presentation.label}</Text>
-            {percentText ? <Text className="result-bar__ratio">满血 <Text
-              aria-label={presentation.detail ?? `伤害占目标生命上限 ${damagePercent}`}
-              className={`result-bar__percent result-bar__percent--${damageTone}`}
-            >
-              {damagePercent}
-            </Text></Text> : null}
-          </View>
+          {percentText ? <Text
+            aria-label={`伤害占目标生命上限 ${percentText}`}
+            className={`result-bar__percent result-bar__percent--${damageTone}`}
+          >
+            {metricLabel ? `${metricLabel} ` : ""}{percentText}
+          </Text> : metricLabel ? <Text className="result-bar__metric-label">{metricLabel}</Text> : null}
         </View>
         <View className="result-bar__verdict">
           <Text className={`result-bar__remaining result-bar__mobile-remaining${presentation.lethal ? " is-lethal" : ""}`}>
             {transition || outcome}
           </Text>
-          {detail ? <Text className="result-bar__detail">{detail}</Text> : null}
         </View>
         </> : <Text className="result-bar__unknown">{unresolved}</Text>}
       </View>

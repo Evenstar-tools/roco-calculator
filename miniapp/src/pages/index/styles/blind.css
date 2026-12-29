@@ -24,20 +24,24 @@
 .skill-slots--matrix .slot-pair { display: flex; align-items: stretch; min-width: 0; }
 .slot-lock { display: flex; flex: none; width: 44px; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 13px; }
 .slot-used { color: var(--result); font-size: 12px; line-height: 17px; }
-.skill-slots--matrix .slot-pair .skill-picker__trigger {
-  display: flex; align-items: center; justify-content: center; padding: 0;
-  flex: none; min-width: 44px; width: 50px; color: var(--result); font-size: 14px; font-weight: 650; margin: 0;
-  border-radius: 0; box-shadow: inset 1px 0 0 var(--border-neutral);
+/* 有技能时，小图标独立打开选择器，文案和数值共用选招区。 */
+.skill-slots--matrix .slot-pair .skill-picker__trigger,
+.single-pair .skill-picker__trigger,
+.page--compact-demo .workspace--one .single-pair .skill-picker__trigger {
+  display: flex; align-self: stretch; align-items: center; justify-content: center;
+  width: 44px; min-width: 44px; min-height: 44px; flex: none; padding: 0; margin: 0;
+  color: var(--result); background: transparent; box-shadow: none;
 }
+.skill-slots--matrix .slot-pair .skill-picker__trigger-icon { width: 24px; height: 24px; border-radius: 6px; }
 .page--compact-demo .skill-slots--matrix .slot-add .skill-picker__trigger { margin: 0; width: 100%; }
 /* 每格仅两排。结算只在已选招的底栏与详情出现，换招始终是独立按钮。 */
 .skill-slots--matrix .slot-main.skill-result-row__result {
   display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: 22px 18px;
   align-content: center; align-items: center; justify-items: start; min-height: 64px;
-  flex: 1; min-width: 0; margin: 0; gap: 6px 3px; padding: 6px 8px; text-align: left;
+  flex: 1; min-width: 0; margin: 0; gap: 6px 3px; padding: 6px 8px 6px 0; border: 0; background: transparent; text-align: left;
 }
 .slot-main .skill-picker__trigger-copy, .slot-main .slot-numbers { display: contents; }
-.slot-main .skill-picker__trigger-icon, .slot-main > .element-icon, .slot-main .skill-picker__meta-item:nth-child(3) { display: none; }
+.slot-main .skill-picker__meta-item:nth-child(3) { display: none; }
 .slot-crowded .skill-result-row__damage { font-family: Arial, Helvetica, sans-serif; font-weight: 700; letter-spacing: -.2px; }
 .spirit-picker__result-name { text-wrap: balance; }
 .slot-main .skill-picker__name-row { grid-row: 1; grid-column: 1 / -1; }
@@ -46,19 +50,19 @@
 .slot-main .skill-result-row__damage { grid-row: 1; grid-column: 2; justify-self: end; line-height: 22px; }
 .slot-main .skill-picker__meta { grid-row: 2; grid-column: 1 / -1; flex-wrap: nowrap; gap: 3px; line-height: 18px; font-size: 12px; color: var(--text-secondary); }
 .slot-main .skill-picker__meta-item:nth-child(2)::before { content: ""; margin: 0; }
-.slot-main .skill-result-row__percent { grid-row: 2; grid-column: 2; justify-self: end; color: var(--text-secondary); font-size: 12px; line-height: 18px; }
+.slot-main .skill-result-row__percent { grid-row: 2; grid-column: 2; justify-self: end; font-size: 12px; line-height: 18px; }
 .slot-main.slot-support .slot-numbers { display: none; }
 .slot-main .skill-picker__name, .slot-main .skill-picker__meta-item, .slot-main .skill-result-row__percent { white-space: nowrap; }
 @media (max-width: 767px) {
   .page--compact-demo .workspace--four .skill-slots--matrix { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-main {
-    gap: 6px 2px; padding: 5px 6px; min-height: 63px;
+    gap: 4px 2px; padding: 5px 8px 5px 0; min-height: 60px;
   }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-main .skill-picker__name { font-size: 14px; line-height: 20px; }
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger { width: 44px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main .skill-result-row__damage { font-weight: var(--weight-result); }
 }
 @media (max-width: 344px) {
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main.slot-wide { padding-left: 4px; padding-right: 4px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main.slot-wide { padding-right: 5px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-wide .skill-picker__name { font-size: 13px; letter-spacing: -.2px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-wide .skill-result-row__damage { font-size: 14px; }
 }
@@ -89,14 +93,10 @@
   .page--compact-demo .workspace--four .workspace-section--skills { padding: 0; gap: 6px; background: transparent; }
   .page--compact-demo .skills-toolbar { min-height: 44px; }
   .page--compact-demo .workspace--four .skills-toolbar { background: var(--surface-muted); border-radius: 12px; }
-  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row { padding: 0; background: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-neutral); }
-  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row--selected { background: var(--result-soft); box-shadow: inset 0 0 0 1.5px var(--result); }
-  .workspace--four .skill-result-row--selected .skill-picker__name, .workspace--four .skill-result-row--selected .skill-result-row__damage { color: var(--result); }
-  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note { padding: 9px 10px; line-height: 20px; background: var(--surface-card); border-radius: 10px; }
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger {
-    font-size: 13px; align-self: stretch; font-weight: 650; background: transparent; box-shadow: none; position: relative;
-  }
-  .slot-pair .skill-picker__trigger::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; border-left: 1px solid var(--border-neutral); }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row { padding: 0; border: 0; background: var(--surface-muted); box-shadow: none; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row--selected { background: var(--result-soft); box-shadow: inset 3px 0 0 var(--result); }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note { margin-top: calc(2px + var(--note-gap, 0px)); padding: 9px 10px; line-height: 20px; background: var(--surface-card); border-radius: 10px; }
+
 }
 @media (max-width: 767px) and (max-height: 662px) {
   .page--compact-demo .workspace--four .workspace-layout__main { gap: 4px; }
@@ -162,46 +162,63 @@
   .team-analysis .team-analysis__slots { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 
-/* 底栏第一层只标对局和招式，第二层同时读出本次结算与行动。 */
+/* 仅详情时按钮跨两行。开启承伤对比时两键并列在右上，第二行留给结算。 */
 @media (max-width: 767px) {
-  .page--compact-demo .result-bar { border-top: 1px solid var(--border-neutral); padding-right: 12px; padding-left: 12px; gap: 5px 7px; }
-  .page--compact-demo .result-bar__matchup { justify-content: start; column-gap: 10px; }
-  .result-bar__names { font-weight: 700; text-wrap: balance; }
-  .page--compact-demo .result-bar__skill-row { border-left: 1px solid var(--border-neutral); padding-left: 9px; }
-  .page--compact-demo .result-bar__skill { color: var(--text-primary); font-weight: 550; }
+  .page--compact-demo .result-bar {
+    grid-template-areas: "matchup action" "metrics action" "health health";
+    padding: 7px 12px calc(7px + var(--safe-area-bottom)); gap: 4px 7px;
+  }
+  .page--compact-demo .result-bar--compare {
+    grid-template-areas: "matchup action" "metrics metrics" "health health";
+    padding: 4px 12px calc(4px + var(--safe-area-bottom)); row-gap: 2px;
+  }
+  .page--compact-demo .result-bar__matchup { justify-content: flex-start; column-gap: 6px; }
+  .result-bar__names { flex-wrap: wrap; row-gap: 0; font-weight: 700; text-wrap: balance; }
+  .page--compact-demo .result-bar__skill { color: var(--text-secondary); font-weight: 650; }
+  .page--compact-demo .result-bar__metrics,
+  .page--compact-demo .result-bar__primary-value { align-items: baseline; gap: 7px; }
+  .page--compact-demo .result-bar__damage { font-size: 32px; }
+  .page--compact-demo .result-bar__percent { font-size: 17px; font-weight: var(--weight-result); line-height: 1.15; white-space: nowrap; }
   .page--compact-demo .result-bar__remaining { font-size: 17px; line-height: 21px; }
-  .page--compact-demo .result-bar__metric-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-  .page--compact-demo .result-bar__ratio { font-size: 12px; }
-  .page--compact-demo .result-bar__damage { font-size: 31px; }
-  .page--compact-demo .result-bar .dc-result-actions .dc-entry { background: var(--result-soft); color: var(--result); font-weight: 650; }
-  .page--compact-demo .result-bar .dc-result-actions .result-bar__action { background: var(--surface-muted); color: var(--text-primary); }
-  .page--compact-demo .workspace--four .result-bar__skill-row { margin-left: auto; }
-  .result-bar--compare .result-bar__metrics { display: grid; grid-template-columns: auto minmax(0,1fr); min-width: 0; }
-  .result-bar--compare .result-bar__verdict { min-width: 0; text-align: right; }
-  .result-bar--compare .result-bar__detail { line-height: 16px; }
-  .page--compact-demo .result-bar__detail { text-align: right; }
-  .page--compact-demo .result-bar__track-line { height: 3px; }
+  .page--compact-demo .result-bar .dc-result-actions { grid-area: action; }
+  .page--compact-demo .result-bar .dc-result-actions .dc-entry {
+    border: 1px solid var(--result); background: transparent; color: var(--result);
+  }
 }
 @media (max-width: 374px) {
   .page--compact-demo .result-bar { padding: 5px 9px calc(5px + var(--safe-area-bottom)); gap: 3px 5px; }
-  .page--compact-demo .result-bar__matchup { gap: 6px; line-height: 18px; }
-  .page--compact-demo .result-bar__skill-row { gap: 3px; padding-left: 6px; }
+  .page--compact-demo .result-bar--compare { padding: 2px 9px calc(4px + var(--safe-area-bottom)); row-gap: 0; }
+  .page--compact-demo .result-bar__matchup { line-height: 18px; }
+  .page--compact-demo .result-bar__skill-row { gap: 3px; }
   .page--compact-demo .result-bar .dc-result-actions { gap: 4px; }
   .page--compact-demo .result-bar .dc-result-actions .dc-entry { padding: 0 5px; }
   .page--compact-demo .result-bar__remaining { font-size: 15px; line-height: 19px; }
-  .page--compact-demo .result-bar--compare .result-bar__damage { font-size: 27px; }
-  .page--compact-demo .result-bar--compare .result-bar__primary-value { gap: 3px; }
-  .page--compact-demo .result-bar--compare .result-bar__primary-value.bar-stack { flex-direction: column; gap: 0; align-items: start; }
-  .result-bar--compare .bar-stack .result-bar__metric-label { display: none; }
-  .page--compact-demo .result-bar--compare .result-bar__percent { font-size: 12px; }
-  .page--compact-demo .result-bar--compare .result-bar__metrics { gap: 3px; }
+  .page--compact-demo .result-bar__percent { font-size: 16px; }
+  .page--compact-demo .result-bar--compare .result-bar__damage { font-size: 28px; }
+  .page--compact-demo .result-bar--compare .result-bar__track-line { height: 3px; }
 }
 @media (min-width: 375px) and (max-width: 767px) {
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main { min-height: 73px; padding: 7px 9px; gap: 7px 3px; }
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger { width: 48px; font-size: 14px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main { min-height: 68px; padding: 7px 12px 7px 0; gap: 4px 3px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger { width: 46px; }
   .page--compact-demo .workspace--four .slot-main .skill-picker__meta { font-size: 12px; gap: 2px; }
 }
 
+.single-pair {
+  grid-column: 1 / -1; display: flex; align-items: stretch; min-width: 0; border-radius: 10px;
+  background: var(--result-soft); box-shadow: inset 3px 0 0 var(--result);
+}
+.skill-picker.single-pair .skill-picker__trigger-icon { width: 30px; height: 30px; border-radius: 7px; }
+.page--compact-demo .workspace--one .single-pair .skill-picker__trigger { width: 52px; }
+.skill-picker.single-pair .single-main {
+  display: flex; flex: 1; align-items: center; gap: 6px; text-align: left; padding: 5px 10px 5px 0;
+  margin: 0; min-height: 62px; border: 0; background: transparent;
+}
+.single-main .skill-picker__trigger-copy { flex: 1; }
+.single-main .skill-picker__name { font-weight: 700; }
+.single-main .skill-picker__meta { color: var(--text-secondary); font-size: 12px; line-height: 17px; flex-wrap: wrap; gap: 0 4px; }
+.single-numbers { display: grid; flex: none; min-width: 58px; align-content: center; justify-items: center; row-gap: 1px; }
+.single-numbers .skill-result-row__percent { font-weight: 750; line-height: 16px; }
+.single-numbers .skill-result-row__status { color: var(--text-secondary); font-size: 11px; line-height: 14px; }
 .single-replace { display: none; }
 @media (max-width: 767px) {
   .page--compact-demo .workspace--one .workspace-section--skills { padding: 0; gap: 0; background: transparent; }
@@ -222,13 +239,19 @@
   .page--compact-demo .workspace--one .active-skill-conditions { background: var(--surface-card); padding: 0 12px 5px; border-radius: 0 0 14px 14px; }
   .page--compact-demo .workspace--one .condition-editor__skill-note { background: transparent; padding: 3px 0 5px; }
   .page--compact-demo .workspace--one .condition-editor__skill-description { color: var(--text-secondary); }
-  .page--compact-demo .workspace--one .power-summary { padding: 0; font-size: 14px; }
+  /* 微信原生按钮按文字收窄时，标题和威力值会挤到一起。 */
+  .page--compact-demo .workspace--one .power-summary {
+    box-sizing: border-box; width: 100%; margin: 0; padding: 0; gap: 8px;
+    background: transparent; font-size: 14px; line-height: 1.45; text-align: right;
+  }
+  .workspace--one .power-summary .power-title { flex: none; white-space: nowrap; }
   .page--compact-demo .team-analysis-quick { background: transparent; border: 0; font-size: 13px; font-weight: 600; }
   .page--compact-demo .team-analysis-quick .team-analysis-quick__count { font-size: 11px; }
   .page--compact-demo .quick-undo { color: var(--result); }
   .page--compact-demo .quick-undo--disabled { color: var(--text-muted); opacity: .68; }
 }
-@media (max-width: 767px) and (max-height: 554px) {
+/* 单技能展开式的双卡和底栏在较矮窗口会遮住威力入口，复用短屏参数行。 */
+@media (max-width: 767px) and (max-height: 620px) {
   .page--compact-demo .workspace--one .duel-params, .page--compact-demo .workspace--one .conditions-ribbon,
   .page--compact-demo .workspace--one .workspace-layout__main > .active-ability-stage { display: none; }
   .page--compact-demo .workspace--one.stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
@@ -237,10 +260,18 @@
   .page--compact-demo .workspace--one .skills-toolbar { margin-bottom: 3px; background: var(--surface-muted); border-radius: 12px; }
   .page--compact-demo .workspace--one .skill-panel > .skill-result-row { padding: 4px 10px 0; }
   .page--compact-demo .workspace--one .skill-result-row .skill-picker__trigger { min-height: 50px; }
+  /* 单招含异常时仍给威力与连击留出完整触区，过充电保持专用布局。 */
+  .page--compact-demo .workspace--one .single-pair .single-main { padding-top: 2px; padding-bottom: 2px; }
+  .page--compact-demo .workspace--one .single-numbers { row-gap: 0; }
+  .page--compact-demo .workspace--one .condition-editor:not(.charge-editor) { row-gap: 2px; }
+  .page--compact-demo .workspace--one .condition-editor:not(.charge-editor) .condition-editor__skill-note { padding: 2px 0 1px; }
 }
 @media (max-width: 374px) {
   .page--compact-demo .workspace--one .skill-picker__trigger .skill-picker__meta { font-size: 12px; gap: 3px; }
   .workspace--one .single-replace { min-width: 51px; }
+  .page--compact-demo .workspace--one .single-pair .skill-picker__trigger { width: 46px; }
+  .page--compact-demo .workspace--one .single-main { min-height: 56px; padding-right: 5px; gap: 3px; }
+  .single-main .skill-picker__meta { gap: 0 3px; }
 }
 
 /* 计算区高度包含真实底栏读数，长形态换行时把多占的高度从两排卡片的留白中分摊。 */
@@ -253,8 +284,10 @@
 
 /* 五字招名与四位伤害同排时给数字留出独立空间。 */
 @media (max-width: 399px) {
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-left: 4px; padding-right: 4px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-right: 5px; }
 }
 @media (max-width: 335px) {
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__trigger { min-width: 40px; width: 40px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__trigger { min-width: 42px; width: 42px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-right: 4px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__name { letter-spacing: -.4px; }
 }

@@ -767,9 +767,10 @@ describe("mini program skill workflow", () => {
     const trigger = screen.getByRole("button", {
       name: "选择攻击方单技能",
     });
-    expect(trigger).toHaveTextContent("烈焰冲击");
-    expect(trigger).toHaveTextContent("物理");
-    expect(trigger).toHaveTextContent("威力 80");
+    const readout = trigger.closest(".single-pair").querySelector(".single-main");
+    expect(readout).toHaveTextContent("烈焰冲击");
+    expect(readout).toHaveTextContent("物理");
+    expect(readout).toHaveTextContent("威力 80");
     expect(within(trigger).getByAltText("火系图标")).toBeInTheDocument();
     expect(screen.queryByText("请选择技能")).not.toBeInTheDocument();
   });

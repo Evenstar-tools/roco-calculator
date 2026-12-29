@@ -2,6 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 
 import {
   RESULT_TRIGGER_ID,
+  skillNoteGap,
+  revealPowerEditor,
   restoreResultContext,
 } from "../src/platform/result-interaction.js";
 import {
@@ -131,6 +133,43 @@ describe("result interaction platform adapter", () => {
     expect(restoreResultContext({ platform, trigger })).toBe("h5-focus");
     expect(trigger.focus).toHaveBeenCalledOnce();
     expect(platform.nextTick).not.toHaveBeenCalled();
+  });
+
+  test("四招说明只有被底栏截断时才整体下移，滚动与重复测量不累加", () => {
+    const gap = (top, scroll = 0, previous = 0) =>
+      skillNoteGap({ top, height: 39 }, { top: 396 }, scroll, previous);
+    expect(gap(383)).toBe(13);
+    expect(gap(375)).toBe(21);
+    expect(gap(396, 0, 13)).toBe(13);
+    expect(gap(345, 51, 13)).toBe(13);
+    expect(gap(357)).toBe(0);
+    expect(gap(405)).toBe(0);
+  });
+
+  test("reveals only a covered power editor and ignores a late read after collapse", () => {
+    let read;
+    const query = {
+      select: () => query,
+      selectViewport: () => query,
+      boundingClientRect() {},
+      scrollOffset() {},
+      exec(callback) { read = callback; },
+    };
+    const platform = {
+      nextTick: (callback) => callback(),
+      createSelectorQuery: () => query,
+      pageScrollTo: vi.fn(),
+    };
+    const measure = (bottom) => read([{ bottom }, { top: 670 }, { scrollTop: 44 }]);
+
+    const close = revealPowerEditor(platform);
+    measure(651.55);
+    expect(platform.pageScrollTo).not.toHaveBeenCalled();
+    measure(695.55);
+    expect(platform.pageScrollTo).toHaveBeenCalledWith({ scrollTop: 78, duration: 0 });
+    close();
+    measure(700);
+    expect(platform.pageScrollTo).toHaveBeenCalledOnce();
   });
 
   test("restores WeApp context with a stable selector and announcement", () => {

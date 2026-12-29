@@ -1768,16 +1768,19 @@
   font-weight: 750;
 }
 
+.skill-result-row__percent--success,
 .result-bar__percent--success,
 .result-bar__row-percent--success {
   color: var(--result-success);
 }
 
+.skill-result-row__percent--warning,
 .result-bar__percent--warning,
 .result-bar__row-percent--warning {
   color: var(--result-warning);
 }
 
+.skill-result-row__percent--danger,
 .result-bar__percent--danger,
 .result-bar__row-percent--danger {
   color: var(--result-danger);

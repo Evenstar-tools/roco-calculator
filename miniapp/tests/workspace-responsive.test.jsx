@@ -335,12 +335,15 @@ describe("responsive battle workspace", () => {
 
     const firstSkillTrigger = screen.getAllByRole("button", {
       name: /选择攻击方技能/u,
-    })[0].closest(".slot-pair").querySelector(".slot-main");
+    })[0];
     expect(firstSkillTrigger.querySelector(".skill-icon")).toHaveAttribute(
       "src",
       "https://images.example.test/flash-impact.png",
     );
-    const firstSkillMeta = within(firstSkillTrigger).getByText("物理")
+    const readout = firstSkillTrigger.closest(".slot-pair").querySelector(".slot-main");
+    expect(readout.querySelector(".skill-icon")).toBeNull();
+    expect(firstSkillTrigger).not.toHaveTextContent("换招");
+    const firstSkillMeta = within(readout).getByText("物理")
       .parentElement;
     expect(firstSkillMeta).toHaveClass("skill-picker__meta");
     expect(firstSkillMeta.parentElement).toHaveClass(
@@ -363,7 +366,7 @@ describe("responsive battle workspace", () => {
 
     const firstSkillTrigger = screen.getAllByRole("button", {
       name: /选择攻击方技能/u,
-    })[0].closest(".slot-pair").querySelector(".slot-main");
+    })[0];
     expect(firstSkillTrigger.querySelector(".skill-icon")).toBeNull();
     expect(firstSkillTrigger.querySelector(".element-icon")).toBeInTheDocument();
   });

@@ -29,6 +29,11 @@ function duel(attacker, skillName, defender) {
 
 test("满血占比与当前血量无关，已倒地不再算本次击倒", () => {
   const { state, calculate } = duel("迪莫", "抓挠", "圣光迪莫");
+  render(<ResultBar view={calculate()} />);
+  const bar = screen.getByLabelText("当前伤害结果");
+  expect(within(bar).getByLabelText("伤害占目标生命上限 6.3%")).toHaveTextContent(/^6\.3%$/u);
+  expect(bar).toHaveTextContent("余 401 HP");
+  expect(bar).not.toHaveTextContent(/满血|合计|伤害/u);
   for (const [hp, conclusion, outcome] of [[28, "余 1", "余 1 HP"], [27, "击倒", "直接击倒"], [0, "已倒地", "目标已倒地"]]) {
     state.directions.forward.currentHp = hp;
     const view = calculate();
@@ -60,12 +65,15 @@ test("中毒、灼烧免疫和冻结同时存在时保留真实扣血与击倒�
   expect(createConditionSummary({ state, view, direction: "forward" }).labels).toEqual([
     "目标中毒 ×1", "目标冻结 ×1", "灼烧免疫", "目标 HP 50",
   ]);
-  render(<><ResultBar view={view} /><SharePreviewSheet open view={view} /></>);
-  for (const root of [screen.getByLabelText("当前伤害结果"), screen.getByLabelText("分享预览")]) {
-    expect(within(root).getByText(report.outcome)).toBeVisible();
-    expect(root).toHaveTextContent("满血 14.7%");
-    expect(root).toHaveTextContent(report.split);
-  }
+  const { rerender } = render(<><ResultBar view={view} /><SharePreviewSheet open view={view} /></>);
+  const bar = screen.getByLabelText("当前伤害结果");
+  expect(within(bar).getByText(report.outcome)).toBeVisible();
+  expect(within(bar).getByLabelText("伤害占目标生命上限 14.7%")).toHaveTextContent("合计 14.7%");
+  expect(bar).not.toHaveTextContent(/满血|直伤 47|中毒 3/u);
+  const preview = screen.getByLabelText("分享预览");
+  expect(within(preview).getByText(report.outcome)).toBeVisible();
+  expect(preview).toHaveTextContent("满血 14.7%");
+  expect(preview).toHaveTextContent(report.split);
   expect(battleText(view, report)).toContain("满血 14.7% · 50 → 0 HP · 直伤 47 + 中毒 3");
   direction.currentHp = 47;
   expect(battleReport(calculate())).toMatchObject({ outcome: "直接击倒", split: "", freezeText: "" });
@@ -75,6 +83,9 @@ test("中毒、灼烧免疫和冻结同时存在时保留真实扣血与击倒�
   expect(battleReport(frozen)).toMatchObject({
     damage: 57, hpChange: "65 → 8 HP", outcome: "冻结击倒", freezeText: "冻结斩杀线 5%", percentText: "16.8%",
   });
+  rerender(<ResultBar view={frozen} />);
+  expect(screen.getByLabelText("当前伤害结果")).toHaveTextContent("冻结击倒");
+  expect(screen.getByLabelText("伤害占目标生命上限 16.8%")).toHaveTextContent("合计 16.8%");
 });
 
 test("储备金接管过充电时只回写特性聚能，忽略特性后恢复技能输入", () => {

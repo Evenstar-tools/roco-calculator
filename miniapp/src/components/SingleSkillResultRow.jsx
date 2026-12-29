@@ -1,8 +1,9 @@
 import { Button, Text, View } from "@tarojs/components";
 import SkillPicker from "./SkillPicker.jsx";
-import { actualDamagePercent, damagePresentation } from "../view-models/result-presentation.js";
+import { actualDamagePercent, damagePresentation, resultTone } from "../view-models/result-presentation.js";
 
 export default function SingleSkillResultRow({
+  chargePanel = false,
   choices,
   compact = false,
   fallbackSkill,
@@ -44,6 +45,8 @@ export default function SingleSkillResultRow({
     : fallbackSkill;
   const vacant = compact && !value && !fixed && !exact && choices.length > 0 &&
     !displaySkill?.name && !displaySkill?.skillName && !displaySkill?.skillId;
+  // 聚能与威力直接联动的面板沿用整行选招，其余由左侧图标单独换招。
+  const paired = !vacant && !chargePanel && (compact || Boolean(value || displaySkill?.name));
   const damageLength = String(damageLabel).length;
   const percentLength = percentLabel.length;
   const longMetrics = damageLength >= 5 || percentLength >= 6;
@@ -70,7 +73,7 @@ export default function SingleSkillResultRow({
         ].filter(Boolean).join(" ")}>{damageLabel}</Text>
         <Text className={[
           "skill-result-row__percent",
-          nonDamage ? "skill-result-row__percent--muted" : "",
+          exact ? `skill-result-row__percent--${resultTone(presentation.percent)}` : "skill-result-row__percent--muted",
           percentLength >= 6 ? "skill-result-row__percent--compact" : "",
         ].filter(Boolean).join(" ")}>{compact && nonDamage ? null : percentLabel}</Text>
         {!compact && exact && presentation.hasStatusImpact ? (
@@ -88,7 +91,7 @@ export default function SingleSkillResultRow({
         choices={choices}
         fixed={fixed}
         otherSlots={otherSlots}
-        slot={compact && !vacant ? { ...readout, numbers, nonDamage } : null}
+        slot={paired ? { ...readout, numbers, nonDamage } : null}
         compact={compact}
         fallbackSkill={displaySkill}
         label={label}
@@ -98,7 +101,7 @@ export default function SingleSkillResultRow({
         vacant={vacant}
         value={value}
       />
-      {!compact && <Button
+      {!compact && !paired && <Button
         aria-hidden={resultsHidden}
         aria-label={readout.label}
         aria-pressed={selected}
