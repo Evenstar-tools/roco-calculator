@@ -5,13 +5,35 @@ import { SkillPicker } from '../../src/components/SkillPicker.jsx';
 const skills = Array.from({ length: 80 }, (_, i) => ({
   id: `scroll-${i}`, name: `滚动技能${i}`, type: '火', category: 'physical', basePower: 80, cost: 2,
 }));
-function setup() {
+function setup(selected = skills[0]) {
   const onSelect = vi.fn();
-  render(<><SkillPicker ariaLabel="拖动验收" selected={skills[0]} skills={skills} onSelect={onSelect} /><button>外部控件</button></>);
+  render(<><SkillPicker ariaLabel="拖动验收" selected={selected} skills={skills} onSelect={onSelect} /><button>外部控件</button></>);
   const input = screen.getByRole('combobox');
   act(() => input.focus());
   return { input, onSelect, list: screen.getByRole('listbox') };
 }
+
+test('clearing a typed query does not remove the equipped skill and Escape restores its label', () => {
+  const { input, onSelect } = setup(skills[3]);
+  fireEvent.change(input, { target: { value: 'zzzzz' } });
+  fireEvent.click(screen.getByRole('button', { name: '清空拖动验收搜索' }));
+  expect(input).toHaveValue('');
+  expect(onSelect).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input).toHaveValue(skills[3].name);
+  fireEvent.click(screen.getByRole('button', { name: '清空拖动验收' }));
+  expect(onSelect).toHaveBeenCalledWith(null);
+});
+
+test('opening a skill and pressing Enter keeps the equipped option, including virtual rows', () => {
+  const { input, onSelect } = setup(skills[62]);
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+  expect(onSelect).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onSelect).toHaveBeenCalledWith(skills[62].id);
+  fireEvent.click(input);
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+});
 
 test('native scrollbar may focus the list without closing it or cancelling mouse down', () => {
   const { input, list, onSelect } = setup();

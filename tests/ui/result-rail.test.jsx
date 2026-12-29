@@ -32,6 +32,40 @@ const result = {
   ],
 };
 
+test("换碟广播直接展示计算结果，不要求在战果区补填威力", () => {
+  render(<ResultRail result={{
+    ...result, selectedSkillName: "广播",
+    selectedResult: { ...result.selectedResult, skillName: "广播", staticPower: 140, actualPower: 160, panelPower: 200 },
+  }} />);
+  expect(screen.getByTestId("primary-damage")).toHaveTextContent(String(result.selectedResult.totalDamage));
+  expect(screen.queryByLabelText("广播显示威力")).toBeNull();
+  expect(screen.queryByText(/换碟加成待核|点此填威力/)).toBeNull();
+});
+
+test("低血量时逐招沿用真实结算，非伤害格不生成击倒或余血", () => {
+  const skill = { ...result.selectedResult, totalDamage: 70, hpPercent: 16.1 };
+  const renderRail = defenderHp => <ResultRail result={{
+    ...result, mode: "four", defenderHp, selectedResult: skill,
+    results: [{ ...skill, lethal: defenderHp === 70, remainingHp: defenderHp - 70 }, { status: "unsupported" }],
+    skillResults: [{ ...result.skillResults[0], damage: 70, hpPercent: 16.1 }, result.skillResults[1]],
+  }} />;
+  const { rerender } = render(renderRail(71));
+  const rows = screen.getByLabelText("技能结果");
+  expect(rows).toHaveTextContent("余 1 HP");
+  expect(rows.querySelectorAll(".skill-result-row__status")).toHaveLength(1);
+  rerender(renderRail(70));
+  expect(rows).toHaveTextContent("可击倒");
+  rerender(renderRail(434));
+  expect(rows.querySelector(".skill-result-row__status")).toBeNull();
+  const frozen = { ...skill, negativeStatusSettlement: {
+    freeze: { thresholdPercent: 10, lethal: true }, lethal: true, remainingHp: 1,
+  } };
+  rerender(<ResultRail result={{ ...result, mode: "four", defenderHp: 71, results: [frozen],
+    skillResults: [{ ...frozen, id: "frost", name: "寒潮" }],
+  }} />);
+  expect(rows.querySelector(".skill-result-row__status").textContent).toBe("冻结击倒");
+});
+
 test("等级对比按当前技能展示双60基准，可展开且支持负变化", () => {
   const { rerender } = render(<ResultRail result={{ ...result, levelComparison: {
     status: "ready", attackerLevel: 80, defenderLevel: 99,

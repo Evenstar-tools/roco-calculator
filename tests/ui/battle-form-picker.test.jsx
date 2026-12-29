@@ -25,6 +25,20 @@ function setup(extra = {}) {
   return { onSelect, onFormSelect };
 }
 
+test("清空精灵搜索可重新浏览，取消后仍保留本场形态", () => {
+  const actions = setup();
+  const input = screen.getByRole("combobox", { name: "攻击方精灵" });
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "zzzzz" } });
+  fireEvent.click(screen.getByRole("button", { name: "清空攻击方精灵搜索" }));
+  expect(input).toHaveValue("");
+  expect(screen.getByRole("listbox")).toBeVisible();
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(input).toHaveValue(selected.fullName);
+  expect(actions.onSelect).not.toHaveBeenCalled();
+  expect(actions.onFormSelect).not.toHaveBeenCalled();
+});
+
 test("再次打开直接显示同族，鼠标切形态不走普通载入", () => {
   const actions = setup();
   fireEvent.focus(screen.getByRole("combobox", { name: "攻击方精灵" }));

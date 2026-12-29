@@ -266,7 +266,7 @@ function InvestmentPicker({ natureId, onChange, onReplace, panel, validation, va
       <header>
         <div>
           <strong>{t("个体值分配")}</strong>
-          <small>{t("0 / 60 · 最多三项")}</small>
+          <small>{t("个体")} 0 / 60</small>
         </div>
         <span>{t("已用")}{" "}{validation.activeCount} / {validation.maxActiveStats}
         </span>
@@ -290,7 +290,7 @@ function InvestmentPicker({ natureId, onChange, onReplace, panel, validation, va
                 {formatNumber(panel?.[key])}
               </span>
               <span className="ability-investments__iv">
-                <small>{t("个体")}</small>
+                <small className="sr-only">{t("个体")}</small>
                 <strong>{values[key]}</strong>
               </span>
             </button>
@@ -414,16 +414,19 @@ function SpeedTargetPicker({ onTargetChange, selected, targets }) {
           title={speedTargetLabel(selected, t)}
           onChange={(event) => setTargetInput(event.target.value)}
           onFocus={() => setTargetInput("")}
+          onClick={() => { if (targetInput === null) setTargetInput(""); }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
             if (event.key === "Escape" && targetInput !== null) {
               event.preventDefault();
               event.stopPropagation();
               setTargetInput(null);
               return;
             }
-            if (event.key === "Enter" && targetOptions[0]) {
+            if (event.key === "Enter" && targetInput !== null) {
               event.preventDefault();
-              lockTarget(targetOptions[0]);
+              if (!targetInput.trim()) setTargetInput(null);
+              else if (targetOptions[0]) lockTarget(targetOptions[0]);
             }
           }}
           placeholder={t("搜索")}

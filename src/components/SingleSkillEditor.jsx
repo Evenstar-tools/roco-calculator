@@ -375,11 +375,11 @@ export function describeResolution(result, { includePanel = false } = {}) {
     }
   }
   const steps = result?.formulaSteps ?? [];
-  const basePowerIndex = steps.findIndex(
-    ({ label }) => label === "基础威力",
+  // 手填显示威力会跳过基础威力，伤害结算后的星陨追加段不能用来解释技能威力。
+  const end = steps.findIndex(
+    ({ label, source }) => String(label).endsWith("基础威力") || source === "damage-formula-v1",
   );
-  const skillRuleSteps =
-    basePowerIndex >= 0 ? steps.slice(0, basePowerIndex) : steps;
+  const skillRuleSteps = end >= 0 ? steps.slice(0, end) : steps;
   const step = skillRuleSteps.find(
     ({ before, after, source }) =>
       String(source).startsWith("reviewed-rule:") &&

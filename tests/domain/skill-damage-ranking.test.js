@@ -24,6 +24,7 @@ describe("技能承伤对比", () => {
       ? { ...spirit, calculationStatus: "pending-s5-mechanics" } : spirit) };
     const blocked = await createSkillDamageRanking({ snapshot: pending, state, direction, scope: "all" });
     expect(blocked.rows).toEqual([]);
+    expect(blocked.issue).toContain("S5 特性尚未接入");
     expect(blocked.excluded.every(row => row.reason.includes("S5 特性尚未接入"))).toBe(true);
     state.sides[sourceSide].ignoreTraits = true;
     expect((await createSkillDamageRanking({ snapshot: pending, state, direction, scope: "all" })).rows).toHaveLength(3);
@@ -40,6 +41,20 @@ describe("技能承伤对比", () => {
     expect(damageComparisonIssue(current, state, direction)).toBe(reason);
     const ranking = await createSkillDamageRanking({ snapshot: current, state, direction, scope: "all" });
     expect(ranking).toMatchObject({ issue: reason, rows: [], excluded: [] });
+  });
+
+  test.each(["forward", "reverse"])("%s 承伤榜区分全部缺条件与筛选无结果", async direction => {
+    const data = { ...snapshot, skills: [{ ...snapshot.skills[0], name: "灾厄", type: "恶", category: "physical", basePower: 60 }] };
+    const state = createInitialState(data);
+    const options = { snapshot: data, state, direction, scope: "all" };
+    expect(await createSkillDamageRanking(options)).toMatchObject({
+      rows: [], issue: "默认对自身造成伤害，开启应对后计算对敌伤害",
+    });
+    state.directions[direction].context.counterTriggered = true;
+    const resolved = await createSkillDamageRanking(options);
+    expect(resolved.issue).toBeNull();
+    expect(resolved.rows).toHaveLength(3);
+    expect(filterSkillDamageRanking(resolved.rows, { query: "无匹配项" })).toEqual([]);
   });
 
   test("固定模板收敛为三种配点，保留动态模板且不改变独立耐久榜", async () => {
@@ -207,6 +222,7 @@ describe("技能承伤对比", () => {
     const state = createInitialState(data);
     const ranking = await createSkillDamageRanking({ snapshot: data, state });
     expect(ranking.rows).toEqual([]);
+    expect(ranking.issueKind).toBe("no-direct-damage");
     expect(ranking.excluded).toHaveLength(3);
     expect(ranking.excluded.every((row) => row.reason === "该技能无直接伤害")).toBe(true);
   });

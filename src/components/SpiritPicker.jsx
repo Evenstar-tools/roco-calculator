@@ -1,7 +1,7 @@
 import { useLocale } from "../i18n/LocaleContext.jsx";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
 import { localizeGlobalSpirit } from "../runtime/global-entity-localization.js";
-import { CaretDown, MagnifyingGlass, Star } from "@phosphor-icons/react";
+import { CaretDown, MagnifyingGlass, Star, X } from "@phosphor-icons/react";
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { getElementToneStyle } from "../domain/element-colors.js";
 import { TraitHint } from "./TraitHint.jsx";
@@ -219,6 +219,8 @@ export function SpiritPicker({
   const browsingPresets = presetBrowse.enabled && (!searching || !query.trim()) && !browsingFamily;
   // Blank input requests recommendations, even after clearing a selected spirit.
   const pinNewSpirits = !query.trim();
+  const canClearQuery = open && searching && Boolean(query);
+  const caretAction = t(canClearQuery ? "清空{side}精灵搜索" : "展开{side}精灵列表", { side: label });
   const previewSpirits = useMemo(() => recommendedSpirits.filter(isPreviewCandidate), [recommendedSpirits]);
   const presetSpirits = useMemo(() => recommendedSpirits
     .filter((spirit) => isPreviewCandidate(spirit) || presetBrowse.spiritIds.has(spirit.id) || spirit.favoriteState === "manual")
@@ -366,6 +368,7 @@ export function SpiritPicker({
   }
 
   function handleKeyDown(event) {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!open) { openOptions(); return; }
@@ -461,21 +464,26 @@ export function SpiritPicker({
           <span aria-hidden="true" className="spirit-picker__selected-name">{selectedName}</span>
         ) : null}
         <button
-          aria-label={t("展开{side}精灵列表", { side: label })}
+          aria-label={caretAction}
           className="spirit-picker__caret"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            if (open) setOpen(false);
+            if (canClearQuery) {
+              inputRef.current?.focus();
+              setQuery("");
+              setActiveSpiritId(null);
+              setPreviewLimit(INITIAL_PREVIEW_COUNT);
+            } else if (open) setOpen(false);
             else {
               inputRef.current?.focus();
               openOptions();
             }
           }}
-          title={t("展开{side}精灵列表", { side: label })}
+          title={caretAction}
           type="button"
         >
-          <CaretDown aria-hidden="true" size={14} weight="bold" />
-          {caretLabel ? <span aria-hidden="true">{caretLabel}</span> : null}
+          {canClearQuery ? <X aria-hidden="true" size={14} weight="bold" /> : <CaretDown aria-hidden="true" size={14} weight="bold" />}
+          {caretLabel ? <span aria-hidden="true">{canClearQuery ? t("清空") : caretLabel}</span> : null}
         </button>
         {open ? (
           <ul
@@ -517,6 +525,8 @@ export function SpiritPicker({
                       {[
                         spirit.dexNo,
                         t(spirit.stage),
+                        !familyOption && serverId === "cn" && spirit.types?.map(typeName).join("/"),
+                        !familyOption && serverId === "cn" && (spirit.reference?.traitName || spirit.traitName),
                         spirit.previewIdentity?.raceStatsPlaceholder === true
                           ? t("六维100测试占位")
                           : spirit.calculationStatus === "pending-race-stats"

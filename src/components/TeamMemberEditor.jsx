@@ -206,7 +206,9 @@ export function TeamMemberEditor({
               <strong>{t("能力值")}</strong>
               {investmentValidation && (<span className={investmentValidation.valid ? "is-ready" : "is-warning"}>
                 {investmentValidation.valid
-                  ? t("可用于能力分析 · 已选 {count}/3", { count: investmentValidation.activeCount })
+                  ? global
+                    ? t("可用于能力分析 · 已选 {count}/3", { count: investmentValidation.activeCount })
+                    : `已选个体 ${investmentValidation.activeCount}/3`
                   : t("历史个体需在能力分析中重选")}
               </span>)}
             </header>
@@ -218,7 +220,7 @@ export function TeamMemberEditor({
                 placeholder={placeholder}
                 value={member.natureId}
               />
-              <NatureEffect natureId={member.natureId} placeholder={placeholder} />
+              <NatureEffect hideNeutral={!global} natureId={member.natureId} placeholder={placeholder} />
             </div>
 
             {member.ivsPending && !placeholder ? <p className="team-member-editor__iv-notice"><span className="team-iv-pending">{t("个体待设置")}</span> {t("原码个体为空或暂无法识别，请按实际配置调整。")}</p> : null}

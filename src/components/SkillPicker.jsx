@@ -99,7 +99,7 @@ export function SkillPicker({
   const [query, setQuery] = useState(selected?.name ?? "");
   const selectedRankedBanned = !placeholder && selected && query === selected.name &&
     (selected.rankedBanned || skills.some((skill) => skill.id === selected.id && skill.rankedBanned));
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [cursor, setActiveIndex] = useState(null);
   const [menuLayout, setMenuLayout] = useState({
     maxHeight: OPTION_VIEWPORT_HEIGHT,
     placement: "down",
@@ -111,10 +111,11 @@ export function SkillPicker({
     setQuery(selected?.name ?? "");
   }, [selected?.id, selected?.name]);
 
+  const editingQuery = open && query !== (selected?.name ?? "");
+  const clearLabel = t(editingQuery ? "清空{label}搜索" : "清空{label}", { label: ariaLabel });
   const matches = useMemo(() => {
-    const needle = compact(
-      open && query === selected?.name ? "" : query,
-    );
+    if (!open) return [];
+    const needle = compact(query === selected?.name ? "" : query);
     const list = needle
       ? skills.filter((skill) => skill.catalogAvailable !== false && searchText(skill).includes(needle))
       : skills.filter(skill => skill.catalogAvailable !== false);
@@ -123,6 +124,7 @@ export function SkillPicker({
         choiceRank(first) - choiceRank(second),
     );
   }, [open, query, selected?.name, skills]);
+  const activeIndex = cursor ?? Math.max(0, matches.findIndex(skill => skill.id === selected?.id));
 
   const visibleWindow = useMemo(() => {
     const viewportItems = Math.ceil(
@@ -143,9 +145,9 @@ export function SkillPicker({
     };
   }, [matches, menuLayout.maxHeight, optionHeight, scrollTop]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- 过滤结果变化后收回虚拟列表滚动位置 */
-    setActiveIndex((index) => Math.min(index, Math.max(0, matches.length - 1)));
+    setActiveIndex((index) => index === null ? null : Math.min(index, Math.max(0, matches.length - 1)));
     setScrollTop(0);
     /* eslint-enable react-hooks/set-state-in-effect */
     if (listboxRef.current) listboxRef.current.scrollTop = 0;
@@ -238,13 +240,14 @@ export function SkillPicker({
   }
 
   function handleKeyDown(event) {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((index) => Math.min(index + 1, matches.length - 1));
+      setActiveIndex(Math.max(0, Math.min(activeIndex + 1, matches.length - 1)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveIndex((index) => Math.max(0, index - 1));
+      setActiveIndex(Math.max(0, activeIndex - 1));
     } else if (event.key === "Enter" && open && matches[activeIndex]) {
       event.preventDefault();
       commit(matches[activeIndex]);
@@ -274,9 +277,7 @@ export function SkillPicker({
       ) - 1,
     );
     setScrollTop(nextScrollTop);
-    setActiveIndex((index) =>
-      index < viewportStart || index > viewportEnd ? viewportStart : index,
-    );
+    if (activeIndex < viewportStart || activeIndex > viewportEnd) setActiveIndex(viewportStart);
   }
 
   return (
@@ -318,7 +319,14 @@ export function SkillPicker({
           setActiveIndex(0);
           setOpen(true);
         }}
+        onClick={(event) => {
+          if (open) return;
+          setActiveIndex(null);
+          setOpen(true);
+          event.currentTarget.select();
+        }}
         onFocus={(event) => {
+          if (!open) setActiveIndex(null);
           setOpen(true);
           event.currentTarget.select();
           onFocus?.();
@@ -340,15 +348,19 @@ export function SkillPicker({
           className="skill-picker__change-hint"
         />
       ) : null}
-      {selected ? (
+      {(editingQuery ? Boolean(query) : selected) ? (
         <button
-          aria-label={t("清空{label}", { label: ariaLabel })}
+          aria-label={clearLabel}
           className="skill-picker__clear"
+          onMouseDown={(event) => { if (editingQuery) event.preventDefault(); }}
           onClick={() => {
-            commit(null);
+            if (editingQuery) {
+              setQuery("");
+              setActiveIndex(0);
+            } else commit(null);
             inputRef.current?.focus();
           }}
-          title={t("清空{label}", { label: ariaLabel })}
+          title={clearLabel}
           type="button"
         >
           <X aria-hidden="true" size={12} weight="bold" />
@@ -434,7 +446,7 @@ export function SkillPicker({
                         className={
                           skill.rankedBanned || skill.learnable === false
                             ? "is-unlearnable"
-                            : skill.bloodlineSkill ? "is-bloodline" : "is-learnable"
+                            : skill.bloodlineSkill ? "is-bloodline" : serverId === "cn" ? "sr-only" : "is-learnable"
                         }
                       >
                         {t(skill.rankedBanned ? "排位禁用" : skill.learnable === false ? "不可学习" : skill.bloodlineSkill ? "血脉技能" : "可学习")}

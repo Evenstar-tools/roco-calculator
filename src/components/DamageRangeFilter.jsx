@@ -12,6 +12,7 @@ export default function DamageRangeFilter({ value = "all", onChange }) {
   const range = Array.isArray(value) ? [value[0], value[1] ?? 125] : legacyRanges[value] ?? legacyRanges.all;
   const [min, max] = draft ?? range;
   const selected = [snap(min), snap(max)];
+  const all = selected[0] === 0 && selected[1] === 125;
   function commit(next) {
     drag.current = null;
     setDraft(null);
@@ -26,7 +27,7 @@ export default function DamageRangeFilter({ value = "all", onChange }) {
   }
   function finish() { if (drag.current) commit(drag.current); }
   return <div className="dc-range" role="group" aria-label={t("承伤范围")}>
-    <div className="dc-range-heading"><span>{t("承伤范围")} <strong>{t(label(selected))}</strong></span><button type="button" aria-pressed={min === 0 && max === 125} onClick={() => commit([0, 125])}>{t("全部")}</button></div>
+    <div className="dc-range-heading"><span>{t("承伤范围")}{!all && <strong>{t(label(selected))}</strong>}</span><button type="button" aria-pressed={all} onClick={() => commit([0, 125])}>{t("全部")}</button></div>
     <div className="dc-range-controls">
       <div className="dc-range-track">
         <div className="dc-range-segments">{[0, 25, 50, 75, 100].map((start) => <button key={start} type="button" aria-label={start === 100 ? "≥100%" : t("{min}%至{max}%", { min: start, max: start + 25 })} aria-pressed={start >= selected[0] && start < selected[1]} onClick={() => commit([start, start + 25])} />)}</div>

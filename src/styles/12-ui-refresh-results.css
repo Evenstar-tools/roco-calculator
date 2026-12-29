@@ -279,9 +279,8 @@
 }
 
 .skill-result-row__name:not(.skill-result-row__name--trait) > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .skill-result-row__status {
@@ -341,12 +340,15 @@ html[data-theme="dark"] .result-rail__warning {
 }
 
 .result-rail__damage {
+  display: inline-block;
+  margin-right: 10px;
   font-size: 60px;
   letter-spacing: 0.015em;
 }
 
 .result-rail__percent {
-  margin-top: 8px;
+  display: inline-block;
+  margin: 0;
   font-size: 24px;
 }
 
@@ -515,9 +517,10 @@ html[data-theme="dark"] .health-input__modes .health-input__mode[aria-pressed="t
 }
 
 .skill-result-row {
-  min-height: 38px;
+  min-height: 44px;
+  padding-block: 6px;
   font-size: 12px;
-  gap: 5px;
+  gap: 1px 5px;
   grid-template-columns: 15px minmax(58px, 0.8fr) minmax(56px, 1fr) 48px 44px;
 }
 

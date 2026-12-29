@@ -1,7 +1,7 @@
 .preset-update-notice {
   position: fixed;
   z-index: 130;
-  top: max(58px, calc(env(safe-area-inset-top) + 12px));
+  bottom: calc(env(safe-area-inset-bottom) + 112px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -27,6 +27,7 @@
 @media (min-width: 1200px) {
   .preset-update-notice {
     top: 4px;
+    bottom: auto;
     padding-block: 4px;
   }
 }

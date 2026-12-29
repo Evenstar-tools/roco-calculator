@@ -14,8 +14,13 @@ const STEPS = [
   },
 ];
 
-export function EmptyStateGuide({ message = null, title = null }) {
+export function EmptyStateGuide({ message = null, title = null, prompt = null }) {
   const { t } = useLocale();
+  if (prompt && !message) {
+    return <section className="empty-guide" aria-label={t("使用引导")}>
+      <strong>{prompt}</strong>
+    </section>;
+  }
   const heading = title ?? t(message ? "种族值待确认" : "三步完成一次伤害计算");
   return (
     <section aria-label={t("使用引导")} className="empty-guide">

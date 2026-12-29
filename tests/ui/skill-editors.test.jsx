@@ -435,6 +435,26 @@ test("单招、四招和精简详情用特性实得值，区分威力与显示�
   expect(describeResolution({ ...result, powerSource: "manual-panel", panelPower: 149 })).toBeNull();
 });
 
+test.each([0, 37])("广播手填显示威力后，不把星陨追加伤害 %i 写成威力变化", (additional) => {
+  expect(describeResolution({
+    skillName: "广播",
+    formulaSteps: [
+      { label: "手动显示威力", source: "battle-input", before: 149, after: 149 },
+      { label: "等级系数与攻防比", source: "damage-formula-v1", before: 40473, after: 193 },
+      { label: "星陨追加伤害", source: "reviewed-rule:starfall-v1", before: 193, after: additional },
+    ],
+  })).toBeNull();
+});
+
+test("带前缀的基础威力同样结束技能威力说明", () => {
+  expect(describeResolution({
+    formulaSteps: [
+      { label: "技能基础威力", before: 140, after: 140 },
+      { label: "星陨追加伤害", source: "reviewed-rule:starfall-v1", before: 193, after: 37 },
+    ],
+  })).toBeNull();
+});
+
 test("explains automatic difference-based power with both panel values", () => {
   expect(
     describeResolution({
@@ -446,6 +466,8 @@ test("explains automatic difference-based power with both panel values", () => {
           label: "速度差威力",
           source: "reviewed-rule:speed-defense-difference-v1",
         },
+        { label: "等级系数与攻防比", source: "damage-formula-v1" },
+        { label: "星陨追加伤害", source: "reviewed-rule:starfall-v1", before: 98, after: 0 },
       ],
     }),
   ).toBe("速度 176 − 198 = -22 → 威力 60");

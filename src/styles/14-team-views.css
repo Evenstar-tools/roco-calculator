@@ -370,7 +370,7 @@ html[data-theme="dark"] .team-workbench { --bloodline-warning: #e6cb8e; }
 
 .team-analysis__manual-import {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr);
+  grid-template-columns: minmax(180px, 1fr) auto auto;
   align-items: center;
   gap: 8px;
 }
@@ -399,21 +399,22 @@ html[data-theme="dark"] .team-workbench { --bloodline-warning: #e6cb8e; }
   display: grid;
   margin: 0;
   padding: 0;
-  grid-template-columns: repeat(6, minmax(72px, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
   list-style: none;
 }
 
 .team-analysis__manual-roster button {
   position: relative;
   display: grid;
+  grid-template-columns: 100%;
   width: 100%;
   min-height: 78px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-soft);
   color: var(--text-muted);
-  padding: 6px;
+  padding: 14px 1px 4px;
   place-items: center;
   gap: 2px;
   cursor: pointer;
@@ -560,7 +561,7 @@ html[data-theme="dark"] .team-workbench { --bloodline-warning: #e6cb8e; }
 
 .team-analysis__empty {
   display: grid;
-  min-height: 240px;
+  min-height: 64px;
   border: 1px dashed var(--border);
   border-radius: 10px;
   background: var(--surface-soft);
@@ -671,11 +672,6 @@ html[data-theme="dark"] .team-workbench { --bloodline-warning: #e6cb8e; }
 
   .team-analysis__manual-import small {
     grid-column: 1 / -1;
-  }
-
-  .team-analysis__manual-roster {
-    overflow-x: auto;
-    grid-template-columns: repeat(6, 72px);
   }
 
   .team-analysis__matchup-controls > span,

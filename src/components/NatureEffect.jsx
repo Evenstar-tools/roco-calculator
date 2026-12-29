@@ -5,11 +5,12 @@ import {
 import { StatIcon } from "./StatIcon.jsx";
 import { useLocale } from "../i18n/LocaleContext.jsx";
 
-export function NatureEffect({ natureId, placeholder = false }) {
+export function NatureEffect({ natureId, placeholder = false, hideNeutral = false }) {
   const { t } = useLocale();
   if (placeholder && natureId == null) return <div className="nature-effect nature-effect--neutral">{t("未设置")}</div>;
   const nature = getNature(natureId);
   if (!nature.upStat || !nature.downStat) {
+    if (hideNeutral) return null;
     return <div className="nature-effect nature-effect--neutral">{t("无修正")}</div>;
   }
 

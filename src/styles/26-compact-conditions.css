@@ -13,7 +13,7 @@
   .compact-skill__row.has-conditions { grid-template-columns: 16px minmax(100px, 1fr) auto 22px 34px minmax(92px, .8fr); }
 }
 .compact-skill__row > .compact-condition-trigger { max-width: 116px; }
-.compact-single-skill__meta > .compact-condition-trigger { margin-right: auto; }
+.compact-single-skill__meta > .compact-condition-trigger { min-height: 44px; }
 .compact-condition-backdrop { position: fixed; inset: 0; z-index: 1950; }
 .compact-condition-dialog { position: fixed; display: flex; flex-direction: column; min-width: 0;
   overflow: hidden; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface);
