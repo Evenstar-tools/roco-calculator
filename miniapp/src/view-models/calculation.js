@@ -109,14 +109,20 @@ export function describePowerResolution(result) {
 }
 
 export function decoratePowerResult(result) {
+  const swap = result?.gainSources?.traitFixed?.find(source => source.kind === "trait" && source.name === "换碟");
+  const discSwapSummary = swap && Number.isFinite(result.actualPower)
+    ? `换碟 +${swap.amount} · 威力 ${result.actualPower}`
+    : null;
+  const panel = discSwapSummary && result.powerSource === "automatic" &&
+    Number.isFinite(result.panelPower) && result.panelPower !== result.actualPower
+    ? ` · 面板 ${result.panelPower}` : "";
   return {
     ...result,
-    displayedPower:
-      result?.resolvedPower ??
-      result?.skillPower ??
-      result?.effectivePower ??
-      null,
-    powerSummary: describePowerResolution(result),
+    discSwapSummary,
+    displayedPower: discSwapSummary
+      ? result.actualPower
+      : result?.resolvedPower ?? result?.skillPower ?? result?.effectivePower ?? null,
+    powerSummary: discSwapSummary ? discSwapSummary + panel : describePowerResolution(result),
   };
 }
 

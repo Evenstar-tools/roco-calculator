@@ -18,6 +18,8 @@ import { starfallStacksFromMarkSlot } from "../shared/domain/marks.js";
 import { createInitialState } from "../shared/state/defaults.js";
 import { calculatorReducer } from "../shared/state/reducer.js";
 import {
+  rememberSingleSkill,
+  selectSingleSkill,
   selectSpirit,
   switchBattleForm,
   updateGlobalWeather,
@@ -590,11 +592,21 @@ export default function BattleWorkspace({
   }
 
   function updateDirection(targetDirection, value) {
-    dispatchWithUndo({
-      direction: targetDirection,
-      type: "direction/update",
-      value,
-    });
+    const action = { direction: targetDirection, type: "direction/update", value };
+    const before = store.getState();
+    // 确认同一技能来源时无需再记录一次撤回。
+    if (Object.keys(value).every(key => before.directions[targetDirection][key] === value[key])) return;
+    const side = targetDirection === "forward" ? "attacker" : "defender";
+    // 单招槽内的快照优先于方向参数。编辑后同步二者，避免连击和威力晚一招才更新。
+    if (before.mode === "single" && before.sides[side].skills.single?.skillId &&
+        (value.context || value.overrides || value.hitCount != null || value.statusTriggerCount != null)) {
+      const next = rememberSingleSkill(calculatorReducer(before, action), {
+        direction: targetDirection, side, snapshot,
+      });
+      dispatchWithUndo({ type: "state/replace", value: next.state }, { groupKey: actionUndoGroup(action) });
+      return;
+    }
+    dispatchWithUndo(action);
   }
 
   function updateNegativeStatusRepeat(value) {
@@ -619,7 +631,10 @@ export default function BattleWorkspace({
     const current = state.sides[side].skills.single;
     if (typeof value === "string" && getSkill(snapshot, current)?.id === value) return;
     clearReplacedSkillAction(side, "single", 0, current, value);
-    dispatchWithUndo({ side, type: "side/set-single-skill", value });
+    const next = selectSingleSkill(store.getState(), {
+      direction: SIDE_DIRECTIONS[side], side, skillId: value, snapshot,
+    });
+    dispatchWithUndo({ type: "state/replace", value: next.state });
   }
 
   function setFourSkill(side, index, value) {
@@ -641,6 +656,10 @@ export default function BattleWorkspace({
     }
     if (value.overrides) {
       next.overrides = { ...(entry.overrides ?? {}), ...value.overrides };
+      if (entry.powerMode === "displayed" && Object.hasOwn(value.overrides, "powerOverride")) {
+        next.powerMode = "base";
+        next.displayedPower = null;
+      }
     }
     setFourSkill(side, index, next);
   }

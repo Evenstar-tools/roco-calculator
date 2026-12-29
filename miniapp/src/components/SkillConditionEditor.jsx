@@ -190,7 +190,13 @@ export default function SkillConditionEditor({
   const regularInputs = inputs.filter((input) => input.burstSource !== true);
   const pureStatusSkill = isPureStatusSkill(skill);
   const pendingSkillData = skill?.calculationStatus === "pending-skill-data";
-  const savedMode = direction.overrides?.powerOverride?.mode;
+  const powerOverride = result?.powerSource === "legacy-displayed"
+    ? { mode: "panel", value: result.panelPower }
+    : direction.overrides?.powerOverride;
+  const savedMode = powerOverride?.mode;
+  const resetLegacy = result?.powerSource === "legacy-displayed" || direction.overrides?.powerMode === "displayed"
+    ? { powerMode: "base", displayedPower: null }
+    : null;
   const [powerMode, setPowerMode] = useState(
     savedMode === "panel" ? "panel" : "static",
   );
@@ -199,7 +205,6 @@ export default function SkillConditionEditor({
     setPowerMode(!pendingSkillData && savedMode === "panel" ? "panel" : "static");
   }, [pendingSkillData, savedMode, skill?.id]);
 
-  const powerOverride = direction.overrides?.powerOverride;
   const manualPower = powerOverride?.mode === powerMode
     ? powerOverride.value
     : null;
@@ -224,6 +229,10 @@ export default function SkillConditionEditor({
       ),
     ),
   );
+  const defaultHitCount = skill?.name === "传感器" && result?.automaticHitCount !== undefined
+    ? result.automaticHitCount
+    : Math.min(resolvedHitCountMaximum, getDefaultHitCount(skill) +
+        (editableHitCountInput ? Number(result?.automaticHitCountAdd) || 0 : 0));
   const configuredHitCount = Number(direction?.hitCount);
   const hitCount = editableHitCountInput || skill?.name === "传感器"
     ? resolvedHitCount
@@ -435,10 +444,8 @@ export default function SkillConditionEditor({
           ))}
         </View>
         <View aria-label="基础技能参数" className="condition-editor__base-reference">
-          <Text>基础威力 {basePower ?? "待补"}</Text>
-          <Text>{resolvedHitCount > 1
-            ? `技能默认 ${resolvedHitCount} 连击`
-            : "单段伤害"}</Text>
+          <Text>{result?.discSwapSummary ?? `基础威力 ${basePower ?? "待补"}`}</Text>
+          <Text>技能默认 {defaultHitCount} 连击</Text>
         </View>
         <View aria-label="威力与连击参数" className="condition-editor__manual-fields">
           <View className="condition-editor__field condition-editor__field--number">
@@ -451,6 +458,7 @@ export default function SkillConditionEditor({
                   onClick={() => onDirectionChange({
                     overrides: {
                       basePower: undefined,
+                      ...resetLegacy,
                       powerOverride: null,
                     },
                   })}
@@ -469,10 +477,13 @@ export default function SkillConditionEditor({
               max="9999"
               onInput={(event) => {
                 const raw = eventValue(event);
+                const invalidPanel = skill?.name === "广播" && powerMode === "panel" &&
+                  (!/^\d+$/u.test(raw) || Number(raw) > 9999);
                 onDirectionChange({
                   overrides: {
                     basePower: undefined,
-                    powerOverride: raw === ""
+                    ...resetLegacy,
+                    powerOverride: raw === "" || invalidPanel
                       ? null
                       : {
                           mode: powerMode,
@@ -488,7 +499,7 @@ export default function SkillConditionEditor({
           <View className="condition-editor__field condition-editor__field--number">
             <View className="condition-editor__field-heading">
               <Text className="condition-editor__label">伤害连击数</Text>
-              <Button className="condition-editor__power-reset" aria-label="恢复默认连击数" onClick={() => updateDamageHitCount(skill?.name === "传感器" && result?.automaticHitCount !== undefined ? result.automaticHitCount : Math.min(resolvedHitCountMaximum, getDefaultHitCount(skill) + (editableHitCountInput ? Number(result?.automaticHitCountAdd) || 0 : 0)), { reset: true })}>恢复默认</Button>
+              <Button className="condition-editor__power-reset" aria-label="恢复默认连击数" onClick={() => updateDamageHitCount(defaultHitCount, { reset: true })}>恢复默认</Button>
             </View>
             <View className="condition-editor__number-stepper">
             <Button className="condition-editor__step-button" aria-label="减少连击数" disabled={hitCount <= 1} onClick={() => updateDamageHitCount(hitCount - 1)}>−</Button>

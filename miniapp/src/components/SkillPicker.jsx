@@ -46,9 +46,10 @@ function SkillMeta({ skill, compact, reflectedPower }) {
     );
   }
   const reflecting = compact && Number.isFinite(reflectedPower);
-  const power = reflecting ? reflectedPower : Number(skill?.basePower);
-  const powerText = reflecting || (Number.isFinite(power) && power > 0)
-    ? compact ? power : `威力 ${power}`
+  const manual = Number.isFinite(skill?.manualPanelPower);
+  const power = reflecting ? reflectedPower : manual ? skill.manualPanelPower : Number(skill?.basePower);
+  const powerText = reflecting || manual || (Number.isFinite(power) && power > 0)
+    ? compact ? power : `${manual ? "显示威力" : "威力"} ${power}`
     : "辅助";
   const cost = Number(skill?.cost);
 
@@ -109,6 +110,8 @@ export default function SkillPicker({
           fallbackSkill.skillCategory ?? fallbackSkill.category,
         cost: fallbackSkill.skillCost ?? fallbackSkill.cost,
         name: fallbackName,
+        manualPanelPower: fallbackSkill.powerSource === "manual-panel" || fallbackSkill.powerSource === "legacy-displayed"
+          ? fallbackSkill.panelPower : null,
         type: fallbackSkill.skillType ?? fallbackSkill.type,
       }
     : null;
