@@ -16,6 +16,15 @@ const snapshot = {
 };
 
 describe("技能承伤对比", () => {
+  test.each(["forward", "reverse"])("%s 硬门不以承伤模板的默认技能代替对手出招，旧规则固定威力仍能比较", async direction => {
+    const attack = { ...snapshot.skills[0], name: "硬门", basePower: 90 };
+    const current = { ...snapshot, skills: [{ ...attack, s6CardRule: true }] };
+    const state = createInitialState(current);
+    const compare = data => createSkillDamageRanking({ snapshot: data, state, direction, scope: "all" });
+    expect(await compare(current)).toMatchObject({ rows: [], issue: expect.stringContaining("依赖对手") });
+    expect((await compare({ ...snapshot, skills: [attack] })).rows).toHaveLength(3);
+  });
+
   test.each(["forward", "reverse"])("%s 承伤榜遵守未接入特性守门，防方未使用的待确认技能不阻断攻击", async direction => {
     const state = createInitialState(snapshot);
     const sourceSide = direction === "forward" ? "attacker" : "defender";
@@ -24,6 +33,7 @@ describe("技能承伤对比", () => {
       ? { ...spirit, calculationStatus: "pending-s5-mechanics" } : spirit) };
     const blocked = await createSkillDamageRanking({ snapshot: pending, state, direction, scope: "all" });
     expect(blocked.rows).toEqual([]);
+    expect(blocked.issue).toContain("S5 特性尚未接入");
     expect(blocked.excluded.every(row => row.reason.includes("S5 特性尚未接入"))).toBe(true);
     state.sides[sourceSide].ignoreTraits = true;
     expect((await createSkillDamageRanking({ snapshot: pending, state, direction, scope: "all" })).rows).toHaveLength(3);
@@ -40,6 +50,20 @@ describe("技能承伤对比", () => {
     expect(damageComparisonIssue(current, state, direction)).toBe(reason);
     const ranking = await createSkillDamageRanking({ snapshot: current, state, direction, scope: "all" });
     expect(ranking).toMatchObject({ issue: reason, rows: [], excluded: [] });
+  });
+
+  test.each(["forward", "reverse"])("%s 承伤榜区分全部缺条件与筛选无结果", async direction => {
+    const data = { ...snapshot, skills: [{ ...snapshot.skills[0], name: "灾厄", type: "恶", category: "physical", basePower: 60 }] };
+    const state = createInitialState(data);
+    const options = { snapshot: data, state, direction, scope: "all" };
+    expect(await createSkillDamageRanking(options)).toMatchObject({
+      rows: [], issue: "默认对自身造成伤害，开启应对后计算对敌伤害",
+    });
+    state.directions[direction].context.counterTriggered = true;
+    const resolved = await createSkillDamageRanking(options);
+    expect(resolved.issue).toBeNull();
+    expect(resolved.rows).toHaveLength(3);
+    expect(filterSkillDamageRanking(resolved.rows, { query: "无匹配项" })).toEqual([]);
   });
 
   test("固定模板收敛为三种配点，保留动态模板且不改变独立耐久榜", async () => {
@@ -207,6 +231,7 @@ describe("技能承伤对比", () => {
     const state = createInitialState(data);
     const ranking = await createSkillDamageRanking({ snapshot: data, state });
     expect(ranking.rows).toEqual([]);
+    expect(ranking.issueKind).toBe("no-direct-damage");
     expect(ranking.excluded).toHaveLength(3);
     expect(ranking.excluded.every((row) => row.reason === "该技能无直接伤害")).toBe(true);
   });

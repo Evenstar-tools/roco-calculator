@@ -14,6 +14,16 @@ describe("skill presentation", () => {
     })).toBe("\u901f\u5ea6 140 \u2212 110 = 30 \u2192 \u5a01\u529b 90");
   });
 
+  test.each([0, 37])("手动显示威力后的星陨追加伤害 %i 不作为技能威力变化", (additional) => {
+    expect(describeSkillResolution({
+      formulaSteps: [
+        { label: "手动显示威力", source: "battle-input", before: 149, after: 149 },
+        { label: "等级系数与攻防比", source: "damage-formula-v1", before: 40473, after: 193 },
+        { label: "星陨追加伤害", source: "reviewed-rule:starfall-v1", before: 193, after: additional },
+      ],
+    })).toBeNull();
+  });
+
   test("describes adjacent displayed power", () => {
     expect(describeSkillResolution({
       formulaSteps: [{
