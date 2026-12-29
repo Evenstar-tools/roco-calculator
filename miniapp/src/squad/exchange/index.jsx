@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import { readCode } from "../model.js";
+import { importHint } from "../../state/import-hint.js";
 import { clipboard, scanLabel, scanLineup, cancelled } from "./host.js";
 import Preview from "./Preview.jsx";
 import Share from "./Share.jsx";
@@ -16,12 +17,14 @@ export default function Exchange({ code, setCode, setError, team, snapshot, atte
   function edit(value) {
     request.current++;
     setBusy("");
-    setError("");
+    setError(importHint(value, "squad"));
     setPreview(null);
     setCode(value);
   }
 
   function parse(value) {
+    const hint = importHint(value, "squad");
+    if (hint) return setError(hint);
     attempt(() => {
       const draft = readCode(value, snapshot);
       edit(value);
@@ -56,7 +59,7 @@ export default function Exchange({ code, setCode, setError, team, snapshot, atte
   return <View className="sq-card sq-ex">
     <View className="sq-row">
       <Text className="sq-strong sq-fit">导入新队伍</Text>
-      <Text className="sq-secondary">不支持计算对局码</Text>
+      <Text className="sq-secondary">阵容码或官方分享链接</Text>
     </View>
     <Textarea className="sq-ex-input" aria-label="阵容码或分享链接" maxlength={-1}
       placeholder="游戏或千岛阵容码、官方分享链接" value={code}
@@ -67,7 +70,7 @@ export default function Exchange({ code, setCode, setError, team, snapshot, atte
       {scan && <Button className="sq-btn sq-fit" disabled={busy === "paste"}
         onClick={() => busy === "scan" ? edit(code) : receive("scan")}>
         {busy === "scan" ? "取消扫码" : scan}</Button>}
-      <Button className="sq-btn sq-fit sq-primary" disabled={!code.trim() || !!busy}
+      <Button className="sq-btn sq-fit sq-primary" disabled={!code.trim() || !!busy || !!importHint(code, "squad")}
         onClick={() => parse(code)}>预览阵容</Button>
     </View>
     <View className="sq-rule" />

@@ -5,6 +5,7 @@ import { closeSquad, squadConnection } from "../services/squad-bridge.js";
 import { abilityConnection, openAbility } from "../services/ability-bridge.js";
 import { createRuntimeTaro } from "../services/runtime-taro.js";
 import { getSnapshotIndexes } from "../shared/domain/snapshot-indexes.js";
+import { battleSeats } from "../state/battle-seats.js";
 import { activeTeam, addToEmpty, applyMember, availableCandidates, canRestore, changeMember, changeTeam, emptyTeam,
   loadCandidates, loadSquad, memberFrom, moveMember, pickMember, restoreBattle, saveSquad, toggleCandidate,
   trainedMember } from "./model.js";
@@ -30,7 +31,6 @@ export default function SquadPage() {
   </View>;
 }
 
-const sides = [["attacker", "攻击方"], ["defender", "防御方"]];
 const nameOf = s => s?.fullName ?? s?.name ?? "数据待更新";
 const slotName = s => nameOf(s).replace(/（([^（）]+?)(?:附近)?的样子）$/u, "·$1");
 const input = event => event.detail?.value ?? event.target?.value ?? "";
@@ -59,6 +59,8 @@ function Workspace({ ctx, loaded, storage }) {
   useEffect(() => () => { training.current = null; }, []);
   const [undoBattle, setUndoBattle] = useState(() => canRestore(ctx.store));
   const { snapshot, petImages, store } = ctx;
+  const battle = store.getState();
+  const sides = battleSeats(battle);
   const { spirits } = getSnapshotIndexes(snapshot);
   const team = activeTeam(state), member = team.members[team.slot], spirit = spirits[member?.spiritId];
   const editing = panel === "member" || panel === "analysis";
@@ -123,9 +125,8 @@ function Workspace({ ctx, loaded, storage }) {
       show("member");
       return;
     }
-    save(changeTeam(state, { slot }), false);
-    if (team.members[slot]) show("member");
-    else browse();
+    if (slot !== team.slot) save(changeTeam(state, { slot }), false);
+    show("member");
   }
   function propose(next, from) {
     if (!next || currentState.current !== state) return;
@@ -188,7 +189,7 @@ function Workspace({ ctx, loaded, storage }) {
   const title = { pick: analysisSlot == null ? "选择精灵" : "换人候选", compare: "换人对比", code: "阵容码" }[panel];
 
   return <>
-    <View className="sq-head">
+    <View className={editing && !matchOpen && nameDraft === null ? "sq-head sq-actions" : "sq-head"}>
       {matchOpen ? <>
         <Button className="sq-btn" onClick={() => setMatchOpen(false)}>返回</Button>
         <Text className="sq-strong">队伍对位</Text>
@@ -203,9 +204,11 @@ function Workspace({ ctx, loaded, storage }) {
           <View className="sq-title"><Text className="sq-cut">{team.name}</Text><Text>⌄</Text></View>
         </Picker></View>
         <Button className="sq-btn" onClick={manage}>管理</Button>
-        <Button className="sq-btn" onClick={() => { setCode(""); show("code"); }}>阵容码</Button>
-        <Button className="sq-btn" disabled={!history.current.length}
-          onClick={() => { if (history.current.length) save(history.current.pop(), false); }}>撤回</Button>
+        <Button className="sq-btn sq-code" aria-label="阵容码" onClick={() => { setCode(""); show("code"); }}>
+          <View className="sq-code-icon" aria-hidden="true" />阵容码
+        </Button>
+        <Button className="sq-btn sq-revert" aria-label="撤回" disabled={!history.current.length}
+          onClick={() => { if (history.current.length) save(history.current.pop(), false); }}>↶</Button>
       </> : <>
         <Button className="sq-btn" onClick={back}>返回</Button>
         <Text className="sq-strong">{title}</Text>
@@ -233,7 +236,7 @@ function Workspace({ ctx, loaded, storage }) {
               const s = spirits[m?.spiritId];
               return <Button key={i} aria-label={"第" + (i + 1) + "位 " + (m ? nameOf(s) : "添加精灵")}
                 aria-pressed={panel === "member" && i === team.slot}
-                className={"sq-slot" + (panel === "member" && i === team.slot ? " sq-on" : "")}
+                className={"sq-slot" + (m ? "" : " sq-vacant") + (panel === "member" && i === team.slot ? " sq-on" : "")}
                 onClick={() => chooseSlot(i)}>
                 <Text className="sq-num">{i + 1}</Text>
                 {m ? <><Portrait spirit={s} petImages={petImages} />
@@ -246,7 +249,8 @@ function Workspace({ ctx, loaded, storage }) {
             <Button className="sq-btn" onClick={() => setMoving(false)}>取消</Button>
           </View> : <View className="sq-tabs">
             <Button className={"sq-tab" + (panel === "member" ? " sq-active" : "")} onClick={() => show("member")}>队员配置</Button>
-            <Button className={"sq-tab" + (panel === "analysis" ? " sq-active" : "")} onClick={() => show("analysis")}>队伍分析 · {team.members.filter(Boolean).length}/6</Button>
+            <Button className={"sq-tab" + (panel === "analysis" ? " sq-active" : "")}
+              aria-label={`队伍分析 · ${occupied.length}/6`} onClick={() => show("analysis")}>分析 {occupied.length}/6</Button>
             {panel === "member" && member && <Button className="sq-tab sq-match-tab" onClick={() => setMoving(true)}>调位</Button>}
             <Button className="sq-tab sq-match-tab" disabled={!occupied.length} onClick={() => { training.current = null; setMatchOpen(true); }}>对位</Button>
           </View>}
@@ -256,15 +260,30 @@ function Workspace({ ctx, loaded, storage }) {
               if (!restoreBattle(store)) setError("计算器已更改，保留当前配置");
               setUndoBattle(false);
             }}>撤回上次代入</Button>}
-            {spirit ? <Editor {...{ snapshot, member, spirit, change, attempt, browse, train }} /> :
-              <Button className="sq-btn sq-primary" onClick={browse}>＋ 选择第 {team.slot + 1} 位精灵</Button>}
-            <View className="sq-group sq-import">
-              <Text className="sq-secondary">复制自</Text>
-              {sides.map(([side, label]) => {
-                const config = store.getState().sides[side];
-                return <Button className="sq-btn sq-fit" key={side} aria-label={"复制" + label}
+            {spirit && <Editor {...{ snapshot, member, spirit, change, attempt, browse, train }} />}
+            <View className="sq-card sq-import">
+              {!spirit && <View className="sq-vacancy">
+                <View className="sq-row">
+                  <Text className="sq-strong sq-fit">第 {team.slot + 1} 位</Text>
+                  <Text className="sq-secondary">空位</Text>
+                </View>
+                <Button className="sq-btn sq-primary" onClick={browse}>
+                  <View className="sq-lens" aria-hidden="true" />从图鉴选择
+                </Button>
+              </View>}
+              <Text className="sq-strong">从当前对局复制</Text>
+              {sides.map(({ side, role, position }) => {
+                const config = battle.sides[side];
+                const pet = spirits[config.spiritId];
+                return <Button className="sq-btn sq-copy" key={side} aria-label={`复制${role} · ${position}${nameOf(pet)}`}
                   onClick={() => attempt(() => propose(memberFrom(snapshot, config), "member"))}>
-                  <Text className="sq-cut">{label} · {nameOf(spirits[config.spiritId])}</Text></Button>;
+                  <Portrait spirit={pet} petImages={petImages} />
+                  <View className="sq-fit">
+                    <View className="sq-strong">{nameOf(pet)}</View>
+                    <Text className="sq-secondary"><Text className={role === "出招" ? "sq-source" : "sq-target-role"}>{role}</Text> · {position}</Text>
+                  </View>
+                  <Text className="sq-copy-link">复制 ›</Text>
+                </Button>;
               })}
             </View>
             {member && <Button className="sq-btn sq-remove" onClick={remove}>移出队伍</Button>}
@@ -273,7 +292,7 @@ function Workspace({ ctx, loaded, storage }) {
         {panel === "pick" && <SearchList {...{ ctx, query, setQuery, team, shortlist, candidates }}
           onStar={id => setShortlist(toggleCandidate(ctx, storage, shortlist, id))}
           onPick={id => attempt(() => propose(pickMember(ctx, id), "pick"))} />}
-        {panel === "compare" && <Candidate {...{ snapshot, petImages }} team={{ ...team, slot: candidate.slot }} next={candidate.member}
+        {panel === "compare" && <Candidate {...{ snapshot, petImages }} starred={candidates.includes(candidate.member.spiritId)} team={{ ...team, slot: candidate.slot }} next={candidate.member}
           wish={candidate.origin === "analysis" && analysis.mode === "进攻" && !!analysis.wish} />}
         {panel === "code" && <Exchange {...{ code, setCode, setError, team, snapshot, attempt, addTeam }}
           onUpdateTeam={next => save(changeTeam(state, next))} />}
@@ -283,8 +302,8 @@ function Workspace({ ctx, loaded, storage }) {
       <View className="sq-main"><Matchup ctx={ctx} team={team} teams={state.teams} draft={matchDraft} /></View>
     </ScrollView>}
     {!matchOpen && panel === "member" && spirit && <View className="sq-footer">
-      {sides.map(([side, label]) => <Button key={side} className={"sq-btn sq-" + side}
-        onClick={() => apply(side)}>设为{label}</Button>)}
+      {sides.map(({ side, role, position }, i) => <Button key={side} className={"sq-btn sq-" + (i ? "defender" : "attacker")}
+        onClick={() => apply(side)}>代入{position} · {role}</Button>)}
     </View>}
     {panel === "compare" && <View className="sq-footer">
       <Button className="sq-btn" onClick={back}>取消</Button>

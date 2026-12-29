@@ -45,15 +45,16 @@ import {
   restorePersistedStatusAction,
   restoreResultAction,
 } from "../state/result-action-history.js";
-import { createUndoHistory } from "../state/undo-history.js";
+import { createUndoHistory, undoLabel } from "../state/undo-history.js";
 import { createCalculationView } from "../view-models/calculation.js";
-import { createConditionSummary } from "../view-models/condition-summary.js";
+import { createConditionSummary, linkedChargeControl } from "../view-models/condition-summary.js";
 import { createDirectionTraitViews } from "../view-models/traits.js";
 import { isEnemyStarfallTraitControl } from "../shared/domain/trait-runtime.js";
 import { createResultActions } from "../view-models/result-actions.js";
 import { createShareSummary } from "../view-models/share-summary.js";
 import { createSkillPresentation } from "../view-models/skill-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
+import { createCombatantView } from "../view-models/combatant.js";
 import CombatantCard from "./CombatantCard.jsx";
 import BattleAdvancedEditor from "./BattleAdvancedEditor.jsx";
 import { openAbility } from "../services/ability-bridge.js";
@@ -97,7 +98,7 @@ function nestedKeys(value, prefix = "") {
 }
 
 function actionUndoGroup(action) {
-  if (!action || action.type === "mode/set" || action.type === "state/replace") {
+  if (!action || ["mode/set", "direction/activate", "state/replace"].includes(action.type)) {
     return null;
   }
   const scope = [
@@ -211,8 +212,8 @@ export default function BattleWorkspace({
   const [comparisonPreferences, setComparisonPreferences] = useState(null);
   const [comparisonUndo, setComparisonUndo] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null);
-  const [direction, setDirection] = useState(initialDirection);
   const [swapping, setSwapping] = useState(false);
+  const [stagesOpen, setStagesOpen] = useState(false);
   const [quickUndoDepth, setQuickUndoDepth] = useState(0);
   const quickUndoHistoryRef = useRef(createUndoHistory({
     coalesceMs: 400,
@@ -226,6 +227,7 @@ export default function BattleWorkspace({
     store.getState,
     store.getState,
   );
+  const direction = state.activeDirection ?? initialDirection;
   const attacker = resolveBattleSpirit(snapshot, state.sides.attacker);
   const defender = resolveBattleSpirit(snapshot, state.sides.defender);
   const calculations = {
@@ -233,6 +235,10 @@ export default function BattleWorkspace({
     reverse: createCalculationView(snapshot, state, "reverse"),
   };
   const calculation = calculations[direction];
+  const panelsBySide = compactDemo ? {
+    attacker: attacker && createCombatantView(snapshot, state.sides.attacker),
+    defender: defender && createCombatantView(snapshot, state.sides.defender),
+  } : {};
   const sharePayloadMeta = encodeSharePayloadWithMeta(state, {
     direction,
   });
@@ -299,6 +305,7 @@ export default function BattleWorkspace({
     state,
     direction,
   );
+  const linkedCharge = linkedChargeControl(state, traitViews.attacker, setTraitValue);
   function homeLevelControl(side) {
     if (!supportsS5PreviewBattleLevel(snapshot, state.sides[side])) return null;
     const view = Object.values(traitViews).find(entry => entry?.ownerSide === side);
@@ -365,6 +372,7 @@ export default function BattleWorkspace({
     state,
   });
   const conditionSummary = createConditionSummary({
+    view: calculation,
     includeHealth: !compactDemo,
     direction,
     skill: selectedSkill,
@@ -423,6 +431,13 @@ export default function BattleWorkspace({
     }
   }, [quickUndoEnabled, store]);
 
+  useEffect(() => {
+    if (!quickUndoEnabled) return;
+    return store.subscribeApplication?.(event => {
+      setQuickUndoDepth(quickUndoHistoryRef.current.syncApplication(event));
+    });
+  }, [store, quickUndoEnabled]);
+
   function recordQuickUndo(options = {}) {
     if (quickUndoEnabled) {
       quickUndoHistoryRef.current.record(store.getState(), options);
@@ -431,23 +446,24 @@ export default function BattleWorkspace({
   }
 
   function dispatchWithUndo(action, options = {}) {
-    if (options.rememberSide && store.getState().sides[options.rememberSide]?.battleForm) {
-      options = { ...options, rememberSide: null };
-    }
-    if (action.type !== "mode/set") {
-      recordQuickUndo({
-        groupKey: actionUndoGroup(action),
-        ...options,
-      });
-    }
+    recordQuickUndo({
+      groupKey: actionUndoGroup(action),
+      label: undoLabel(action),
+      ...options,
+    });
     store.dispatch(action);
+  }
+
+  function setDirection(value) {
+    if ((store.getState().activeDirection ?? initialDirection) !== value) {
+      dispatchWithUndo({ type: "direction/activate", value });
+    }
   }
 
   function undoLastChange() {
     const previous = quickUndoHistoryRef.current.undo();
     if (!previous) return;
-    store.dispatch({ type: "state/replace", value: previous.state });
-    for (const side of previous.rememberSides) onPresetAllocationChange?.(previous.state.sides[side]);
+    store.dispatch({ type: "state/replace", value: { ...previous.state, mode: store.getState().mode } });
     setQuickUndoDepth(quickUndoHistoryRef.current.size());
   }
 
@@ -473,13 +489,13 @@ export default function BattleWorkspace({
         sides: { ...result.state.sides, [side]: selected.sides[side] },
         negativeStatuses: initialState.negativeStatuses,
       },
-    });
+    }, { label: "换宠" });
   }
 
   function setForm(side, spiritId) {
     const current = store.getState();
     const result = switchBattleForm(current, { side, spiritId, snapshot });
-    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state });
+    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, { label: "形态" });
   }
 
   function resetBattleState(nextState = store.getState()) {
@@ -493,13 +509,11 @@ export default function BattleWorkspace({
   }
 
   function setNature(side, value) {
-    dispatchWithUndo({ type: "side/set-nature", side, value }, { rememberSide: side });
-    if (!store.getState().sides[side].battleForm) onPresetAllocationChange?.(store.getState().sides[side]);
+    dispatchWithUndo({ type: "side/set-nature", side, value });
   }
 
   function setIv(side, stat, value) {
-    dispatchWithUndo({ type: "side/set-iv", side, stat, value }, { rememberSide: side });
-    if (!store.getState().sides[side].battleForm) onPresetAllocationChange?.(store.getState().sides[side]);
+    dispatchWithUndo({ type: "side/set-iv", side, stat, value });
   }
 
   function setTraitValue(side, key, value, control) {
@@ -517,7 +531,9 @@ export default function BattleWorkspace({
         }
         return synchronizeS5PreviewSkillUse(updated, { side, control, value, snapshot });
       });
-      if (next !== current) dispatchWithUndo({ type: "state/replace", value: next });
+      if (next !== current) dispatchWithUndo({ type: "state/replace", value: next }, {
+        label: control.contextKey === "attackerTraitS5ChargeCount" ? "聚能" : "特性",
+      });
       return;
     }
     if (control?.contextKey === "enemyTotalSkillCost") {
@@ -533,7 +549,7 @@ export default function BattleWorkspace({
     }
     if (control?.scope === "battle") {
       const previousValue = state.directions[direction].context?.[control.id];
-      recordQuickUndo();
+      recordQuickUndo({ label: "特性" });
       store.dispatch({
         direction,
         key: control.id,
@@ -611,7 +627,7 @@ export default function BattleWorkspace({
       const next = rememberSingleSkill(calculatorReducer(before, action), {
         direction: targetDirection, side, snapshot,
       });
-      dispatchWithUndo({ type: "state/replace", value: next.state }, { groupKey: actionUndoGroup(action) });
+      dispatchWithUndo({ type: "state/replace", value: next.state }, { groupKey: actionUndoGroup(action), label: undoLabel(action) });
       return;
     }
     dispatchWithUndo(action);
@@ -642,7 +658,7 @@ export default function BattleWorkspace({
     const next = selectSingleSkill(store.getState(), {
       direction: SIDE_DIRECTIONS[side], side, skillId: value, snapshot,
     });
-    dispatchWithUndo({ type: "state/replace", value: next.state });
+    dispatchWithUndo({ type: "state/replace", value: { ...next.state, activeDirection: SIDE_DIRECTIONS[side] } }, { label: "换招" });
   }
 
   function setFourSkill(side, index, value) {
@@ -650,18 +666,15 @@ export default function BattleWorkspace({
     if (typeof value === "string" && getSkill(snapshot, current)?.id === value) return;
     clearReplacedSkillAction(side, "four", index, current, value);
     const action = { index, side, type: "side/set-four-skill", value };
-    if (current == null && typeof value === "string") {
-      // 填空槽时把选招和聚焦记成同一步，撤回直接回到原技能。
-      const next = calculatorReducer(store.getState(), action);
-      const focused = calculatorReducer(next, {
-        type: "direction/update",
-        direction: SIDE_DIRECTIONS[side],
-        value: { selectedDamageSource: "skill", selectedSkillIndex: index },
-      });
-      dispatchWithUndo({ type: "state/replace", value: focused });
-      return;
-    }
-    dispatchWithUndo(action);
+    // Replacing a skill and selecting its slot are one reversible action.
+    const next = calculatorReducer(store.getState(), action);
+    const activeDirection = SIDE_DIRECTIONS[side];
+    const focused = calculatorReducer(next, {
+      type: "direction/update",
+      direction: activeDirection,
+      value: { selectedDamageSource: "skill", selectedSkillIndex: index },
+    });
+    dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, { label: "换招" });
   }
 
   // Transfer the whole slot (including overrides) and keep the same skill selected.
@@ -686,7 +699,7 @@ export default function BattleWorkspace({
         sides: { ...current.sides, [activeSide]: { ...side, skills: { ...side.skills, four } } },
         directions: { ...current.directions, [direction]: { ...selected, selectedSkillIndex: to } },
       },
-    });
+    }, { label: "排序" });
   }
 
   useEffect(() => setSwapping(false), [direction, state, activeLayer]);
@@ -1184,13 +1197,14 @@ export default function BattleWorkspace({
   return (
     <View
       className={compactDemo
-        ? "battle-workspace battle-workspace--compact-demo"
+        ? "battle-workspace battle-workspace--compact-demo" + (state.mode === "four" ? " workspace--four" : " workspace--one") + (stagesOpen ? " stages-open" : "")
         : "battle-workspace"}
     >
       <View className="workspace-layout">
         <View className="workspace-layout__main">
           <View aria-label="对战对象" className="battle-workspace__duel">
             <CombatantCard
+              panel={panelsBySide.attacker}
               active={direction === "forward"}
               sideLabel={labels.attacker}
               configuration={state.sides.attacker}
@@ -1225,6 +1239,7 @@ export default function BattleWorkspace({
               }}
             />
             <CombatantCard
+              panel={panelsBySide.defender}
               active={direction === "reverse"}
               sideLabel={labels.defender}
               configuration={state.sides.defender}
@@ -1308,6 +1323,29 @@ export default function BattleWorkspace({
           </View>
 
           {compactDemo ? (
+            <View className="duel-rail">
+              <View className="rail-speeds">
+                <Text className="rail-caption">双方参数</Text>
+                {["attacker", "defender"].map(side => (
+                  <Button className={side === activeSide ? "rail-side is-source" : "rail-side"}
+                    key={side} aria-label={`调整${labels[side]}速度和参数`} hoverClass="button-hover"
+                    onClick={() => setActiveLayer("parameter-" + side)}>
+                    速 {panelsBySide[side]?.stats?.find(item => item.key === "speed")?.panel ?? "—"}
+                  </Button>
+                ))}
+              </View>
+              <Button className="rail-stage" aria-label="调整攻防层数" aria-expanded={stagesOpen}
+                onClick={() => setStagesOpen(open => !open)} hoverClass="button-hover">
+                攻 {activeDirectionState.overrides?.attackLevelStage ?? 0} · 防 {activeDirectionState.overrides?.defenseLevelStage ?? 0}
+                <Text aria-hidden="true" className={stagesOpen ? "fold-mark is-up" : "fold-mark"} />
+              </Button>
+              <Button className="rail-conditions" onClick={openConditions} aria-label="查看本场条件"
+                hoverClass="button-hover">
+                {conditionSummary.count > 0 ? `条件 ${conditionSummary.count} 项` : "战斗条件"} ›
+              </Button>
+            </View>
+          ) : null}
+          {compactDemo ? (
             <ActiveAbilityStageBar
               direction={direction}
               onChange={(role, value) => updateDirection(direction, {
@@ -1351,7 +1389,7 @@ export default function BattleWorkspace({
           <View className="workspace-section workspace-section--skills">
             <View aria-label="技能操作" className="skills-toolbar">
               <ModeSwitch
-                onChange={(value) => store.dispatch({ type: "mode/set", value })}
+                onChange={(value) => value !== state.mode && store.dispatch({ type: "mode/set", value })}
                 value={state.mode}
               />
               {state.mode === "four" && selectedSkill && !activeSelectedEntry?.fixedSlotSource ? (
@@ -1382,7 +1420,7 @@ export default function BattleWorkspace({
                       onClick={undoLastChange}
                     >
                       <Text aria-hidden="true" className="quick-undo__icon">↶</Text>
-                      <Text className="quick-undo__label">撤回</Text>
+                      <Text className="quick-undo__label"><Text className={quickUndoDepth && teamAnalysisEnabled ? "undo-prefix" : ""}>撤回</Text><Text>{quickUndoHistoryRef.current.peekLabel()}</Text></Text>
                     </Button>
                   ) : null}
                 </View>
@@ -1486,6 +1524,7 @@ export default function BattleWorkspace({
                   </Text>
                 </View> : null}
                 <SkillConditionEditor
+                  linkedCharge={linkedCharge}
                   collapsible={compactDemo}
                   context={conditionContext}
                   direction={conditionDirection}
@@ -1601,7 +1640,13 @@ export default function BattleWorkspace({
 
       {parameterSide ? (
         <CombatantParameterSheet
+          showSkillIcons={showSkillIcons}
           sideLabel={labels[parameterSide]}
+          calculation={calculation}
+          imageUrl={getSpiritImageUrl(petImages, parameterSide === "attacker" ? attacker : defender)}
+          onSavePreset={onPresetAllocationChange && !state.sides[parameterSide].battleForm
+            ? () => onPresetAllocationChange(store.getState().sides[parameterSide])
+            : undefined}
           configuration={state.sides[parameterSide]}
           onAnalyze={() => openAbility({
             snapshot,
@@ -1609,8 +1654,7 @@ export default function BattleWorkspace({
             side: parameterSide,
             onApply: (next) => {
               if (store.getState() !== state) return false;
-              dispatchWithUndo({ type: "state/replace", value: next }, { rememberSide: parameterSide });
-              if (!next.sides[parameterSide].battleForm) onPresetAllocationChange?.(next.sides[parameterSide]);
+              dispatchWithUndo({ type: "state/replace", value: next }, { label: "培养" });
               return true;
             },
           })}
@@ -1624,6 +1668,7 @@ export default function BattleWorkspace({
       ) : null}
 
       <TeamTypeAnalysisSheet
+        store={store}
         members={teamAnalysisMembers}
         onClose={() => setActiveLayer(null)}
         onMembersChange={onTeamAnalysisMembersChange}
@@ -1633,6 +1678,7 @@ export default function BattleWorkspace({
       />
 
       <ResultSheet
+        linkedCharge={linkedCharge}
         actions={resultActions}
         activeActionKeys={activeActionKeys}
         actionFeedback={actionFeedback}
@@ -1696,9 +1742,8 @@ export default function BattleWorkspace({
             return;
           }
           const value = importDamageComparisonCandidate({ snapshot, ...comparisonSource, spirit, templateId, selectedSkillIndex, inheritTargetStatuses });
-          dispatchWithUndo({ type: "state/replace", value });
+          dispatchWithUndo({ type: "state/replace", value: { ...value, activeDirection: comparisonSource.direction } }, { label: "代入" });
           setComparisonUndo({ before, after: store.getState() });
-          setDirection(comparisonSource.direction);
           setActiveLayer(null);
         }}
       /> : null}

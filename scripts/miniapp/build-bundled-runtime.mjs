@@ -165,10 +165,33 @@ const bundledRuntime = {
   skills,
   spirits,
 };
+
+// Repeated IDs, paths and rule text can be farther apart than DEFLATE's
+// window. Work on JSON string tokens only, preserving keys, order and escapes.
+function packRuntime(json) {
+  const token = /"(?:[^"\\]|\\.)*"/g;
+  const counts = new Map();
+  for (const [value] of json.matchAll(token)) {
+    if (value.length >= 8) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  const strings = [];
+  const body = json.replace(token, (value) => {
+    const count = counts.get(value);
+    if (typeof count === "string") return count;
+    if (!(count > 1)) return value;
+    // Raw control characters cannot occur in JSON.stringify output.
+    const ref = "\x01" + strings.length.toString(36) + ";";
+    strings.push(value);
+    counts.set(value, ref);
+    return ref;
+  });
+  return strings.length ? "\x01" + strings.join("\n") + "\n\n" + body : json;
+}
+
 const output = `${JSON.stringify(bundledRuntime)}\n`;
 writeFileSync(outputPath, output, "utf8");
 const compressedOutput = `export default ${JSON.stringify(
-  deflateRawSync(Buffer.from(output.trim(), "utf8"), { level: 9 }).toString(
+  deflateRawSync(Buffer.from(packRuntime(output.trim()), "utf8"), { level: 9 }).toString(
     "base64",
   ),
 )};\n`;

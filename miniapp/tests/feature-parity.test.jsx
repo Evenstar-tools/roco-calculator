@@ -470,10 +470,13 @@ describe("mini-program desktop feature parity", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "关闭伤害结果" }));
-    fireEvent.click(screen.getByRole("button", { name: "选择攻击方技能 2" }));
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "关闭攻击方技能 2选项" })[1],
-    );
+    const replace = screen.getByRole("button", { name: "选择攻击方技能 2" });
+    const oldIndex = store.getState().directions.forward.selectedSkillIndex;
+    fireEvent.click(replace);
+    fireEvent.click(screen.getAllByRole("button", { name: "关闭攻击方技能 2选项" })[1]);
+    expect(store.getState().directions.forward.selectedSkillIndex).toBe(oldIndex);
+    fireEvent.click(replace.closest(".slot-pair").querySelector(".slot-main .skill-picker__name"));
+    expect(store.getState().directions.forward.selectedSkillIndex).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "展开伤害结果" }));
     const attackResult = createCalculationView(
       snapshot,

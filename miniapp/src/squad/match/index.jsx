@@ -14,7 +14,7 @@ function Details({ chart, attacker, defender, cell, expanded, setExpanded }) {
   const { multiplier, skillName, skillType, sourceKind } = cell;
   const incoming = expanded ? resistances(chart, defender.types) : [];
   const weak = expanded ? resistances(chart, defender.types, true) : [];
-  return <View className="sq-card sm-detail" aria-label="单元格详情">
+  return <View className={expanded ? "sq-card sm-detail" : "sq-card sm-detail sm-pinned"} aria-label="单元格详情">
     <View className="sm-names">
       <Text>{attacker.slotIndex + 1} · {attacker.name}</Text>
       <Text className="sq-secondary">→</Text>
@@ -74,6 +74,7 @@ function Matrix({ ctx, team, opponent, ownSlot, select, view, setView }) {
       <Button aria-pressed={wish} aria-label="计入愿力冲击" className={"sq-btn" + (wish ? " sq-on" : "")}
         onClick={() => setView({ ...view, wish: !wish })}>{wish ? "✓ " : "＋ "}愿力冲击</Button>
     </View>
+    <View className="sm-board">
     <Details chart={snapshot.typeChart} attacker={attackers[row]} defender={defenders[col]} cell={cells[row][col]}
       expanded={expanded} setExpanded={value => setView({ ...view, expanded: value })} />
     <View className="sm-matrix" aria-label="队伍六乘六对位">
@@ -92,6 +93,7 @@ function Matrix({ ctx, team, opponent, ownSlot, select, view, setView }) {
           </Button>;
         })}
       </View>)}
+    </View>
     </View>
     <Text className="sm-note">最高属性倍率{cells.some(r => r.some(v => v.multiplier == null)) ? " · — 暂无结果" : ""}</Text>
     {skipped > 0 && <Text className="sq-bad">{skipped} 位资料不全，未纳入对位</Text>}

@@ -56,7 +56,7 @@ export function activateEntry({ snapshot, store }, spiritId, entry, side) {
   const { state } = selectSpirit(store.getState(), {
     snapshot, initialState: createInitialState(snapshot), side, spiritId, personalConfiguration,
   });
-  store.dispatch({ type: "state/replace", value: state });
+  store.dispatch({ type: "state/replace", value: state, application: "apply" });
 }
 
 export function exportLibrary(snapshot, { configLibrary, favoriteIds }, selectedIds) {

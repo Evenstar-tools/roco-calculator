@@ -83,10 +83,12 @@ export function createFavoritesRepository({ storage }) {
       if (!validIds.has(spiritId)) {
         return [...favoriteIds];
       }
-      favoriteIds = favoriteIds.includes(spiritId)
+      const next = favoriteIds.includes(spiritId)
         ? favoriteIds.filter((id) => id !== spiritId)
         : [...favoriteIds, spiritId];
-      return persist();
+      storage.set(MINIAPP_FAVORITES_KEY, next);
+      favoriteIds = next;
+      return [...next];
     },
 
     replace(ids) {

@@ -21,7 +21,7 @@ export default function SkillSlots({
   return (
     <View
       aria-label={`${label}四技能`}
-      className="skill-slots skill-slots--matrix"
+      className={onSwap ? "skill-slots skill-slots--matrix slot-order" : "skill-slots skill-slots--matrix"}
     >
       {onSwap ? (
         <Text className="exchange-tip" role="status">
@@ -46,6 +46,7 @@ export default function SkillSlots({
           <SingleSkillResultRow
             choices={choices}
             compact
+            otherSlots={values.map((entry, i) => i === index ? null : entry)}
             fixed={fixed}
             fallbackSkill={fallbackSkills[index] ?? row}
             label={`${label}技能 ${index + 1}`}
@@ -56,8 +57,8 @@ export default function SkillSlots({
             }}
             onOpen={values[index] == null ? undefined : () => onSelect(index)}
             onOpenResult={() => {
-              onSelect(index);
-              onOpenResult?.(index);
+              if (selectedIndex === index) onOpenResult?.(index);
+              else onSelect(index);
             }}
             resultsHidden={resultsHidden}
             row={row}

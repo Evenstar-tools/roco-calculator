@@ -1,11 +1,12 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import Taro from "@tarojs/taro";
 import snapshot from "../src/data/bundled-runtime.js";
 import { MINIAPP_VERSION } from "../src/version.js";
 import { createCalculatorStore } from "../src/state/calculator-store.js";
+import { createUndoHistory } from "../src/state/undo-history.js";
 import { createConfigLibraryRepository, configPresetsBySpirit, MINIAPP_CONFIG_LIBRARY_KEY } from "../src/state/config-library.js";
 import { createFavoritesRepository, MINIAPP_FAVORITES_KEY } from "../src/state/favorites.js";
 import { createStorageAdapter } from "../src/services/storage-adapter.js";
@@ -21,7 +22,6 @@ import { activateEntry, bundled, exportLibrary, mergePreview, persistLibrary, pr
 import { chooseJson, copyText, exportFile, fileSupport } from "../src/library/files.js";
 import { buildDamageComparisonReport, damageComparisonMarkdown } from "../src/library/report.js";
 import { damageComparisonXlsx } from "../src/library/xlsx.js";
-import { releaseSource } from "./release-source.js";
 
 vi.mock("@tarojs/components", async importOriginal => ({
   ...await importOriginal(),
@@ -29,7 +29,11 @@ vi.mock("@tarojs/components", async importOriginal => ({
   Textarea: ({ maxlength, ...props }) => <textarea maxLength={maxlength} {...props} />,
 }));
 const native = createRequire(import.meta.url);
-const web = native(path.join(releaseSource.source, "src/state/favorite-config-library.js"));
+// 仅互读用例准备固定 Web 源码。独立的小程序 UI 检查不解出整份归档。
+async function pinnedLibrary() {
+  const { releaseSource } = await import("./release-source.js");
+  return native(path.join(releaseSource.source, "src/state/favorite-config-library.js"));
+}
 const { unzipSync, strFromU8 } = native("fflate");
 const spirit = name => snapshot.spirits.find(item => item.fullName === name);
 const button = name => screen.getByRole("button", { name });
@@ -67,9 +71,11 @@ afterEach(() => {
   delete Taro.navigateTo;
   delete Taro.navigateBack;
   delete Taro.setClipboardData;
+  delete Taro.confirmStorageSave;
 });
 
-test("固定 Web 配置库双向互读，四槽、七槽、特性和仅收藏保持独立", () => {
+test("固定 Web 配置库双向互读，四槽、七槽、特性和仅收藏保持独立", async () => {
+  const web = await pinnedLibrary();
   const { current } = fixture();
   const actor = side("幻晶龙炎");
   const control = getTraitView(snapshot, spirit("幻晶龙炎"), "attacker").inputs[0];
@@ -160,15 +166,20 @@ test("保存双方、收藏、筛选、导出返回保留选中、删除需确�
   const page = render(<LibraryPage />);
   expect(screen.queryByLabelText("筛选配置")).toBeNull();
   expect(button("导入")).toBeEnabled();
-  click("保存攻击方幻晶龙炎");
+  click("保存左侧 · 出招幻晶龙炎");
   click("常用");
   expect(screen.getByText("暂无常用配置")).toBeInTheDocument();
   expect(button("常用")).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByText("0 只")).toBeNull();
   click("查看全部");
   expect(button("查看幻晶龙炎配置")).toBeEnabled();
-  click("保存防守方寄远舟");
-  click("收藏寄远舟");
+  click("保存右侧 · 目标寄远舟");
+  const before = page.container.querySelector(".lib-message")?.textContent;
+  const oldStar = button("收藏寄远舟");
+  fireEvent.click(oldStar);
+  expect(button("取消收藏寄远舟")).toBe(oldStar);
+  expect(page.container.querySelector(".lib-message")?.textContent).toBe(before);
+  expect(screen.queryByText("删除配置")).toBeNull();
   expect(context.onLibraryChange).toHaveBeenLastCalledWith(current());
   click("个人");
   expect(button("个人 2 只")).toHaveAttribute("aria-pressed", "true");
@@ -181,6 +192,7 @@ test("保存双方、收藏、筛选、导出返回保留选中、删除需确�
   click("复制 JSON");
   await screen.findByText("已复制 JSON");
   const text = Taro.setClipboardData.mock.calls[0][0].data;
+  const web = await pinnedLibrary();
   expect(web.parseFavoriteConfigLibrary(text, { snapshot }).entries).toEqual([saveEntry(snapshot, side("寄远舟"))]);
   Taro.setClipboardData.mockResolvedValueOnce({ errMsg: "setClipboardData:fail unsupported" });
   click("复制 JSON");
@@ -190,10 +202,11 @@ test("保存双方、收藏、筛选、导出返回保留选中、删除需确�
   click("返回配置库");
   expect(screen.getByLabelText("筛选配置")).toHaveValue("jyz");
   const modal = vi.spyOn(Taro, "showModal").mockResolvedValueOnce({ confirm: false });
-  click("删除");
+  click("寄远舟配置操作");
+  click("删除配置");
   await waitFor(() => expect(modal).toHaveBeenCalled());
   expect(current().configLibrary.entries).toHaveLength(2);
-  click("删除");
+  click("删除配置");
   await screen.findByText("寄远舟配置已删除");
   expect(current().configLibrary.entries).toHaveLength(1);
   expect(current().favoriteIds).toEqual([spirit("寄远舟").id]);
@@ -201,14 +214,81 @@ test("保存双方、收藏、筛选、导出返回保留选中、删除需确�
   expect(libraryConnection()).toBeUndefined();
 });
 
+test("双方保存和收藏原位反馈自动收起，个人档写入失败可原卡重试", async () => {
+  const { context } = fixture();
+  await openLibrary(context);
+  vi.useFakeTimers();
+  try {
+    const page = render(<LibraryPage />);
+    Taro.confirmStorageSave = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(true);
+    await act(async () => { click("保存左侧 · 出招幻晶龙炎"); });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(button("重试保存左侧 · 出招幻晶龙炎")).toHaveTextContent("保存失败 · 重试");
+    await act(async () => { click("重试保存左侧 · 出招幻晶龙炎"); });
+    expect(Taro.confirmStorageSave).toHaveBeenLastCalledWith([MINIAPP_CONFIG_LIBRARY_KEY], true);
+    expect(button("保存左侧 · 出招幻晶龙炎")).toHaveTextContent("已保存");
+    await act(async () => { click("保存右侧 · 目标寄远舟"); });
+    expect(button("保存右侧 · 目标寄远舟")).toHaveTextContent("已保存");
+    await act(async () => { click("收藏幻晶龙炎"); });
+    click("个人");
+    expect(screen.getByText("已收藏")).toBeTruthy();
+    expect(page.container.querySelector(".lib-message")).toBeNull();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(page.container.querySelector('[role="status"]')).toBeNull();
+    expect(button("取消收藏幻晶龙炎")).toBeEnabled();
+    click("保存右侧 · 目标寄远舟");
+    expect(button("保存右侧 · 目标寄远舟")).toHaveTextContent("已是最新");
+  } finally { vi.useRealTimers(); }
+});
+
+test("星标不挤动列表，宿主写入失败在原行重试，删除另经对象菜单和确认", async () => {
+  const { context, current } = fixture();
+  await openLibrary(context);
+  const page = render(<LibraryPage />);
+  click("保存左侧 · 出招幻晶龙炎");
+  expect(page.container.querySelector(".lib-message")).toBeNull();
+  const star = button("收藏幻晶龙炎");
+  click("展开幻晶龙炎详情");
+  expect(page.container.querySelectorAll(".lib-stat-value")).toHaveLength(6);
+  expect(button("查看幻晶龙炎配置")).toHaveAttribute("aria-expanded", "true");
+  click("收起幻晶龙炎详情");
+  expect(screen.queryByText("删除配置")).toBeNull();
+  Taro.confirmStorageSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  fireEvent.click(star);
+  await screen.findByText("保存失败");
+  expect(button("取消收藏幻晶龙炎")).toBe(star);
+  expect(page.container.querySelector(".lib-message")).toBeNull();
+  click("重试");
+  await screen.findByText("已收藏");
+  expect(Taro.confirmStorageSave).toHaveBeenLastCalledWith([MINIAPP_FAVORITES_KEY], true);
+  expect(screen.queryByText("删除配置")).toBeNull();
+  click("幻晶龙炎配置操作");
+  click("删除配置");
+  await screen.findByText("幻晶龙炎配置已删除");
+  expect(current().favoriteIds).toEqual([spirit("幻晶龙炎").id]);
+});
+
 test("粘贴预览不写库，单独选择冲突后导入并代入攻守两侧", async () => {
   const { context, current } = fixture();
   const changed = saveEntry(snapshot, side("幻晶龙炎", "bold"));
   const text = exportLibrary(snapshot, updateEntries(current(), { upsert: [changed] }));
+  const history = createUndoHistory();
+  const stop = context.store.subscribeApplication(history.syncApplication);
+  history.record(context.store.getState(), { label: "换向" });
+  context.store.dispatch({ type: "direction/activate", value: "reverse" });
+  const before = context.store.getState();
   await openLibrary(context);
   render(<LibraryPage />);
-  click("保存攻击方幻晶龙炎");
+  expect(button("保存右侧 · 出招寄远舟")).toBeEnabled();
+  expect(screen.getAllByRole("button", { name: /^保存(左侧|右侧)/ })).toEqual([
+    button("保存左侧 · 目标幻晶龙炎"), button("保存右侧 · 出招寄远舟"),
+  ]);
+  click("保存左侧 · 目标幻晶龙炎");
   click("导入");
+  expect(button("预览导入")).toBeDisabled();
+  type("配置库 JSON", "洛克对局码/S6/abc");
+  expect(button("预览导入")).toBeDisabled();
+  expect(screen.getByText(/导入对局码/)).toBeInTheDocument();
   type("配置库 JSON", text);
   click("预览导入");
   expect(button("幻晶龙炎改用导入")).toHaveAttribute("aria-pressed", "false");
@@ -218,9 +298,14 @@ test("粘贴预览不写库，单独选择冲突后导入并代入攻守两侧",
   click("确认导入");
   expect(current().configLibrary.entries[0]).toEqual(changed);
   click("查看幻晶龙炎配置");
-  click("代入防守方");
+  click("代入右侧 · 出招");
+  expect(context.store.getState().activeDirection).toBe("reverse");
   expect(context.store.getState().sides.defender).toMatchObject({ spiritId: changed.spiritId, nature: "bold" });
   expect(Taro.navigateBack).toHaveBeenCalledWith({ delta: 1 });
+  expect(history.peekLabel()).toBe("代入");
+  expect(history.undo().state).toBe(before);
+  expect(history.peekLabel()).toBe("换向");
+  stop();
   activateEntry(context, changed.spiritId, changed, "attacker");
   expect(context.store.getState().sides.attacker.nature).toBe("bold");
 });

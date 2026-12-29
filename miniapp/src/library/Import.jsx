@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Button, Text, Textarea, View } from "@tarojs/components";
 import { getSnapshotIndexes } from "../shared/domain/snapshot-indexes.js";
+import { importHint } from "../state/import-hint.js";
 import { mergePreview, previewLibrary } from "./model.js";
 import { chooseJson, failureText, fileSupport, readClipboard } from "./files.js";
 
@@ -64,6 +65,7 @@ function Preview({ preview, snapshot, current, commit, cancel }) {
 export default function ImportPane({ current, snapshot, commit }) {
   const input = useRef("");
   const [preview, setPreview] = useState(null);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const support = useMemo(() => fileSupport(), []);
@@ -72,12 +74,14 @@ export default function ImportPane({ current, snapshot, commit }) {
     setError("");
     try {
       const text = read ? await read() : input.current;
+      const hint = importHint(text, "library");
+      if (hint) return setError(hint);
       setPreview(previewLibrary(snapshot, current, text));
     } catch (e) { setError(failureText(e, "读取失败，请手动粘贴配置库 JSON")); }
     finally { setBusy(false); }
   }
   if (preview) return <Preview preview={preview} current={current} snapshot={snapshot} commit={commit}
-    cancel={() => { input.current = ""; setPreview(null); }} />;
+    cancel={() => { input.current = ""; setReady(false); setPreview(null); }} />;
   return <View className="lib-card lib-stack">
     <View className="lib-row lib-between">
       <Text className="lib-name">国服配置库 · JSON</Text>
@@ -86,9 +90,14 @@ export default function ImportPane({ current, snapshot, commit }) {
     </View>
     {!support.pick ? <Text className="lib-note">当前设备仅支持文本导入</Text> : null}
     <Textarea className="lib-paste" aria-label="配置库 JSON" placeholder="粘贴 Web 或小程序配置 JSON"
-      maxlength={-1} onInput={event => { input.current = event.detail?.value ?? event.target?.value ?? ""; }} />
+      maxlength={-1} onInput={event => {
+        input.current = event.detail?.value ?? event.target?.value ?? "";
+        const hint = importHint(input.current, "library");
+        setReady(!hint && Boolean(input.current.trim()));
+        setError(hint);
+      }} />
     <Text className="lib-note">最多 5 MB · 2000 条 · 确认后写入</Text>
-    <Button className="lib-btn lib-primary" disabled={busy} onClick={() => check()}>预览导入</Button>
+    <Button className="lib-btn lib-primary" disabled={busy || !ready} onClick={() => check()}>预览导入</Button>
     {busy || error ? <Text role="status">{busy ? "读取中…" : error}</Text> : null}
   </View>;
 }

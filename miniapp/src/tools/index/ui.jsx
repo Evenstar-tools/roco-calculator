@@ -6,7 +6,7 @@ import { hasCompleteRaceStats } from "../../shared/domain/stat.js";
 import ElementIcon from "../../components/ElementIcon.jsx";
 
 export function Action({ children, active, onClick, disabled, kind = "", label }) {
-  return <Button aria-label={label} className={["rt-button", disabled && "rt-disabled", active && "rt-active", kind && "rt-" + kind].filter(Boolean).join(" ")}
+  return <Button aria-label={label} aria-pressed={active} className={["rt-button", disabled && "rt-disabled", active && "rt-active", kind && "rt-" + kind].filter(Boolean).join(" ")}
     disabled={disabled} onClick={onClick}>{children}</Button>;
 }
 export function Tabs({ options, value, onChange, label }) {
@@ -24,9 +24,9 @@ export function Select({ options, value, onChange, label }) {
 }
 export function Search({ value, onChange, placeholder }) {
   return <View className="rt-search">
-    <Input className="rt-input" aria-label={placeholder} placeholder={placeholder}
-      confirmType="search" value={value} onInput={e => onChange(e.detail.value)} />
-    {value && <Action label="清空搜索" kind="link" onClick={() => onChange("")}>清空</Action>}
+    <Input className="rt-input" placeholderClass="rt-placeholder" aria-label={placeholder} placeholder={placeholder}
+      confirmType="search" value={value} onInput={e => onChange(e.detail?.value ?? e.target.value)} />
+    {value && <Action label="清空搜索" kind="clear" onClick={() => onChange("")}>×</Action>}
   </View>;
 }
 export function Field({ label, value, min = 0, max = 100, onChange }) {
@@ -43,12 +43,12 @@ export function Field({ label, value, min = 0, max = 100, onChange }) {
       onInput={e => setDraft(e.detail.value)} onBlur={commit} />
   </View>;
 }
-export function Pages({ rows, render, pageSize = 12, empty = "没有匹配结果" }) {
-  const [step, setStep] = useState(1);
+export function Pages({ rows, render, pageSize = 12, empty = "没有匹配结果", start = 1, onPage }) {
+  const [step, setStep] = useState(start);
   if (!rows.length) return <View className="rt-hint rt-empty">{empty}</View>;
   return <>
     {rows.slice(0, step * pageSize).map(render)}
-    {rows.length > step * pageSize && <Action kind="wide" onClick={() => setStep(step + 1)}>再看 {Math.min(pageSize, rows.length - step * pageSize)} 项</Action>}
+    {rows.length > step * pageSize && <Action kind="wide" onClick={() => { setStep(step + 1); onPage?.(step + 1); }}>再看 {Math.min(pageSize, rows.length - step * pageSize)} 项</Action>}
   </>;
 }
 export function SkillLabel({ skill }) {

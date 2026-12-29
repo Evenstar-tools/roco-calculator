@@ -46,10 +46,11 @@ import { createCalculationView } from "../../view-models/calculation.js";
 import {
   configPresetsBySpirit,
   configLibraryBundleId,
+  MINIAPP_CONFIG_LIBRARY_KEY,
   createConfigLibraryRepository,
   expandBundledConfigLibrary,
 } from "../../state/config-library.js";
-import { createFavoritesRepository } from "../../state/favorites.js";
+import { createFavoritesRepository, MINIAPP_FAVORITES_KEY } from "../../state/favorites.js";
 import { createPersistence } from "../../state/persistence.js";
 import bundledRuntime from "../../data/bundled-runtime.js";
 import "./index.css";
@@ -115,6 +116,16 @@ export function createDefaultServices({
     favoritesRepository,
     persistence: createPersistence({ storage }),
   };
+}
+
+async function retryWrite(keys) {
+  const choice = await Taro.showModal({
+    title: "保存未确认", content: "本场更改已保留。", confirmText: "重试", cancelText: "取消",
+  });
+  if (choice?.confirm) {
+    const ok = await Taro.confirmStorageSave(keys, true);
+    Taro.showToast({ icon: "none", title: ok ? "已保存" : "未保存，请检查本机存档" });
+  }
 }
 
 export default function IndexPage({ services }) {
@@ -229,7 +240,7 @@ export default function IndexPage({ services }) {
               direction: shareResult.direction,
               localNegativeStatusEnabled: negativeStatusEnabled,
               localState,
-              sharedState: shareResult.state,
+              sharedState: { ...shareResult.state, activeDirection: shareResult.direction },
               status: "preview",
             }
           : {
@@ -247,7 +258,7 @@ export default function IndexPage({ services }) {
         EMPTY_CONFIG_LIBRARY;
       const calculatorStore = createCalculatorStore(
         snapshot,
-        hasSharedState ? shareResult.state : localState,
+        hasSharedState ? shareSession.sharedState : localState,
       );
       const effectiveNegativeStatusEnabled = hasSharedState
         ? shareResult.state.calculationOptions?.includeNegativeStatusSettlement === true
@@ -325,7 +336,10 @@ export default function IndexPage({ services }) {
         store: pageState.store,
       });
     }
+    const flush = () => autosave.current?.flush();
+    Taro.onAppHide?.(flush);
     return () => {
+      Taro.offAppHide?.(flush);
       autosave.current?.dispose();
       autosave.current = null;
     };
@@ -420,43 +434,47 @@ export default function IndexPage({ services }) {
     }
   }, [pageState]);
 
-  const toggleFavorite = useCallback((spiritId, configuration) => {
-    setPageState((current) => {
-      const favoriteIds =
-        current.services?.favoritesRepository?.toggle(spiritId) ??
-        current.favoriteIds;
-      let configLibrary = current.configLibrary;
-      if (favoriteIds.includes(spiritId) && configuration?.spiritId === spiritId && !configuration.battleForm) {
+  const favoriteTicket = useRef(0);
+  const toggleFavorite = useCallback(async (spiritId, configuration) => {
+    const ticket = ++favoriteTicket.current;
+    const { services, snapshot, store } = pageState;
+    const favorites = services?.favoritesRepository;
+    const keys = [MINIAPP_FAVORITES_KEY];
+    try {
+      const favoriteIds = favorites.toggle(spiritId);
+      const added = favoriteIds.includes(spiritId);
+      let configLibrary = pageState.configLibrary;
+      if (added && configuration?.spiritId === spiritId && !configuration.battleForm &&
+          !configLibrary.entries.some(entry => entry.spiritId === spiritId)) {
         try {
-          configLibrary = current.services?.configLibraryRepository?.saveAllocation?.(configuration, current.snapshot) ?? configLibrary;
-        } catch {
-          current.services?.favoritesRepository?.toggle(spiritId);
-          Promise.resolve(Taro.showToast({ icon: "none", title: "预设保存失败，未收藏" })).catch(() => {});
-          return current;
+          configLibrary = services.configLibraryRepository.saveAllocation(configuration, snapshot);
+          keys.push(MINIAPP_CONFIG_LIBRARY_KEY);
+        } catch (error) {
+          favorites.toggle(spiritId);
+          throw error;
         }
       }
-      Promise.resolve(Taro.showToast({
-        duration: 1500,
-        icon: "none",
-        title: favoriteIds.includes(spiritId) ? "已收藏" : "已取消收藏",
-      })).catch(() => {});
-      return { ...current, favoriteIds, configLibrary };
-    });
-  }, []);
+      setPageState(current => current.store === store ? { ...current, favoriteIds, configLibrary } : current);
+      const ok = await (Taro.confirmStorageSave?.(keys) ?? true);
+      if (ticket !== favoriteTicket.current) return;
+      if (!ok) return retryWrite(keys);
+      Taro.showToast({ icon: "none", title: added ? "已收藏" : "已取消收藏" });
+    } catch {
+      Taro.showToast({ icon: "none", title: "收藏保存失败，请重试" });
+    }
+  }, [pageState]);
 
   const savePresetAllocation = useCallback((configuration) => {
-    if (configuration.battleForm) return;
-    setPageState((current) => {
-      if (!current.favoriteIds.includes(configuration.spiritId) && !current.configLibrary.entries.some((entry) => entry.spiritId === configuration.spiritId)) return current;
-      try {
-        const configLibrary = current.services?.configLibraryRepository?.saveAllocation?.(configuration, current.snapshot);
-        return configLibrary ? { ...current, configLibrary } : current;
-      } catch {
-        Promise.resolve(Taro.showToast({ icon: "none", title: "预设配点保存失败" })).catch(() => {});
-        return current;
-      }
-    });
-  }, []);
+    if (configuration.battleForm) return false;
+    const { services, snapshot, store } = pageState;
+    try {
+      const configLibrary = services.configLibraryRepository.saveAllocation(configuration, snapshot);
+      setPageState(current => current.store === store ? { ...current, configLibrary } : current);
+      return Taro.confirmStorageSave?.(MINIAPP_CONFIG_LIBRARY_KEY) ?? true;
+    } catch {
+      return false;
+    }
+  }, [pageState]);
 
   const changeMemoryEnabled = useCallback((enabled) => {
     try {
@@ -479,7 +497,7 @@ export default function IndexPage({ services }) {
     }
   }, [pageState]);
 
-  const importCommonConfigLibrary = useCallback(() => {
+  const importCommonConfigLibrary = useCallback(async (alsoFavorite = false) => {
     try {
       if (
         pageState.configLibrary.commonConfig?.bundleId
@@ -496,6 +514,7 @@ export default function IndexPage({ services }) {
         pageState.snapshot,
       );
       const imported = repository.commit(parsed, pageState.snapshot, {
+        alsoFavorite: alsoFavorite === true,
         legacyEntrySignatures: LEGACY_COMMON_CONFIG_ENTRY_SIGNATURES,
       });
       setPageState((current) => current.store === pageState.store
@@ -509,11 +528,17 @@ export default function IndexPage({ services }) {
             favoriteIds: imported.favorites,
           }
         : current);
+      const keys = [MINIAPP_CONFIG_LIBRARY_KEY];
+      if (alsoFavorite === true) keys.push(MINIAPP_FAVORITES_KEY);
+      if (Taro.confirmStorageSave && !await Taro.confirmStorageSave(keys)) {
+        await retryWrite(keys);
+        return null;
+      }
       Promise.resolve(Taro.showToast({
         duration: 2400,
-        icon: "success",
+        icon: "none",
         title: pageState.configLibrary.entries.length > 0
-          ? `已更新 ${imported.entries.length} 只，保留 ${imported.preview.preserved} 项`
+          ? `更新 ${imported.preview.added + imported.preview.overwritten}，共 ${imported.entries.length}`
           : `已导入 ${imported.entries.length} 只精灵`,
       })).catch(() => {});
       return imported;
@@ -726,6 +751,7 @@ export default function IndexPage({ services }) {
         damageComparisonEnabled={pageState.damageComparisonEnabled === true}
         onDamageComparisonChange={changeDamageComparisonEnabled}
         commonConfigCount={pageState.configLibrary.entries.length}
+        commonPresetCount={EXPANDED_COMMON_SPIRIT_CONFIG.entries.length}
         commonConfigStatus={
           pageState.configLibrary.commonConfig?.bundleId
             === COMMON_SPIRIT_CONFIG_BUNDLE_ID
@@ -788,7 +814,7 @@ export default function IndexPage({ services }) {
       ) : null}
       <BattleWorkspace
         key={pageState.shareSession?.revision ?? "local"}
-        initialDirection={pageState.shareSession?.direction ?? pageState.localDirection}
+        initialDirection={pageState.shareSession?.direction ?? "forward"}
         onResultBarHeightChange={setResultBarHeight}
         damageComparisonEnabled={pageState.damageComparisonEnabled === true}
         compactDemo={compactDemo}

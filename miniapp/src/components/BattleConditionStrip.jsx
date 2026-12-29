@@ -25,6 +25,7 @@ export default function BattleConditionStrip({
       >
         <View className="conditions-ribbon__heading">
           <Text className="conditions-ribbon__title">战斗条件</Text>
+          <Text className="condition-short">条件</Text>
           <Text
             className={count > 0
               ? "conditions-ribbon__count"

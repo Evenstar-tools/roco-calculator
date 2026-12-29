@@ -2,7 +2,7 @@ import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import { Button, Text, View } from "@tarojs/components";
 import { getNature, STAT_LABELS } from "../shared/domain/natures.js";
 import { createShareSummary } from "../view-models/share-summary.js";
-import { damagePresentation } from "../view-models/result-presentation.js";
+import { battleReport, damagePresentation } from "../view-models/result-presentation.js";
 import DamageSegments from "./DamageSegments.jsx";
 
 const STAT_KEYS = [
@@ -36,10 +36,8 @@ function ivSummary(side) {
 }
 
 function damagePercent(result) {
-  const presentation = damagePresentation(result);
-  return Number.isFinite(presentation.percent)
-    ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
-    : "暂不可计算";
+  const { percentText, freezeText } = battleReport({ selectedResult: result, status: result?.status });
+  return percentText || freezeText || "—";
 }
 
 function completenessLabel(completeness) {
@@ -116,7 +114,7 @@ export default function SharedResultPage({
     snapshot,
     state,
   });
-  const presentation = damagePresentation(selected);
+  const presentation = battleReport(view);
 
   return (
     <View className="shared-result-page">
@@ -146,17 +144,20 @@ export default function SharedResultPage({
           <Text className="shared-result__damage">
             {presentation.damage ?? "—"}
           </Text>
-          <Text className="shared-result__percent">{damagePercent(selected)}</Text>
+          <View className="share-preview__metric">
+            <Text>{presentation.exact ? presentation.label : view?.message}</Text>
+            {presentation.percentText ? <Text className="shared-result__percent">满血 {presentation.percentText}</Text> : null}
+          </View>
         </View>
         <View className="shared-result__health-row">
           <View className="shared-result__health-track">
             <DamageSegments presentation={presentation} />
           </View>
-          <Text className="shared-result__remaining">
-            {presentation.outcome ?? (Number.isFinite(presentation.remainingHp)
-              ? `剩余 ${presentation.remainingHp} HP` : "等待补充条件")}
-          </Text>
+          <Text className="shared-result__remaining">{presentation.outcome}</Text>
         </View>
+        {presentation.hpChange ? <Text className="share-preview__note">{presentation.hpChange}</Text> : null}
+        {presentation.split ? <Text className="share-preview__note">{presentation.split}</Text> : null}
+        {presentation.freezeText ? <Text className="share-preview__note">{presentation.freezeText}</Text> : null}
       </View>
 
       <View className="shared-result__combatants">

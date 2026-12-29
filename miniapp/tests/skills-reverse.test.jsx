@@ -26,7 +26,7 @@ it("保留家族搜索、途径和四招交集，错拼与取消均可恢复", (
   expect(screen.getByText("可学 · 37 族")).toBeVisible();
   type("moolixx");
   expect(screen.getByText(/没有匹配家族/)).toBeVisible();
-  tap("清空");
+  fireEvent.click(screen.getByLabelText("清空搜索"));
   type("魔力猫");
   expect(screen.queryByText("清除筛选")).toBeNull();
   select("学习途径", "1");
@@ -86,4 +86,25 @@ it("精灵逐形态求交，缺任一招、途径不同或未收录均不进榜"
   expect(duck([moves[0]])[0].members.map(m => m.fullName)).toContain("鸭吉吉（蓬松的样子）");
   expect(duck([moves[1]])[0].members.map(m => m.fullName)).toContain("鸭吉吉（紧实的样子）");
   expect(duck(moves)).toEqual([]);
+});
+
+it("反查火焰切割、切换精灵查询后保留两路各自的搜索及分页", () => {
+  render(<Skills loadCatalog={loadCatalog} />);
+  type("火焰切割");
+  pick();
+  expect(screen.getByText("可学 · 14 族")).toBeVisible();
+  tap("再看 2 项");
+  tap("精灵查技能");
+  type("迪莫");
+  tap("技能查精灵");
+  expect(screen.getByText("火焰切割 ×")).toBeVisible();
+  expect(screen.queryByText("再看 2 项")).toBeNull();
+  tap("精灵查技能");
+  expect(screen.getByRole("textbox")).toHaveValue("迪莫");
+  tap("技能查精灵");
+  tap("火焰切割 ×");
+  expect(screen.getByRole("textbox")).toHaveValue("火焰切割");
+  select("查询赛季", "1");
+  tap("精灵查技能");
+  expect(screen.getByRole("textbox")).toHaveValue("");
 });

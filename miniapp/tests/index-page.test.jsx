@@ -259,7 +259,7 @@ describe("IndexPage", () => {
     expect(screen.getByRole("button", { name: "每次进入随机主题" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("已收藏配点修改同步预设，重新打开仍可使用用户预设", async () => {
+  test("本场试算和撤回不改个人配置，显式保存后重开仍可使用", async () => {
     const snapshot = createSnapshot();
     const services = createDefaultServices({ bundledData: snapshot, taro: createStorageTaro() });
     services.persistence.setQuickUndoEnabled(true);
@@ -269,16 +269,22 @@ describe("IndexPage", () => {
     const first = render(<IndexPage services={services} />);
     fireEvent.click(await screen.findByRole("button", { name: "打开攻击方详细参数" }));
     expect(services.configLibraryRepository.load(snapshot).entries[0]).toMatchObject({ spiritId: "spirit-a", natureId: "neutral" });
+    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     fireEvent.click(screen.getByRole("button", { name: "攻击方速度正面性格" }));
+    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
+    fireEvent.click(screen.getByRole("button", { name: "完成攻击方参数设置" }));
+    expect(services.configLibraryRepository.load(snapshot).entries[0]).toMatchObject({
+      natureId: "neutral", displayIvs: { hp: 60 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存个人配点" }));
+    await screen.findByText("已保存个人配点");
     const updated = services.configLibraryRepository.load(snapshot).entries[0];
     expect(updated.natureId).not.toBe("neutral");
-    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
-    expect(services.configLibraryRepository.load(snapshot).entries[0].displayIvs.hp).toBe(0);
+    expect(updated.displayIvs.hp).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "完成攻击方参数设置" }));
-    fireEvent.click(screen.getByRole("button", { name: "撤回上一步" }));
-    expect(services.configLibraryRepository.load(snapshot).entries[0].displayIvs.hp).toBe(60);
-    fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
-    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
+    fireEvent.click(screen.getByRole("button", { name: /撤回/ }));
+    expect(services.configLibraryRepository.load(snapshot).entries[0]).toEqual(updated);
     first.unmount();
     render(<IndexPage services={services} />);
     await screen.findByRole("button", { name: "承伤对比" });
@@ -941,6 +947,7 @@ describe("IndexPage", () => {
 
     await waitFor(() => {
       expect(services.configLibraryRepository.commit).toHaveBeenCalledTimes(1);
+      expect(services.configLibraryRepository.commit.mock.calls[0][2].alsoFavorite).toBe(false);
     });
     expect(screen.getByText(/当前 1 只，已是最新/u)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PVP热门配置已更新" }))
@@ -964,7 +971,7 @@ describe("IndexPage", () => {
       .toHaveTextContent("胆小");
   });
 
-  test("cancels pending saves when the page unmounts", async () => {
+  test("立即退出时写入最后一次更改，停止延时重复写入", async () => {
     vi.useFakeTimers();
     const services = createUserSettingServices();
     const { unmount } = render(<IndexPage services={services} />);
@@ -976,10 +983,11 @@ describe("IndexPage", () => {
       screen.getByRole("button", { name: "四技能模式" }),
     );
     unmount();
+    expect(services.persistence.save).toHaveBeenCalledWith(expect.objectContaining({ mode: "four" }));
     act(() => {
       vi.advanceTimersByTime(250);
     });
-    expect(services.persistence.save).not.toHaveBeenCalled();
+    expect(services.persistence.save).toHaveBeenCalledTimes(1);
   });
 
   test("does not reset the page when reset confirmation is cancelled", async () => {

@@ -49,9 +49,11 @@ function SkillMeta({ skill, compact, reflectedPower }) {
   }
   const reflecting = compact && Number.isFinite(reflectedPower);
   const manual = Number.isFinite(skill?.manualPanelPower);
-  const power = reflecting ? reflectedPower : manual ? skill.manualPanelPower : Number(skill?.basePower);
-  const powerText = reflecting || manual || (Number.isFinite(power) && power > 0)
-    ? compact ? power : `${manual ? "显示威力" : "威力"} ${power}`
+  const manualStatic = Number.isFinite(skill?.manualStaticPower);
+  const power = manual ? skill.manualPanelPower : manualStatic ? skill.manualStaticPower
+    : reflecting ? reflectedPower : Number(skill?.basePower);
+  const powerText = reflecting || manual || manualStatic || (Number.isFinite(power) && power > 0)
+    ? compact ? power : `${manual ? "显示威力" : manualStatic ? "静态威力" : "威力"} ${power}`
     : "辅助";
   const cost = skill?.cost;
 
@@ -60,7 +62,7 @@ function SkillMeta({ skill, compact, reflectedPower }) {
       <Text className="skill-picker__meta-item">
         {reflecting ? "反击" : SKILL_CATEGORY_LABELS[skill?.category] ?? "技能"}
       </Text>
-      <Text className="skill-picker__meta-item">{powerText}</Text>
+      <Text className={Number.isFinite(powerText) ? "skill-picker__meta-item slot-power" : "skill-picker__meta-item"}>{powerText}</Text>
       {Number.isFinite(cost) ? (
         <Text className="skill-picker__meta-item">能量 {cost}</Text>
       ) : null}
@@ -91,6 +93,8 @@ export default function SkillPicker({
   label,
   onChange,
   onOpen,
+  otherSlots,
+  slot,
   showSkillIcons = true,
   vacant,
   value,
@@ -113,6 +117,7 @@ export default function SkillPicker({
           fallbackSkill.skillCategory ?? fallbackSkill.category,
         cost: fallbackSkill.skillCost ?? fallbackSkill.cost,
         name: fallbackName,
+        manualStaticPower: fallbackSkill.powerSource === "manual-static" ? fallbackSkill.staticPower : null,
         manualPanelPower: fallbackSkill.powerSource === "manual-panel" || fallbackSkill.powerSource === "legacy-displayed"
           ? fallbackSkill.panelPower : null,
         type: fallbackSkill.skillType ?? fallbackSkill.type,
@@ -161,7 +166,7 @@ export default function SkillPicker({
     setSearchFocused(false);
     setKeyboardHeight(0);
     setOpen(nextOpen);
-    if (nextOpen) onOpen?.();
+    if (nextOpen && !compact) onOpen?.();
   }
 
   function close() {
@@ -176,22 +181,9 @@ export default function SkillPicker({
     close();
   }
 
-  return (
-    <View className={vacant ? "skill-picker slot-add" : "skill-picker"}>
-      <Button
-        aria-expanded={open}
-        aria-label={fixed ? `查看${label}固定技能` : `选择${label}`}
-        className={[
-          "skill-picker__trigger",
-          !displayed ? "skill-picker__trigger--empty" : "",
-          displayed && !displayed.type
-            ? "skill-picker__trigger--without-icon"
-            : "",
-          open ? "skill-picker__trigger--expanded" : "",
-        ].filter(Boolean).join(" ")}
-        hoverClass="button-hover"
-        onClick={toggle}
-      >
+  const crowded = slot?.damageLength >= 4 && (displayed?.name?.length ?? 0) + slot.damageLength >= 9;
+  const title = (
+    <>
         {displayed?.type ? (
           showSkillIcons ? (
             <SkillIcon className="skill-picker__trigger-icon" skill={displayed} />
@@ -205,11 +197,11 @@ export default function SkillPicker({
             <Text className="skill-picker__name">
               {displayed?.name ?? "请选择技能"}
             </Text>
-            {fixed ? <Text className="skill-picker__ranked-ban">固定</Text> : null}
-            {displayed?.rankedBanned ? (
+            {fixed && !slot ? <Text className="skill-picker__ranked-ban">固定</Text> : null}
+            {!slot && displayed?.rankedBanned ? (
               <Text className="skill-picker__ranked-ban">排位禁用</Text>
             ) : null}
-            <EntityChangeHint changeInfo={displayed?.changeInfo} />
+            {!slot && <EntityChangeHint changeInfo={displayed?.changeInfo} />}
           </View>
           {displayed ? (
             <SkillMeta
@@ -221,7 +213,36 @@ export default function SkillPicker({
             <Text className="skill-picker__meta">仅显示可学习技能</Text>
           )}
         </View>}
-      </Button>
+    </>
+  );
+  return (
+    <View className={vacant ? "skill-picker slot-add" : slot ? "skill-picker slot-pair" + (crowded ? " slot-crowded" : "") : "skill-picker"}>
+      {slot ? <Button
+        aria-label={fixed ? `查看${label}固定技能` : slot.label} aria-pressed={slot.selected} aria-hidden={slot.resultsHidden}
+        className={slot.className + " slot-main" +
+          ((displayed?.name?.length > 4 || slot.wide) ? " slot-wide" : "") +
+          (slot.nonDamage ? " slot-support" : "")} hoverClass="button-hover"
+        tabIndex={slot.resultsHidden ? -1 : 0} onClick={slot.onClick}>
+        {title}
+        <View className="slot-numbers">{slot.numbers}</View>
+      </Button> : null}
+      {slot && fixed ? <Text className="slot-lock">固定</Text> : <Button
+        aria-expanded={open}
+        aria-label={fixed ? `查看${label}固定技能` : `选择${label}`}
+        className={[
+          "skill-picker__trigger",
+          !displayed ? "skill-picker__trigger--empty" : "",
+          displayed && !displayed.type
+            ? "skill-picker__trigger--without-icon"
+            : "",
+          open ? "skill-picker__trigger--expanded" : "",
+        ].filter(Boolean).join(" ")}
+        hoverClass="button-hover"
+        onClick={toggle}
+      >
+        {slot ? "换招" : title}
+        {!slot && !compact && displayed && !fixed && <Text className="single-replace">换招</Text>}
+      </Button>}
       {open ? (
         <View
           className="skill-picker__overlay"
@@ -244,7 +265,7 @@ export default function SkillPicker({
           >
             <View className="skill-picker__sheet-header">
               <View className="skill-picker__sheet-heading">
-                <Text className="skill-picker__sheet-title">{label}</Text>
+                <Text className="skill-picker__sheet-title">{label.replace(/^(攻击方|出招方)/, "出招 · ").replace(/^(防守方|目标方)/, "目标 · ")}</Text>
                 <Text className="skill-picker__sheet-count">
                   {query.trim()
                     ? category === "all"
@@ -259,7 +280,7 @@ export default function SkillPicker({
                 hoverClass="button-hover"
                 onClick={close}
               >
-                关闭
+                ×
               </Button>
             </View>
             <View
@@ -326,7 +347,7 @@ export default function SkillPicker({
                       setSearchFocused(true);
                     }}
                   >
-                    清空
+                    ×
                   </Button>
                 ) : null}
               </View>
@@ -342,9 +363,11 @@ export default function SkillPicker({
               {filteredChoices.length ? (
                 filteredChoices.map((skill) => {
                   const isSelected = skill.id === selectedId;
+                  const used = otherSlots?.flatMap((item, i) => entryId(item) === skill.id ? [i + 1] : []);
+                  const occupied = used?.length ? `已在第${used.join("、")}格` : "";
                   return (
                     <Button
-                      aria-label={`${skill.name} ${skill.rankedBanned ? "排位禁用 " : ""}${skillSummary(skill)}`}
+                      aria-label={`${skill.name} ${skill.rankedBanned ? "排位禁用 " : ""}${skillSummary(skill)}${occupied ? "，" + occupied : ""}`}
                       aria-pressed={isSelected}
                       className={
                         isSelected
@@ -375,6 +398,7 @@ export default function SkillPicker({
                           <EntityChangeHint changeInfo={skill.changeInfo} />
                         </View>
                         <SkillMeta skill={skill} />
+                        {occupied && <Text className="slot-used">{occupied}</Text>}
                       </View>
                       {isSelected ? (
                         <Image

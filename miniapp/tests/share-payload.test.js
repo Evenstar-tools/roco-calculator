@@ -1067,7 +1067,7 @@ describe("mini program share payload", () => {
     );
 
     expect(message.title).toBe(
-      "烈焰兽 → 潮汐兽｜连环火花 188伤害（44.7% HP）",
+      "烈焰兽 → 潮汐兽｜连环火花 188伤害 · 满血 44.7%",
     );
     expect(message.path).toMatch(
       /^\/pages\/index\/index\?share=[A-Za-z0-9_-]+$/u,
@@ -1092,7 +1092,7 @@ describe("mini program share payload", () => {
         negativeStatusSettlement: { maxHp: 1000, actualStatusDamage: 40, totalHealing: 10, freeze: { thresholdPercent: 5 } },
       },
     }, state);
-    expect(message.title).toBe("烈焰兽 → 潮汐兽｜连环火花 240伤害（29.0%）");
+    expect(message.title).toBe("烈焰兽 → 潮汐兽｜连环火花 240伤害 · 直伤 200 + 异常 40 · 冻结斩杀线 5% · 满血 24.0%");
     expect(decodeSharePayload(message.path.split("?share=")[1], snapshot).directions.forward.context.negativeStatusUseCountsBySlot).toEqual({ 3: 1 });
   });
 

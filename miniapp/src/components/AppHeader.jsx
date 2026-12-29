@@ -18,6 +18,7 @@ const TOOL_GROUPS = [
 
 export default function AppHeader({
   commonConfigCount = 0,
+  commonPresetCount = 0,
   commonConfigStatus,
   dataVersion,
   damageComparisonEnabled = false,
@@ -43,6 +44,7 @@ export default function AppHeader({
 }) {
   const formMemory = useFormPreferences();
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [alsoFavorite, setAlsoFavorite] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const resolvedCommonConfigStatus = commonConfigStatus
     ?? (commonConfigCount > 0 ? "update" : "available");
@@ -68,7 +70,7 @@ export default function AppHeader({
       <View className="app-header">
         <View className="app-header__identity">
           <Text className="app-header__title">
-            洛克计算器 · <Text className="app-header__season-title">S6</Text>
+            <Text className="app-header__season-title">S6</Text> 共绘祈愿
           </Text>
         </View>
         <View className="app-header__actions">
@@ -79,7 +81,7 @@ export default function AppHeader({
             hoverClass="button-hover"
             onClick={() => setToolsOpen(true)}
           >
-            工具
+            <Text className="tool-mark" aria-hidden="true" />工具
           </Button>
           <Button
             aria-expanded={settingsOpen}
@@ -88,9 +90,9 @@ export default function AppHeader({
               ? "app-header__action app-header__action--expanded"
               : "app-header__action"}
             hoverClass="button-hover"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => { setAlsoFavorite(false); setSettingsOpen(true); }}
           >
-            设置
+            <Text className="header-gear" aria-hidden="true">⚙︎</Text>
           </Button>
         </View>
       </View>
@@ -100,7 +102,7 @@ export default function AppHeader({
             onClick={(event) => event.stopPropagation?.()}>
             <View className="settings-sheet__header">
               <Text className="settings-sheet__title">工具箱</Text>
-              <Button aria-label="关闭工具箱" className="settings-sheet__close" onClick={() => setToolsOpen(false)}>关闭</Button>
+              <Button aria-label="关闭工具箱" className="settings-sheet__close" onClick={() => setToolsOpen(false)}>×</Button>
             </View>
             <ScrollView scrollY className="settings-sheet__body">
               {TOOL_GROUPS.map(([title, items]) => (
@@ -179,16 +181,14 @@ export default function AppHeader({
                 hoverClass={commonConfigCurrent
                   ? "none"
                   : "settings-sheet__action-row--pressed"}
-                onClick={() => onImportCommonConfig?.()}
+                onClick={() => onImportCommonConfig?.(alsoFavorite)}
               >
                 <View className="settings-sheet__copy">
                   <Text className="settings-sheet__label">常用精灵配置</Text>
                   <Text className="settings-sheet__description">
                     {commonConfigCurrent
                       ? `当前 ${commonConfigCount} 只，已是最新`
-                      : commonConfigCount > 0
-                        ? `已有 ${commonConfigCount} 只，更新时保留个人修改`
-                        : "一键导入 PVP 热门配置"}
+                      : `${commonPresetCount || ""}${commonPresetCount ? " 只 · " : ""}保留个人修改与已有收藏`}
                   </Text>
                 </View>
                 <Text className="settings-sheet__action-text">
@@ -196,9 +196,15 @@ export default function AppHeader({
                     ? "已更新"
                     : commonConfigCount > 0
                       ? "更新"
-                      : "一键导入"}
+                      : "导入"}
                 </Text>
               </Button>
+              {!commonConfigCurrent ? (
+                <Button className="preset-favorite" role="checkbox" aria-checked={alsoFavorite}
+                  aria-label="同时收藏常用精灵" onClick={() => setAlsoFavorite(!alsoFavorite)}>
+                  <Text aria-hidden="true">{alsoFavorite ? "☑" : "☐"}</Text> 同时收藏常用精灵
+                </Button>
+              ) : null}
               <View className="settings-sheet__divider" />
               <View className="settings-sheet__row">
                 <View className="settings-sheet__copy">
@@ -245,7 +251,7 @@ export default function AppHeader({
               <View className="settings-sheet__divider" />
               <View className="settings-sheet__row">
                 <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">计算界面保持经典配色</Text>
+                  <Text className="settings-sheet__label">计算区用经典配色</Text>
                   <Text className="settings-sheet__description">只恢复计算区配色，保留赛季背景与页头</Text>
                 </View>
                 <Button aria-checked={classicCalculatorColorsEnabled} aria-label="计算界面保持经典配色"

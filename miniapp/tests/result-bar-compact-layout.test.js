@@ -10,13 +10,14 @@ const rule = (css, selector) => {
 };
 
 describe("手机结果栏与小字", () => {
-  it("操作保持在右上角，不单独占一行", () => {
+  it("操作与伤害同排，长形态名和技能名独占上行", () => {
     const css = styles("responsive");
-    expect(css).toContain('"matchup action"');
+    expect(css).toContain('"matchup matchup" "metrics action"');
     const actions = rule(css, ".result-bar .dc-result-actions");
     expect(actions).toContain("grid-area: action");
     expect(actions).toContain("grid-column: auto");
-    expect(rule(css, ".result-bar .dc-result-actions .result-bar__action")).toContain("flex: 0 0 auto");
+    expect(rule(css, ".result-bar .dc-result-actions .dc-entry")).toContain("flex: 0 0 auto");
+    expect(css).toContain(".result-bar .dc-result-actions .result-bar__action,");
   });
 
   it("手机计算区不再使用 10px 以下的文字", () => {

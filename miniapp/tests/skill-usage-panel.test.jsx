@@ -50,7 +50,7 @@ test("未使用且没有预览时不渲染空容器，使用后只增加一条�
   expect(container).toBeEmptyDOMElement();
   rerender(<SkillUsageSummary usage={{ count: 2, powerGain: 20, hitCountGain: 2, currentEffects: ["静态威力 +20", "魔攻 +6 层"] }} nextHint="本次可得：普·威力+10" />);
   expect(container.querySelectorAll('.skill-usage__main')).toHaveLength(1);
-  expect(screen.getByText("累计状态：已使用×2 增益：威力+20 · 连击+2 当前：魔攻 +6 层")).toBeVisible();
+  expect(screen.getByText("此前 2 次 增益：威力+20 · 连击+2 当前：魔攻 +6 层")).toBeVisible();
 });
 
 test("次数控件复用原输入并支持重置，不增加第二个输入", () => {

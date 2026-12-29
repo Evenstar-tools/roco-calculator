@@ -139,10 +139,11 @@ test("对局码、仿冒链接、混码、无主技能或坏码均不进入保�
   const { addTeam, update } = mount();
   const url = lineupUrl(mixed, "队");
   const missing = encodeLineupCode({ ...raw, members: [{ ...raw.members[0], spriteId: null }, raw.members[1]] });
-  for (const [value, error] of [
-    ["https://rococalc.top/#v4.payload", /计算对局码/],
-    ["/pages/index/index?share=abc", /计算对局码/],
-    ["洛克对局码/S6/eyJ2IjoxfQ", /千岛工具箱选「导入对局码」/],
+  for (const [value, error, wrongType] of [
+    ['{"format":"rock-calculator.favorite-config-library"}', /配置库 → 导入/, true],
+    ["https://rococalc.top/#v4.payload", /计算对局码/, true],
+    ["/pages/index/index?share=abc", /计算对局码/, true],
+    ["洛克对局码/S6/eyJ2IjoxfQ", /千岛工具箱选「导入对局码」/, true],
     [url.replace(".com/", ".com.example/"), /官方阵容链接/],
     [url + "\n" + game.code, /多个阵容码/],
     [url + "&shareData=" + game.code, /多个阵容码/],
@@ -150,7 +151,8 @@ test("对局码、仿冒链接、混码、无主技能或坏码均不进入保�
     [game.code.slice(0, -1), /不完整/],
   ]) {
     type(field(), value);
-    click("预览阵容");
+    if (wrongType) expect(button("预览阵容")).toBeDisabled();
+    else click("预览阵容");
     expect(screen.getByRole("alert")).toHaveTextContent(error);
     expect(field()).toHaveValue(value);
   }

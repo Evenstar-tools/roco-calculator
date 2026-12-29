@@ -96,6 +96,7 @@ export default function NaturePicker({ onChange, side, sideLabel = SIDE_LABELS[s
           <Text className="nature-picker__value">{selected.name}</Text>
         </View>
         <NatureEffect nature={selected} />
+        <Text aria-hidden="true" className={expanded ? "iv-caret iv-caret--up" : "iv-caret"} />
       </Button>
 
       {expanded ? (

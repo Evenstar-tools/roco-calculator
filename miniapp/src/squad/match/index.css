@@ -50,3 +50,7 @@
   .sm-roster .sq-cut { letter-spacing: -.35px; }
   .sm-value { font-size: 14px; }
 }
+
+.sm-board { display: grid; gap: 6px; min-width: 0; }
+.sm-board .sm-pinned { position: sticky; top: 0; z-index: 2; align-self: start; gap: 4px; padding: 7px 9px; background: var(--surface-card); border-bottom: 1px solid var(--border-neutral); }
+.sm-board .sm-row { scroll-margin-top: 122px; }

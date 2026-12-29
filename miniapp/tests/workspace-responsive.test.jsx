@@ -335,7 +335,7 @@ describe("responsive battle workspace", () => {
 
     const firstSkillTrigger = screen.getAllByRole("button", {
       name: /选择攻击方技能/u,
-    })[0];
+    })[0].closest(".slot-pair").querySelector(".slot-main");
     expect(firstSkillTrigger.querySelector(".skill-icon")).toHaveAttribute(
       "src",
       "https://images.example.test/flash-impact.png",
@@ -363,7 +363,7 @@ describe("responsive battle workspace", () => {
 
     const firstSkillTrigger = screen.getAllByRole("button", {
       name: /选择攻击方技能/u,
-    })[0];
+    })[0].closest(".slot-pair").querySelector(".slot-main");
     expect(firstSkillTrigger.querySelector(".skill-icon")).toBeNull();
     expect(firstSkillTrigger.querySelector(".element-icon")).toBeInTheDocument();
   });
@@ -387,12 +387,14 @@ describe("responsive battle workspace", () => {
 
     expect(screen.queryByLabelText("攻击方快速属性配置")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "打开防守方详细参数" }));
+    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const defenderControls = screen.getByLabelText("防守方快速属性配置");
     expect(within(defenderControls).getByText("性格")).toBeInTheDocument();
     expect(within(defenderControls).getByText("个体")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "完成防守方参数设置" }));
     expect(screen.getByLabelText("攻击方配置")).toHaveClass("combatant-card--active");
     fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
+    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const attackerControls = screen.getByLabelText("攻击方快速属性配置");
     expect(within(attackerControls).getByText("性格")).toBeInTheDocument();
     expect(within(attackerControls).getByText("个体")).toBeInTheDocument();
@@ -443,7 +445,8 @@ describe("responsive battle workspace", () => {
     expect(detailTrigger.tagName).toBe("BUTTON");
     fireEvent.click(detailTrigger);
 
-    expect(screen.getByLabelText("面板耐久")).toHaveTextContent(/物理 \d+魔法 \d+综合 \d+/);
+    fireEvent.click(screen.getByRole("button", { name: "面板耐久" }));
+    expect(document.querySelector(".panel-durability__stats")).toHaveTextContent(/物理 \d+魔法 \d+综合 \d+/);
     expect(screen.getByRole("dialog", { name: "攻击方参数设置" }))
       .toBeInTheDocument();
   });

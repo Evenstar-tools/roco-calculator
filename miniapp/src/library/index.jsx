@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Taro from "@tarojs/taro";
 import { Button, Input, ScrollView, Text, View } from "@tarojs/components";
 import { libraryConnection, closeLibrary } from "../services/library-bridge.js";
@@ -7,7 +7,9 @@ import { createSpiritSearchIndex } from "../view-models/spirit-search.js";
 import { getSnapshotIndexes } from "../shared/domain/snapshot-indexes.js";
 import { getNature, QUICK_STATS, STAT_LABELS } from "../shared/domain/natures.js";
 import { activateEntry, bundled, differences, exportLibrary, persistLibrary, saveEntry, updateEntries } from "./model.js";
-import { qdmp } from "./files.js";
+import { battleSeats } from "../state/battle-seats.js";
+import { MINIAPP_CONFIG_LIBRARY_KEY } from "../state/config-library.js";
+import { MINIAPP_FAVORITES_KEY } from "../state/favorites.js";
 import { DamageExport, ExportActions } from "./Export.jsx";
 import ImportPane from "./Import.jsx";
 import "../styles/tokens.css";
@@ -30,14 +32,26 @@ export default function LibraryPage() {
   </View>;
 }
 
-const sides = [["attacker", "攻击方"], ["defender", "防守方"]];
 const filters = ["全部", "个人", "常用", "收藏"];
 const pageSize = 24;
 
-function Directory({ ctx, current, commit, notify, startExport, startImport }) {
+// 只有成功回执计时。等待写入、失败和重试不会被旧计时器清掉。
+function useFeedback() {
+  const [value, setValue] = useState(null);
+  useEffect(() => {
+    if (!value?.done) return;
+    const timer = setTimeout(() => setValue(null), 1800);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return [value, setValue];
+}
+
+function Directory({ ctx, current, commit, notify, saved, startExport, startImport }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("全部");
   const [expanded, setExpanded] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [starStatus, setStarStatus] = useFeedback();
   const [limit, setLimit] = useState(pageSize);
   const { snapshot, store, petImages } = ctx;
   const { configLibrary, favoriteIds } = current;
@@ -57,6 +71,21 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
   const rows = records.filter(row => (filter === "全部" || filter === row.group || (filter === "收藏" && row.favorite)) &&
     (!term || search.get(row.id)?.includes(term)));
   const battle = store.getState();
+  // 保存卡和代入按钮固定对应真实左右，文案随方向标明出招方与目标。
+  const seats = battleSeats(battle);
+  const sides = battle.activeDirection === "reverse" ? [seats[1], seats[0]] : seats;
+  function toggleEntry(id) {
+    setMenu(null);
+    setExpanded(open => open === id ? null : id);
+  }
+
+  function star(id, favorite) {
+    const next = favorite ? favoriteIds.filter(key => key !== id) : [...favoriteIds, id];
+    setMenu(null);
+    commit({ ...current, favoriteIds: next }, favorite ? "已取消收藏" : "已收藏", {
+      star: (text, retry, done) => setStarStatus({ id, text, retry, done }),
+    });
+  }
 
   async function save(side) {
     try {
@@ -65,11 +94,11 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
       const name = spirits[entry.spiritId].fullName;
       if (old) {
         const changes = differences(snapshot, old, entry);
-        if (!changes.length && !bundled(configLibrary, old)) { notify(name + " 与本机配置相同"); return; }
+        if (!changes.length && !bundled(configLibrary, old)) { notify({ side, text: "已是最新", done: true }); return; }
         const content = changes.length ? changes.join("\n") : "与常用配置相同，保存为个人配置？";
         if (!(await Taro.showModal({ title: "更新" + name + "配置", content, confirmText: "保存" }))?.confirm) return;
       }
-      commit(updateEntries(current, { upsert: [entry] }), name + " · 已更新个人配置");
+      commit(updateEntries(current, { upsert: [entry] }), "已保存", { side });
     } catch (error) { notify(error.message || "保存失败"); }
   }
 
@@ -78,7 +107,9 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
     try {
       const result = await Taro.showModal({ title: "删除配置", content: "删除" + name + "的配点、技能和特性设置？收藏不变。",
         confirmText: "删除", confirmColor: "#bd342b" });
-      if (result?.confirm && commit(updateEntries(current, { remove: id }), name + "配置已删除")) setExpanded(null);
+      if (result?.confirm && commit(updateEntries(current, { remove: id }), name + "配置已删除")) {
+        setMenu(null); setExpanded(null); setStarStatus(null);
+      }
     } catch { notify("未能确认删除，原配置已保留"); }
   }
 
@@ -90,11 +121,11 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
   }
 
   return <>
-    <View className="lib-row lib-between">
+    <View className="lib-row lib-between lib-toolbar">
       <View className="lib-row">
         {records.length ? <>
-          <Text className="lib-name">{configLibrary.entries.length} 条配置</Text>
-          <Text className="lib-note">{favoriteIds.length} 个收藏</Text>
+          <Text className="lib-name">配置 {configLibrary.entries.length}</Text>
+          <Text className="lib-note">· 收藏 {favoriteIds.length}</Text>
         </> : <Text className="lib-name">暂无配置或收藏</Text>}
       </View>
       <View className="lib-row">
@@ -103,22 +134,31 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
       </View>
     </View>
     <View className="lib-row">
-      {sides.map(([key, label]) => {
+      {sides.map(({ side: key, role, position }) => {
         const side = battle.sides[key];
         const spirit = spirits[side.spiritId];
-        return spirit && !side.battleForm ? <Button key={key} aria-label={"保存" + label + spirit.fullName}
-          className="lib-btn lib-save" onClick={() => save(key)}>
-          <Text className="lib-note">保存{label}</Text><Text>{spirit.fullName}</Text>
+        const src = petImages?.[side.spiritId] ?? spirit?.imageUrl;
+        const status = saved?.side === key ? saved : null;
+        return spirit && !side.battleForm ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
+          className="lib-btn lib-save" disabled={!!status && !status.done && !status.retry}
+          onClick={status?.retry || (() => save(key))}>
+          {src && <SeasonAssetImage className="lib-pet" mode="aspectFit" src={src} aria-hidden="true" />}
+          <View className="lib-flex">
+            {status ? <Text role="status" className={status.retry ? "lib-note lib-failed" : "lib-note lib-status"}>
+              {status.retry ? "保存失败 · 重试" : status.text}
+            </Text> : <Text className="lib-note">保存{position} · {role}</Text>}
+            <Text className="lib-name">{spirit.fullName}</Text>
+          </View>
         </Button> : null;
       })}
     </View>
-    {battle.mode === "single" ? <Text className="lib-note">单技能模式使用首个已配技能</Text> : null}
-    {sides.some(([key]) => battle.sides[key].battleForm) ? <Text className="lib-note">临时形态请切回原形态后保存。</Text> : null}
+    {sides.some(({ side }) => battle.sides[side].battleForm) ? <Text className="lib-note">临时形态请切回原形态后保存。</Text> : null}
     {!!records.length && <>
-    <View className="lib-row">
-      <Input className="lib-query" placeholder="精灵名、别名或图鉴号" aria-label="筛选配置" value={query}
+    <View className="lib-row lib-search">
+      <View className="lib-lens" aria-hidden="true" />
+      <Input className="lib-query" placeholder="精灵名、别名、图鉴号" aria-label="筛选配置" value={query}
         onInput={event => { setQuery(event.detail?.value ?? event.target?.value ?? ""); setLimit(pageSize); }} />
-      {query ? <Button className="lib-btn" onClick={() => { setQuery(""); setLimit(pageSize); }}>清空</Button> : null}
+      {query ? <Button className="lib-btn" aria-label="清空筛选" onClick={() => { setQuery(""); setLimit(pageSize); }}>×</Button> : null}
     </View>
     <View className="lib-row lib-tabs">
       {filters.map(item => <Button key={item} aria-pressed={item === filter}
@@ -140,33 +180,47 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
         const spirit = spirits[id];
         const name = spirit.fullName;
         const open = expanded === id;
+        const feedback = starStatus?.id === id ? starStatus : null;
         const src = petImages?.[id] ?? spirit.imageUrl;
         return <View key={id} className="lib-card lib-item">
-          <View className="lib-row">
+          <View className="lib-row lib-item-heading">
             <Button className="lib-btn lib-summary" aria-label={"查看" + name + "配置"} aria-expanded={open}
-              onClick={() => setExpanded(open ? null : id)}>
+              onClick={() => toggleEntry(id)}>
               {src ? <SeasonAssetImage className="lib-pet" mode="aspectFit" src={src} aria-hidden="true" /> : null}
               <View className="lib-flex">
                 <Text className="lib-name">{name}</Text>
-                <Text className="lib-note">{group}{entry ? " · " + getNature(entry.natureId).name : ""}</Text>
+                <View className={feedback ? "lib-meta lib-meta--status" : "lib-meta"}>
+                  <Text className="lib-note lib-type">{group}{entry ? " · " + getNature(entry.natureId).name : ""}</Text>
+                  {feedback && <Text role="status" className={feedback.retry ? "lib-note lib-status lib-failed" : "lib-note lib-status"}>{feedback.text}</Text>}
+                </View>
               </View>
-              <Text className="lib-note">{open ? "收起" : "展开"}</Text>
+            </Button>
+            {feedback?.retry ? <Button className="lib-btn lib-more" onClick={feedback.retry}>重试</Button> :
+              entry && <Button className="lib-btn lib-more" aria-expanded={menu === id}
+                aria-label={name + "配置操作"} onClick={() => setMenu(menu === id ? null : id)}>•••</Button>}
+            <Button className="lib-btn lib-expand" aria-label={(open ? "收起" : "展开") + name + "详情"}
+              aria-expanded={open} onClick={() => toggleEntry(id)}>
+              <View aria-hidden="true" className={open ? "lib-caret lib-up" : "lib-caret"} />
             </Button>
             <Button className={"lib-btn lib-star" + (favorite ? " lib-on" : "")} aria-label={(favorite ? "取消收藏" : "收藏") + name}
-              aria-pressed={favorite} onClick={() => commit(updateEntries(current, {
-                favoriteIds: favorite ? favoriteIds.filter(key => key !== id) : [...favoriteIds, id],
-              }), name + (favorite ? "已取消收藏" : "已收藏"))}>{favorite ? "★" : "☆"}</Button>
+              aria-pressed={favorite} onClick={() => star(id, favorite)}>{favorite ? "★" : "☆"}</Button>
           </View>
+          {menu === id && entry && <View className="lib-row lib-divider">
+            <Button className="lib-btn" onClick={() => setMenu(null)}>取消</Button>
+            <Button className="lib-btn lib-danger" onClick={() => remove(id)}>删除配置</Button>
+          </View>}
           {open ? <View className="lib-stack lib-divider">
             {entry ? <>
-              <Text>{entry.skills.map(slot => skills[slot]?.name ?? "空").join(" / ")}</Text>
+              <Text className="lib-skills" aria-label={battle.mode === "single" ? "单技能模式使用首个已配技能" : "技能"}>
+                {entry.skills.map(slot => skills[slot]?.name ?? "空").join(" / ")}
+              </Text>
               <View className="lib-stats">{QUICK_STATS.map(key =>
                 <View className="lib-stat" key={key}><Text className="lib-note">{STAT_LABELS[key]}</Text><Text className="lib-stat-value">{entry.displayIvs[key]}</Text></View>
               )}</View>
             </> : <Text className="lib-note">仅收藏，代入时使用默认配置。</Text>}
             <View className="lib-row">
-              {sides.map(([key, label]) => <Button className="lib-btn lib-on" key={key} onClick={() => apply(id, entry, key)}>代入{label}</Button>)}
-              {entry ? <Button className="lib-btn lib-danger" onClick={() => remove(id)}>删除</Button> : null}
+              {sides.map(({ side, position, role }) => <Button className="lib-btn lib-on lib-flex" key={side}
+                onClick={() => apply(id, entry, side)}>代入{position} · {role}</Button>)}
             </View>
           </View> : null}
         </View>;
@@ -180,15 +234,36 @@ function Directory({ ctx, current, commit, notify, startExport, startImport }) {
 function Library({ ctx }) {
   const [current, setCurrent] = useState(() => ({ configLibrary: ctx.configLibrary, favoriteIds: ctx.favoriteIds }));
   const [pane, setPane] = useState(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useFeedback();
+  const revision = useRef({ star: 0, data: 0 });
   function show(next) { setPane(next); setMessage(""); }
-  function commit(next, notice) {
+  function commit(next, notice, { star, side } = {}) {
+    const channel = star ? "star" : "data";
+    const ticket = ++revision.current[channel];
+    const report = star || ((text, retry, done) => setMessage({ side, text, retry, done }));
     let value;
     try { value = persistLibrary(ctx, current, next); }
-    catch (error) { setMessage(error.message || "配置更新失败"); return false; }
+    catch (error) {
+      if (star) report("保存失败", () => commit(next, notice, { star }));
+      else setMessage(error.message || "配置更新失败");
+      return false;
+    }
     setCurrent(value);
     setPane(null);
-    setMessage(notice + (qdmp ? " · 后台保存" : ""));
+    async function check(retry = false) {
+      if (!Taro.confirmStorageSave) return report(notice, null, true);
+      report("保存中…");
+      const keys = star ? [MINIAPP_FAVORITES_KEY] : [MINIAPP_CONFIG_LIBRARY_KEY];
+      if (!star && String(current.favoriteIds) !== String(value.favoriteIds)) keys.push(MINIAPP_FAVORITES_KEY);
+      let ok;
+      try { ok = await Taro.confirmStorageSave(keys, retry); }
+      catch { ok = false; }
+      if (ticket === revision.current[channel]) {
+        if (ok) report(notice, null, true);
+        else report("保存失败", () => check(true));
+      }
+    }
+    check();
     try { ctx.onLibraryChange(value); }
     catch { setMessage("配置库已更新，请重新打开计算器刷新"); }
     return true;
@@ -201,9 +276,12 @@ function Library({ ctx }) {
     } catch (error) { setMessage(error.message); }
   }
   return <View className="lib-layout">
-    {message ? <Text className="lib-message" role="status">{message}</Text> : null}
-    <View className="lib-layout" style={{ display: pane ? "none" : "flex" }}>
-      <Directory key={current.configLibrary.entries.length || current.favoriteIds.length ? "records" : "empty"} ctx={ctx} current={current} commit={commit} notify={setMessage}
+    {message && !message.side ? <View className={"lib-message lib-row " + (message.done ? "lib-flash" : "lib-between")} role="status">
+      <Text>{message.text || message}</Text>
+      {message.retry && <Button className="lib-btn" onClick={message.retry}>重试</Button>}
+    </View> : null}
+    <View className="lib-layout lib-directory" style={{ display: pane ? "none" : "flex" }}>
+      <Directory key={current.configLibrary.entries.length || current.favoriteIds.length ? "records" : "empty"} ctx={ctx} current={current} commit={commit} notify={setMessage} saved={message}
         startImport={() => show({ label: "导入配置" })} startExport={startExport} />
     </View>
     {pane ? <>

@@ -174,17 +174,19 @@ export function Editor({ snapshot, member, spirit, change, attempt, browse, trai
   </View>;
 }
 
-export function Candidate({ snapshot, team, next, petImages, wish }) {
+export function Candidate({ snapshot, team, next, petImages, wish, starred }) {
   const current = team.members[team.slot];
   const result = useMemo(() => compare(snapshot, team, next, wish), [snapshot, team, next, wish]);
   const { spirits, skills } = getSnapshotIndexes(snapshot);
   const panels = [current, next].map(m => teamPanel(spirits[m.spiritId], m));
+  const zero = result.defense.filter(r => r.from[1] > 0 && !r.to[1]);
+  const changes = rows => rows.map(r => r.type + " " + r.from[1] + "→" + r.to[1]).join("、") || "无";
   return <View className="sq-card">
     <View className="sq-pair">
       {[current, next].map((m, i) => {
         const s = spirits[m.spiritId];
         return <View className="sq-person" key={i}>
-          <Text className="sq-secondary">{i ? "候选" : "当前"}</Text>
+          <Text className="sq-secondary">{i ? (starred ? "★ 已收藏" : "☆ 未收藏") : "当前"}</Text>
           <Portrait spirit={s} petImages={petImages} />
           <Text className="sq-strong">{s?.fullName ?? "数据待更新"}</Text>
           <Text>{list(s?.types ?? [])} · {getNature(m.natureId).name}</Text>
@@ -195,13 +197,19 @@ export function Candidate({ snapshot, team, next, petImages, wish }) {
     </View>
     {team.members.some((m, i) => i !== team.slot && m?.spiritId === next.spiritId) &&
       <Text className="sq-bad">队内已有相同形态</Text>}
+    <View className="sq-compare-summary">
+      <Text className="sq-strong">防守抗性 · 含免疫</Text>
+      <Text className={zero.length ? "sq-bad" : "sq-secondary"}>归零　{changes(zero)}</Text>
+      <Text>增加　{changes(result.defense.filter(r => r.from[1] < r.to[1]))}</Text>
+      <Text>减少　{changes(result.defense.filter(r => r.to[1] > 0 && r.from[1] > r.to[1]))}</Text>
+      <Text className="sq-strong">全队克制面{wish ? " · 含愿力冲击" : ""}</Text>
+      <Text className={result.gained.length ? "sq-good" : ""}>进攻新增　{list(result.gained)}</Text>
+      <Text className={result.lost.length ? "sq-bad" : ""}>进攻失去　{list(result.lost)}</Text>
+    </View>
     <View className="sq-grid">
       {stats.map(k => <View className="sq-diff" key={k}><Text className="sq-secondary">{STAT_LABELS[k]}</Text>
         <Text>{panels[0]?.[k] ?? "—"} → {panels[1]?.[k] ?? "—"}</Text></View>)}
     </View>
-    <Text className="sq-strong">全队克制面{wish ? " · 含愿力冲击" : ""}</Text>
-    <View className="sq-row"><Text className="sq-good">新增　{list(result.gained)}</Text></View>
-    <View className="sq-row"><Text className={result.lost.length ? "sq-bad" : ""}>失去　{list(result.lost)}</Text></View>
     {result.health && <Text>集中弱点　缓解 {list(result.health.improved)}　加重 {list(result.health.worsened)}</Text>}
     <View className="sq-table sq-secondary"><Text className="sq-table-label">受击属性</Text><Text>弱点人数</Text><Text>抗性人数</Text></View>
     {result.defense.map(row => <View className="sq-table" key={row.type}>

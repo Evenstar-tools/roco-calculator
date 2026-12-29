@@ -1,0 +1,260 @@
+/*postcss-pxtransform disable*/
+.app-header .app-header__action { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.header-gear { font-size: 21px; line-height: 24px; }
+.tool-mark { width: 5px; height: 5px; border-radius: 1px; margin: -7px 7px 0 0; background: currentColor; box-shadow: 0 7px, 7px 0, 7px 7px; }
+.settings-sheet.tools-sheet { max-height: 94vh; }
+.tools-sheet .settings-sheet__body { height: auto; max-height: calc(92vh - 60px - var(--safe-area-bottom)); }
+.tools-sheet__group { padding: 3px 14px 8px; }
+.tools-sheet__label { font-weight: 650; line-height: 18px; margin-bottom: 4px; color: var(--text-primary); }
+.tools-sheet__grid .tools-sheet__button { min-height: 44px; padding: 5px 10px; }
+.tools-sheet .settings-sheet__close { font-size: 22px; min-width: 44px; min-height: 44px; }
+.settings-sheet .preset-favorite {
+  display: flex; gap: 6px; align-items: center; justify-content: flex-start; min-height: 44px;
+  margin: 0; background: transparent; color: var(--text-primary); font-size: 14px; padding: 0;
+}
+.preset-favorite > text { font-size: 18px; }
+@media (max-height: 505px) {
+  .tools-sheet__group { padding: 1px 12px 6px; }
+  .tools-sheet__grid { gap: 4px; }
+}
+
+/* 技能阅读区共用一次选择，换招独立。短屏把两列读数排成两行。 */
+.stage-short, .condition-short { display: none; }
+.skill-slots--matrix .skill-result-row { grid-template-columns: minmax(0,1fr); }
+.skill-slots--matrix .slot-pair { display: flex; align-items: stretch; min-width: 0; }
+.slot-lock { display: flex; flex: none; width: 44px; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 13px; }
+.slot-used { color: var(--result); font-size: 12px; line-height: 17px; }
+.skill-slots--matrix .slot-pair .skill-picker__trigger {
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  flex: none; min-width: 44px; width: 50px; color: var(--result); font-size: 14px; font-weight: 650; margin: 0;
+  border-radius: 0; box-shadow: inset 1px 0 0 var(--border-neutral);
+}
+.page--compact-demo .skill-slots--matrix .slot-add .skill-picker__trigger { margin: 0; width: 100%; }
+/* 每格仅两排。结算只在已选招的底栏与详情出现，换招始终是独立按钮。 */
+.skill-slots--matrix .slot-main.skill-result-row__result {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: 22px 18px;
+  align-content: center; align-items: center; justify-items: start; min-height: 64px;
+  flex: 1; min-width: 0; margin: 0; gap: 6px 3px; padding: 6px 8px; text-align: left;
+}
+.slot-main .skill-picker__trigger-copy, .slot-main .slot-numbers { display: contents; }
+.slot-main .skill-picker__trigger-icon, .slot-main > .element-icon, .slot-main .skill-picker__meta-item:nth-child(3) { display: none; }
+.slot-crowded .skill-result-row__damage { font-family: Arial, Helvetica, sans-serif; font-weight: 700; letter-spacing: -.2px; }
+.spirit-picker__result-name { text-wrap: balance; }
+.slot-main .skill-picker__name-row { grid-row: 1; grid-column: 1 / -1; }
+/* 两排数字分别靠右，百分比的宽度不占用上一排的长招名。 */
+.slot-main .skill-result-row__damage, .slot-main .skill-result-row__percent { width: auto; text-align: right; }
+.slot-main .skill-result-row__damage { grid-row: 1; grid-column: 2; justify-self: end; line-height: 22px; }
+.slot-main .skill-picker__meta { grid-row: 2; grid-column: 1 / -1; flex-wrap: nowrap; gap: 3px; line-height: 18px; font-size: 12px; color: var(--text-secondary); }
+.slot-main .skill-picker__meta-item:nth-child(2)::before { content: ""; margin: 0; }
+.slot-main .skill-result-row__percent { grid-row: 2; grid-column: 2; justify-self: end; color: var(--text-secondary); font-size: 12px; line-height: 18px; }
+.slot-main.slot-support .slot-numbers { display: none; }
+.slot-main .skill-picker__name, .slot-main .skill-picker__meta-item, .slot-main .skill-result-row__percent { white-space: nowrap; }
+@media (max-width: 767px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main {
+    gap: 6px 2px; padding: 5px 6px; min-height: 63px;
+  }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main .skill-picker__name { font-size: 14px; line-height: 20px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger { width: 44px; }
+}
+@media (max-width: 344px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main.slot-wide { padding-left: 4px; padding-right: 4px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-wide .skill-picker__name { font-size: 13px; letter-spacing: -.2px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-wide .skill-result-row__damage { font-size: 14px; }
+}
+@media (max-width: 767px) {
+  .page--compact-demo .slot-exchange { color: var(--result); }
+  .page--compact-demo .quick-undo__icon { display: inline; line-height: 18px; font-size: 17px; }
+}
+@media (max-width: 360px) {
+  .quick-undo .undo-prefix { display: none; }
+}
+/* 在四招卡上方保留双方的速度直达与场地入口，增减按钮只在展开时占行。 */
+@media (max-width: 767px) {
+  .page--compact-demo .workspace--four .workspace-layout__main { gap: 6px; }
+  .page--compact-demo .workspace--four .duel-params,
+  .page--compact-demo .workspace--four .conditions-ribbon,
+  .page--compact-demo .workspace--four .workspace-layout__main > .active-ability-stage { display: none; }
+  .page--compact-demo .workspace--four.stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
+  .workspace--four .duel-rail { display: grid; grid-template-columns: 38% 32% 30%; align-items: stretch; min-height: 46px; background: var(--surface-card); border-radius: 12px; }
+  .rail-speeds { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
+  .rail-caption { position: absolute; top: 4px; left: 0; right: 0; color: var(--text-secondary); text-align: center; font-size: 12px; line-height: 16px; pointer-events: none; }
+  .duel-rail .rail-side, .duel-rail .rail-conditions, .duel-rail .rail-stage {
+    display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 0; min-height: 44px;
+    padding: 0; margin: 0; border: 0; font-weight: 550; border-radius: 9px; background: transparent; color: var(--text-primary); font-size: 14px; line-height: 18px;
+  }
+  .duel-rail .rail-side { padding-top: 15px; color: var(--defender); font-weight: 650; font-size: 13px; white-space: nowrap; }
+  .duel-rail .rail-side.is-source { color: var(--attacker); }
+  .duel-rail .rail-stage { border-left: 1px solid var(--border-neutral); border-right: 1px solid var(--border-neutral); border-radius: 0; }
+  .page--compact-demo .workspace--four .workspace-section--skills { padding: 0; gap: 6px; background: transparent; }
+  .page--compact-demo .skills-toolbar { min-height: 44px; }
+  .page--compact-demo .workspace--four .skills-toolbar { background: var(--surface-muted); border-radius: 12px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row { padding: 0; background: var(--surface-card); box-shadow: inset 0 0 0 1px var(--border-neutral); }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row--selected { background: var(--result-soft); box-shadow: inset 0 0 0 1.5px var(--result); }
+  .workspace--four .skill-result-row--selected .skill-picker__name, .workspace--four .skill-result-row--selected .skill-result-row__damage { color: var(--result); }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note { padding: 9px 10px; line-height: 20px; background: var(--surface-card); border-radius: 10px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger {
+    font-size: 13px; align-self: stretch; font-weight: 650; background: transparent; box-shadow: none; position: relative;
+  }
+  .slot-pair .skill-picker__trigger::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; border-left: 1px solid var(--border-neutral); }
+}
+@media (max-width: 767px) and (max-height: 662px) {
+  .page--compact-demo .workspace--four .workspace-layout__main { gap: 4px; }
+  .page--compact-demo .workspace--four .combatant-card__summary { gap: 5px; min-height: 48px; padding: 4px 7px; }
+  .workspace--four .duel-avatar { width: 38px; height: 38px; }
+  .page--compact-demo .workspace--four .combatant-card__image { width: 34px; height: 34px; flex-basis: 34px; }
+  .workspace--four .duel-stats { padding: 0 7px 4px; }
+  .page--compact-demo .workspace--four .direction-switch { top: 25px; }
+  .page--compact-demo .workspace--four .duel-form-types { display: none; }
+  .page--compact-demo .workspace--four .workspace-section--skills { gap: 5px; }
+  .workspace--four .duel-rail { min-height: 44px; }
+  .workspace--four .rail-caption { top: 3px; }
+}
+@media (max-width: 374px) {
+  .page--compact-demo .duel-kicker { gap: 0 4px; }
+  .page--compact-demo .duel-form .duel-form-types { display: none; }
+  .page--compact-demo .duel-kicker .combatant-card__label { font-size: 12px; }
+  .page--compact-demo .duel-rail .rail-stage, .page--compact-demo .duel-rail .rail-conditions { font-size: 13px; }
+  .page--compact-demo .workspace--four .combatant-card--attacker .combatant-card__summary { padding-right: 17px; }
+  .page--compact-demo .workspace--four .combatant-card--defender .combatant-card__summary { padding-left: 19px; }
+  .workspace--four .duel-long .duel-kicker { flex-wrap: nowrap; }
+  .page--compact-demo .combatant-card__summary.duel-long, .page--compact-demo .workspace--four .combatant-card__summary.duel-long { gap: 3px; }
+  .page--compact-demo .duel-long .duel-avatar { width: 33px; height: 40px; }
+  .page--compact-demo .duel-long .duel-avatar .combatant-card__image { margin-top: -4px; }
+  .page--compact-demo .workspace--four .combatant-card__summary.duel-extra { padding-left: 3px; }
+  .page--compact-demo .duel-extra .combatant-card__name { letter-spacing: -.2px; }
+  .page--compact-demo .duel-long .combatant-card__image { width: 32px; height: 32px; flex-basis: 32px; }
+  .workspace--four .duel-long .duel-kicker .combatant-card__label { flex: none; }
+  .workspace--four .duel-long .duel-kicker .duel-form__name { line-height: 15px; }
+  .page--compact-demo .duel-long .fold-mark { display: none; }
+  .page--compact-demo .workspace--four .combatant-card__name-row { gap: 3px; }
+}
+/* 名字与版本入口分开，版本不使用告警色。 */
+.form-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin: 3px 0 6px; background: var(--surface-muted); border-radius: 10px; }
+.spirit-picker .form-choices .spirit-picker__preset {
+  width: 100%; justify-content: center; min-height: 44px; padding: 0; background: transparent;
+  color: var(--text-secondary); font-size: 14px; font-weight: 500; border: 0;
+}
+.spirit-picker .form-choices .preset-on { color: var(--result); font-weight: 700; background: var(--result-soft); box-shadow: inset 0 0 0 1px var(--result); }
+.entity-change-hint { height: 32px; width: 32px; flex-basis: 32px; margin: -6px -5px; color: var(--text-secondary); }
+.change-clock {
+  box-sizing: border-box; display: inline-block; position: relative; width: 15px; height: 15px;
+  border: 1.6px solid currentColor; border-radius: 50%;
+}
+.change-clock::after { content: ""; position: absolute; left: 5px; top: 2px; border-left: 1.5px solid; border-bottom: 1.5px solid; width: 3px; height: 4px; }
+.duel-avatar .entity-new-badge, .entity-new-badge { color: var(--result); background: var(--result-soft); border: 0; font-size: 11px; font-weight: 650; }
+
+.team-analysis .team-analysis__header { gap: 6px; padding: 6px 10px; }
+.team-analysis .team-analysis__heading { flex: 1; }
+.team-analysis .team-analysis__slot {
+  grid-template-columns: minmax(0,1fr); align-content: center; justify-items: center;
+  gap: 2px; padding: 5px 4px; text-align: center;
+}
+.team-analysis .team-analysis__slot-name, .team-analysis .team-analysis__search-name { white-space: normal; overflow-wrap: anywhere; }
+.team-analysis .team-analysis__title { font-size: 16px; }
+.team-analysis .team-analysis__close { min-width: 44px; width: auto; padding: 0 6px; font-size: 15px; }
+.team-analysis .team-apply { display: flex; align-items: center; justify-content: center; margin: 0; flex: none; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 650; color: var(--result); background: var(--result-soft); }
+
+.skill-picker__sheet .skill-picker__close, .picker-search-clear { font-size: 21px; min-width: 44px; min-height: 44px; }
+.page--compact-demo .skill-slots--matrix.slot-order { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.team-analysis .team-analysis__title { overflow-wrap: anywhere; }
+@media (max-height: 610px) {
+  .team-analysis .team-analysis__slots { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+/* 底栏第一层只标对局和招式，第二层同时读出本次结算与行动。 */
+@media (max-width: 767px) {
+  .page--compact-demo .result-bar { border-top: 1px solid var(--border-neutral); padding-right: 12px; padding-left: 12px; gap: 5px 7px; }
+  .page--compact-demo .result-bar__matchup { justify-content: start; column-gap: 10px; }
+  .result-bar__names { font-weight: 700; text-wrap: balance; }
+  .page--compact-demo .result-bar__skill-row { border-left: 1px solid var(--border-neutral); padding-left: 9px; }
+  .page--compact-demo .result-bar__skill { color: var(--text-primary); font-weight: 550; }
+  .page--compact-demo .result-bar__remaining { font-size: 17px; line-height: 21px; }
+  .page--compact-demo .result-bar__metric-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .page--compact-demo .result-bar__ratio { font-size: 12px; }
+  .page--compact-demo .result-bar__damage { font-size: 31px; }
+  .page--compact-demo .result-bar .dc-result-actions .dc-entry { background: var(--result-soft); color: var(--result); font-weight: 650; }
+  .page--compact-demo .result-bar .dc-result-actions .result-bar__action { background: var(--surface-muted); color: var(--text-primary); }
+  .page--compact-demo .workspace--four .result-bar__skill-row { margin-left: auto; }
+  .result-bar--compare .result-bar__metrics { display: grid; grid-template-columns: auto minmax(0,1fr); min-width: 0; }
+  .result-bar--compare .result-bar__verdict { min-width: 0; text-align: right; }
+  .result-bar--compare .result-bar__detail { line-height: 16px; }
+  .page--compact-demo .result-bar__detail { text-align: right; }
+  .page--compact-demo .result-bar__track-line { height: 3px; }
+}
+@media (max-width: 374px) {
+  .page--compact-demo .result-bar { padding: 5px 9px calc(5px + var(--safe-area-bottom)); gap: 3px 5px; }
+  .page--compact-demo .result-bar__matchup { gap: 6px; line-height: 18px; }
+  .page--compact-demo .result-bar__skill-row { gap: 3px; padding-left: 6px; }
+  .page--compact-demo .result-bar .dc-result-actions { gap: 4px; }
+  .page--compact-demo .result-bar .dc-result-actions .dc-entry { padding: 0 5px; }
+  .page--compact-demo .result-bar__remaining { font-size: 15px; line-height: 19px; }
+  .page--compact-demo .result-bar--compare .result-bar__damage { font-size: 27px; }
+  .page--compact-demo .result-bar--compare .result-bar__primary-value { gap: 3px; }
+  .page--compact-demo .result-bar--compare .result-bar__primary-value.bar-stack { flex-direction: column; gap: 0; align-items: start; }
+  .result-bar--compare .bar-stack .result-bar__metric-label { display: none; }
+  .page--compact-demo .result-bar--compare .result-bar__percent { font-size: 12px; }
+  .page--compact-demo .result-bar--compare .result-bar__metrics { gap: 3px; }
+}
+@media (min-width: 375px) and (max-width: 767px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main { min-height: 73px; padding: 7px 9px; gap: 7px 3px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger { width: 48px; font-size: 14px; }
+  .page--compact-demo .workspace--four .slot-main .skill-picker__meta { font-size: 12px; gap: 2px; }
+}
+
+.single-replace { display: none; }
+@media (max-width: 767px) {
+  .page--compact-demo .workspace--one .workspace-section--skills { padding: 0; gap: 0; background: transparent; }
+  .page--compact-demo .workspace--one .skills-toolbar { margin-bottom: 6px; }
+  .page--compact-demo .workspace--one .skills-grid { background: var(--surface-card); border-radius: 14px 14px 0 0; }
+  .page--compact-demo .workspace--one .skill-panel > .skill-result-row {
+    grid-template-columns: minmax(0,1fr); padding: 6px 10px 2px; background: transparent; box-shadow: none;
+  }
+  .workspace--one .skill-panel > .skill-result-row > .skill-result-row__result { display: none; }
+  .page--compact-demo .workspace--one .skill-result-row .skill-picker__trigger {
+    display: flex; align-items: center; min-width: 0; gap: 9px; min-height: 54px; padding: 0; text-align: left;
+  }
+  .workspace--one .skill-picker__trigger-copy { flex: 1; min-width: 0; }
+  .workspace--one .skill-picker__trigger-icon { width: 44px; height: 44px; flex: none; }
+  .page--compact-demo .workspace--one .skill-picker__trigger .skill-picker__meta { color: var(--text-secondary); font-size: 13px; flex-wrap: wrap; }
+  .page--compact-demo .workspace--one .skill-picker__trigger .skill-picker__name { color: var(--text-primary); font-weight: 700; font-size: 18px; line-height: 23px; }
+  .workspace--one .single-replace { display: flex; align-items: center; justify-content: center; min-width: 60px; min-height: 44px; border-radius: 10px; color: var(--result); background: var(--result-soft); font-size: 14px; font-weight: 700; }
+  .page--compact-demo .workspace--one .active-skill-conditions { background: var(--surface-card); padding: 0 12px 5px; border-radius: 0 0 14px 14px; }
+  .page--compact-demo .workspace--one .condition-editor__skill-note { background: transparent; padding: 3px 0 5px; }
+  .page--compact-demo .workspace--one .condition-editor__skill-description { color: var(--text-secondary); }
+  .page--compact-demo .workspace--one .power-summary { padding: 0; font-size: 14px; }
+  .page--compact-demo .team-analysis-quick { background: transparent; border: 0; font-size: 13px; font-weight: 600; }
+  .page--compact-demo .team-analysis-quick .team-analysis-quick__count { font-size: 11px; }
+  .page--compact-demo .quick-undo { color: var(--result); }
+  .page--compact-demo .quick-undo--disabled { color: var(--text-muted); opacity: .68; }
+}
+@media (max-width: 767px) and (max-height: 554px) {
+  .page--compact-demo .workspace--one .duel-params, .page--compact-demo .workspace--one .conditions-ribbon,
+  .page--compact-demo .workspace--one .workspace-layout__main > .active-ability-stage { display: none; }
+  .page--compact-demo .workspace--one.stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
+  .workspace--one .duel-rail { display: grid; grid-template-columns: 38% 32% 30%; align-items: stretch; min-height: 44px; background: var(--surface-card); border-radius: 12px; }
+  .workspace--one .duel-stats { padding-bottom: 4px; }
+  .page--compact-demo .workspace--one .skills-toolbar { margin-bottom: 3px; background: var(--surface-muted); border-radius: 12px; }
+  .page--compact-demo .workspace--one .skill-panel > .skill-result-row { padding: 4px 10px 0; }
+  .page--compact-demo .workspace--one .skill-result-row .skill-picker__trigger { min-height: 50px; }
+}
+@media (max-width: 374px) {
+  .page--compact-demo .workspace--one .skill-picker__trigger .skill-picker__meta { font-size: 12px; gap: 3px; }
+  .workspace--one .single-replace { min-width: 51px; }
+}
+
+/* 计算区高度包含真实底栏读数，长形态换行时把多占的高度从两排卡片的留白中分摊。 */
+@media (max-width: 767px) and (max-height: 520px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main {
+    min-height: max(52px, min(63px, calc((100vh - 256px - var(--result-bar-space, 82px)) / 2)));
+    padding-top: 3px; padding-bottom: 3px; row-gap: 5px;
+  }
+}
+
+/* 五字招名与四位伤害同排时给数字留出独立空间。 */
+@media (max-width: 399px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-left: 4px; padding-right: 4px; }
+}
+@media (max-width: 335px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__trigger { min-width: 40px; width: 40px; }
+}

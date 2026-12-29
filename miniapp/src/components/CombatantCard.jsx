@@ -28,6 +28,7 @@ export default function CombatantCard({
   active = false,
   onActivate,
   onParameters,
+  panel: preparedPanel,
   health,
   onHealthChange,
   onIvChange,
@@ -44,7 +45,7 @@ export default function CombatantCard({
   spirits,
 }) {
   const [failedUrl, setFailedUrl] = useState(null);
-  const panel = onParameters && spirit ? createCombatantView(snapshot, configuration) : null;
+  const panel = preparedPanel ?? (onParameters && spirit ? createCombatantView(snapshot, configuration) : null);
   const speed = panel?.stats.find(({ key }) => key === "speed")?.panel;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [internalPickerOpen, setInternalPickerOpen] = useState(false);
@@ -54,7 +55,9 @@ export default function CombatantCard({
   const spiritName = spirit?.fullName ?? spirit?.name ?? "尚未选择";
   const types = spirit?.types ?? [];
   const formAt = onParameters ? spiritName.indexOf("（") : -1;
-  const newSpirit = onParameters && spirit?.changeInfo?.isNew;
+  const name = formAt > 0 ? spiritName.slice(0, formAt) : spiritName;
+  const form = formAt > 0 ? spiritName.slice(formAt + 1, -1).replace(/(?:的样子|分支|口味)$/u, "") : "";
+  const editedHp = Number.isFinite(health?.defenderHp) && health.defenderHp < health.defenderMaxHp;
   const hint = <EntityChangeHint changeInfo={spirit?.changeInfo} />;
   const avatar = imageUrl && imageUrl !== failedUrl ? (
     <SeasonAssetImage
@@ -91,7 +94,7 @@ export default function CombatantCard({
       <View
         aria-label={`${sideLabel}宠物摘要`}
         aria-pressed={identityOnly ? active : undefined}
-        className={formAt > 0 ? "combatant-card__summary duel-form" : "combatant-card__summary"}
+        className={"combatant-card__summary" + (form ? " duel-form" : "") + (name.length >= 5 || form.length >= 5 ? " duel-long" : "") + (name.length > 5 ? " duel-extra" : "")}
         hoverClass="button-hover"
         onClick={(event) => {
           event.stopPropagation();
@@ -101,20 +104,29 @@ export default function CombatantCard({
         role={identityOnly ? "button" : undefined}
         tabIndex={identityOnly ? 0 : undefined}
       >
-        {newSpirit ? <View className="duel-avatar">{avatar}{hint}</View> : avatar}
+        {onParameters ? <View className="duel-avatar">{avatar}{hint}</View> : avatar}
         <View className="combatant-card__identity">
           {!onParameters && <Text className="combatant-card__label">{sideLabel}</Text>}
+          {onParameters && <View className="duel-kicker">
+            <Text className="combatant-card__label">{active ? "出招" : "目标"}</Text>
+            {form ? <Text className="duel-form__name">{form}</Text> : null}
+            {types.length > 0 && (
+              <View className={form ? "combatant-card__types duel-form-types" : "combatant-card__types"}>
+                {types.length === 1 && <ElementIcon type={types[0]} />}
+                <Text>{types.join(" · ")}</Text>
+              </View>
+            )}
+          </View>}
           <View className="combatant-card__name-row">
-            <Text className="combatant-card__name">{formAt > 0 ? spiritName.slice(0, formAt) : spiritName}</Text>
-            {!newSpirit && hint}
+            <Text className="combatant-card__name">{name}</Text>
+            {onParameters ? <Text aria-hidden="true" className="fold-mark" /> : hint}
           </View>
-          {types.length || onParameters ? (
+          {!onParameters && types.length > 0 && (
             <View className="combatant-card__types">
-              {onParameters && <Text className="combatant-card__label">{active ? "出招" : "目标"}</Text>}
               {types.length === 1 && <ElementIcon type={types[0]} />}
               <Text>{types.join(" · ")}</Text>
             </View>
-          ) : null}
+          )}
           {spirit?.calculationStatus === "pending-race-stats" ? (
             <Text className="combatant-card__pending">
               种族值待确认
@@ -126,7 +138,6 @@ export default function CombatantCard({
             </Text>
           ) : null}
         </View>
-        {formAt > 0 && <Text className="duel-form__name">{spiritName.slice(formAt)}</Text>}
         {spirit && !identityOnly ? (
           <FavoriteButton
             favorite={favorite}
@@ -138,28 +149,27 @@ export default function CombatantCard({
       {panel ? (
         <View className="duel-stats">
           {Number.isFinite(health?.defenderMaxHp) ? (
-            <View className="duel-hp">
-              <Text>HP / {health.defenderMaxHp}</Text>
+            <View className={editedHp ? "duel-hp edited-hp" : "duel-hp"}>
+              <Text className="duel-unit">HP</Text>
               <CurrentHpInput className="duel-hp__input" label={active ? "出招方当前生命" : "目标当前生命"}
                 maxHp={health.defenderMaxHp} onChange={onHealthChange}
                 resetKey={`${side}:${spirit.id}:${active}`} value={health.defenderHp} />
+              <Text className="duel-limit">/ {health.defenderMaxHp}</Text>
             </View>
           ) : null}
           <Button className="duel-params" aria-label={`打开${sideLabel}详细参数`} onClick={onParameters}
             hoverClass="button-hover">
             {panel.stats.length ? (
-              <>
+              <View className="duel-params__readout">
                 <View className="duel-params__row">
-                  <Text>速度</Text><Text className="duel-params__value">{speed}</Text>
+                  速度 <Text className="duel-params__value">{speed}</Text>
                 </View>
-                <View className="duel-params__row">
-                  <Text>满个体</Text><Text>{panel.stats.filter(({ displayIv }) => displayIv === 60).length}</Text>
+                <View className="duel-params__row duel-iv">
+                  {panel.nature.name} · 满 {panel.stats.filter(({ displayIv }) => displayIv === 60).length}
                 </View>
-              </>
+              </View>
             ) : null}
-            <View className="duel-params__row">
-              <Text>{panel.nature.name}</Text><Text className="duel-params__link">参数 ›</Text>
-            </View>
+            <Text className="duel-params__link">参数 ›</Text>
           </Button>
         </View>
       ) : null}

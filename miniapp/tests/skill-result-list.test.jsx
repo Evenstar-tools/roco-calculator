@@ -71,9 +71,9 @@ describe("single skill result row", () => {
       totalDamage: 94,
       status: "exact",
     }));
-    const trigger = screen.getByRole("button", { name: "选择攻击方技能 3" });
+    const trigger = screen.getByRole("button", { name: "选择攻击方技能 3" }).closest(".slot-pair").querySelector(".slot-main");
     expect(trigger).toHaveTextContent("反击150");
-    expect(screen.getByRole("button", { name: "查看听桥伤害 94 16.3% HP" }))
+    expect(screen.getByRole("button", { name: /^查看听桥伤害 94 16\.3% HP/u }))
       .toHaveTextContent("9416.3%");
     rerender(slot(undefined));
     expect(trigger).toHaveTextContent("防御辅助");

@@ -5,6 +5,7 @@ import snapshot from "../src/data/bundled-runtime.js";
 import { createCalculatorStore } from "../src/state/calculator-store.js";
 import { createCalculationView } from "../src/view-models/calculation.js";
 
+const slotPower = label => screen.getByLabelText(label).closest(".slot-pair").querySelector(".skill-picker__meta");
 const tap = label => fireEvent.click(screen.getByLabelText(label));
 
 function battle() {
@@ -116,7 +117,7 @@ test("音碟吼对石刺蜥，四招卡片随换碟更新，详情显示实战�
   expect(rows.map(row => row.displayedPower)).toEqual([160, 120, 150, 25]);
   expect(rows.every(row => row.powerSource === "automatic" && row.status === "exact")).toBe(true);
   for (const [index, row] of rows.entries()) {
-    expect(screen.getByLabelText(`选择攻击方技能 ${index + 1}`)).toHaveTextContent(String(row.actualPower));
+    expect(slotPower(`选择攻击方技能 ${index + 1}`)).toHaveTextContent(String(row.actualPower));
   }
   tap("展开伤害结果");
   const dialog = within(screen.getByRole("dialog", { name: "伤害结果" }));
@@ -138,7 +139,7 @@ test("旧存档显示威力能从卡片读回，点恢复后换碟自动生效",
   } };
   const store = createCalculatorStore(snapshot, state);
   render(<BattleWorkspace snapshot={snapshot} store={store} />);
-  expect(screen.getByLabelText("选择攻击方技能 1")).toHaveTextContent("149");
+  expect(slotPower("选择攻击方技能 1")).toHaveTextContent("149");
   tap("展开伤害结果");
   expect(screen.getByLabelText("显示威力")).toHaveValue(149);
   tap("恢复自动威力");
@@ -201,7 +202,7 @@ test("两个广播默认都自动计算，手调不串格，换目标恢复自�
   const auto = { status: "exact", powerSource: "automatic", actualPower: 160, displayedPower: 160 };
   const locked = { status: "exact", powerSource: "manual-panel", panelPower: 149 };
   expect(rows().slice(0, 2)).toMatchObject([auto, auto]);
-  expect(screen.getByLabelText("选择攻击方技能 1")).toHaveTextContent("160");
+  expect(slotPower("选择攻击方技能 1")).toHaveTextContent("160");
   tap("展开伤害结果");
   const sheet = within(screen.getByRole("dialog", { name: "伤害结果" }));
   expect(sheet.getByLabelText("伤害摘要")).toHaveTextContent(/换碟.*\+20.*160/u);
@@ -215,7 +216,7 @@ test("两个广播默认都自动计算，手调不串格，换目标恢复自�
   select(0);
   expect(screen.getByLabelText("显示威力")).toHaveValue(149);
   tap("关闭伤害结果");
-  expect(screen.getByLabelText("选择攻击方技能 1")).toHaveTextContent("149");
+  expect(slotPower("选择攻击方技能 1")).toHaveTextContent("149");
   fireEvent.click(screen.getByRole("button", { name: "技能排序" }));
   tap("与第2格广播换位");
   expect(rows().slice(0, 2)).toMatchObject([auto, locked]);
@@ -241,9 +242,9 @@ test.each(["160", "0"])("反向双广播威力 %s：空槽取消不换焦点，�
   const original = store.getState();
   const bar = () => screen.getByLabelText("当前伤害结果");
   tap("选择出招方技能 4");
-  fireEvent.click(within(screen.getByRole("dialog")).getByText("关闭"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^关闭.+选项/ }));
   expect(store.getState()).toEqual(original);
-  expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
+  expect(screen.getByLabelText("撤回上一步")).toHaveTextContent("换向");
   expect(bar()).toHaveTextContent("广播3/4");
 
   tap("展开伤害结果");
@@ -256,7 +257,7 @@ test.each(["160", "0"])("反向双广播威力 %s：空槽取消不换焦点，�
   const row = createCalculationView(snapshot, before, "reverse").rows[2];
   expect(row).toMatchObject({ status: "exact", powerSource: "manual-panel" });
   expect(screen.getByLabelText("确定性伤害")).toHaveTextContent(String(row.totalDamage));
-  expect(screen.getByLabelText("选择出招方技能 3")).toHaveTextContent(power);
+  expect(slotPower("选择出招方技能 3")).toHaveTextContent(power);
   tap("选择出招方技能 2");
   fireEvent.input(screen.getByLabelText("搜索出招方技能 2"), { target: { value: "音波弹" } });
   fireEvent.click(within(screen.getByRole("dialog")).getByText("音波弹"));
@@ -268,6 +269,9 @@ test.each(["160", "0"])("反向双广播威力 %s：空槽取消不换焦点，�
   expect(screen.getByLabelText("选择出招方技能 2")).toHaveTextContent("＋ 选技能");
   tap("撤回上一步");
   expect(store.getState()).toEqual(original);
+  expect(screen.getByLabelText("撤回上一步")).toHaveTextContent("换向");
+  tap("撤回上一步");
+  expect(store.getState().activeDirection ?? "forward").toBe("forward");
   expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
 });
 
@@ -284,7 +288,7 @@ test.each(["单技能", "技能 1"])("打开当前%s不占撤回，换招一次�
   const before = store.getState();
   const open = () => tap("选择攻击方" + label);
   open();
-  fireEvent.click(within(screen.getByRole("dialog")).getByText("关闭"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^关闭.+选项/ }));
   expect(screen.getByLabelText("撤回上一步")).toBeDisabled();
   open();
   fireEvent.click(within(screen.getByRole("dialog")).getByText("光球"));

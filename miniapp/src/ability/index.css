@@ -72,3 +72,7 @@
 }
 .ab-target-options { display: grid; gap: 5px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 6px; }
 .ab-target-options .ab-btn { flex-direction: column; gap: 2px; padding: 5px 1px; background: var(--ab-surface); }
+.ab-page .ab-search .ab-clear { margin-right: -10px; width: 44px; flex: none; border: 0; color: var(--ab-accent); font-size: 19px; }
+.ab-layers { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px; margin-top: 6px; }
+.ab-page .ab-layers .ab-btn { flex-direction: column; padding: 5px 1px; font-variant-numeric: tabular-nums; }
+.ab-search .ab-placeholder,.ab-search .weui-input::placeholder { color: var(--ab-light); opacity: 1; }

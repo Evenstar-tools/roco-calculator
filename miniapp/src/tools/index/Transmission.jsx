@@ -3,11 +3,21 @@ import { Text, View } from "@tarojs/components";
 import { chooseDefaultSkillIds, getSkillChoices } from "../../shared/domain/skill-loadout.js";
 import { isFixed, slotDriveLayers, windStacksFromDrive, isPositionRelated } from "../models/transmission.js";
 import { advanceRound, available, initialRound } from "../models/round.js";
-import { Action, Finder, Select, SkillLabel, Tabs } from "./ui.jsx";
+import { Action, Finder, Select, Tabs } from "./ui.jsx";
+import SeasonAssetImage from "../../components/SeasonAssetImage.jsx";
 
 const traits = ["向心力", "向心加速度", "翼轴", "贪心算法", "盲拧", "机械变式", "风速仪", "正位宝剑", "宝剑王牌", "有求必应", "一意孤行"];
 const examples = ["轮班", "齿轮切开", "杠杆置换", "钢钻"];
+// 技能换槽后沿用自己的图标。外站图不可用时用招名首字和原槽色，不回退为相同的属性图。
+function DriveIcon({ skill, origin, failed, onFailure }) {
+  const src = skill.iconUrl;
+  return /^https:\/\//u.test(src) && !failed.has(src)
+    ? <SeasonAssetImage aria-hidden="true" className="rt-drive-icon" mode="aspectFit" src={src} onError={() => onFailure(src)} />
+    : <Text aria-hidden="true" className={"rt-drive-token rt-origin-" + origin}>{skill.name.slice(0, 1)}</Text>;
+}
+
 export default function Transmission({ snapshot, connection }) {
+  const [failed, setFailed] = useState(() => new Set());
   const [spirit, setSpirit] = useState(null);
   const [trait, setTrait] = useState("");
   const [initial, setInitial] = useState(() => examples.map(name => snapshot.skills.find(s => s.name === name)));
@@ -19,6 +29,7 @@ export default function Transmission({ snapshot, connection }) {
   const [picking, setPicking] = useState(null);
   const [swap, setSwap] = useState(null);
   const [log, setLog] = useState(0);
+  const [saved, setSaved] = useState(null);
   const active = state.round > 0;
   const layers = slotDriveLayers(state.slots, trait);
   const choices = useMemo(() => {
@@ -47,9 +58,20 @@ export default function Transmission({ snapshot, connection }) {
     [next[swap], next[i]] = [next[i], next[swap]];
     reset(next);
   }
+  function reconfigure() {
+    setSaved({ state, history, initial, spirit, trait, selected, branch, log, issue });
+    reset(initial);
+  }
+  function resume() {
+    setState(saved.state); setHistory(saved.history); setInitial(saved.initial);
+    setTrait(saved.trait); setSpirit(saved.spirit); setSelected(saved.selected);
+    setBranch(saved.branch); setLog(saved.log); setIssue(saved.issue);
+    setSaved(null); setSwap(null); setPicking(null);
+  }
   function advance() {
     const next = advanceRound(state, selected, trait, branch);
     if (next.issue) { setIssue(next.issue); return; }
+    setSaved(null);
     setHistory([...history, { state, selected, branch }]);
     setState(next); setSelected(-1); setBranch("power"); setIssue(""); setLog(next.round);
   }
@@ -65,9 +87,10 @@ export default function Transmission({ snapshot, connection }) {
     <View className="rt-row">
       <Text className="rt-title">{active ? "第 " + state.round + " 回合" : swap == null ? "配置技能"
         : swap < 0 ? "选择要调换的技能" : "与 " + (swap + 1) + " 号位互换"}</Text>
-      {active ? <Action kind="link" onClick={() => reset(initial)}>重配</Action> :
+      {active ? <Action kind="link" onClick={reconfigure}>重配</Action> :
         <Action kind="link" active={swap != null} onClick={() => setSwap(swap == null ? -1 : null)}>{swap == null ? "调换位置" : "取消调换"}</Action>}
     </View>
+    {saved && <Action kind="wide" onClick={resume}>继续第 {saved.state.round} 回合</Action>}
     {!active ? <View className="rt-row">
       <Action onClick={() => setPicking("spirit")}>{spirit?.fullName ?? "选择精灵"} ›</Action>
       {spirit && <Action kind="link" onClick={() => { setSpirit(null); reset(initial, ""); }}>不限</Action>}
@@ -85,23 +108,28 @@ export default function Transmission({ snapshot, connection }) {
       <View className="rt-row"><Text className="rt-hint">{i + 1} 号位</Text>
         <Text className="rt-method">{isFixed(skill) ? "固定" : "传动 " + layers[i]}</Text></View>
       <View className="rt-row">
-        {skill ? <SkillLabel skill={skill} /> : "＋ 选择技能"}
+        {skill ? <View className="rt-inline">
+          <DriveIcon key={skill.id} skill={skill} origin={initial.findIndex(item => item?.id === skill.id)}
+            failed={failed} onFailure={src => setFailed(old => new Set(old).add(src))} />
+          <Text>{skill.name}</Text>
+        </View> : "＋ 选择技能"}
         {!active && swap == null && <Text className="rt-chevron">›</Text>}
       </View>
       {active && !available(state, i, trait) && <Text className="rt-hint">不可用</Text>}
     </Action>)}</View>
-    {selected >= 0 && <View className="rt-desc">{state.slots[selected].description}</View>}
-    {state.slots[selected]?.name === "轮班" && <Tabs label="轮班分支" options={[["power", "1 号位加威"], ["drive", "额外传动"]]} value={branch} onChange={setBranch} />}
-    {issue && <View className="rt-warning">{issue}</View>}
-    <View className="rt-row">
+    <View className="rt-row rt-round-action">
       {active && <Action onClick={undo}>撤销</Action>}
-      <Action kind="primary" onClick={advance}>{!active ? "开始传动" : (selected >= 0 ? state.slots[selected].name : "待机") + " · 下回合"}</Action>
+      <Action kind="primary" onClick={advance}>{!active ? (saved ? "重新开局" : "开始传动")
+        : (selected >= 0 ? state.slots[selected].name : "待机") + " · 下回合"}</Action>
     </View>
+    {issue && <View className="rt-warning">{issue}</View>}
+    {state.slots[selected]?.name === "轮班" && <Tabs label="轮班分支" options={[["power", "1 号位加威"], ["drive", "额外传动"]]} value={branch} onChange={setBranch} />}
+    {selected >= 0 && <View className="rt-desc">{state.slots[selected].description}</View>}
     {trait === "风速仪" && <View className="rt-desc">累计传动 {state.drive} · 风起印记 {windStacksFromDrive(state.drive)} 层</View>}
     {active && <View className="rt-title">回合记录</View>}
     {state.log.map(entry => <View key={entry.round} className="rt-entry">
       <Action kind="list" onClick={() => setLog(log === entry.round ? 0 : entry.round)}>
-        <Text>第 {entry.round} 回合</Text><Text className="rt-hint">{entry.label ? "上回合 · " + entry.label : "入场"}　{log === entry.round ? "收起" : "展开"}</Text>
+        <Text>第 {entry.round} 回合</Text><Text className="rt-hint">{entry.label ? "上回合 · " + entry.label : "入场"}　{log === entry.round ? "⌃" : "⌄"}</Text>
       </Action>
       {log === entry.round && <View className="rt-desc">
         <View>{entry.sources.map(s => s.name + " " + s.total).join(" / ")}</View>

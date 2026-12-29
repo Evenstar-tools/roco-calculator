@@ -11,6 +11,7 @@ import { applyConfiguration } from "../shared/state/calculator-session.js";
 import { createInitialState } from "../shared/state/defaults.js";
 import { cloneEquippedSkill } from "../shared/state/spirit-configs.js";
 import { withMiniappBattleLevelDefaults } from "../state/battle-level-defaults.js";
+import { drafts, keyFor } from "../state/squad-selection.js";
 import { MINIAPP_TEAM_ANALYSIS_MEMBERS_KEY } from "../state/persistence.js";
 import { analyzeTeamHealth, compareTeamHealth } from "./team-health.js";
 import { exportLineupCode, importLineupCode } from "./lineup.js";
@@ -124,12 +125,6 @@ export function writeCode(team, snapshot) {
   });
   return exportLineupCode(team, snapshot, mapping).code;
 }
-
-// Preserve independent choices even when the same form occurs in two slots.
-// A change from the legacy defense sheet replaces only the edited slots.
-const drafts = new WeakMap();
-const keyFor = ({ snapshot }) =>
-  "rock-calculator.miniapp.squad.v1." + (snapshot.meta?.serverId ?? "cn") + "." + (snapshot.meta?.seasonId ?? "default");
 
 // A shortlist is shared across teams but separate from their saved lineups.
 // Leave unknown IDs intact across catalog revisions and protect unreadable data.
@@ -284,7 +279,7 @@ export function canRestore(store) {
 }
 export function restoreBattle(store) {
   if (!canRestore(store)) return false;
-  store.dispatch({ type: "state/replace", value: applied.get(store).before });
+  store.dispatch({ type: "state/replace", value: applied.get(store).before, application: "restore" });
   applied.delete(store);
   return true;
 }
@@ -298,7 +293,7 @@ export function applyMember({ store, snapshot }, member, side) {
   const { state } = applyConfiguration(before, member, { side, snapshot, initialState, source: "team", remember: false });
   const selected = withMiniappBattleLevelDefaults(snapshot, { sides: { [side]: state.sides[side] } });
   const value = { ...state, sides: { ...state.sides, [side]: selected.sides[side] }, negativeStatuses: initialState.negativeStatuses };
-  store.dispatch({ type: "state/replace", value });
+  store.dispatch({ type: "state/replace", value, application: "apply" });
   applied.set(store, { before, after: store.getState() });
 }
 

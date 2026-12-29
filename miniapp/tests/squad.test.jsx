@@ -5,6 +5,7 @@ import game from "../../tests/fixtures/qiandao-lineup.json";
 import official from "../../tests/fixtures/game-lineup-share.txt?raw";
 import snapshot from "../src/data/bundled-runtime.js";
 import { createCalculatorStore } from "../src/state/calculator-store.js";
+import { createUndoHistory } from "../src/state/undo-history.js";
 import { MINIAPP_TEAM_ANALYSIS_MEMBERS_KEY } from "../src/state/persistence.js";
 import * as runtime from "../src/services/runtime-taro.js";
 import { createCalculationView } from "../src/view-models/calculation.js";
@@ -96,6 +97,10 @@ test("连续添加跳过已填槽并绕回空位，满员结束，可逐只撤�
   await openSquad(c);
   render(<SquadPage />);
   click("第5位 添加精灵");
+  expect(screen.getByText("第 5 位")).toBeVisible();
+  expect(screen.queryByLabelText("搜索精灵")).toBeNull();
+  expect(c.onTeamAnalysisMembersChange).not.toHaveBeenCalled();
+  click("从图鉴选择");
   click("连续添加");
   queryPet("水灵");
   click("选择水灵");
@@ -111,11 +116,54 @@ test("连续添加跳过已填槽并绕回空位，满员结束，可逐只撤�
   expect(c.onTeamAnalysisMembersChange.mock.lastCall[0][4]).toBe(id("水灵"));
 });
 
+test("右侧出招时复制和代入都定位到对应实体", async () => {
+  const c = ctx();
+  c.store.dispatch({ type: "direction/activate", value: "reverse" });
+  await openSquad(c);
+  render(<SquadPage />);
+  const [first, second] = screen.getAllByRole("button", { name: /^复制(目标|出招)/ });
+  expect(first).toHaveAccessibleName("复制出招 · 右侧圣光迪莫");
+  expect(second).toHaveAccessibleName("复制目标 · 左侧迪莫");
+  fireEvent.click(first);
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0][0]).toBe(id("圣光迪莫"));
+  click("代入左侧 · 目标");
+  expect(c.store.getState().sides.attacker.spiritId).toBe(id("圣光迪莫"));
+  expect(c.store.getState().activeDirection).toBe("reverse");
+});
+
+test("配队与工作台只撤回同一次代入，保留之前的换向、技能槽和手调", () => {
+  const c = ctx(), { store } = c;
+  const history = createUndoHistory();
+  const stop = store.subscribeApplication(history.syncApplication);
+  store.dispatch({ type: "mode/set", value: "four" });
+  store.dispatch({ type: "direction/update", direction: "reverse",
+    value: { selectedSkillIndex: 2, hitCount: 3, currentHp: 50 } });
+  history.record(store.getState(), { label: "换向" });
+  store.dispatch({ type: "direction/activate", value: "reverse" });
+  const before = store.getState();
+  const member = pickMember(c, id("火神"));
+  applyMember(c, member, "attacker");
+  expect(history.peekLabel()).toBe("代入");
+  expect(restoreBattle(store)).toBe(true);
+  expect(store.getState()).toEqual(before);
+  expect(restoreBattle(store)).toBe(false);
+  expect(history.peekLabel()).toBe("换向");
+
+  applyMember(c, member, "attacker");
+  store.dispatch({ type: "state/replace", value: { ...history.undo().state } });
+  expect(restoreBattle(store)).toBe(false);
+  expect(store.getState()).toEqual(before);
+  expect(history.peekLabel()).toBe("换向");
+  stop();
+  applyMember(c, member, "attacker");
+  expect(history.size()).toBe(1);
+});
+
 test("复制六满圣光迪莫不截断，培养只回填性格个体，失效回调拒绝写入", async () => {
   const c = ctx();
   await openSquad(c);
   const page = render(<SquadPage />);
-  click("复制防御方");
+  click("复制目标 · 右侧圣光迪莫");
   expect(screen.getByText(/试算个体 6 项/)).toBeInTheDocument();
   expect(screen.getByText("培养和阵容码最多 3 项")).toBeInTheDocument();
   expect(screen.queryByText(/6\/3/)).not.toBeInTheDocument();
@@ -337,6 +385,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(Taro.navigateTo).toHaveBeenCalledWith({ url: "/squad/index" });
   const view = render(<SquadPage />);
   click("第1位 添加精灵");
+  click("从图鉴选择");
   click("下一页");
   click("上一页");
   const search = text => fireEvent.input(screen.getByLabelText("搜索精灵"), { target: { value: text } });
@@ -347,6 +396,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(c.onTeamAnalysisMembersChange).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByLabelText("性格"), { target: { value: "1" } });
   click("第2位 添加精灵");
+  click("从图鉴选择");
   search("水灵");
   click("选择水灵");
   click("第1位 火神");
@@ -370,7 +420,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(screen.getByText(/已带技能克制/)).toBeInTheDocument();
   click("能力");
   click("队员配置");
-  click("设为攻击方");
+  click("代入左侧 · 出招");
   expect(c.store.getState().sides.attacker.spiritId).toBe(id("火神"));
   expect(Taro.navigateBack).toHaveBeenCalledTimes(1);
   view.unmount();

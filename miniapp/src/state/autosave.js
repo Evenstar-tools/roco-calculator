@@ -15,29 +15,28 @@ export function createAutosaveController({
     }
   }
 
-  const unsubscribe = store.subscribe((state) => {
-    if (disposed) {
-      return;
-    }
+  function flush() {
+    if (timer === null || disposed) return;
     cancel();
-    timer = setTimeout(() => {
-      timer = null;
-      if (disposed) {
-        return;
-      }
-      try {
-        persistence.save(state);
-      } catch {
-        // 本机存储失败不阻断当前计算。
-      }
-    }, wait);
+    try {
+      persistence.save(store.getState());
+    } catch {
+      // 本机存储失败不阻断当前计算。
+    }
+  }
+
+  const unsubscribe = store.subscribe(() => {
+    if (disposed) return;
+    cancel();
+    timer = setTimeout(flush, wait);
   });
 
   return {
     cancel,
+    flush,
     dispose() {
+      flush();
       disposed = true;
-      cancel();
       unsubscribe();
     },
   };

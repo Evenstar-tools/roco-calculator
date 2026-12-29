@@ -28,7 +28,8 @@ test("小程序再次打开显示同族，切形态与普通搜索独立", () =>
   fireEvent.click(screen.getByRole("button", { name: "切换形态气球猫" }));
   expect(onFormChange).toHaveBeenCalledWith(spirit("气球猫").id);
   expect(onChange).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("保留本场配置"));
+  expect(screen.getByRole("button", { name: "保留本场配置" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByText("载入目标预设"));
   fireEvent.click(screen.getByRole("button", { name: "选择气球猫" }));
   expect(onChange).toHaveBeenCalledWith(spirit("气球猫").id);
   expect(onFormChange).toHaveBeenCalledTimes(1);
@@ -90,14 +91,14 @@ test("形态记忆默认关闭，开启后区分攻守，关闭时清除，写�
     </FormPreferenceProvider>
   );
   const toggle = () => {
-    fireEvent.click(screen.getByText("设置"));
+    fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     const button = screen.getByRole("switch", { name: "记住切形态偏好" });
     fireEvent.click(button);
     fireEvent.click(document.querySelector(".settings-sheet__close"));
   };
-  const expectPreset = (label) => expect(document.querySelector(".spirit-picker__preset")).toHaveTextContent(label);
+  const expectPreset = (label) => expect(document.querySelector(".spirit-picker__preset.preset-on")).toHaveTextContent(label);
   let page = render(renderView("attacker"));
-  const choosePreset = () => fireEvent.click(document.querySelector(".spirit-picker__preset"));
+  const choosePreset = () => fireEvent.click(screen.getByText("载入目标预设"));
   choosePreset();
   expectPreset("载入目标预设");
   expect(store.size).toBe(0);

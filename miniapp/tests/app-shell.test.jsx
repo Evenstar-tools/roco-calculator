@@ -84,7 +84,7 @@ describe("miniapp shell", () => {
     expect(background.querySelectorAll("img")).toHaveLength(1);
     expect(background.querySelector("img").getAttribute("src")).toContain(`https://rococalc.top/assets/season/${seasonId}-`);
     expect(background.querySelector(".season-sky__wolf")).toBeNull();
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("S6 共绘祈愿");
   });
 
   test.each(["s1", "s2", "s3", "s4", "s5"])("the S6 default preserves saved %s preferences", (id) => {
@@ -142,7 +142,7 @@ describe("miniapp shell", () => {
     expect(shuffle).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("registers native sharing without overriding the current app season title", async () => {
+  test("registers native sharing with one native app title and one visible season", async () => {
     vi.stubGlobal("definePageConfig", (config) => config);
     vi.stubGlobal("defineAppConfig", (config) => config);
     try {
@@ -150,7 +150,7 @@ describe("miniapp shell", () => {
       const { default: appConfig } = await import("../src/app.config.js");
       expect(config.enableShareAppMessage).toBe(true);
       expect(config.navigationBarTitleText).toBe(appConfig.window.navigationBarTitleText);
-      expect(config.navigationBarTitleText).toBe("洛克计算器 · S6「共绘祈愿」");
+      expect(config.navigationBarTitleText).toBe("洛克计算器");
       expect(readFileSync(resolve(process.cwd(), "src/index.html"), "utf8"))
         .toContain("<title>洛克计算器 · S6</title>");
     } finally {
@@ -187,7 +187,7 @@ describe("miniapp shell", () => {
       expect(image.getAttribute("src")).toMatch(/assets\/season\/s4-.+\.webp/u);
     }
     expect(screen.queryAllByRole("img")).toHaveLength(0);
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("S6 共绘祈愿");
     fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭设置" }));
@@ -286,9 +286,12 @@ describe("miniapp shell", () => {
     const importButton = screen.getByRole("button", {
       name: "导入PVP热门配置",
     });
-    expect(importButton).toHaveTextContent("一键导入");
+    expect(importButton).toHaveTextContent("保留个人修改与已有收藏");
     fireEvent.click(importButton);
-    expect(onImportCommonConfig).toHaveBeenCalledTimes(1);
+    expect(onImportCommonConfig).toHaveBeenCalledExactlyOnceWith(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "同时收藏常用精灵" }));
+    fireEvent.click(importButton);
+    expect(onImportCommonConfig).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole("button", { name: "重置本页" }))
       .toBeInTheDocument();
     const settingsText = dialog.textContent;

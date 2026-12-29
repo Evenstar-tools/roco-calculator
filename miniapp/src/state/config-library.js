@@ -314,9 +314,14 @@ export function createConfigLibraryRepository({
       if (parsed.entries.length !== 1) throw new TypeError("预设配点无效，未保存");
       const next = { ...current, entries: [...current.entries.filter((entry) => entry.spiritId !== side.spiritId), parsed.entries[0]] };
       storage.set(MINIAPP_CONFIG_LIBRARY_KEY, next);
-      return load(snapshot);
+      const saved = load(snapshot, { repair: false });
+      const entry = saved.entries.find(item => item.spiritId === side.spiritId);
+      if (!entry || configEntrySignature(entry) !== configEntrySignature(parsed.entries[0])) {
+        throw new Error("个人配点保存未生效");
+      }
+      return saved;
     },
-    commit(parsed, snapshot, { legacyEntrySignatures = {} } = {}) {
+    commit(parsed, snapshot, { legacyEntrySignatures = {}, alsoFavorite = false } = {}) {
       if (!favoritesRepository) {
         throw new TypeError("配置库导入仓库尚未就绪");
       }
@@ -351,10 +356,6 @@ export function createConfigLibraryRepository({
       for (const existingEntry of currentBySpirit.values()) {
         nextEntries.push(cloneJson(existingEntry));
       }
-      const favoriteIds = [...new Set([
-        ...beforeFavorites,
-        ...parsed.favoriteSpiritIds,
-      ])];
       const envelope = {
         commonConfig: {
           bundleId: parsed.bundleId,
@@ -365,7 +366,9 @@ export function createConfigLibraryRepository({
       };
       try {
         storage.set(MINIAPP_CONFIG_LIBRARY_KEY, envelope);
-        const favorites = favoritesRepository.replace(favoriteIds);
+        const favorites = alsoFavorite
+          ? favoritesRepository.replace([...beforeFavorites, ...parsed.favoriteSpiritIds])
+          : beforeFavorites;
         const library = load(snapshot);
         return {
           commonConfig: library.commonConfig,
@@ -373,6 +376,7 @@ export function createConfigLibraryRepository({
           favorites,
           preview: {
             ...parsed.preview,
+            favoritesAdded: favorites.length - beforeFavorites.length,
             added,
             overwritten,
             preserved,
@@ -385,7 +389,7 @@ export function createConfigLibraryRepository({
         } else {
           storage.set(MINIAPP_CONFIG_LIBRARY_KEY, beforeLibrary);
         }
-        favoritesRepository.replace(beforeFavorites);
+        if (alsoFavorite) favoritesRepository.replace(beforeFavorites);
         throw error;
       }
     },
