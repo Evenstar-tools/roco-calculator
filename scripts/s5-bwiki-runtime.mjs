@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer } from "vite";
 import { buildRuntimeSnapshot } from "./runtime-snapshot.mjs";
+import { DISC_SWAP_BROADCAST, hasDiscSwapBroadcast } from "../src/domain/trait-effects.js";
 import { packS5RuntimeRelations } from "../src/data/s5-runtime-relations.js";
 import { buildS5NatureUi, serveRetiredEncounter, writeRetiredEncounter } from "./build-s5-nature-ui.mjs";
 import { supportsS5Encounter } from "../src/runtime/encounter.js";
@@ -14,8 +15,19 @@ const readJson = async file => JSON.parse(await readFile(file, "utf8"));
 
 const FINAL_S5 = "data/snapshots/seasons/s5-2026-12-10.json";
 
-// 12 月 4 日国服 PETBASE_CONF 3805，BWIKI 12 月 15 日复核。冻结图鉴与历史重放均早于该项修正。
-function correctLeleShark(snapshot) {
+// 冻结图鉴与历史重放共用这一步修正，保留两份原始资料。
+function correctS5Snapshot(snapshot) {
+  const disc = snapshot.traits.find(hasDiscSwapBroadcast);
+  if (!disc) throw new Error("S5 换碟定义缺少广播");
+  delete disc.s5PendingSkillNames;
+  delete disc.s5PendingReason;
+  const { skillName, fixedPowerAdd } = DISC_SWAP_BROADCAST;
+  const rows = disc.effectDetails?.rows;
+  if (rows && !rows.some(row => row.label === skillName)) {
+    rows.push({ label: skillName, icon: "Skill_106033.png", effects: [{ label: "技能威力", value: `+${fixedPowerAdd}` }] });
+  }
+
+  // 12 月 4 日国服 PETBASE_CONF 3805，BWIKI 12 月 15 日复核。
   const shark = snapshot.spirits.find(row => row.id === "spirit_preview_s5_lele-shark");
   if (shark?.fullName !== "乐乐鲨") throw new Error("缺少乐乐鲨本体");
   const stats = shark.raceStats;
@@ -33,7 +45,7 @@ export async function buildS5BwikiSnapshot(options = {}) {
   if (snapshot.meta.seasonId !== "S5" || !snapshot.meta.s5NrcSync?.complete) {
     throw new Error("Incomplete frozen S5 baseline");
   }
-  return correctLeleShark(snapshot);
+  return correctS5Snapshot(snapshot);
 }
 
 /** Historical input replay for audits and explicit asset rebinding only. */
@@ -68,7 +80,7 @@ export async function replayS5Import({ root = ROOT, previewLoader, bindings } = 
       }
     }
     snapshot.meta = { ...snapshot.meta, seasonId: "S5", catalogVersion: snapshot.meta.s5NrcSync.version };
-    return correctLeleShark(snapshot);
+    return correctS5Snapshot(snapshot);
   } finally {
     if (ownedServer) await ownedServer.close();
   }

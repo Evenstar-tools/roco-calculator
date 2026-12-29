@@ -31,6 +31,26 @@ describe("isolated BWIKI S5 runtime", () => {
   let runtime;
   beforeAll(async () => { runtime = await buildS5BwikiRuntime(); }, 30000);
 
+  it("换碟图鉴与实战面板一致，音碟吼对石刺蜥四招无需手填威力", () => {
+    const snapshot = withWebPreview(restoreS5RuntimeRelations(packS5RuntimeRelations(runtime)));
+    const trait = snapshot.traits.find(row => row.name === "换碟");
+    expect(trait.s5PendingSkillNames).toBeUndefined();
+    expect(trait.s5PendingReason).toBeUndefined();
+    expect(trait.effectDetails.rows.filter(row => row.label === "广播")).toEqual([
+      { label: "广播", icon: "Skill_106033.png", effects: [{ label: "技能威力", value: "+20" }] },
+    ]);
+    const state = createInitialState(snapshot);
+    state.mode = "four";
+    state.sides.attacker.spiritId = snapshot.spirits.find(row => row.fullName === "音碟吼").id;
+    state.sides.defender.spiritId = snapshot.spirits.find(row => row.fullName === "石刺蜥").id;
+    state.sides.attacker.skills.four = ["广播", "金属噪音", "音爆", "午夜噪音"]
+      .map(name => snapshot.skills.find(row => row.name === name).id);
+    const view = buildCalculatorViewModel({ snapshot, state, activeDirection: "forward" });
+    const results = view.skillResultsByDirection.forward;
+    expect(results[0]).toMatchObject({ powerSource: "automatic", staticPower: 140, actualPower: 160 });
+    expect(results.map(row => row.panelPower)).toEqual([400, 300, 93, 25]);
+  });
+
   it("keeps the separate boss identity linked to the Bruce family after freezing", () => {
     const family = buildSpiritFamilyIndex(runtime.spirits);
     const names = ["布鲁斯", "雪顶布鲁斯", "冰钻布鲁斯", "圣冠布鲁斯"];

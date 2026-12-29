@@ -584,11 +584,10 @@ export function calculateSkillResult({
   const powerOverride = resolvePowerOverride({
     current: pendingPowerOverride,
     legacyBasePower,
-    legacyDisplayedPower: finiteNumber(
-      slotOverrides.displayedPower,
-      details.displayedPower,
-      mode === "single" ? directionOverrides.displayedPower : undefined,
-    ),
+    legacyDisplayedPower:
+      slotOverrides.displayedPower ??
+      details.displayedPower ??
+      (mode === "single" ? directionOverrides.displayedPower : undefined),
     legacyPowerMode:
       slotOverrides.powerMode ??
       details.powerMode ??
