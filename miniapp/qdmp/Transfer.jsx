@@ -3,6 +3,7 @@ import { Button, Text, Textarea, View } from "@tarojs/components";
 import { createContext, useContext, useState } from "react";
 import { createCalculatorStore } from "./state/calculator-store.js";
 import { decodeSharePayloadResult, fromBase64Url, toBase64Url } from "./share/payload.js";
+import { importHint } from "./state/import-hint.js";
 import { codeFromPath, parseCode } from "./qd-code.js";
 
 const Context = createContext(null);
@@ -19,7 +20,10 @@ export function OpenCode({ close }) {
 function CodeSheet({ onPreview, onCancel }) {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
+  const hint = importHint(input, "battle");
+  const blocked = !input.trim() || !!hint;
   function preview() {
+    if (blocked) return;
     try { onPreview(input); }
     catch (e) { setError(e.message); }
   }
@@ -29,12 +33,13 @@ function CodeSheet({ onPreview, onCancel }) {
         <Text className="qd-title">导入对局码</Text>
         <Button className="qd-button" onClick={onCancel}>取消</Button>
       </View>
-      <Text className="qd-help">先预览战果，确认后再载入配置。</Text>
+      <Text className="qd-help">S6 · 预览后再载入，不会直接覆盖当前对局。</Text>
       <Textarea className="qd-input" value={input} maxlength={1024}
         placeholder="在这里粘贴洛克对局码/S6/…"
         onInput={(event) => { setInput(event.detail.value); setError(""); }} />
-      {error && <Text className="qd-warning" role="alert">{error}</Text>}
-      <Button className="qd-button qd-primary" onClick={preview}>预览对局</Button>
+      {(hint || error) && <Text className="qd-warning" role="alert">{hint || error}</Text>}
+      <Button className={"qd-button qd-primary" + (blocked ? " qd-blocked" : "")} disabled={blocked}
+        aria-disabled={blocked} onClick={preview}>预览对局</Button>
     </View>
   </View>;
 }

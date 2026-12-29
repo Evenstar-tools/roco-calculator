@@ -117,16 +117,28 @@ async function run(width, height) {
       await open();
       await tap("四技能");
       await snapshot("02-skills");
-      const row = await find("扫尾").boundingBox();
-      const footer = await find("详情").boundingBox();
-      assert.ok(row && footer && row.y + row.height < footer.y, "四招被底栏遮挡");
+      const rows = active().locator(".skill-slots--matrix .skill-result-row:visible");
+      assert.equal(await rows.count(), 4, "四招应全部出现");
+      const footer = await active().locator(".result-bar:visible").boundingBox();
+      for (let i = 0; i < 4; i++) {
+        const row = await rows.nth(i).boundingBox();
+        assert.ok(row && footer && row.y >= 0 && row.y + row.height <= footer.y, "四招被底栏遮挡");
+        const card = rows.nth(i);
+        assert.doesNotMatch(await card.innerText(), /余\s*\d|击倒|已倒地/, "逐招结论只在底栏和详情出现");
+        const fields = [".skill-picker__name", ".skill-result-row__damage", ".skill-picker__meta", ".skill-result-row__percent"];
+        const [title, amount, meta, percent] = await Promise.all(fields.map(s => card.locator(s).boundingBox()));
+        assert.ok(title.x + title.width <= amount.x && meta.x + meta.width <= percent.x, "招名或威力与读数重叠");
+        assert.ok(title.y < amount.y + amount.height && amount.y < title.y + title.height &&
+          meta.y < percent.y + percent.height && percent.y < meta.y + meta.height &&
+          Math.max(title.y + title.height, amount.y + amount.height) < Math.min(meta.y, percent.y), "四招须分为两排");
+      }
       await tap("单技能");
       await tap("详情");
       await tap("预览并分享");
       await tap("复制战果");
       await find(/未能自动复制/).waitFor();
       const text = active().locator(".qd-fallback textarea");
-      assert.match(await text.inputValue(), /抓挠 · 27 伤害.*6\.3% HP.*剩余 401 HP/);
+      assert.match(await text.inputValue(), /抓挠 · 27 伤害 · 满血 6\.3% · 428 → 401 HP · 余 401 HP/);
       assert.equal(await text.evaluate((el) => getComputedStyle(el).userSelect), "text");
       await snapshot("03-manual-copy");
       await tap("复制对局码");
@@ -138,6 +150,7 @@ async function run(width, height) {
       await tap("工具");
       await tap("导入对局码");
       const input = active().locator(".qd-sheet textarea");
+      assert.ok(await find("预览对局").evaluate(e => !!e.closest('[disabled], .dd-button-disabled, [aria-disabled="true"]')), "未输入对局码仍可预览");
       await input.fill("https://example.invalid");
       await tap("预览对局");
       await find(/不支持阵容码或链接/).waitFor();
@@ -160,10 +173,12 @@ async function run(width, height) {
       }
       await snapshot("05-restart");
       await tool("队伍");
-      await tap("攻击方 · 迪莫");
+      const copy = active().locator(".sq-import .sq-btn").filter({ hasText:"出招 · 左侧" });
+      assert.match(await copy.innerText(), /迪莫/);
+      await copy.tap();
       await find("移出队伍").waitFor();
       await snapshot("05-member");
-      await tap("管理");
+      await active().locator(".sq-head.sq-actions .sq-btn").filter({ hasText: "管理" }).tap();
       const menu = page.locator(".dimina-action-sheet.show");
       await menu.waitFor();
       await snapshot("05-menu");
@@ -198,9 +213,9 @@ async function run(width, height) {
       await snapshot("11-balance");
       await back();
       await tool("速度线排行");
-      await find("试算").waitFor();
+      await find("查档位").waitFor();
       await snapshot("12-ranking");
-      await tap("试算");
+      await tap("查档位");
       await find("种族速度档位").waitFor();
       await checkTitle("速度总览", ".ab-head");
       await snapshot("13-speed");
@@ -234,7 +249,7 @@ async function run(width, height) {
       await page.waitForTimeout(650);
     }
     await find("工具").waitFor();
-    if (await active().locator(".parameter-sheet__done:visible").count()) await tap("完成");
+    if (await active().locator(".parameter-sheet__done:visible").count()) await tap("应用到本场");
     if (await active().getByText("关闭", {exact:true}).first().isVisible()) await tap("关闭");
   }
 }

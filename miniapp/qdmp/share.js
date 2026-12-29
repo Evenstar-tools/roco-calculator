@@ -4,14 +4,11 @@ export function battleText(view, result) {
   const hit = view?.selectedResult;
   const matchup = (view?.attackerName || "攻击方") + " → " + (view?.defenderName || "防守方");
   const name = hit?.skillName || view?.message || "计算结果";
-  const points = Number.isFinite(result.damage);
-  const hpPercent = Number.isFinite(result.percent) && !result.hasStatusImpact && !result.freezePercent;
-  const loss = points
-    ? result.damage + " 伤害" + (hpPercent ? "（" + result.percent.toFixed(1) + "% HP）" : "")
+  const loss = Number.isFinite(result.damage)
+    ? result.damage + " " + (result.fallen ? "理论伤害" : result.statusDamage > 0 ? "合计伤害" : "伤害")
     : hit?.statusOnly ? "无扣血" : "暂不可计算";
-  const outcome = result.outcome ||
-    (Number.isFinite(result.remainingHp) ? "剩余 " + result.remainingHp + " HP" : "");
-  return [matchup, name, loss, result.detail, outcome].filter(Boolean).join(" · ");
+  return [matchup, name, loss, result.percentText && "满血 " + result.percentText,
+    result.hpChange, result.split, result.freezeText, result.outcome].filter(Boolean).join(" · ");
 }
 
 export function supportsNativeShare(host) {

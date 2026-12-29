@@ -83,7 +83,7 @@
 .qd-fallback { display: flex; flex-direction: column; flex: 0 0 auto; gap: 6PX; padding-top: 6PX; }
 .qd-fallback .qd-input { height: 80PX; }
 .share-preview .share-preview__header .share-preview__subtitle,
-.share-preview .share-preview__configuration .share-preview__load-note { color: #505a66; font-size: 12PX; }
+.share-preview .share-preview__configuration .share-preview__load-note { font-size: 12PX; }
 /* Dimina wraps the search input. Leave room for the clear action. */
 .ab-search .dd-input-wrapper { min-width: 0; flex: 1; }
 /* The page compiler adds a scope attribute to .ab-page .ab-btn. */
@@ -95,4 +95,14 @@
   height: 100vh;
   box-sizing: border-box;
   overflow-y: auto;
+}
+
+.dd-button.qd-button.qd-primary.qd-blocked { background: #e4e5eb; color: #5d6471; border-color: #e4e5eb; opacity: 1; }
+@media (prefers-color-scheme: dark) {
+  .qd-sheet { background: #1b2636; color: #e7edf5; }
+  .qd-sheet .qd-help { color: #b9c6d6; }
+  .qd-sheet .qd-input, .qd-sheet .qd-row .qd-button { background: #152030; color: #e7edf5; border-color: #53657c; }
+  .qd-sheet .qd-warning { color: #ffb3ae; }
+  .dd-button.qd-button.qd-primary { background: #d5c5ff; color: #25213c; border-color: #d5c5ff; }
+  .dd-button.qd-button.qd-primary.qd-blocked { background: #303e52; color: #b4bdcc; border-color: #303e52; }
 }

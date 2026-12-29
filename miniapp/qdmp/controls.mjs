@@ -33,6 +33,10 @@ export function adaptControls(src) {
         .ranking-toolbar .dd-input,
         .ranking-toolbar .dd-input-placeholder { box-sizing:border-box; width:100%; }
         .ranking-toolbar .dd-input-placeholder { padding:0 9px; }
+        .dd-input-placeholder, .dd-textarea-placeholder { color:#5c6876 !important; opacity:1; }
+        @media (prefers-color-scheme:dark) {
+          .dd-input-placeholder, .dd-textarea-placeholder { color:#b7c6d9 !important; opacity:1; }
+        }
       `);
       changed = true;
     }

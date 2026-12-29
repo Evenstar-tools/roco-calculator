@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { battleText, copyBattleText, supportsNativeShare } from "../qdmp/share.js";
-import { damagePresentation } from "../src/view-models/result-presentation.js";
+import { battleReport } from "../src/view-models/result-presentation.js";
 import { codeFromPath, parseCode } from "../qdmp/code.js";
 import { createShareMessage, decodeSharePayloadResult } from "../src/share/payload.js";
 import { createInitialState } from "../src/shared/state/defaults.js";
@@ -31,17 +31,18 @@ test("千岛仅包装原分享路径，保留方向，拒绝陌生链接、过�
 });
 
 function output(selectedResult) {
-  return battleText({attackerName:"迪莫", defenderName:"圣光迪莫", selectedResult}, damagePresentation(selectedResult));
+  const view = {attackerName:"迪莫", defenderName:"圣光迪莫", selectedResult, status:"exact"};
+  return battleText(view, battleReport(view));
 }
 
 test("战果使用结算值，不把冻结斩杀线或非伤害技能写成扣血", () => {
   expect(output({skillName:"抓挠", totalDamage:27, hpPercent:6.31, remainingHp:401}))
-    .toBe("迪莫 → 圣光迪莫 · 抓挠 · 27 伤害（6.3% HP） · 剩余 401 HP");
+    .toBe("迪莫 → 圣光迪莫 · 抓挠 · 27 伤害 · 满血 6.3% · 余 401 HP");
   const frozen = output({statusOnly:true, hpPercent:0, negativeStatusSettlement:{
     freeze:{thresholdPercent:20, lethal:true}, remainingHp:12, lethal:true,
   }});
   expect(frozen).toContain("冻结斩杀线 20%");
-  expect(frozen).toContain("本次可击倒 · 冻结斩杀");
+  expect(frozen).toContain("冻结击倒");
   expect(frozen).not.toMatch(/20.*% HP|0 伤害/);
   expect(output({statusOnly:true})).toContain("无扣血");
   expect(output({})).toContain("暂不可计算");

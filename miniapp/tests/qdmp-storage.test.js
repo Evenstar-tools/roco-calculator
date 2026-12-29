@@ -92,6 +92,23 @@ test("读档超时不写回，迟到的结果不覆盖本场操作", async () =>
   expect(store.sync.getStorageSync("calc")).toBe(-2);
 });
 
+test("星标和个人配置等待真实回执，只重试失败的键，超时不报成功", async () => {
+  const save = vi.fn().mockResolvedValueOnce({}).mockResolvedValueOnce({ success: false })
+    .mockResolvedValueOnce({}).mockImplementationOnce(() => {});
+  const { sync, hydrate } = createQdStorage({ getStorageInfo: async () => ({ keys: [] }), setStorage: save }, { timeout: 20 });
+  expect(await sync.confirmStorageSave("star")).toBe(false);
+  await hydrate();
+  sync.setStorageSync("preset", { iv: 30 });
+  sync.setStorageSync("star", ["pet"]);
+  expect(await sync.confirmStorageSave(["preset", "star"])).toBe(false);
+  expect(sync.getStorageSync("star")).toEqual(["pet"]);
+  expect(await sync.confirmStorageSave(["preset", "star"], true)).toBe(true);
+  expect(save.mock.calls.map(([o]) => o.key)).toEqual(["roco-qdmp:preset", "roco-qdmp:star", "roco-qdmp:star"]);
+  sync.setStorageSync("preset", { iv: 40 });
+  expect(await sync.confirmStorageSave("preset")).toBe(false);
+  expect(save).toHaveBeenCalledTimes(4);
+});
+
 test("写入失败不会额外补存，下一次修改可以正常写入", async () => {
   const onError = vi.fn();
   const host = {
