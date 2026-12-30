@@ -1,5 +1,6 @@
 // Web S6 f1ae496f · src/features/skill-query/query-model.js
 import { createSpiritSearchIndex } from "./search-index.js";
+import { isSpiritDiscoveryHidden } from "../../shared/domain/spirit-discovery.js";
 
 export function skillMatchesQuery(skill, query) {
   const searchable = [skill.name, skill.description, skill.searchText, ...(skill.aliases ?? [])].filter(Boolean).join(" ").toLowerCase();
@@ -45,7 +46,7 @@ export function spiritSkills(season, spiritId) {
 
 export function querySpiritFamilies(season, { skillIds = [], query = "", source = "", metadata = [] } = {}) {
   const details = new Map(metadata.map((spirit) => [spirit.id, spirit]));
-  const spirits = season.spirits.map((spirit) => {
+  const spirits = season.spirits.filter(spirit => !isSpiritDiscoveryHidden(spirit)).map((spirit) => {
     const detail = details.get(spirit.id);
     return {
       ...detail, ...spirit,

@@ -55,7 +55,7 @@ import { createShareSummary } from "../view-models/share-summary.js";
 import { createSkillPresentation } from "../view-models/skill-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
 import { createCombatantView } from "../view-models/combatant.js";
-import CombatantCard from "./CombatantCard.jsx";
+import CombatantCard, { showsMoeTrait } from "./CombatantCard.jsx";
 import BattleAdvancedEditor from "./BattleAdvancedEditor.jsx";
 import { openAbility } from "../services/ability-bridge.js";
 import BattleExtras, { activateTurnSkill } from "./BattleExtras.jsx";
@@ -447,9 +447,26 @@ export default function BattleWorkspace({
     });
   }, [store, quickUndoEnabled]);
 
+  // 同一格重复手填都撤回该招自动威力。聚能、连击、HP 和其他格的配置不变。
+  function automaticPowerState(current) {
+    const reset = { powerOverride: null, displayedPower: null, basePower: null, powerMode: "base" };
+    const side = activeSide;
+    if (current.mode === "single") {
+      const base = calculatorReducer(current, { type: "direction/update", direction, value: { overrides: reset } });
+      return rememberSingleSkill(base, { direction, side, snapshot }).state;
+    }
+    const index = current.directions[direction].selectedSkillIndex;
+    const entry = current.sides[side].skills.four[index];
+    if (!entry || typeof entry === "string") return current;
+    return calculatorReducer(current, { type: "side/set-four-skill", side, index,
+      value: { ...entry, powerMode: "base", displayedPower: null, basePowerOverride: null,
+        overrides: { ...entry.overrides, ...reset } } });
+  }
+
   function recordQuickUndo(options = {}) {
     if (quickUndoEnabled) {
-      quickUndoHistoryRef.current.record(store.getState(), options);
+      const current = store.getState();
+      quickUndoHistoryRef.current.record(options.batchToken ? automaticPowerState(current) : current, options);
       setQuickUndoDepth(quickUndoHistoryRef.current.size());
     }
   }
@@ -477,6 +494,7 @@ export default function BattleWorkspace({
   }
 
   function setSpirit(side, value) {
+    setEditing(side);
     const initialState = createInitialState(snapshot);
     const preset = configPresetsBySpirit[value];
     const result = selectSpirit(store.getState(), {
@@ -503,8 +521,9 @@ export default function BattleWorkspace({
 
   function setForm(side, spiritId) {
     const current = store.getState();
+    setEditing(side);
     const result = switchBattleForm(current, { side, spiritId, snapshot });
-    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, { label: "形态" });
+    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, { label: "萌化" });
   }
 
   function resetBattleState(nextState = store.getState()) {
@@ -616,18 +635,19 @@ export default function BattleWorkspace({
     dispatchWithUndo({
       type: "state/replace",
       value: updateGlobalWeather(store.getState(), value).state,
-    });
+    }, { label: "天气" });
   }
 
   function setMark(side, polarity, value) {
     dispatchWithUndo({ polarity, side, type: "mark/update", value });
   }
 
-  function updateDirection(targetDirection, value) {
+  function updateDirection(targetDirection, value, batchToken) {
     // 打开选项、确认技能和查看结果可能指向同一格，空操作不占撤回。
     const current = store.getState().directions[targetDirection];
     if (Object.keys(value).every(key => current[key] === value[key])) return;
     const action = { direction: targetDirection, type: "direction/update", value };
+    const undo = { groupKey: batchToken ? null : actionUndoGroup(action), label: undoLabel(action), batchToken };
     const before = store.getState();
     const side = targetDirection === "forward" ? "attacker" : "defender";
     // 单招槽内的快照优先于方向参数。编辑后同步二者，避免连击和威力晚一招才更新。
@@ -636,10 +656,10 @@ export default function BattleWorkspace({
       const next = rememberSingleSkill(calculatorReducer(before, action), {
         direction: targetDirection, side, snapshot,
       });
-      dispatchWithUndo({ type: "state/replace", value: next.state }, { groupKey: actionUndoGroup(action), label: undoLabel(action) });
+      dispatchWithUndo({ type: "state/replace", value: next.state }, undo);
       return;
     }
-    dispatchWithUndo(action);
+    dispatchWithUndo(action, undo);
   }
 
   function updateNegativeStatusRepeat(value) {
@@ -670,7 +690,7 @@ export default function BattleWorkspace({
     dispatchWithUndo({ type: "state/replace", value: { ...next.state, activeDirection: SIDE_DIRECTIONS[side] } }, { label: "换招" });
   }
 
-  function setFourSkill(side, index, value) {
+  function setFourSkill(side, index, value, undo = { label: "换招" }) {
     const current = state.sides[side].skills.four[index];
     if (typeof value === "string" && getSkill(snapshot, current)?.id === value) return;
     clearReplacedSkillAction(side, "four", index, current, value);
@@ -683,7 +703,7 @@ export default function BattleWorkspace({
       direction: activeDirection,
       value: { selectedDamageSource: "skill", selectedSkillIndex: index },
     });
-    dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, { label: "换招" });
+    dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, undo);
   }
 
   // Transfer the whole slot (including overrides) and keep the same skill selected.
@@ -712,10 +732,16 @@ export default function BattleWorkspace({
   }
 
   useEffect(() => setSwapping(false), [direction, state, activeLayer]);
+  const leftLevel = homeLevelControl("attacker");
+  const rightLevel = homeLevelControl("defender");
+  const levelRow = Boolean(leftLevel || rightLevel);
+  const formRow = showsMoeTrait(state.sides.attacker, attacker) || showsMoeTrait(state.sides.defender, defender);
   useEffect(() => {
-    if (compactDemo && openRail && state.mode === "four") return revealAboveResultBar(Taro, stageScroll);
+    if (compactDemo && (openRail || levelRow || formRow) && state.mode === "four") {
+      return revealAboveResultBar(Taro, stageScroll);
+    }
     stageScroll.current = null;
-  }, [compactDemo, openRail, direction, state.mode]);
+  }, [compactDemo, openRail, direction, state.mode, levelRow, formRow, swapping]);
 
   function toggleRail(section) {
     const change = () => setOpenRail(openRail === section ? null : section);
@@ -728,7 +754,7 @@ export default function BattleWorkspace({
     if (foldQuick && !quickOpen) toggleRail("quick");
   }
 
-  function updateSelectedSlot(targetDirection, side, value) {
+  function updateSelectedSlot(targetDirection, side, value, batchToken) {
     const index = state.directions[targetDirection].selectedSkillIndex;
     const current = state.sides[side].skills.four[index];
     const entry = current && typeof current === "object"
@@ -745,7 +771,7 @@ export default function BattleWorkspace({
         next.displayedPower = null;
       }
     }
-    setFourSkill(side, index, next);
+    setFourSkill(side, index, next, { label: undoLabel({ type: "direction/update", value }), batchToken });
   }
 
   function reapplyActiveStatusContext(action, context) {
@@ -898,11 +924,14 @@ export default function BattleWorkspace({
   }
 
   function updateSkillDirection(value) {
+    const batchToken = Object.hasOwn(value.overrides ?? {}, "powerOverride")
+      ? [direction, state.mode === "four" ? activeDirectionState.selectedSkillIndex : "single", selectedSkill?.id].join(":")
+      : null;
     if (state.mode === "four") {
-      updateSelectedSlot(direction, activeSide, value);
+      updateSelectedSlot(direction, activeSide, value, batchToken);
       return;
     }
-    updateDirection(direction, value);
+    updateDirection(direction, value, batchToken);
   }
 
   function updateResultActionControl(action, input, value) {
@@ -1203,6 +1232,7 @@ export default function BattleWorkspace({
   }
 
   function setTargetHp(currentHp, healthDirection = direction) {
+    setEditing(healthDirection === "forward" ? "defender" : "attacker");
     const maxHp = calculations[healthDirection].defenderMaxHp;
     const safeHp = Number.isFinite(maxHp)
       ? Math.min(maxHp, Math.max(0, Number(currentHp) || 0))
@@ -1226,7 +1256,7 @@ export default function BattleWorkspace({
     >
       <View className="workspace-layout">
         <View className="workspace-layout__main">
-          <View aria-label="对战对象" className="battle-workspace__duel">
+          <View aria-label="对战对象" className={"battle-workspace__duel" + (levelRow || formRow ? " duel-level" : "")}>
             <CombatantCard
               panel={panelsBySide.attacker}
               editing={compactDemo && editSide === "attacker"}
@@ -1239,7 +1269,7 @@ export default function BattleWorkspace({
               identityOnly
               imageUrl={getSpiritImageUrl(petImages, attacker)}
               imageUrls={petImages}
-              levelControl={homeLevelControl("attacker")}
+              levelControl={leftLevel}
               onLevelChange={(value) => setHomeLevel("attacker", value)}
               snapshot={snapshot}
               onParameters={compactDemo ? () => setActiveLayer("parameter-attacker") : undefined}
@@ -1276,7 +1306,7 @@ export default function BattleWorkspace({
               identityOnly
               imageUrl={getSpiritImageUrl(petImages, defender)}
               imageUrls={petImages}
-              levelControl={homeLevelControl("defender")}
+              levelControl={rightLevel}
               onLevelChange={(value) => setHomeLevel("defender", value)}
               snapshot={snapshot}
               onParameters={compactDemo ? () => setActiveLayer("parameter-defender") : undefined}
@@ -1639,7 +1669,7 @@ export default function BattleWorkspace({
                 onCurrentHpChange={setTargetHp}
                 onRainChange={setGlobalRain}
                 onWeatherChange={setGlobalWeather}
-                showThunder={negativeStatusEnabled}
+                negativeStatusEnabled={negativeStatusEnabled}
               />
               {!compactDemo ? (
                 <ActiveAbilityStageBar

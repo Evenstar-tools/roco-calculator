@@ -62,7 +62,7 @@ export default function SingleSkillResultRow({
       event.stopPropagation();
       onOpenResult?.();
     },
-    selected, resultsHidden, damageLength, wide: damageLength >= 4 || percentLength >= 6,
+    selected, resultsHidden, damageLength, percentLength, wide: damageLength >= 4 || percentLength >= 6,
   };
   const numbers = (
     <>

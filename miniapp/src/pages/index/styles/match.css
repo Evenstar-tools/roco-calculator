@@ -98,7 +98,7 @@
   }
   .page--compact-demo .combatant-card {
     display: flex; flex-direction: column; border: 0;
-    border-radius: 15px; background: transparent; box-shadow: none;
+    border-radius: 15px 0 0 15px; background: transparent; box-shadow: none;
   }
   .page--compact-demo .combatant-card--defender { border-left: 1px solid var(--border-neutral); border-radius: 0 15px 15px 0; }
   .page--compact-demo .combatant-card__summary { position: relative; flex: 1; min-height: 62px; gap: 7px; padding: 8px 9px; }
@@ -109,7 +109,11 @@
   .page--compact-demo .duel-long .combatant-card__name { font-size: 15px; }
   .page--compact-demo .direction-switch { position: absolute; z-index: 2; top: 62px; left: 50%; margin-left: -22px; padding-top: 0; }
   .page--compact-demo .direction-switch__button { border: 1px solid var(--border-neutral); background: var(--surface-card); box-shadow: 0 2px 8px rgba(42,41,77,.1); }
-  .page--compact-demo .combatant-card--defender .duel-hp { padding-left: 19px; }
+  .page--compact-demo .duel-hp { justify-content: center; }
+  .page--compact-demo .duel-unit { padding-left: 5px; }
+  .page--compact-demo .duel-limit { justify-content: center; }
+  .page--compact-demo .combatant-card--attacker .duel-hp { padding-right: 15px; }
+  .page--compact-demo .combatant-card--defender .duel-hp { padding-left: 14px; }
   .page--compact-demo .combatant-card__summary.duel-long .duel-kicker { gap: 0 3px; }
   .page--compact-demo .duel-long .duel-form-types { display: none; }
   .page--compact-demo .mode-switch__button--active { color: var(--season-selected-ink,#fff); background: var(--result); }
@@ -167,6 +171,8 @@
   .page--compact-demo .combatant-card__name { font-size: 15px; line-height: 18px; }
   .page--compact-demo .direction-switch { top: 54px; }
   .duel-stats { padding: 0 7px 6px; gap: 3px; font-size: 12px; }
+  .duel-hp { gap: 2px; }
+  .page--compact-demo .duel-unit { padding-left: 3px; }
   .duel-hp__input { width: 48px; }
   .page--compact-demo .mode-switch { width: 104px; }
   .page--compact-demo .mode-switch__button { font-size: 13px; white-space: nowrap; }

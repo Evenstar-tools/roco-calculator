@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFormPreferences } from "../state/form-preferences.jsx";
+import { bundled } from "../state/config-library.js";
 import { Button, Image, Picker, ScrollView, Text, View } from "@tarojs/components";
 import caretRightIcon from "../assets/icons/caret-right.png";
 import caretDownIcon from "../assets/icons/caret-down.png";
@@ -16,8 +17,24 @@ const TOOL_GROUPS = [
   ["排行", [["speed", "速度线排行"], ["durability", "耐久排行"]]],
 ];
 
+function Setting({ title, hint, active, onChange, label = title, extra = "" }) {
+  return <View className="settings-sheet__row">
+    <View className="settings-sheet__copy">
+      <Text className="settings-sheet__label">{title}</Text>
+      <Text className="settings-sheet__description">{hint}</Text>
+    </View>
+    <Button aria-checked={active} aria-label={label} role="switch"
+      className={"settings-sheet__switch" + (active ? " settings-sheet__switch--on" : "") + extra}
+      hoverClass="settings-sheet__switch--pressed" onClick={() => onChange?.(!active)}>
+      <Text className="skill-picker__a11y">{label}{active ? "已开启" : "已关闭"}</Text>
+      <View className="settings-sheet__switch-thumb" />
+    </Button>
+  </View>;
+}
+
 export default function AppHeader({
   commonConfigCount = 0,
+  configLibrary,
   commonPresetCount = 0,
   commonConfigStatus,
   dataVersion,
@@ -49,6 +66,8 @@ export default function AppHeader({
   const resolvedCommonConfigStatus = commonConfigStatus
     ?? (commonConfigCount > 0 ? "update" : "available");
   const commonConfigCurrent = resolvedCommonConfigStatus === "current";
+  const activeCommon = settingsOpen && commonConfigCurrent && configLibrary
+    ? configLibrary.entries.filter(entry => bundled(configLibrary, entry)).length : commonConfigCount;
   const randomTheme = seasonTheme.preference === "random";
   const seasonOptions = randomTheme
     ? [{ id: null, label: `随机 · ${seasonTheme.id.toUpperCase()}` }, ...SEASON_THEMES]
@@ -188,7 +207,7 @@ export default function AppHeader({
                   <Text className="settings-sheet__label">常用精灵配置</Text>
                   <Text className="settings-sheet__description">
                     {commonConfigCurrent
-                      ? `当前 ${commonConfigCount} 只，已是最新`
+                      ? `整包 ${commonPresetCount} 只 · 本机常用 ${activeCommon} · 个人 ${commonConfigCount - activeCommon}`
                       : `${commonPresetCount || ""}${commonPresetCount ? " 只 · " : ""}保留个人修改与已有收藏`}
                   </Text>
                 </View>
@@ -207,26 +226,8 @@ export default function AppHeader({
                 </Button>
               ) : null}
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">配置记忆</Text>
-                  <Text className="settings-sheet__description">
-                    开启后自动恢复上次页面
-                  </Text>
-                </View>
-                <Button
-                  aria-checked={memoryEnabled}
-                  aria-label="配置记忆"
-                  className={memoryEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onMemoryChange?.(!memoryEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="配置记忆" hint="开启后自动恢复上次页面"
+                active={memoryEnabled} onChange={onMemoryChange} />
               <View className="settings-sheet__divider" />
               <View className="settings-sheet__row settings-sheet__row--season">
                 <Text className="settings-sheet__label">赛季主题</Text>
@@ -250,146 +251,26 @@ export default function AppHeader({
                 </View>
               </View>
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">计算区用经典配色</Text>
-                  <Text className="settings-sheet__description">只恢复计算区配色，保留赛季背景与页头</Text>
-                </View>
-                <Button aria-checked={classicCalculatorColorsEnabled} aria-label="计算界面保持经典配色"
-                  className={classicCalculatorColorsEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on settings-season__classic-toggle"
-                    : "settings-sheet__switch settings-season__classic-toggle"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onClassicCalculatorColorsChange?.(!classicCalculatorColorsEnabled)} role="switch">
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="计算区用经典配色" hint="只恢复计算区配色，保留赛季背景与页头"
+                active={classicCalculatorColorsEnabled} onChange={onClassicCalculatorColorsChange} label="计算界面保持经典配色" extra=" settings-season__classic-toggle" />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">记住切形态偏好</Text>
-                  <Text className="settings-sheet__description">攻守分别记住保留配置或载入预设</Text>
-                </View>
-                <Button
-                  aria-checked={Boolean(formMemory?.preferences)}
-                  aria-label="记住切形态偏好"
-                  className={formMemory?.preferences
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={formMemory?.toggle}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="记住切形态偏好" hint="攻守分别记住保留配置或载入预设"
+                active={Boolean(formMemory?.preferences)} onChange={formMemory?.toggle} />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">
-                    队伍防守面分析
-                  </Text>
-                  <Text className="settings-sheet__description">
-                    查看六人队伍受到各属性攻击时的伤害倍率
-                  </Text>
-                </View>
-                <Button
-                  aria-checked={teamAnalysisEnabled}
-                  aria-label="队伍防守面分析"
-                  className={teamAnalysisEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onTeamAnalysisChange?.(!teamAnalysisEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="队伍防守面分析" hint="查看六人队伍受到各属性攻击时的伤害倍率"
+                active={teamAnalysisEnabled} onChange={onTeamAnalysisChange} />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">
-                    属性克制与打击面
-                  </Text>
-                  <Text className="settings-sheet__description">
-                    在结果中显示自身弱点、抗性和四技能覆盖
-                  </Text>
-                </View>
-                <Button
-                  aria-checked={typeAnalysisEnabled}
-                  aria-label="属性克制与打击面"
-                  className={typeAnalysisEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onTypeAnalysisChange?.(!typeAnalysisEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="属性克制与打击面" hint="在结果中显示自身弱点、抗性和四技能覆盖"
+                active={typeAnalysisEnabled} onChange={onTypeAnalysisChange} />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">负面状态结算</Text>
-                  <Text className="settings-sheet__description">
-                    计算灼烧、冻结、寄生、中毒与引电结算
-                  </Text>
-                </View>
-                <Button
-                  aria-checked={negativeStatusEnabled}
-                  aria-label="负面状态结算"
-                  className={negativeStatusEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onNegativeStatusChange?.(!negativeStatusEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="负面状态结算" hint="计算灼烧、冻结、寄生、中毒与引电结算"
+                active={negativeStatusEnabled} onChange={onNegativeStatusChange} />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">承伤对比</Text>
-                  <Text className="settings-sheet__description">在技能结果旁显示全精灵承伤对比入口</Text>
-                </View>
-                <Button
-                  aria-checked={damageComparisonEnabled}
-                  aria-label="承伤对比"
-                  className={damageComparisonEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onDamageComparisonChange?.(!damageComparisonEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="承伤对比" hint="在技能结果旁显示全精灵承伤对比入口"
+                active={damageComparisonEnabled} onChange={onDamageComparisonChange} />
               <View className="settings-sheet__divider" />
-              <View className="settings-sheet__row">
-                <View className="settings-sheet__copy">
-                  <Text className="settings-sheet__label">快捷撤回</Text>
-                  <Text className="settings-sheet__description">
-                    撤回上一步操作
-                  </Text>
-                </View>
-                <Button
-                  aria-checked={quickUndoEnabled}
-                  aria-label="快捷撤回"
-                  className={quickUndoEnabled
-                    ? "settings-sheet__switch settings-sheet__switch--on"
-                    : "settings-sheet__switch"}
-                  hoverClass="settings-sheet__switch--pressed"
-                  onClick={() => onQuickUndoChange?.(!quickUndoEnabled)}
-                  role="switch"
-                >
-                  <View className="settings-sheet__switch-thumb" />
-                </Button>
-              </View>
+              <Setting title="快捷撤回" hint="撤回上一步操作"
+                active={quickUndoEnabled} onChange={onQuickUndoChange} />
               <View className="settings-sheet__divider" />
               <View className="settings-sheet__source">
                 <Text className="settings-sheet__label">数据来源</Text>

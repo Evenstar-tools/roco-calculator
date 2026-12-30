@@ -15,7 +15,8 @@ export default function Types({ snapshot, inspect }) {
   const matches = findFinalDualTypeSpirits(snapshot.spirits, types, snapshot.meta);
   return <>
     <View className="rt-row"><Text className="rt-title">{types.join(" / ") || "选择属性"}</Text>
-      <Action kind="clear" label="清空属性" onClick={() => { setPending(""); setTypes([]); setDetail(""); }}>×</Action></View>
+      <Action label="清空属性" disabled={!types.length}
+        onClick={() => { setPending(""); setTypes([]); setDetail(""); }}>清空</Action></View>
     <View className="rt-elements">
       {ELEMENT_TYPES.map(type => <Action key={type} active={types.includes(type)}
         onClick={() => {
@@ -36,8 +37,10 @@ export default function Types({ snapshot, inspect }) {
         setPending(""); setDetail("");
       }}>替换{type}系</Action>)}</View>
     </View>}
-    <Tabs label="方向" value={direction} onChange={setDirection}
-      options={[["defense", "防守承伤"], ["offense", "进攻克制"]]} />
+    <View className="rt-row">
+      <Tabs label="方向" value={direction} onChange={setDirection}
+        options={[["defense", "防守承伤"], ["offense", "进攻克制"]]} />
+    </View>
     {!types.length && <Text className="rt-hint">选一到两种属性，查看克制倍率</Text>}
     {types.length === 2 && <Text className="rt-hint">{direction === "defense" ? "双属性承伤相乘" : "取两种攻击中倍率较高的一个"}</Text>}
     {entries.map(multiplier => <View className="rt-effect" key={multiplier}>

@@ -61,13 +61,16 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
   const records = useMemo(() => {
     const configs = new Map(configLibrary.entries.map(item => [item.spiritId, item]));
     const favorites = new Set(favoriteIds);
-    return [...new Set([...configs.keys(), ...favorites])].map(id => {
+    // 旧档仍可完整导出，空搜索及收藏筛选和首页共用可见精灵范围。
+    return [...new Set([...configs.keys(), ...favorites])].filter(id => search.has(id)).map(id => {
       const entry = configs.get(id);
       return { id, entry, favorite: favorites.has(id),
         group: !entry ? "仅收藏" : bundled(configLibrary, entry) ? "常用" : "个人" };
     });
-  }, [configLibrary, favoriteIds]);
+  }, [configLibrary, favoriteIds, search]);
   const term = query.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  const exportingAll = !records.length || (filter === "全部" && !term);
+  const hasStored = configLibrary.entries.length || favoriteIds.length;
   const rows = records.filter(row => (filter === "全部" || filter === row.group || (filter === "收藏" && row.favorite)) &&
     (!term || search.get(row.id)?.includes(term)));
   const battle = store.getState();
@@ -96,7 +99,8 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         const changes = differences(snapshot, old, entry);
         if (!changes.length && !bundled(configLibrary, old)) { notify({ side, text: "已是最新", done: true }); return; }
         const content = changes.length ? changes.join("\n") : "与常用配置相同，保存为个人配置？";
-        if (!(await Taro.showModal({ title: "更新" + name + "配置", content, confirmText: "保存" }))?.confirm) return;
+        const position = side === "attacker" ? "左侧" : "右侧";
+        if (!(await Taro.showModal({ title: "用" + position + "覆盖" + name + "配置？", content, confirmText: "覆盖" }))?.confirm) return;
       }
       commit(updateEntries(current, { upsert: [entry] }), "已保存", { side });
     } catch (error) { notify(error.message || "保存失败"); }
@@ -124,13 +128,14 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
     <View className="lib-row lib-between lib-toolbar">
       <View className="lib-row">
         {records.length ? <>
-          <Text className="lib-name">配置 {configLibrary.entries.length}</Text>
-          <Text className="lib-note">· 收藏 {favoriteIds.length}</Text>
-        </> : <Text className="lib-name">暂无配置或收藏</Text>}
+          <Text className="lib-name">配置 {records.filter(row => row.entry).length}</Text>
+          <Text className="lib-note">· 收藏 {records.filter(row => row.favorite).length}</Text>
+        </> : <Text className="lib-name">{hasStored ? "仅有旧档，可导出" : "暂无配置或收藏"}</Text>}
       </View>
       <View className="lib-row">
         <Button className="lib-btn" onClick={startImport}>导入</Button>
-        {!!records.length && <Button className="lib-btn" disabled={!rows.length} onClick={() => startExport(rows.map(row => row.id), filter === "全部" && !term)}>导出</Button>}
+        {!!hasStored && <Button className="lib-btn" disabled={!exportingAll && !rows.length}
+          onClick={() => startExport(exportingAll ? undefined : rows.map(row => row.id), exportingAll)}>导出</Button>}
       </View>
     </View>
     <View className="lib-row">
@@ -139,7 +144,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         const spirit = spirits[side.spiritId];
         const src = petImages?.[side.spiritId] ?? spirit?.imageUrl;
         const status = saved?.side === key ? saved : null;
-        return spirit && !side.battleForm ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
+        return spirit && search.has(side.spiritId) && !side.battleForm ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
           className="lib-btn lib-save" disabled={!!status && !status.done && !status.retry}
           onClick={status?.retry || (() => save(key))}>
           {src && <SeasonAssetImage className="lib-pet" mode="aspectFit" src={src} aria-hidden="true" />}
@@ -214,6 +219,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
               <Text className="lib-skills" aria-label={battle.mode === "single" ? "单技能模式使用首个已配技能" : "技能"}>
                 {entry.skills.map(slot => skills[slot]?.name ?? "空").join(" / ")}
               </Text>
+              <Text className="lib-note">个体值</Text>
               <View className="lib-stats">{QUICK_STATS.map(key =>
                 <View className="lib-stat" key={key}><Text className="lib-note">{STAT_LABELS[key]}</Text><Text className="lib-stat-value">{entry.displayIvs[key]}</Text></View>
               )}</View>

@@ -59,6 +59,11 @@ export function configEntrySignature(entry) {
     .padStart(8, "0")}`;
 }
 
+export function bundled(library, entry) {
+  const signature = library.commonConfig?.entrySignatures?.[entry.spiritId];
+  return Boolean(signature && signature === configEntrySignature(entry));
+}
+
 export function configLibraryBundleId(library) {
   const versions = library?.versions ?? {};
   return [

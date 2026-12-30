@@ -2,10 +2,12 @@ import SeasonAssetImage from "./SeasonAssetImage.jsx";
 import SkillIcon from "./SkillIcon.jsx";
 import { Button, Input, Picker, ScrollView, Slider, Text, View } from "@tarojs/components";
 import { getNature } from "../shared/domain/natures.js";
+import { resolveBattleSpirit } from "../shared/domain/battle-form.js";
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
 import { getDamageComparisonTargetStatuses } from "../shared/domain/skill-damage-ranking.js";
 import { useDamageComparison } from "../shared/features/damage-comparison/useDamageComparison.js";
 import { openDamageExport } from "../services/library-bridge.js";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 function DamageRange({ value, onChange, open, onToggle }) {
   const legacy = { all: [0, 125], half: [0, 50], survive: [0, 100], ko: [100, 125] };
@@ -69,7 +71,10 @@ function DamageDetail({ row, model, onImport }) {
 }
 
 export default function DamageComparisonSheet({ snapshot, source, petImages = {}, preferences, onPreferencesChange, onClose, onImport }) {
-  const model = useDamageComparison(snapshot, source, preferences, onPreferencesChange);
+  const candidates = useMemo(() => ({
+    ...snapshot, spirits: Object.freeze(snapshot.spirits.filter(spirit => !isSpiritDiscoveryHidden(spirit))),
+  }), [snapshot]);
+  const model = useDamageComparison(candidates, source, preferences, onPreferencesChange);
   const [rangeOpen, setRangeOpen] = useState(false);
   const showFilters = () => {
     setRangeOpen(false);
@@ -84,7 +89,9 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
     ? getDamageComparisonTargetStatuses(source.state, source.direction) : {};
   const templates = model.templates.map((item) => [item.id, item.label]);
   const templateTitle = model.templateId === "standard-hp-v1" ? "统一模板" : model.template.label;
-  const sourcePortrait = petImages[model.selection.spirit?.id] ?? model.selection.spirit?.imageUrl;
+  const { sourceSide } = model.selection;
+  const caster = resolveBattleSpirit(snapshot, source.state.sides[sourceSide]);
+  const sourcePortrait = petImages[caster?.id] ?? caster?.imageUrl;
   const alternativeSkill = model.selection.options.find(({ index, skill }) => index !== model.selectedSkillIndex && ["physical", "magical", "dual"].includes(skill.category));
   return <View className="dc-sheet" role="dialog" aria-modal="true" aria-label="承伤对比">
     <View className="dc-heading"><Text className="dc-title">承伤对比</Text>
@@ -97,7 +104,7 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
     </View>
     <View className="dc-source">
       {sourcePortrait ? <SeasonAssetImage src={sourcePortrait} className="dc-source-avatar" mode="aspectFit" aria-hidden="true" /> : null}
-      <Text className="dc-source-name">{model.selection.spirit?.fullName}</Text>
+      <Text className="dc-source-name">{caster?.fullName}</Text>
       <View className="dc-skill"><Choice label="技能" icon={model.selection.selected?.skill} value={model.selection.index} options={model.selection.options.map(({ index, skill }) => [index, skill.name])} onChange={model.setSelectedSkillIndex} /></View>
       <Button className="dc-button dc-filter" aria-label="筛选" aria-expanded={model.filtersOpen} onClick={showFilters}>
         <View className="dc-sliders" aria-hidden="true"><View className="dc-knob" /><View className="dc-knob" /></View>筛选
@@ -120,7 +127,7 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
       <Text className="dc-note">{model.scopeDescription}</Text>
       {model.gainSummary ? <Text className="dc-note">增益来源：{model.gainSummary}</Text> : null}
     </View> : null}
-    <View className="dc-summary dc-count"><Text>{model.loading ? `正在计算 ${model.progress?.completed ?? 0}/${snapshot.spirits.length}` : `${model.rows.length} 只 · 目标满血`}
+    <View className="dc-summary dc-count"><Text>{model.loading ? `正在计算 ${model.progress?.completed ?? 0}/${candidates.spirits.length}` : `${model.rows.length} 只 · 目标满血`}
       {inherited.starfall > 0 ? ` · 星陨 ${inherited.starfall} 层` : ""}
       {inherited.freeze > 0 ? ` · 冻结 ${inherited.freeze} 层` : ""}</Text>
       {!model.filtersOpen ? <Choice label="切换耐久模板" title={templateTitle} value={model.templateId} options={templates} onChange={model.setTemplateId} /> : null}

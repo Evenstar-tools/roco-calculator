@@ -1,3 +1,5 @@
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
+
 function normalizeSearch(value) {
   return String(value ?? "")
     .normalize("NFKC")
@@ -19,7 +21,7 @@ function getEvolutionSearchFields(spirit, byId) {
 
 export function createSpiritSearchIndex(snapshot) {
   const spirits = Array.isArray(snapshot?.spirits)
-    ? snapshot.spirits
+    ? snapshot.spirits.filter(spirit => !isSpiritDiscoveryHidden(spirit))
     : [];
   const byId = new Map(spirits.map((spirit) => [spirit.id, spirit]));
   return {

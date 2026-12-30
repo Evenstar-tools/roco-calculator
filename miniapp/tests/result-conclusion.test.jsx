@@ -141,6 +141,9 @@ test("过充电主卡、编辑值和聚能撤回同步，手动静态值优先�
   fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
   fireEvent.input(screen.getByLabelText("静态威力"), { target: { value: "87" } });
   expect(meta()).toHaveTextContent("静态威力 87");
+  fireEvent.blur(screen.getByLabelText("静态威力"));
+  fireEvent.input(screen.getByLabelText("静态威力"), { target: { value: "102" } });
+  expect(meta()).toHaveTextContent("静态威力 102");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
   expect(meta()).toHaveTextContent("威力 95");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
@@ -166,6 +169,18 @@ test("四格只显示技能读数，切招更新底栏结论与异常结算，�
   fireEvent.click(within(grid).getByText("飞踢"));
   expect(bar).toHaveTextContent("直接击倒");
   checkMatrix();
+  fireEvent.click(within(grid).getByText("飞踢"));
+  const power = screen.getByLabelText("静态威力");
+  for (const value of ["1", "13", "135"]) fireEvent.input(power, { target: { value } });
+  fireEvent.blur(power);
+  fireEvent.input(power, { target: { value: "150" } });
+  fireEvent.click(screen.getByLabelText("关闭伤害结果"));
+  const undo = screen.getByLabelText("撤回上一步");
+  expect(undo).toHaveTextContent("威力");
+  fireEvent.click(undo);
+  expect(within(grid).getByText("110")).toBeVisible();
+  expect(undo).toHaveTextContent("选招");
+  expect(bar).toHaveTextContent("直接击倒");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
   expect(bar).toHaveTextContent("38 → 11 HP");
   fireEvent.click(screen.getByLabelText("编辑战斗条件"));

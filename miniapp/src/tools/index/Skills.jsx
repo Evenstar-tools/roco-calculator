@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Picker, ScrollView, Text, View } from "@tarojs/components";
 import { querySpiritFamilies, spiritSkills, acquisitionSummary, matchesSource } from "../models/query.js";
 import { ELEMENT_TYPES } from "../../shared/domain/type-chart.js";
+import { isSpiritDiscoveryHidden } from "../../shared/domain/spirit-discovery.js";
 import { Action, Pages, Search, Select, SkillLabel, Tabs, searchSkills, stats } from "./ui.jsx";
 import "./skills.css";
 
@@ -84,7 +85,7 @@ export default function Skills({ initial = {}, loadCatalog }) {
   const selected = ids.map(id => season.skills.find(skill => skill.id === id)).filter(Boolean);
   const bySpirit = mode === "spirit" && !spirit;
   const learners = mode === "skill" && !!selected.length && !adding;
-  const related = spirit ? season.spirits.filter(item => familyId(item) === familyId(spirit)) : empty;
+  const related = spirit ? season.spirits.filter(item => familyId(item) === familyId(spirit) && !isSpiritDiscoveryHidden(item)) : empty;
   const learnsets = useMemo(() => new Map(season.learnsets.map(entry => [entry.spiritId, entry])), [season]);
   const gains = spirit && season.gains.get(spirit.id);
   const learnable = useMemo(() => spirit ? spiritSkills(season, spirit.id) : empty, [season, spirit]);

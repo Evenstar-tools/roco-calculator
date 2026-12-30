@@ -23,9 +23,9 @@ export default function RankingPage() {
   return (
     <View className={`page ranking-page page--season-${season}${classicCalculatorColorsEnabled ? " page--classic-calculator-colors" : ""}`}>
       <RankingSheet kind={kind} snapshot={snapshot} petImages={petImages} filters={filters} onClose={leave}
-        onTrial={onLocate => {
+        onTrial={(onLocate, rankingData) => {
           if (filters) filters.trial = trial;
-          return openAbility({ snapshot, mode: "speed", onLocate, trial });
+          return openAbility({ snapshot: rankingData, mode: "speed", onLocate, trial });
         }} />
     </View>
   );

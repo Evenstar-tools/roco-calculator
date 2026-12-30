@@ -16,6 +16,10 @@ const SIDE_LABELS = {
   defender: "防守方",
 };
 
+export function showsMoeTrait(configuration, spirit) {
+  return Boolean(configuration?.s6Turn?.moe && spirit?.battleFormTraitRetained);
+}
+
 export default function CombatantCard({
   configuration,
   favorite,
@@ -145,11 +149,6 @@ export default function CombatantCard({
               种族值待确认
             </Text>
           ) : null}
-          {configuration?.battleForm ? (
-            <Text className="combatant-card__form-note">
-              {spirit?.battleFormTraitRetained ? `特性沿用：${spirit.traitName}` : "本场形态 · 配置已保留"}
-            </Text>
-          ) : null}
         </View>
         {spirit && !identityOnly ? (
           <FavoriteButton
@@ -189,6 +188,11 @@ export default function CombatantCard({
       {levelControl ? (
         <BattleLevelControl control={levelControl.control} value={levelControl.value}
           onChange={onLevelChange} side={side} />
+      ) : null}
+      {showsMoeTrait(configuration, spirit) ? (
+        <Text className="combatant-card__form-note">
+          特性沿用：{spirit.traitName}
+        </Text>
       ) : null}
       <SpiritPicker
         sideLabel={sideLabel}
