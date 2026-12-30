@@ -1,34 +1,6 @@
 import { expect, test } from "vitest";
 import { battleText, copyBattleText, supportsNativeShare } from "../qdmp/share.js";
 import { battleReport } from "../src/view-models/result-presentation.js";
-import { codeFromPath, parseCode } from "../qdmp/code.js";
-import { createShareMessage, decodeSharePayloadResult } from "../src/share/payload.js";
-import { createInitialState } from "../src/shared/state/defaults.js";
-import snapshot from "../src/data/bundled-runtime.js";
-import { Buffer } from "node:buffer";
-
-test("千岛仅包装原分享路径，保留方向，拒绝陌生链接、过长或残缺对局码", () => {
-  const state = createInitialState(snapshot);
-  const message = createShareMessage({}, state, "reverse");
-  const codec = {
-    toBase64Url: (v) => Buffer.from(v).toString("base64url"),
-    fromBase64Url: (v) => Buffer.from(v, "base64url").toString(),
-    decodeSharePayloadResult,
-  };
-  const code = codeFromPath(message.path);
-  expect(code).toBe("洛克对局码/S6/" + message.path.split("=")[1]);
-  expect(parseCode(code, snapshot, codec)).toMatchObject({direction:"reverse",status:"valid"});
-  state.directions.reverse.selectedDamageSource = "trait";
-  state.directions.reverse.traitDamageHitCount = 3;
-  const special = codeFromPath(createShareMessage({}, state, "reverse").path);
-  expect(parseCode(special, snapshot, codec).state.directions.reverse)
-    .toMatchObject({selectedDamageSource:"trait", traitDamageHitCount:3});
-  expect(codeFromPath("https://example.invalid/?share=abc")).toBe("");
-  const malformed = "洛克对局码/S6/" + codec.toBase64Url('{"v":2}');
-  for (const bad of [message.path, "{}", malformed, "阵容码", code.slice(0,-1), code + "a".repeat(900)]) {
-    expect(() => parseCode(bad, snapshot, codec)).toThrow();
-  }
-});
 
 function output(selectedResult) {
   const view = {attackerName:"迪莫", defenderName:"圣光迪莫", selectedResult, status:"exact"};

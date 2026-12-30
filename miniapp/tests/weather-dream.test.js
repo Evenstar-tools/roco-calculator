@@ -1,6 +1,4 @@
-import { Buffer } from "node:buffer";
 import { expect, test } from "vitest";
-import { codeFromPath, parseCode } from "../qdmp/code.js";
 import snapshot from "../src/data/bundled-runtime.js";
 import { buildDamageComparisonReport } from "../src/library/report.js";
 import { createShareMessage, decodeSharePayloadResult, encodeSharePayloadWithMeta } from "../src/share/payload.js";
@@ -10,7 +8,7 @@ import { captureDamageComparison } from "../src/shared/state/damage-comparison.j
 import { createInitialState } from "../src/shared/state/defaults.js";
 import { createPersistence } from "../src/state/persistence.js";
 
-test("铃兰夫人携带筑梦，存档、微信分享和千岛反向对局码都能恢复全场梦境", () => {
+test("铃兰夫人携带筑梦，存档和反向分享都能恢复全场梦境", () => {
   const initial = createInitialState(snapshot);
   const spirit = snapshot.spirits.find(item => item.fullName === "铃兰夫人");
   const skill = snapshot.skills.find(item => item.name === "筑梦");
@@ -29,13 +27,7 @@ test("铃兰夫人携带筑梦，存档、微信分享和千岛反向对局码�
   const encoded = message.path.split("?share=")[1];
   expect(encoded.length).toBeLessThanOrEqual(899);
   const wx = decodeSharePayloadResult(encoded, snapshot);
-  const qd = parseCode(codeFromPath(message.path), snapshot, {
-    toBase64Url: text => Buffer.from(text).toString("base64url"),
-    fromBase64Url: text => Buffer.from(text, "base64url").toString(),
-    decodeSharePayloadResult,
-  });
   expect(wx).toMatchObject({ direction: "reverse", status: "valid" });
-  expect(qd).toEqual(wx);
   for (const restored of [stored, wx.state]) {
     expect(restored.sides.defender.skills.single).toMatchObject({
       skillId: skill.id, context: { dreamWeather: true, rainWeather: false },

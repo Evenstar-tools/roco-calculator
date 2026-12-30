@@ -306,7 +306,7 @@ test("粘贴预览不写库，单独选择冲突后导入并代入攻守两侧",
   expect(button("预览导入")).toBeDisabled();
   type("配置库 JSON", "洛克对局码/S6/abc");
   expect(button("预览导入")).toBeDisabled();
-  expect(screen.getByText(/导入对局码/)).toBeInTheDocument();
+  expect(screen.getByText("请粘贴配置库 JSON")).toBeInTheDocument();
   type("配置库 JSON", text);
   click("预览导入");
   expect(button("幻晶龙炎改用导入")).toHaveAttribute("aria-pressed", "false");

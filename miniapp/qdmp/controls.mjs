@@ -48,26 +48,13 @@ export function adaptControls(src) {
 // point. Changes are scoped to the generated Qiandao frontend.
 function once(source, anchor, value) {
   if (source.split(anchor).length !== 2) {
-    throw new Error("请核对千岛对局码入口 " + anchor);
+    throw new Error("请核对千岛分享模板 " + anchor);
   }
-  return source.replace(anchor, () => value);
+  return source.replace(anchor, value);
 }
 
 export function adaptShare(src) {
   const components = path.join(src, "components");
-  copyFileSync(new URL("./Transfer.jsx", import.meta.url), path.join(src, "QdTransfer.jsx"));
-  copyFileSync(new URL("./code.js", import.meta.url), path.join(src, "qd-code.js"));
-  const codec = path.join(src, "share/payload.js");
-  writeFileSync(codec, readFileSync(codec, "utf8") + "\nexport { fromBase64Url, toBase64Url };\n");
-  const page = path.join(src, "pages/index/index.jsx");
-  const provider = '<QdCodeProvider pageState={pageState} setPageState={setPageState} ' +
-    'shareMessage={shareMessage} autosave={autosave}>{calculator}</QdCodeProvider>';
-  writeFileSync(page, 'import { QdCodeProvider } from "../../QdTransfer.jsx";\n' +
-    once(readFileSync(page, "utf8"), "{calculator}", provider));
-  const tools = path.join(components, "AppHeader.jsx");
-  const title = '<Text className="settings-sheet__title">工具箱</Text>';
-  writeFileSync(tools, 'import { OpenCode } from "../QdTransfer.jsx";\n' +
-    once(readFileSync(tools, "utf8"), title, title + "<OpenCode close={() => setToolsOpen(false)} />"));
   copyFileSync(new URL("./ShareActions.jsx", import.meta.url), path.join(components,"QdShareActions.jsx"));
   copyFileSync(new URL("./share.js", import.meta.url), path.join(components,"qdmp-share.js"));
   const file = path.join(components,"SharePreviewSheet.jsx");
@@ -86,11 +73,11 @@ export function adaptShare(src) {
   const result = [
     ["if (!open) return null;", 'if (!open) return null;\n  const native = supportsNativeShare(typeof qd === "undefined" ? null : qd);'],
     ["分享给好友前确认", "分享战果"],
-    ["好友先看结果，再自行载入配置。", "战果是文字，对局码可载入配置。"],
-    ["将发送完整配置", "完整配置"],
-    ["将发送核心配置", "核心配置"],
-    ["将发送基础配置", "基础配置"],
-    ["好友只会在点击“载入配置”后替换自己当前的计算。", "在工具箱选择“导入对局码”，可先预览再载入。"],
+    [/<Text className="share-preview__subtitle">[^<]*<\/Text>/, ""],
+    [/<Text className="share-preview__load-note">[^<]*<\/Text>/, ""],
+    [/<Text className="share-preview__completeness">[^<]*<\/Text>/, "{native && $&}"],
+    ['{completeness !== "full" ?', '{native && completeness !== "full" ?'],
+    ["{requiresLatestClient ?", "{native && requiresLatestClient ?"],
   ].reduce((text, [key, value]) => once(text, key, value), body);
   writeFileSync(file, header + result);
 }

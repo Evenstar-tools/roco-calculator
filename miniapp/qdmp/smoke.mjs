@@ -43,6 +43,16 @@ async function run(width, height) {
     await page.waitForSelector('body[data-ready="yes"]');
     await find("工具").waitFor();
   }
+  async function showStages() {
+    const plus = active().locator(".active-ability-stage__button:visible").filter({hasText: "＋"}).first();
+    if (!await plus.isVisible()) await active().locator(".rail-stage:visible").tap();
+    await plus.waitFor();
+    return plus;
+  }
+  async function incrementAttack() {
+    await (await showStages()).tap();
+    await page.waitForTimeout(350);
+  }
   async function snapshot(name) {
     await page.waitForTimeout(430);
     const metrics = await active().evaluate(() => ({
@@ -96,13 +106,15 @@ async function run(width, height) {
     assert.equal(await active().locator(".qd-recovery,.qd-notice,.qd-temporary").count(), 0);
     await inject("");
     await open();
+    await showStages();
     await find("+1层").waitFor();
     await inject("setItem");
-    await tap("＋");
+    await incrementAttack();
     await find("+2层").waitFor();
     assert.equal(await active().locator(".qd-notice").count(), 0);
     await inject("");
     await open();
+    await showStages();
     await find("+1层").waitFor();
   }
   try {
@@ -135,40 +147,35 @@ async function run(width, height) {
       await tap("单技能");
       await tap("详情");
       await tap("预览并分享");
+      const sheet = active().locator(".share-preview");
+      assert.match(await sheet.innerText(), /本次配置/);
+      assert.doesNotMatch(await sheet.innerText(), /对局码|对战码/);
+      if (!await find("分享配置").count()) {
+        assert.doesNotMatch(await sheet.innerText(), /完整配置|核心配置|基础配置|配置未完整携带|好友|载入配置/);
+        const bar = await sheet.locator(".share-preview__actions").boundingBox();
+        const copy = await sheet.locator(".share-preview__primary").boundingBox();
+        assert.ok(bar && copy && copy.width >= bar.width - 1, "单个复制按钮应占满操作行");
+      }
       await tap("复制战果");
       await find(/未能自动复制/).waitFor();
       const text = active().locator(".qd-fallback textarea");
       assert.match(await text.inputValue(), /抓挠 · 27 伤害 · 满血 6\.3% · 428 → 401 HP · 余 401 HP/);
       assert.equal(await text.evaluate((el) => getComputedStyle(el).userSelect), "text");
       await snapshot("03-manual-copy");
-      await tap("复制对局码");
-      await active().waitForFunction(() =>
-        document.querySelector(".qd-fallback textarea")?.value.startsWith("洛克对局码/S6/"));
-      const code = await text.inputValue();
       await open();
-      await tap("＋");
-      await tap("工具");
-      await tap("导入对局码");
-      const input = active().locator(".qd-sheet textarea");
-      assert.ok(await find("预览对局").evaluate(e => !!e.closest('[disabled], .dd-button-disabled, [aria-disabled="true"]')), "未输入对局码仍可预览");
-      await input.fill("https://example.invalid");
-      await tap("预览对局");
-      await find(/不支持阵容码或链接/).waitFor();
-      await input.fill(code);
-      await tap("预览对局");
-      await find("用此配置继续计算").waitFor();
-      await snapshot("03-code-preview");
-      await tap("用此配置继续计算");
-      assert.ok(await active().locator(".shared-session-strip").evaluate((el) =>
-        el.getBoundingClientRect().top >= 0), "预览滚动位置遮住了分享操作");
-      await tap("返回我的配置");
+      await incrementAttack();
       await find("+1层").waitFor();
+      await tap("工具");
+      await find("工具箱").waitFor();
+      assert.doesNotMatch(await active().locator(".tools-sheet").innerText(), /对局码|对战码/);
+      await snapshot("03-tools");
       await storageNotice();
     } else {
-      await tap("＋");
+      await incrementAttack();
       await snapshot("04-stage");
       for (let i = 0; i < 3; i++) {
         await open();
+        await showStages();
         await find("+1层").waitFor();
       }
       await snapshot("05-restart");
@@ -220,7 +227,7 @@ async function run(width, height) {
       await checkTitle("速度总览", ".ab-head");
       await snapshot("13-speed");
       await backToCalculator();
-      await tap("参数 ›");
+      await active().locator(".rail-side:visible").first().tap();
       await tap("培养分析 ›");
       // The default matchup has six maxed stats. Enter the three-slot
       // allocation draft before asking for legal durability builds.

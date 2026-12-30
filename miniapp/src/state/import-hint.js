@@ -5,7 +5,7 @@ export function importHint(text, target) {
     return target === "library" ? "" : "配置文本请到「配置库 → 导入」";
   }
   if (/^洛克对局码\/|#v\d+\.|[?&]share=|^eyJ2I/.test(input)) {
-    return target === "battle" ? "" : "这是计算对局码，请在千岛工具箱选「导入对局码」";
+    return target === "library" ? "请粘贴配置库 JSON" : "请粘贴游戏或千岛阵容码";
   }
   if (/[?&]shareData=/.test(input) || /(?:^|\n)#?\s*[\w+/-]+~[\w~+/-]{6,}\s*(?:\n|$)/.test(input)) {
     return target === "squad" ? "" : "阵容码请到「队伍 → 阵容码」";

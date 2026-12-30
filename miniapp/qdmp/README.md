@@ -69,7 +69,7 @@ node "$tools/preview.mjs" "$project/frontend/dist/emp"
 
 - 已在千岛入口移除微信更新检查和云服务依赖。主页面和分包共同使用带前缀的本机异步存档，启动先挂载页面容器，读取就绪后再展示内容。
 - 读写异常仅短暂提示，仍可继续计算。存档未完整读取时，保留原有数据，本次操作不写回。
-- 文本战果沿用结算值，保留冻结斩杀线等特殊含义。复制对局码包装原生分享参数，接收方从工具箱导入并预览。只识别本工具 S6 对局码，不解析外链。仅在宿主明确支持时显示原生配置分享，复制失败时提供可选文字。剪贴板、文件功能按[宿主桥接能力](https://open.qiandao.com/docs/bridge)与实际运行结果降级。
+- 复制战果沿用结算值，保留冻结斩杀线等特殊含义。自动复制失败时可手动选取文字。仅在宿主明确支持原生分享时显示「分享配置」和配置携带范围。剪贴板、文件功能按[宿主桥接能力](https://open.qiandao.com/docs/bridge)与实际运行结果降级。
 - [千岛的域名说明](https://open.qiandao.com/docs/capability-application) 分开管理 HTTPS、WSS 接口和 WebView 业务域名。当前计算和图片不依赖第三方接口或网页。新增联网功能时按实际用途核对授权。
 - 本地工程的 AppID 留空。ZIP 使用官方打包函数的本地调试结构，仅供离线检查。[版本规则](https://open.qiandao.com/docs/version-release) 限制压缩代码包为 6 MB。接入真实应用后须重新构建并复核最终体积。
 - [千岛接入流程](https://open.qiandao.com/docs/getting-started) 中的开发者登录、绑定实际 AppID、真机体验、上传、提审与发布均独立于本地验证。不得在前端填写 AppSecret 或将测试壳的资源标识填入工程配置。
