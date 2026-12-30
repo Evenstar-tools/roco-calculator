@@ -119,13 +119,22 @@ test("disposing metrics before SDK resolves destroys it without flushing queued 
 
 test("only fixed canonical URLs are collected without query or share payloads", async () => {
   const { metricsPageUrl } = await import("../../src/analytics/page-url.js");
-  for (const [path, canonical] of [["/en/?secret=1#team", "/en/"], ["/jp/", "/jp/"], ["/global/ja/", "/jp/"], ["/global/zh-CN/", "/global/zh-CN/"], ["/dianlu/", "/"]]) {
-    expect(metricsPageUrl(`https://rococalc.top${path}`)).toBe(`https://rococalc.top${canonical}`);
-    const result = filterRumRequest({ url: "https://rumt-zh.com/collect/events?originFrom=secret&referer=secret" }, `https://rococalc.top${canonical}`);
+  for (const [path, canonical] of [
+    ["/", "/"], ["/cn", "/"], ["/cn/", "/"], ["/cn/?share=secret#team", "/"],
+    ["/dianlu", "/"], ["/dianlu/", "/"], ["/en/?secret=1#team", "/en/"],
+    ["/jp/", "/jp/"], ["/global/ja/", "/jp/"], ["/global/zh-CN/", "/global/zh-CN/"],
+  ]) {
+    const pageUrl = metricsPageUrl(`https://rococalc.top${path}`);
+    expect(pageUrl, path).toBe(`https://rococalc.top${canonical}`);
+    const result = filterRumRequest({ url: "https://rumt-zh.com/collect/events?originFrom=secret&referer=secret" }, pageUrl);
     expect(new URL(result.url).searchParams.get("from")).toBe(`https://rococalc.top${canonical}`);
     expect(result.url).not.toContain("secret");
   }
-  for (const url of ["https://rococalc.top/unknown/", "https://other.example/en/", "http://localhost/en/"]) {
+  for (const url of [
+    "https://rococalc.top/unknown/", "https://rococalc.top/cn/tools/", "https://rococalc.top/cn-test/",
+    "https://rococalc.top/pre/", "https://rococalc.top/preview/", "https://rococalc.top/pre/cn/",
+    "https://other.example/cn/", "https://other.example/en/", "http://localhost/en/",
+  ]) {
     expect(metricsPageUrl(url)).toBe(null);
     expect(filterRumRequest({ url: "https://rumt-zh.com/collect/events" }, url)).toBe(false);
   }
