@@ -523,9 +523,7 @@ export default function BattleWorkspace({
     const current = store.getState();
     setEditing(side);
     const result = switchBattleForm(current, { side, spiritId, snapshot });
-    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, {
-      label: result.state.sides[side].s6Turn?.moe ? "萌化" : "换宠",
-    });
+    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, { label: "萌化" });
   }
 
   function resetBattleState(nextState = store.getState()) {

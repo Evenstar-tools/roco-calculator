@@ -51,9 +51,12 @@ test("小程序本场形态持久化恢复，不丢原配置身份", () => {
   const persistence = createPersistence({ storage: { get: (key) => values.get(key), set: (key, value) => values.set(key, value), remove: (key) => values.delete(key) } });
   const state = formState();
   persistence.save(state);
-  const restored = persistence.load(snapshot);
-  expect(restored.sides.attacker.battleForm).toEqual(state.sides.attacker.battleForm);
-  expect(restored.sides.attacker.spiritId).toBe(spirit("梦想三三").id);
+  const stored = createCalculatorStore(snapshot, persistence.load(snapshot)).getState();
+  persistence.save(stored);
+  for (const restored of [stored, persistence.load(snapshot), decodeSharePayload(encodeSharePayload(stored), snapshot)]) {
+    expect(restored.sides.attacker.battleForm).toEqual(state.sides.attacker.battleForm);
+    expect(restored.sides.attacker.spiritId).toBe(spirit("梦想三三").id);
+  }
 });
 
 test("真实工作区入口切形态保留状态且可撤回，不写预设", () => {
@@ -82,7 +85,7 @@ test("真实工作区入口切形态保留状态且可撤回，不写预设", ()
 test.each([
   ["迪莫", "圣火迪莫", "点燃", ["光", "火"]],
   ["阿布", "超能阿布", "圣龙的守护", ["龙"]],
-])("保留配置切换 %s → %s 使用所选精灵特性和系别，萌化退阶才沿用", (low, high, traitName, types) => {
+])("升阶 %s → %s 载入目标配置和系别，萌化退阶才沿用", (low, high, traitName, types) => {
   const initialState = createProductInitialState(snapshot);
   const side = "attacker";
   const start = selectSpirit(initialState, { initialState, side, snapshot, spiritId: spirit(low).id }).state;
@@ -90,18 +93,24 @@ test.each([
   render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
   const choose = name => {
     fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
-    fireEvent.click(screen.getByRole("button", { name: "切换形态" + name }));
+    fireEvent.click(screen.getByRole("button", { name: (name === high ? "选择" : "切换形态") + name }));
   };
   choose(high);
   const active = () => createCombatantView(snapshot, store.getState().sides.attacker).spirit;
   expect(active()).toMatchObject({ fullName: high, traitName, types });
   expect(screen.queryByText(/特性沿用/)).toBeNull();
-  expect(store.getState().sides.attacker.skills).toEqual(start.sides.attacker.skills);
-  expect(store.getState().sides.attacker.displayIvs).toEqual(start.sides.attacker.displayIvs);
+  const own = selectSpirit(start, { initialState, side, snapshot, spiritId: spirit(high).id }).state.sides.attacker;
+  const loaded = store.getState().sides.attacker;
+  expect(loaded.spiritId).toBe(own.spiritId);
+  expect(loaded.battleForm).toBeUndefined();
+  expect(loaded.skills).toEqual(own.skills);
+  expect(loaded.displayIvs).toEqual(own.displayIvs);
   expect(createDirectionTraitViews(snapshot, store.getState(), "forward").attacker.name).toBe(traitName);
   const shared = decodeSharePayload(encodeSharePayload(store.getState()), snapshot);
   expect(createCombatantView(snapshot, shared.sides.attacker).spirit).toMatchObject({ fullName: high, traitName, types });
   choose(low);
+  expect(store.getState().sides.attacker.skills).toEqual(loaded.skills);
+  expect(store.getState().sides.attacker.displayIvs).toEqual(loaded.displayIvs);
   expect(active()).toMatchObject({ fullName: low, traitName, types, battleFormTraitRetained: true });
   expect(screen.getByText("特性沿用：" + traitName)).toBeVisible();
   fireEvent.click(screen.getByLabelText("撤回上一步"));
