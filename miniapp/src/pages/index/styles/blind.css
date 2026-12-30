@@ -311,6 +311,13 @@
   }
 }
 
+/* 窄屏给四招说明留两行，避免短句末尾的数值或单位被截掉。 */
+@media (max-width: 359px) {
+  .workspace--four .skill-slots--matrix .skill-context-note__description {
+    -webkit-line-clamp: 2; line-break: strict; text-wrap: balance;
+  }
+}
+
 /* 五字招名与四位伤害同排时给数字留出独立空间。 */
 @media (max-width: 399px) {
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-right: 5px; }
