@@ -10,6 +10,7 @@ import {
 } from "./trait-effects.js";
 import { getTraitHitCountInputs } from "./trait-hit-count.js";
 import { canAcquireMoonMemoryTrait, MOON_MEMORY_TRAIT_LIMIT } from "./moon-memory.js";
+import { getDiscoverableSpirits } from "./spirit-discovery.js";
 import { canonicalTraitControlKey } from "./trait-runtime.js";
 
 const MOON_MEMORY_TRAIT_NAME = "铭记于月亮";
@@ -103,7 +104,7 @@ export function createMoonMemoryTraitSearchIndex(snapshot) {
   const traitsById = new Map(
     (snapshot?.traits ?? []).map((trait) => [trait.id, trait]),
   );
-  const options = (snapshot?.spirits ?? []).flatMap((spirit) =>
+  const options = getDiscoverableSpirits(snapshot).flatMap((spirit) =>
     (spirit.traitIds ?? []).flatMap((traitId) => {
       const trait = traitsById.get(traitId);
       if (!canAcquireMoonMemoryTrait(trait)) return [];

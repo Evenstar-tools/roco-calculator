@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { skillLearners, unpackCatalog } from "../../src/features/skill-query/catalog.js";
 import { querySeasonChangeInfo, withS5AnnouncementCatalog } from "../../src/features/skill-query/s5-announcement-catalog.js";
+import { prepareSkillQueryCatalog } from "../../src/features/skill-query/prepare-catalog.js";
 import { applyS5SeasonAnnouncement, S5_SEASON_ANNOUNCEMENT } from "../../src/features/s5-preview/season-announcement.js";
 import { withWebPreview } from "../../src/features/s5-preview/with-web-preview.js";
 import { querySpiritFamilies, spiritSkills } from "../../src/features/skill-query/query-model.js";
@@ -14,6 +15,28 @@ import { getTraitIconUrl } from "../../src/data/trait-icons.js";
 
 const loadCatalog = () => unpackCatalog(JSON.parse(readFileSync("public/data/skill-query/catalog.json", "utf8")));
 const snapshot = { seasonAnnouncement: { id: S5_SEASON_ANNOUNCEMENT.patch.id } };
+
+test("国服 S6 和历史 S5 查询都不暴露圣龙阿布，保留阿布、超能阿布和陪伴形态", () => {
+  const hidden = { id: "spirit_preview_s5_boss-abu", fullName: "圣龙阿布" };
+  const names = ["阿布", "超能阿布", "火花（陪伴阿布的样子）"];
+  const spirits = [hidden, ...names.map((fullName, i) => ({ id: "abu-" + i, fullName }))];
+  const source = freeze({
+    ...snapshot, meta: { seasonId: "S6" }, spirits, skills: [], traits: [],
+    learnsets: spirits.map(({ id }) => ({ spiritId: id, skillIds: [] })),
+    s6Baseline: { spirits: {}, skills: {}, traits: {}, relations: [] },
+  });
+  const { data, canonicalData } = prepareSkillQueryCatalog(loadCatalog(), source);
+  for (const id of ["S5", "S6"]) {
+    const season = data.seasons.find(row => row.id === id);
+    expect(canonicalData.seasons.find(row => row.id === id).spirits.some(row => row.id === hidden.id)).toBe(true);
+    expect(querySpiritFamilies(season, { query: hidden.fullName, metadata: spirits })).toEqual([]);
+    expect(season.learnsets.some(entry => entry.spiritId === hidden.id)).toBe(false);
+    const matches = querySpiritFamilies(season, { query: "阿布" }).flatMap(group => group.members);
+    expect(matches.map(row => row.fullName).sort()).toEqual([...names].sort());
+  }
+  expect(source.spirits).toContain(hidden);
+});
+
 function freeze(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);

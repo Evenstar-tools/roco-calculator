@@ -8,6 +8,7 @@ import { resolveNegativeStatusApplications, shouldPreviewNegativeStatusApplicati
 import { getEffectiveTraits } from "./effective-traits.js";
 import { calculateAllPanelStats, hasCompleteRaceStats } from "./stat.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
+import { getDiscoverableSpirits } from "./spirit-discovery.js";
 import { resolvePowerOverride } from "./power-override.js";
 import { chooseDefaultSkillIds } from "./skill-loadout.js";
 import { skillEntriesForMode, resolveSkillEntity } from "./skill-result/loadout.js";
@@ -225,7 +226,7 @@ export async function createSkillDamageRanking({ snapshot, state, direction = "f
   const rows = [], excluded = [];
   let unresolvedCount = 0;
   if (issue) return { rows, excluded, template, issue };
-  const spirits = snapshot.spirits ?? [];
+  const spirits = getDiscoverableSpirits(snapshot);
   for (let index = 0; index < spirits.length; index += 1) {
     if (signal?.aborted) return null;
     const spirit = spirits[index];

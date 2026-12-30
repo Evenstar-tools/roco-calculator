@@ -1,5 +1,6 @@
 import { useToolLocale as useLocale } from "../i18n/useToolLocale.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getDiscoverableSpirits } from "../domain/spirit-discovery.js";
 import { CaretDown, CaretUp, DownloadSimple, MagnifyingGlass, SlidersHorizontal, X } from "@phosphor-icons/react";
 import { useDamageComparison } from "../features/damage-comparison/useDamageComparison.js";
 import DamageRangeFilter from "./DamageRangeFilter.jsx";
@@ -25,6 +26,7 @@ function TypeMultiplier({ value, mobile = false }) {
 export default function DamageComparisonDialog({ snapshot, source, preferences, onPreferencesChange, onClose, onImport }) {
   const { typeName, t, locale } = useLocale();
   const model = useDamageComparison(snapshot, source, preferences, onPreferencesChange);
+  const candidateCount = useMemo(() => getDiscoverableSpirits(snapshot).length, [snapshot]);
   const dialog = useRef(null);
   const exportControl = useRef(null);
   const searchInput = useRef(null);
@@ -103,13 +105,13 @@ export default function DamageComparisonDialog({ snapshot, source, preferences, 
         <label>{t("承伤排序")}<select aria-label={t("承伤排序")} value={model.descending ? "desc" : "asc"} onChange={(event) => model.setDescending(event.target.value === "desc")}><option value="asc">{t("承伤从低到高")}</option><option value="desc">{t("承伤从高到低")}</option></select></label>
       </div>
       <div className="dc-web-filters" role="group" aria-label={t("承伤筛选")}><DamageRangeFilter value={model.filter} onChange={model.setFilter} /><label className="dc-web-inherit"><input type="checkbox" checked={model.inheritTargetStatuses} onChange={(event) => model.setInheritTargetStatuses(event.target.checked)} />{t("沿用星陨／冻结")}</label></div>
-      <div className="dc-web-summary"><span role="status">{model.loading ? t("正在计算 {v0}/{v1}", { v0: model.progress?.completed ?? 0, v1: snapshot.spirits.length }) : t("{v0} 只 · {v1}", { v0: model.rows.length, v1: model.template.label })}</span>{!model.filtersOpen ? <span>{model.scope === "all" ? t("全部形态") : t("最终形态＋首领")}{" "}{t("· 承伤")}{model.descending ? t("高→低") : t("低→高")}</span> : null}</div>
+      <div className="dc-web-summary"><span role="status">{model.loading ? t("正在计算 {v0}/{v1}", { v0: model.progress?.completed ?? 0, v1: candidateCount }) : t("{v0} 只 · {v1}", { v0: model.rows.length, v1: model.template.label })}</span>{!model.filtersOpen ? <span>{model.scope === "all" ? t("全部形态") : t("最终形态＋首领")}{" "}{t("· 承伤")}{model.descending ? t("高→低") : t("低→高")}</span> : null}</div>
       <div className="dc-web-scroll" aria-busy={model.loading} onScroll={(event) => {
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
         if (!model.loading && model.rows.length > model.limit && scrollHeight - scrollTop - clientHeight <= 160) model.showMore();
       }}>
         {model.loading && !model.rows.length ? <div className="dc-web-empty">
-          <progress aria-label={t("承伤计算进度")} max={snapshot.spirits.length} value={model.progress?.completed ?? 0} />
+          <progress aria-label={t("承伤计算进度")} max={candidateCount} value={model.progress?.completed ?? 0} />
           <p>{t("可先搜索精灵或调整筛选")}</p>
         </div> : null}
         {model.error || model.ranking?.issue ? <div className="dc-web-empty"><p role="status">{t(model.error || model.ranking.issue)}</p>{model.ranking?.issueKind === "no-direct-damage" ? alternativeSkill

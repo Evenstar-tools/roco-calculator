@@ -7,6 +7,7 @@ import { getNatureMultipliers } from "./natures.js";
 import { normalizeMarksState, starfallStacksFromMarkSlot } from "./marks.js";
 import { hasCompleteRaceStats } from "./stat.js";
 import { getSnapshotIndexes } from "./snapshot-indexes.js";
+import { getDiscoverableSpirits } from "./spirit-discovery.js";
 import { buildDamageComparisonInput, getDamageComparisonSelection } from "./skill-damage-ranking.js";
 import { resolveSpiritFormRole } from "../features/team-ability/domain/spirit-form-role.js";
 
@@ -164,7 +165,7 @@ export async function createStarfallThresholdRanking({ snapshot, state, directio
   const issue = selectionIssue(selection);
   if (issue) return { rows, excluded, issue };
   const currentStacks = getCurrentStarfallStacks(state, direction);
-  const catalog = snapshot.spirits ?? [];
+  const catalog = getDiscoverableSpirits(snapshot);
   const first = catalog.find((spirit) => spirit.id === selection.targetSpirit.id);
   const spirits = first ? [first, ...catalog.filter((spirit) => spirit.id !== first.id)] : catalog;
   let sliceStart = performance.now();

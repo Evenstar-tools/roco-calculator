@@ -262,6 +262,7 @@ export const USER_RELEASE_NOTES = Object.freeze([
     fixes: [
       "修正部分技能切换后残留的威力条件，收起战果时仍可辨认冻结等特殊结算。",
       "调整手机上的选宠、个体配点和承伤对比，减少长名称与操作按钮互相遮挡。",
+      "精灵查询和斩杀线不再列出未实装的圣龙阿布。",
     ],
   }),
   createRelease({

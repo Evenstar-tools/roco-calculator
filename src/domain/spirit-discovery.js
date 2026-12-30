@@ -25,6 +25,13 @@ export function isSpiritDiscoveryHidden(spirit) {
     spirit?.fullName === "圣龙阿布";
 }
 
+// 仅筛候选，读档和当前对局仍从完整快照取实体。国际服沿用自己的可用性规则。
+export function getDiscoverableSpirits(snapshot) {
+  const spirits = snapshot?.spirits ?? [];
+  if (snapshot?.meta?.serverId === "global" || !spirits.some(isSpiritDiscoveryHidden)) return spirits;
+  return spirits.filter(spirit => !isSpiritDiscoveryHidden(spirit));
+}
+
 export function isSpiritSearchOnly(spirit) {
   return spirit?.previewIdentity?.catalogId?.startsWith("candymo-hidden-") === true ||
     spirit?.previewIdentity?.raceStatsPlaceholder === true ||

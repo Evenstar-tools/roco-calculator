@@ -5,6 +5,7 @@ import { createInitialState } from "../../src/state/defaults.js";
 import { calculatorReducer } from "../../src/state/reducer.js";
 import { buildDamageComparisonInput, createSkillDamageRanking, damageComparisonIssue, describeDamageComparisonTemplate, filterSkillDamageRanking, getDamageComparisonTemplates, STANDARD_DURABILITY_TEMPLATES } from "../../src/domain/skill-damage-ranking.js";
 import { captureDamageComparison, importDamageComparisonCandidate } from "../../src/state/damage-comparison.js";
+import { createStarfallThresholdRanking } from "../../src/domain/starfall-thresholds.js";
 
 const stats = { hp: 100, physicalAttack: 100, physicalDefense: 100, magicalAttack: 100, magicalDefense: 100, speed: 100 };
 const spirit = (id, types = ["草"]) => ({ id, fullName: id, dexNo: id, types, raceStats: stats, stage: "首领", sourceCategory: "首领形态", traitIds: [] });
@@ -16,6 +17,22 @@ const snapshot = {
 };
 
 describe("技能承伤对比", () => {
+  test("承伤和星陨榜不把圣龙阿布的占位六维列为目标，保留正常形态", async () => {
+    const hidden = spirit("spirit_preview_s5_boss-abu", []);
+    const visible = [...snapshot.spirits, spirit("阿布"), spirit("超能阿布"), spirit("火花（陪伴阿布的样子）")];
+    const data = { ...snapshot, spirits: [...visible, hidden] };
+    const state = createInitialState(data);
+    for (const rank of [createSkillDamageRanking, createStarfallThresholdRanking]) {
+      const result = await rank({ snapshot: data, state, scope: "all", onProgress: progress => {
+        expect(progress.total).toBe(visible.length);
+        expect(progress.rows?.some(row => row.spirit.id === hidden.id)).not.toBe(true);
+      } });
+      expect(result.rows.map(row => row.spirit.id).sort()).toEqual(visible.map(row => row.id).sort());
+      expect(result.excluded).toEqual([]);
+    }
+    expect(data.spirits).toContain(hidden);
+  });
+
   test.each(["forward", "reverse"])("%s 硬门不以承伤模板的默认技能代替对手出招，旧规则固定威力仍能比较", async direction => {
     const attack = { ...snapshot.skills[0], name: "硬门", basePower: 90 };
     const current = { ...snapshot, skills: [{ ...attack, s6CardRule: true }] };

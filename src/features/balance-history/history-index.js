@@ -1,5 +1,6 @@
 import { mergeEntityChangeInfo } from "../../data/entity-change-history.js";
 import { createSpiritSearchIndex } from "../../data/search-index.js";
+import { getDiscoverableSpirits } from "../../domain/spirit-discovery.js";
 import { buildSpiritFamilyIndex } from "../../components/spirit-family.js";
 
 const indexes = new WeakMap();
@@ -184,7 +185,7 @@ function buildFamilyRecords(families, spiritRecords) {
 
 function buildIndex(snapshot) {
   const global = snapshot?.meta?.serverId === "global";
-  const spirits = global ? [] : snapshot?.spirits ?? [];
+  const spirits = global ? [] : getDiscoverableSpirits(snapshot);
   const skills = global ? [] : snapshot?.skills ?? [];
   const spiritRecords = new Map();
   const skillRecords = new Map();

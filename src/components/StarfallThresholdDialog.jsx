@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useModalFocus } from "../hooks/useModalFocus.js";
 import { createSpiritSearchIndex } from "../data/search-index.js";
+import { getDiscoverableSpirits } from "../domain/spirit-discovery.js";
 import { starfallStacksFromMarkSlot } from "../domain/marks.js";
 import {
   createStarfallThresholdRanking, evaluateStarfallAt, findStarfallThreshold,
@@ -37,9 +38,10 @@ export default function StarfallThresholdDialog({ snapshot, source, onClose, onA
   const [failure, setFailure] = useState(null);
   const request = useMemo(() => ({ snapshot, state: source.state, direction: source.direction, selectedSkillIndex }),
     [snapshot, source.state, source.direction, selectedSkillIndex]);
-  const search = useMemo(() => createSpiritSearchIndex(snapshot.spirits.map((spirit) => ({
+  const candidates = useMemo(() => getDiscoverableSpirits(snapshot), [snapshot]);
+  const search = useMemo(() => createSpiritSearchIndex(candidates.map((spirit) => ({
     ...spirit, fullName: entityName("spirit", spirit), aliases: [...(spirit.aliases ?? []), spirit.fullName],
-  }))), [snapshot, entityName]);
+  }))), [candidates, entityName]);
   useEffect(() => {
     const signal = { aborted: false };
     const timer = setTimeout(() => {
@@ -61,7 +63,7 @@ export default function StarfallThresholdDialog({ snapshot, source, onClose, onA
   const result = ranking?.request === request ? ranking.value : null;
   const error = failure?.request === request ? failure.message : "";
   const loading = !result && !error;
-  const matched = new Set(search.search(query, snapshot.spirits.length).map((spirit) => spirit.id));
+  const matched = new Set(search.search(query, candidates.length).map((spirit) => spirit.id));
   const currentProgress = progress?.request === request ? progress.value : null;
   const rows = (result?.rows ?? currentProgress?.rows ?? []).filter((row) => matched.has(row.spirit.id));
   const shortfall = threshold?.status === "found" ? Math.max(0, threshold.minimum - stacks) : 0;
@@ -94,7 +96,7 @@ export default function StarfallThresholdDialog({ snapshot, source, onClose, onA
       <div className="starfall-table-tools"><div><h3>{t("三档培养对比")}</h3><small>{t("满血 · 无减伤/异常 · 不计防守特性")}</small></div>
         <label className="starfall-search"><MagnifyingGlass size={18} aria-hidden="true" /><input data-search aria-label={t("搜索星陨斩杀精灵")} placeholder={t("搜索名称、别名或图鉴号")} value={query} onChange={(event) => setQuery(event.target.value)} />{query ? <button type="button" aria-label={t("清空星陨搜索")} onClick={() => setQuery("")}><X size={16} /></button> : null}</label>
       </div>
-      <div className="starfall-progress" role="status">{error ? t(error) : loading ? t("正在计算 {completed}/{total}", { completed: currentProgress?.completed ?? 0, total: currentProgress?.total ?? snapshot.spirits.length }) : result?.issue ? t(result.issue) : t("{count} 只精灵／形态", { count: rows.length })}</div>
+      <div className="starfall-progress" role="status">{error ? t(error) : loading ? t("正在计算 {completed}/{total}", { completed: currentProgress?.completed ?? 0, total: currentProgress?.total ?? candidates.length }) : result?.issue ? t(result.issue) : t("{count} 只精灵／形态", { count: rows.length })}</div>
       <div className="starfall-table-scroll" aria-busy={loading} onScroll={(event) => {
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
         if (scrollHeight - scrollTop - clientHeight < 160) setLimit((value) => value + 60);
