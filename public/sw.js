@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261204-s5-lele-shark-r1";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.24-20261230-cn";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const APP_SHELL = [
   "/manifest.webmanifest",
