@@ -74,7 +74,7 @@ export default function CombatantParameterSheet({
             应用到本场
           </Button>
         </View>
-        <View className="parameter-sheet__content">
+        <View className="parameter-sheet__content quick-edit">
           <CombatantDetails
             onAnalyze={onAnalyze}
             configuration={configuration}

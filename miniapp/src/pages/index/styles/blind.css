@@ -56,7 +56,7 @@
 @media (max-width: 767px) {
   .page--compact-demo .workspace--four .skill-slots--matrix { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-main {
-    gap: 4px 2px; padding: 5px 8px 5px 0; min-height: 60px;
+    gap: 4px 2px; padding: 5px 8px 5px 0; min-height: 68px;
   }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-main .skill-picker__name { font-size: 14px; line-height: 20px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-main .skill-result-row__damage { font-weight: var(--weight-result); }
@@ -73,21 +73,24 @@
 @media (max-width: 360px) {
   .quick-undo .undo-prefix { display: none; }
 }
-/* 在四招卡上方保留双方的速度直达与场地入口，增减按钮只在展开时占行。 */
+.home-adjust, .duel-rail .rail-toggle { display: none; }
+/* 直调只切编辑对象。两边速度仍直达完整参数，换向交给双卡中间的按钮。 */
 @media (max-width: 767px) {
   .page--compact-demo .workspace--four .workspace-layout__main { gap: 6px; }
-  .page--compact-demo .workspace--four .duel-params,
-  .page--compact-demo .workspace--four .conditions-ribbon,
-  .page--compact-demo .workspace--four .workspace-layout__main > .active-ability-stage { display: none; }
-  .page--compact-demo .workspace--four.stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
-  .workspace--four .duel-rail { display: grid; grid-template-columns: 38% 32% 30%; align-items: stretch; min-height: 46px; background: var(--surface-card); border-radius: 12px; }
-  .rail-speeds { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
-  .rail-caption { position: absolute; top: calc(50% - 18px); left: 0; right: 0; color: var(--text-secondary); text-align: center; font-size: 12px; line-height: 16px; pointer-events: none; }
-  .duel-rail .rail-side, .duel-rail .rail-conditions, .duel-rail .rail-stage {
-    display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 0; min-height: 44px;
+  .page--compact-demo .duel-params,
+  .page--compact-demo .conditions-ribbon,
+  .page--compact-demo .workspace-layout__main > .active-ability-stage { display: none; }
+  .page--compact-demo .stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
+  .home-adjust { display: block; padding: 0 6px; border-radius: 12px; background: var(--surface-card); }
+  .duel-rail { display: grid; grid-template-columns: 42% 34% 24%; background: var(--surface-card); border-radius: 12px; }
+  .edit-tabs, .rail-speeds { display: grid; grid-template-columns: 1fr 1fr; }
+  .home-adjust .edit-side, .duel-rail .rail-side, .duel-rail .rail-conditions, .duel-rail .rail-stage, .duel-rail .rail-toggle {
+    align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 0; min-height: 44px;
     padding: 0; margin: 0; border: 0; font-weight: 550; border-radius: 9px; background: transparent; color: var(--text-primary); font-size: 14px; line-height: 18px;
   }
-  .duel-rail .rail-side { padding-top: 18px; color: var(--defender); font-weight: 650; font-size: 13px; white-space: nowrap; }
+  .home-adjust .edit-side, .duel-rail .rail-side, .duel-rail .rail-conditions, .duel-rail .rail-stage { display: flex; }
+  .home-adjust .is-editing { color: var(--result); background: var(--result-soft); font-weight: 700; box-shadow: inset 0 -2px var(--result); }
+  .duel-rail .rail-side { color: var(--defender); font-weight: 650; font-size: 13px; white-space: nowrap; }
   .duel-rail .rail-side.is-source { color: var(--attacker); }
   .duel-rail .rail-stage { border-left: 1px solid var(--border-neutral); border-right: 1px solid var(--border-neutral); border-radius: 0; }
   .page--compact-demo .workspace--four .workspace-section--skills { padding: 0; gap: 6px; background: transparent; }
@@ -95,7 +98,9 @@
   .page--compact-demo .workspace--four .skills-toolbar { background: var(--surface-muted); border-radius: 12px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row { padding: 0; border: 0; background: var(--surface-muted); box-shadow: none; }
   .page--compact-demo .workspace--four .skill-slots--matrix .skill-result-row--selected { background: var(--result-soft); box-shadow: inset 3px 0 0 var(--result); }
-  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note { margin-top: calc(2px + var(--note-gap, 0px)); padding: 9px 10px; line-height: 20px; background: var(--surface-card); border-radius: 10px; }
+  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note { margin-top: calc(2px + var(--note-gap, 0px)); padding: 6px 10px; line-height: 20px; background: var(--surface-card); border-radius: 10px; }
+  .home-adjust .quick-controls { padding: 4px 0; }
+  .home-adjust .quick-controls .quick-controls__option { min-height: clamp(44px,calc(100vh - var(--result-bar-space,100px) - 581px),48px); }
 
 }
 @media (max-width: 767px) and (max-height: 662px) {
@@ -107,7 +112,12 @@
   .page--compact-demo .workspace--four .direction-switch { top: 25px; }
   .page--compact-demo .workspace--four .duel-form-types { display: none; }
   .page--compact-demo .workspace--four .workspace-section--skills { gap: 5px; }
-  .workspace--four .duel-rail { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .fold-quick .home-adjust { display: none; padding: 0 4px; }
+  .fold-quick .home-adjust.is-open { display: block; }
+  .fold-quick .duel-rail { grid-template-columns: 36% 16% 29% 19%; }
+  .fold-quick .rail-toggle { display: flex; color: var(--result); }
 }
 @media (max-width: 374px) {
   .page--compact-demo .duel-kicker { gap: 0 4px; }
@@ -251,10 +261,6 @@
 }
 /* 单技能展开式的双卡和底栏在较矮窗口会遮住威力入口，复用短屏参数行。 */
 @media (max-width: 767px) and (max-height: 620px) {
-  .page--compact-demo .workspace--one .duel-params, .page--compact-demo .workspace--one .conditions-ribbon,
-  .page--compact-demo .workspace--one .workspace-layout__main > .active-ability-stage { display: none; }
-  .page--compact-demo .workspace--one.stages-open .workspace-layout__main > .active-ability-stage { display: block; border-radius: 12px; }
-  .workspace--one .duel-rail { display: grid; grid-template-columns: 38% 32% 30%; align-items: stretch; min-height: 44px; background: var(--surface-card); border-radius: 12px; }
   .workspace--one .duel-stats { padding-bottom: 4px; }
   .page--compact-demo .workspace--one .skills-toolbar { margin-bottom: 3px; background: var(--surface-muted); border-radius: 12px; }
   .page--compact-demo .workspace--one .skill-panel > .skill-result-row { padding: 4px 10px 0; }
@@ -273,29 +279,21 @@
   .single-main .skill-picker__meta { gap: 0 3px; }
 }
 
-/* 100vh 是宿主内容区，实测底栏已含安全区。预留双卡、工具行和说明后，将余量分给四招与行间距。 */
-@media (max-width: 767px) and (min-height: 521px) {
+/* 100vh 为宿主内容区，底栏已含安全区。余量分给段间留白，四招始终保持两行。 */
+@media (max-width: 767px) and (min-height: 521px) and (max-height: 662px) {
+  .fold-quick .home-adjust .quick-controls { padding: 2px 0; }
+}
+@media (max-width: 767px) and (min-height: 663px) {
   .workspace--four {
-    --air: clamp(0px, calc((100vh - var(--result-bar-space, 100px) - 466px) / 18), 15px);
+    --air: clamp(0px, calc((100vh - var(--result-bar-space, 100px) - 638px) / 8), 14px);
   }
   .workspace--four.stages-open { --air: 0px; }
   .page--compact-demo .workspace--four .workspace-layout__main {
     gap: calc(6px + var(--air)); padding-top: var(--air);
   }
-  .workspace--four .duel-rail { min-height: calc(46px + var(--air) * 1.5); }
   .page--compact-demo .workspace--four .workspace-section--skills { gap: calc(6px + var(--air)); }
   .page--compact-demo .workspace--four .skill-slots--matrix { row-gap: calc(5px + var(--air) * .6); }
-  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main {
-    min-height: calc(68px + var(--air) * 3.3); row-gap: calc(4px + var(--air) * .5);
-  }
-  .page--compact-demo .workspace--four .skill-slots--matrix .exchange-target { min-height: calc(56px + var(--air) * 3); }
-  .page--compact-demo .workspace--four .skill-slots--matrix .skill-context-note {
-    padding: calc(9px + var(--air) * .5) 12px;
-  }
-}
-@media (max-width: 767px) and (min-height: 663px) {
   .workspace--four .rail-side { font-size: 14px; }
-  .workspace--four .rail-caption { font-size: 13px; }
   .workspace--four .skill-slots--matrix .slot-pair .skill-picker__trigger-icon { width: 30px; height: 30px; }
 }
 @media (min-width: 360px) and (max-width: 767px) and (min-height: 663px) {

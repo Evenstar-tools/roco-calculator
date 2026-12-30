@@ -308,14 +308,14 @@
   font-size: inherit;
 }
 
-.parameter-sheet .combatant-details .quick-controls { gap: 4px; padding: 6px 0; }
-.parameter-sheet .quick-controls__summary { display: none; }
-.parameter-sheet .quick-controls .quick-controls__row { grid-template-columns: 26px repeat(6,minmax(0,1fr)); gap: 0; }
-.parameter-sheet .quick-controls .quick-controls__option { min-height: 48px; }
-.parameter-sheet .quick-controls .quick-controls__stat-label { font-size: 12px; line-height: 16px; }
-.parameter-sheet .quick-controls .quick-controls__icon-stage, .parameter-sheet .quick-controls .quick-controls__icon-stage .stat-icon { width: 22px; height: 22px; }
-.parameter-sheet .quick-controls .quick-controls__row-label { font-size: 12px; }
-.parameter-sheet .quick-controls .quick-controls__status-badge { width: 14px; height: 14px; }
+.quick-edit .quick-controls { gap: 4px; padding: 6px 0; }
+.quick-edit .quick-controls__summary { display: none; }
+.quick-edit .quick-controls .quick-controls__row { grid-template-columns: 26px repeat(6,minmax(0,1fr)); gap: 0; }
+.quick-edit .quick-controls .quick-controls__option { min-height: 48px; }
+.quick-edit .quick-controls .quick-controls__stat-label { font-size: 12px; line-height: 16px; }
+.quick-edit .quick-controls .quick-controls__icon-stage, .quick-edit .quick-controls .quick-controls__icon-stage .stat-icon { width: 22px; height: 22px; }
+.quick-edit .quick-controls .quick-controls__row-label { font-size: 12px; }
+.quick-edit .quick-controls .quick-controls__status-badge { width: 14px; height: 14px; }
 .parameter-sheet .nature-picker__caption { display: none; }
 .parameter-sheet__overlay .parameter-sheet { max-height: min(100vh, 820px); }
 .parameter-sheet .parameter-sheet__identity { align-items: center; gap: 8px; }

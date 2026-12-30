@@ -130,6 +130,12 @@ async function retryWrite(keys) {
 
 export default function IndexPage({ services }) {
   const [resultBarHeight, setResultBarHeight] = useState(null);
+  const [foldQuick, setFoldQuick] = useState(false);
+  const measureResult = useCallback((height, top) => {
+    setResultBarHeight(height);
+    // 结算栏顶部已经扣除宿主导航、安全区和承伤入口。双卡、直调和两排技能共需约 580px。
+    setFoldQuick(top > 0 && top < 600);
+  }, []);
   const [seasonTheme, setSeasonTheme] = useState(() => readSeasonTheme(createStorageAdapter(createRuntimeTaro())));
   const [classicCalculatorColorsEnabled, setClassicCalculatorColorsEnabled] = useState(() => readClassicCalculatorColors(createStorageAdapter(createRuntimeTaro())));
   useEffect(() => {
@@ -740,7 +746,7 @@ export default function IndexPage({ services }) {
   }
 
   const calculator = (
-    <View className={`page page--season-${seasonTheme.id}${classicCalculatorColorsEnabled ? " page--classic-calculator-colors" : ""}${compactDemo ? " page--compact-demo" : ""}`}
+    <View className={`page page--season-${seasonTheme.id}${classicCalculatorColorsEnabled ? " page--classic-calculator-colors" : ""}${compactDemo ? " page--compact-demo" : ""}${foldQuick ? " fold-quick" : ""}`}
       style={resultBarHeight ? { "--result-bar-space": `${resultBarHeight}px` } : undefined}>
       <SeasonBackdrop seasonId={seasonTheme.id} />
       <AppHeader
@@ -815,7 +821,7 @@ export default function IndexPage({ services }) {
       <BattleWorkspace
         key={pageState.shareSession?.revision ?? "local"}
         initialDirection={pageState.shareSession?.direction ?? "forward"}
-        onResultBarHeightChange={setResultBarHeight}
+        onResultBarHeightChange={measureResult}
         damageComparisonEnabled={pageState.damageComparisonEnabled === true}
         compactDemo={compactDemo}
         configPresetsBySpirit={configPresetsBySpirit(

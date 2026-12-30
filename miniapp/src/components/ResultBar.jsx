@@ -50,7 +50,7 @@ const ResultBar = forwardRef(function ResultBar(
     if (!onHeightChange) return;
     let active = true;
     const report = rect => {
-      if (active && rect?.height > 0) onHeightChange(Math.ceil(rect.height));
+      if (active && rect?.height > 0) onHeightChange(Math.ceil(rect.height), rect.top);
     };
     const element = typeof document !== "undefined" ? document.querySelector(".result-bar") : null;
     const measure = () => {

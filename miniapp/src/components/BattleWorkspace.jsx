@@ -213,8 +213,11 @@ export default function BattleWorkspace({
   const [comparisonUndo, setComparisonUndo] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null);
   const [swapping, setSwapping] = useState(false);
-  const [stagesOpen, setStagesOpen] = useState(false);
+  const [openRail, setOpenRail] = useState(null);
+  const stagesOpen = openRail === "stages";
+  const quickOpen = openRail === "quick";
   const stageScroll = useRef(null);
+  const [editing, setEditing] = useState(null);
   const [quickUndoDepth, setQuickUndoDepth] = useState(0);
   const quickUndoHistoryRef = useRef(createUndoHistory({
     coalesceMs: 400,
@@ -244,6 +247,7 @@ export default function BattleWorkspace({
     direction,
   });
   const activeSide = direction === "forward" ? "attacker" : "defender";
+  const editSide = editing ?? activeSide;
   const labels = direction === "forward" ? SIDE_LABELS : REVERSED_LABELS;
   const combatSides = withS6BossSkills(snapshot, state).sides;
   const activeConfiguration = combatSides[activeSide];
@@ -708,8 +712,15 @@ export default function BattleWorkspace({
 
   useEffect(() => setSwapping(false), [direction, state, activeLayer]);
   useEffect(() => {
-    if (compactDemo && stagesOpen && state.mode === "four") return revealAboveResultBar(Taro, stageScroll);
-  }, [compactDemo, stagesOpen, state.mode]);
+    if (compactDemo && openRail && state.mode === "four") return revealAboveResultBar(Taro, stageScroll);
+    stageScroll.current = null;
+  }, [compactDemo, openRail, direction, state.mode]);
+
+  function toggleRail(section) {
+    const change = () => setOpenRail(openRail === section ? null : section);
+    if (openRail) collapseStages(Taro, stageScroll, change);
+    else change();
+  }
 
   function updateSelectedSlot(targetDirection, side, value) {
     const index = state.directions[targetDirection].selectedSkillIndex;
@@ -1329,31 +1340,49 @@ export default function BattleWorkspace({
             ))}
           </View>
 
-          {compactDemo ? (
+          {compactDemo ? <>
+            <View className={quickOpen ? "home-adjust quick-edit is-open" : "home-adjust quick-edit"}>
+              <View className="edit-tabs">
+                {["attacker", "defender"].map(side => (
+                  <Button key={side} className={side === editSide ? "edit-side is-editing" : "edit-side"}
+                    aria-pressed={side === editSide} hoverClass="button-hover" onClick={() => setEditing(side)}>
+                    {side === activeSide ? "出招" : "目标"} · {panelsBySide[side]?.nature?.name ?? "普通"}
+                  </Button>
+                ))}
+              </View>
+              <QuickCombatantControls
+                configuration={state.sides[editSide]}
+                side={editSide}
+                sideLabel={"首页" + labels[editSide]}
+                onIvChange={(stat, value) => setIv(editSide, stat, value)}
+                onNatureChange={value => setNature(editSide, value)}
+              />
+            </View>
             <View className="duel-rail">
               <View className="rail-speeds">
-                <Text className="rail-caption">双方参数</Text>
                 {["attacker", "defender"].map(side => (
                   <Button className={side === activeSide ? "rail-side is-source" : "rail-side"}
                     key={side} aria-label={`调整${labels[side]}速度和参数`} hoverClass="button-hover"
-                    onClick={() => setActiveLayer("parameter-" + side)}>
+                    onClick={() => { setEditing(side); setActiveLayer("parameter-" + side); }}>
                     速 {panelsBySide[side]?.stats?.find(item => item.key === "speed")?.panel ?? "—"}
                   </Button>
                 ))}
               </View>
+              <Button className="rail-toggle" aria-label="性格和个体" aria-expanded={quickOpen}
+                onClick={() => toggleRail("quick")} hoverClass="button-hover">
+                {quickOpen ? "收起" : "配点"}
+              </Button>
               <Button className="rail-stage" aria-label="调整攻防层数" aria-expanded={stagesOpen}
-                onClick={() => stagesOpen
-                  ? collapseStages(Taro, stageScroll, () => setStagesOpen(false))
-                  : setStagesOpen(true)} hoverClass="button-hover">
+                onClick={() => toggleRail("stages")} hoverClass="button-hover">
                 攻 {activeDirectionState.overrides?.attackLevelStage ?? 0} · 防 {activeDirectionState.overrides?.defenseLevelStage ?? 0}
                 <Text aria-hidden="true" className={stagesOpen ? "fold-mark is-up" : "fold-mark"} />
               </Button>
               <Button className="rail-conditions" onClick={openConditions} aria-label="查看本场条件"
                 hoverClass="button-hover">
-                {conditionSummary.count > 0 ? `条件 ${conditionSummary.count} 项` : "战斗条件"} ›
+                条件{conditionSummary.count > 0 ? " " + conditionSummary.count : ""} ›
               </Button>
             </View>
-          ) : null}
+          </> : null}
           {compactDemo ? (
             <ActiveAbilityStageBar
               direction={direction}

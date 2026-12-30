@@ -8,7 +8,7 @@ export function skillNoteGap(note, footer, scrollTop, previous = 0) {
   return available > 0 && available < note.height ? Math.ceil(available) : 0;
 }
 
-// 只在用户展开时补足底栏挡住的距离，保持其他操作的滚动位置。
+// 用户展开或换向后只补足底栏挡住的距离，保留上次展开的回退位置。
 export function revealAboveResultBar(platform, stageScroll) {
   let active = true;
   platform?.nextTick?.(() => {
@@ -17,8 +17,8 @@ export function revealAboveResultBar(platform, stageScroll) {
     if (!query?.selectViewport) return;
     if (stageScroll) {
       if (!query.selectAll) return;
-      query.selectAll(".workspace--four.stages-open .skill-panel--active .skill-result-row").boundingClientRect();
-      query.selectAll(".workspace--four.stages-open .skill-panel--active .exchange-target").boundingClientRect();
+      query.selectAll(".workspace--four .skill-panel--active .skill-result-row").boundingClientRect();
+      query.selectAll(".workspace--four .skill-panel--active .exchange-target").boundingClientRect();
     } else {
       query.select(".workspace--one .condition-editor__manual").boundingClientRect();
     }
@@ -33,10 +33,7 @@ export function revealAboveResultBar(platform, stageScroll) {
       platform.pageScrollTo({ scrollTop, duration: 0 });
     });
   });
-  return () => {
-    active = false;
-    if (stageScroll) stageScroll.current = null;
-  };
+  return () => { active = false; };
 }
 
 // 先读再收起。折叠后的文档会将手动上滑位置截到新底部，无法再判定是否由用户移动。
@@ -47,6 +44,7 @@ export function collapseStages(platform, stageScroll, close) {
   query.selectViewport().scrollOffset();
   query.exec(([view] = []) => {
     if (stageScroll.current !== moved) return;
+    stageScroll.current = null;
     if (Math.abs(view?.scrollTop - moved.to) < 1) {
       platform.pageScrollTo({ scrollTop: moved.from, duration: 0 });
     }
