@@ -65,7 +65,7 @@ test("占星术未给本次威力不出伤，手填显示威力只算一次，�
   expect(card).toHaveTextContent("威力随机");
 });
 
-test("广播按换碟自动加 20，面板锁定只覆盖一次，清空和恢复自动都回到计算值", () => {
+test("广播按换碟自动加 20，手填只覆盖一次，清空、撤回和恢复自动都回到计算值", () => {
   const rows = broadcast("single");
   const automatic = () => {
     expect(rows()[0]).toMatchObject({
@@ -96,8 +96,23 @@ test("广播按换碟自动加 20，面板锁定只覆盖一次，清空和恢�
   }
   enter("");
   automatic();
-  tap("撤回上一步");
-  expect(screen.getByLabelText("显示威力")).toHaveValue(149);
+  const expectAutomaticAfterUndo = () => {
+    tap("撤回上一步");
+    automatic();
+    expect(screen.getByLabelText("静态威力")).toHaveValue(140);
+    expect(summary).toHaveTextContent(/换碟.*\+20.*160/u);
+    expect(screen.queryByRole("button", { name: "恢复自动威力" })).toBeNull();
+  };
+  expectAutomaticAfterUndo();
+  const lockPanel = () => {
+    fireEvent.click(screen.getByRole("button", { name: "显示威力" }));
+    enter("149");
+    expect(rows()[0]).toMatchObject({ powerSource: "manual-panel", panelPower: 149 });
+    expect(screen.getByLabelText("显示威力")).toHaveValue(149);
+  };
+  lockPanel();
+  expectAutomaticAfterUndo();
+  lockPanel();
   tap("恢复自动威力");
   automatic();
 });

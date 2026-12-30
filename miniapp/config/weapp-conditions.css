@@ -1,0 +1,78 @@
+/* 微信首页战斗条件，与千岛的天气和特性布局保持一致。 */
+.battle-environment__grid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+}
+.battle-environment__weather {
+  grid-area: auto;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+}
+.battle-environment__weather-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.battle-environment__weather-button--active {
+  color: var(--success-ink);
+}
+.battle-environment__field,
+.battle-environment__hint {
+  grid-column: 1 / -1;
+}
+.battle-environment__field,
+.trait-editor__controls .condition-editor__field--number {
+  grid-template-columns: minmax(0, 1fr) 156px;
+  align-items: center;
+  gap: 8px;
+}
+.battle-environment__suffix,
+.battle-environment__hint {
+  color: var(--text-secondary);
+}
+.battle-environment__input {
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.battle-environment__label,
+.trait-editor__controls .condition-editor__label {
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 19px;
+}
+.battle-environment__weather > .battle-environment__label {
+  line-height: var(--touch-target);
+}
+
+.condition-section--traits .condition-section__toggle {
+  min-height: 48px;
+}
+.condition-section--traits.condition-section--open .condition-section__summary {
+  visibility: hidden;
+}
+.condition-section--traits .condition-editor__group,
+.trait-editor__controls {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.trait-editor__name {
+  color: var(--result);
+  font-size: 15px;
+}
+.trait-editor__description {
+  display: block;
+  overflow: visible;
+}
+.trait-editor__controls .condition-editor__number-stepper {
+  box-sizing: border-box;
+}
+.trait-editor__controls .condition-editor__step-button {
+  background: var(--result-soft);
+  color: var(--result) !important;
+}
+.trait-editor__controls .condition-editor__step-button--disabled {
+  background: var(--surface-muted);
+  color: var(--text-muted) !important;
+}
+.trait-editor__controls .condition-editor__step-button--pressed {
+  background: var(--surface-pressed);
+  color: var(--text-primary) !important;
+}

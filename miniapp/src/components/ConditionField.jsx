@@ -21,7 +21,7 @@ function NumericConditionInput({ className, input, onChange, value }) {
   const [draft, setDraft] = useState(String(canonical));
   useEffect(() => setDraft(String(canonical)), [canonical]);
   const minimum = input.min ?? 0;
-  const maximum = input.max;
+  const maximum = input.max ?? undefined;
   function commit(event) {
     const text = String(event?.detail?.value ?? event?.target?.value ?? draft);
     const numeric = Number(text);
@@ -112,7 +112,7 @@ export function ConditionField({ className, input, onChange, value }) {
   }
 
   const minimum = input.min ?? 0;
-  const maximum = input.max;
+  const maximum = input.max ?? undefined;
   const step = Number(input.step) > 0 ? Number(input.step) : 1;
   const numericCurrent = Number(value ?? input.defaultValue ?? minimum);
   const current = clampNumeric(
