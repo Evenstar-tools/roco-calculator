@@ -528,11 +528,15 @@
 }
 
 .compact-single-skill__meta {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   min-height: 38px;
   align-items: center;
   gap: 8px;
-  grid-template-columns: 24px 24px 38px minmax(100px, 1fr);
+}
+
+.compact-single-skill__meta > output {
+  flex: 1 0 max-content;
 }
 
 .compact-single-skill__meta > span {

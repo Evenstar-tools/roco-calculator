@@ -2,10 +2,11 @@ import { useMediaQuery } from "../hooks/useMediaQuery.js";
 import { useLocale } from "../i18n/LocaleContext.jsx";
 import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { useRuntime } from "../runtime/RuntimeContext.jsx";
+import { IS_PREVIEW_BUILD } from "../runtime/preview-channel.js";
 import { X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ResultRail } from "./ResultRail.jsx";
-import { damagePresentation, tigerDamageParts } from "./damagePresentation.jsx";
+import { primaryDamagePresentation, tigerDamageParts } from "./damagePresentation.jsx";
 import { recoverableLazy } from "../runtime/chunk-recovery.js";
 import { FeatureBoundary } from "../runtime/FeatureBoundary.jsx";
 import { ConfigLibraryDialog } from "./ConfigLibraryDialog.jsx";
@@ -70,6 +71,55 @@ function MobileHitSummary({ result, presentation, tiger }) {
   </>;
 }
 
+export function isCompactCnWeb(serverId, viewMode) {
+  return viewMode === "compact" && serverId === "cn" && !IS_PREVIEW_BUILD && globalThis.location?.protocol !== "app:";
+}
+
+function MobileResultSummary({ result, presentation, viewMode, tiger }) {
+  const { t } = useLocale();
+  const { tc, entityName } = useCalculatorLocale();
+  const runtime = useRuntime();
+  const cnCompact = isCompactCnWeb(runtime.serverId, viewMode);
+  const pending = cnCompact && result.selectedResult.status && !presentation.isExact;
+  const showOutcome = cnCompact && presentation.isExact && presentation.showPrimaryResult &&
+    Number.isFinite(presentation.damage) && Number.isFinite(presentation.remainingHp);
+  const heading = <>
+    <span className="mobile-result-bar__matchup">
+      {entityName("spirit", { name: result.attackerName })} → {entityName("spirit", { name: result.defenderName })}
+    </span>
+    <span className="mobile-result-bar__skill">
+      {tc(result.selectedSkillName)}
+      {tiger && <> {tiger.skill} + {tc(tiger.name)} {tiger.trait}
+        {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
+        {presentation.statusDamage > 0 && <> + {tc("异常")} {presentation.statusDamage}</>}
+      </>}
+    </span>
+  </>;
+  const damage = <strong className="mobile-result-bar__damage">{pending ? "—" : presentation.damage ?? "—"}</strong>;
+  const hasPercent = !pending && Number.isFinite(presentation.percent);
+  const freeze = cnCompact && presentation.isExact && presentation.freezePercent > 0;
+  const percent = (
+    <span className="mobile-result-bar__percent" data-last-valid={t("上次有效结果")}
+      data-muted={cnCompact && result.selectedResult.status !== "error" && (showOutcome || !hasPercent || freeze)}>
+      {freeze ? <span className="mobile-result-bar__label">含冻结斩杀线 </span>
+        : showOutcome ? <span className="sr-only">占最大生命值 </span> : null}
+      {hasPercent ? `${presentation.percent.toFixed(1)}%`
+        : t(result.selectedResult.reason === "非伤害技能不计算伤害" ? "非伤害" : "待输入")}
+    </span>
+  );
+  return (
+    <>
+      {showOutcome ? <span className="mobile-result-bar__heading">{heading}</span> : heading}
+      {showOutcome ? <span className="mobile-result-bar__value">
+        {damage}<span className="sr-only">伤害</span>{percent}
+      </span> : <>{damage}{percent}</>}
+      {showOutcome ? <span className="mobile-result-bar__outcome" data-lethal={presentation.lethal}>
+        {presentation.lethal ? presentation.outcome : `余 ${presentation.remainingHp} HP`}
+      </span> : null}
+    </>
+  );
+}
+
 export function WorkspaceOverlays({
   children,
   cleanupConfigs = {},
@@ -87,7 +137,7 @@ export function WorkspaceOverlays({
   whatsNew = {},
 }) {
   const { t } = useLocale();
-  const { tc, entityName } = useCalculatorLocale();
+  const { tc } = useCalculatorLocale();
   const runtime = useRuntime();
   const [teamVisited, setTeamVisited] = useState(Boolean(team.open));
   if (team.open && !teamVisited) setTeamVisited(true);
@@ -97,7 +147,8 @@ export function WorkspaceOverlays({
   const shareActions = share.actions ?? {};
   const shareRefs = share.refs ?? {};
   const displaySettingsRef = useRef(null);
-  const mobilePresentation = damagePresentation(mobileResult.result?.selectedResult);
+  const mobileSummaryId = useId();
+  const mobilePresentation = primaryDamagePresentation(mobileResult.result);
   const tiger = tigerDamageParts(mobileResult.result?.selectedResult);
   const portrait = useMediaQuery("(max-width: 620px) and (orientation: portrait)");
   const showSources = mobileResult.bySource && portrait && mobileResult.viewMode === "detailed" &&
@@ -310,6 +361,7 @@ export function WorkspaceOverlays({
       {mobileResult.configurationReady ? (
         <div className="mobile-result-dock">
         <button
+          aria-describedby={mobileSummaryId}
           aria-label={t("展开伤害结果")}
           className={`mobile-result-bar mobile-result-bar--${mobileResult.viewMode}${mobileActions.onOpenComparison ? " mobile-result-bar--with-comparison" : ""}`}
           data-sources={showSources || undefined}
@@ -317,26 +369,11 @@ export function WorkspaceOverlays({
           ref={mobileRefs.trigger}
           type="button"
         >
-          {showSources ? <MobileHitSummary result={mobileResult.result} presentation={mobilePresentation} tiger={tiger} /> : <>
-            <span className="mobile-result-bar__matchup">
-              {entityName("spirit", { name: mobileResult.result.attackerName })} → {entityName("spirit", { name: mobileResult.result.defenderName })}
-            </span>
-            <span className="mobile-result-bar__skill">
-              {tc(mobileResult.result.selectedSkillName)}
-              {tiger && <> {tiger.skill} + {tc(tiger.name)} {tiger.trait}
-                {tiger.other > 0 && <> + {tc("其他")} {tiger.other}</>}
-                {mobilePresentation.statusDamage > 0 && <> + {tc("异常")} {mobilePresentation.statusDamage}</>}
-              </>}
-            </span>
-            <strong className="mobile-result-bar__damage">
-              {mobilePresentation.damage ?? "—"}
-            </strong>
-            <span className="mobile-result-bar__percent" data-last-valid={t("上次有效结果")}>
-              {Number.isFinite(mobilePresentation.percent)
-                ? `${mobilePresentation.percent.toFixed(1)}%`
-                : t(mobileResult.result.selectedResult.reason === "非伤害技能不计算伤害" ? "非伤害" : "待输入")}
-            </span>
-          </>}
+          <span className="mobile-result-bar__summary" id={mobileSummaryId}>
+            {showSources
+              ? <MobileHitSummary result={mobileResult.result} presentation={mobilePresentation} tiger={tiger} />
+              : <MobileResultSummary result={mobileResult.result} presentation={mobilePresentation} viewMode={mobileResult.viewMode} tiger={tiger} />}
+          </span>
         </button>
         {mobileActions.onOpenComparison ? <button type="button" className="mobile-comparison-entry damage-comparison-entry" onClick={mobileActions.onOpenComparison}>{t(mobileResult.hasCustomRaceStats ? "承伤对比（官方）" : "承伤对比")}</button> : null}
         </div>
@@ -540,7 +577,7 @@ export function WorkspaceOverlays({
         </div>
       ) : null}
 
-      {toast.message && !/permission denied/i.test(toast.message) ? (
+      {toast.message && !toast.inlineUndo && !/permission denied/i.test(toast.message) ? (
         <div className="toast">{tc(toast.message)}</div>
       ) : null}
     </>

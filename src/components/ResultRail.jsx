@@ -5,7 +5,7 @@ import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { damageTone } from "./damageTone.js";
 import { HealthInput } from "./HealthInput.jsx";
 import { TypeCoveragePanel } from "./TypeCoveragePanel.jsx";
-import { damagePresentation, DamageSegments, tigerDamageParts } from "./damagePresentation.jsx";
+import { damagePresentation, DamageSegments, primaryDamagePresentation, tigerDamageParts } from "./damagePresentation.jsx";
 import { compactStatusSummary, hasBurnPreview, statusLossText } from "../domain/result-presentation.js";
 
 const STATUS_LABELS = {
@@ -146,7 +146,7 @@ function NegativeStatusSettlement({ settlement, onRepeatChange, repeated }) {
   );
 }
 
-function SkillResultRow({ index, item, onClick }) {
+function SkillResultRow({ index, item, onClick, outcome }) {
   const { tc, entityName } = useCalculatorLocale();
   const isTrait = item.kind === "trait";
   const isBloodline = item.kind === "bloodline";
@@ -193,9 +193,10 @@ function SkillResultRow({ index, item, onClick }) {
       <strong aria-label={tc("{v0}生命百分比", { v0: displayName })} title={tc(presentation.detail ?? undefined)}>
         {Number.isFinite(displayPercent) ? tc(`${displayPercent.toFixed(1)}%`) : tc("—")}
       </strong>
-      {statusSummary ? (
+      {statusSummary || outcome ? (
         <small className="skill-result-row__status">
-          {statusSummary.map((part) => <span key={part}>{tc(part)}</span>)}
+          {outcome ? <strong>{outcome}</strong> : null}
+          {statusSummary?.map((part) => <span key={part}>{tc(part)}</span>)}
         </small>
       ) : null}
     </Tag>
@@ -205,6 +206,14 @@ function SkillResultRow({ index, item, onClick }) {
 function matchupName(name) {
   const variant = /^(.+?)(（.+的样子）)$/u.exec(name);
   return variant ? <>{variant[1]}<small>{variant[2]}</small></> : name;
+}
+
+function skillOutcome(result, index) {
+  if (!(result.defenderHp < result.defenderMaxHp)) return null;
+  const row = primaryDamagePresentation({ selectedResult: result.results?.[index], defenderHp: result.defenderHp });
+  // A freeze KO is already named by compactStatusSummary below the skill.
+  if (!row.isExact || !row.showPrimaryResult || row.freezeLethal || !Number.isFinite(row.remainingHp)) return null;
+  return row.lethal ? row.outcome : `余 ${row.remainingHp} HP`;
 }
 
 export function ResultRail({
@@ -225,21 +234,16 @@ export function ResultRail({
 }) {
   const { tc, locale, entityName } = useCalculatorLocale();
   const primary = result.selectedResult;
-  const isExact =
-    primary.status === "exact" &&
-    Number.isFinite(primary.totalDamage) &&
-    Number.isFinite(primary.hpPercent);
-  const isStatusOnly = isExact && primary.statusOnly === true;
-  const presentation = damagePresentation(primary);
+  const presentation = primaryDamagePresentation(result);
+  const { isExact, showPrimaryResult } = presentation;
   const tiger = isExact && tigerDamageParts(primary);
-  const showPrimaryResult = !isStatusOnly || presentation.statusDamage > 0;
   const percentText = isExact ? `${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
     : primary.reason === fieldShieldCooldown ? "防御冷却中"
       : primary.reason === "非伤害技能不计算伤害" ? "非伤害技能" : "待补充条件";
   const outcomeText = isExact
     ? presentation.lethal
       ? presentation.outcome
-      : `剩余 ${presentation.remainingHp ?? Math.max(0, result.defenderHp - primary.totalDamage)} HP`
+      : `剩余 ${presentation.remainingHp} HP`
     : primary.reason ?? (primary.status === "unsupported" ? "该规则暂未验证" : "需要更多输入");
   // 重组只作用于下一次攻击。多次施放和出招后改面板的结果也不宜当作固定单次伤害外推。
   const canRepeat = !primary.reassemblyDamage &&
@@ -318,9 +322,9 @@ export function ResultRail({
         role="img"
       >
         <DamageSegments className="damage-bar__fill" presentation={presentation} />
-        <span className="damage-bar__label">
+        {(!showPrimaryResult || presentation.hasStatusImpact) && <span className="damage-bar__label">
           {isExact ? tc(`${presentation.percent.toFixed(1)}%`) : tc("—")}
-        </span>
+        </span>}
       </div>
       {isExact && presentation.detail ? (
         <p className="result-rail__coverage-detail">{tc(presentation.detail)}</p>
@@ -429,6 +433,7 @@ export function ResultRail({
             <SkillResultRow
               index={index}
               item={skill}
+              outcome={locale === "zh-CN" ? skillOutcome(result, index) : null}
               key={`${skill.id}-${index}`}
               onClick={onSkillResultSelect
                 ? () => onSkillResultSelect(index)

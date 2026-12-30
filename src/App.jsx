@@ -49,7 +49,7 @@ import { SkillStep } from "./components/SkillStep.jsx";
 import { SpiritStep } from "./components/SpiritStep.jsx";
 import { PresetBrowseProvider } from "./components/PresetBrowseMode.jsx";
 import { PresetUpdateNotice } from "./components/PresetUpdateNotice.jsx";
-import { WorkspaceOverlays } from "./components/WorkspaceOverlays.jsx";
+import { isCompactCnWeb, WorkspaceOverlays } from "./components/WorkspaceOverlays.jsx";
 import { useBalanceComparison } from "./features/balance-comparison/useBalanceComparison.js";
 import { SpiritComparisonControls, SpiritPreviousStatsAction, SpiritTrialChanges } from "./features/balance-comparison/SpiritComparisonControls.jsx";
 import {
@@ -119,6 +119,7 @@ import {
 import { useFirstRunGuide } from "./hooks/useFirstRunGuide.js";
 import { useShareFlow } from "./hooks/useShareFlow.js";
 import { useWorkspaceOverlays } from "./hooks/useWorkspaceOverlays.js";
+import { useMediaQuery } from "./hooks/useMediaQuery.js";
 import {
   applyConfiguration as applySessionConfiguration,
   assertSnapshotReferences,
@@ -225,6 +226,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const [savedViewMode, setViewMode] = useState(() => initialWorkspace?.viewMode ?? readViewModeSetting(serverId));
   const [previewViewMode, setPreviewViewMode] = useState(null);
   const viewMode = previewViewMode ?? savedViewMode;
+  const compactPhone = useMediaQuery("(max-width: 620px)") && isCompactCnWeb(serverId, viewMode);
+  const inlineUndo = compactPhone && toast === "已撤回上一步";
   useEffect(() => { writeViewModeSetting(savedViewMode, serverId); }, [savedViewMode, serverId]);
   const storedData = useStoredCalculatorData(snapshot, { onToast: setToast, serverId });
   const sessionStore = useMemo(() => {
@@ -2533,7 +2536,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       },
       open: overlays.team.open,
     },
-    toast: { message: toast, onExpire: () => setToast("") },
+    toast: { message: toast, inlineUndo, onExpire: () => setToast("") },
   };
 
   if (!active) return null;
@@ -2649,7 +2652,11 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
           />
 
           {!configurationReady && !placeholder && !firstRunGuideVisible
-            ? <EmptyStateGuide title={!release.capabilities.calculate ? t("选择精灵，开始配置") : undefined}
+            ? <EmptyStateGuide
+              prompt={serverId === "cn" && release.capabilities.calculate
+                ? attacker ? "选择防御方精灵" : defender ? "选择攻击方精灵" : t("选择攻守双方精灵")
+                : null}
+              title={!release.capabilities.calculate ? t("选择精灵，开始配置") : undefined}
               message={!release.capabilities.calculate ? t("配置、保存并分享你的队伍。") : tc(viewModel.configurationIssue)} />
             : null}
           {configurationEditable && (viewMode === "compact" || placeholder) ? (
@@ -3021,7 +3028,10 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
       {skillQueryOpen && <FeatureBoundary onClose={() => setSkillQueryOpen(false)} fallback={<div role="status">{t("正在打开技能查询…")}</div>}><SkillQueryPanel snapshot={snapshot} skills={snapshot.skills} spirits={snapshot.spirits}
         initialSpiritId={skillQueryOpen.spiritId} onBackToSource={skillQueryOpen.from === "types" ? returnToTypeQuery : undefined}
         onClose={skillQueryOpen.from === "types" ? returnToTypeQuery : () => setSkillQueryOpen(false)} /></FeatureBoundary>}
-      <FloatingUndoButton count={undoCount} onUndo={undoLastChange} />
+      <FloatingUndoButton count={undoCount} onUndo={undoLastChange} feedback={inlineUndo} />
+      {compactPhone && <span className="sr-only" role="status">
+        {inlineUndo ? `已撤回上一步，还可撤回 ${undoCount} 次` : ""}
+      </span>}
     </>
   );
 }

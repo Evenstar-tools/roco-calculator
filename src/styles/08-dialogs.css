@@ -1370,8 +1370,9 @@ html[data-theme="dark"] .share-dialog .config-library-check-ok {
     height: min(20vh, 160px);
   }
 
-  .config-library-primary-preview {
-    grid-template-columns: 1fr;
+  .config-library-primary-preview > div {
+    flex-direction: column;
+    gap: 2px;
   }
 
   .config-library-entry {

@@ -789,3 +789,25 @@ test("keeps mobile stat panels identified and stacked at 390px", async ({
     ),
   ).toBe(true);
 });
+
+test("精简版单技能的详情、属性和伤害互不遮挡", async ({ page }) => {
+  await page.goto("/cn/");
+  await selectSpirit(page, "攻击方", "灵羽勇士");
+  await selectSpirit(page, "防御方", "圣光迪莫");
+  await setViewMode(page, "精简版");
+  await page.getByRole("tab", { name: "单技能", exact: true }).click();
+  const row = page.locator(".compact-single-skill__meta");
+  await expect(row.locator(".compact-condition-trigger")).toBeVisible();
+  await expect(row.locator(".compact-skill__damage")).toHaveText(/^\d+$/);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const readable = await row.evaluate((node) => {
+      const boxes = Array.from(node.children, (child) => child.getBoundingClientRect());
+      const damage = node.querySelector(".compact-skill__damage");
+      return damage.clientWidth > 0 && damage.scrollWidth <= damage.clientWidth &&
+        node.scrollWidth <= node.clientWidth && boxes.every((box, index) =>
+          boxes.slice(index + 1).every((next) => box.right <= next.left || box.bottom <= next.top));
+    });
+    expect(readable, `单招在 ${width}px 下应能同时辨认详情与伤害`).toBe(true);
+  }
+});

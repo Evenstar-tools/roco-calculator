@@ -152,6 +152,7 @@ function ManualOpponentEditor({
   importTeamId,
   members,
   onImport,
+  onUndoImport,
   onImportTeamChange,
   onMemberChange,
   onSelect,
@@ -188,7 +189,7 @@ function ManualOpponentEditor({
           )}
         </select>
         <button disabled={!importTeamId} onClick={onImport} type="button">{t("导入为对手")}</button>
-        <small>{t("或点空位逐个添加")}</small>
+        {onUndoImport ? <small><button type="button" onClick={onUndoImport}>{t("撤回导入")}</button></small> : null}
       </div>
       <ol aria-label={t("现场队伍成员")} className="team-analysis__manual-roster">
         {members.map((member, index) => {
@@ -210,7 +211,7 @@ function ManualOpponentEditor({
                 ) : (
                   <Plus aria-hidden="true" size={20} />
                 )}
-                <strong>{t(spirit?.fullName ?? t("空位"))}</strong>
+                {spirit ? <strong>{t(spirit.fullName)}</strong> : null}
               </button>
             </li>
           );
@@ -246,13 +247,14 @@ function ManualOpponentEditor({
 }
 
 function MatchupTable({ matchup, onCellSelect }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const axes = t("攻击方 \\ 防守方");
   return (
     <div className="team-analysis__matchup-scroll">
       <table aria-label={t("队伍六乘六对位")} className="team-analysis__matchup-table">
         <thead>
           <tr>
-            <th scope="col">{t("攻击方 \\ 防守方")}</th>
+            <th scope="col" aria-label={axes}>{locale === "zh-CN" ? "行攻 · 列守" : axes}</th>
             {matchup.defenders.map((member) => (
               <th key={member.slotIndex} scope="col">
                 {member.assetUrl ? <SpiritImage name={member.name} alt="" src={member.assetUrl} /> : null}
@@ -301,7 +303,8 @@ export function TeamAnalysisPanel({
 }) {
   const { t, typeName } = useLocale();
   const transposed = useMediaQuery("(max-width: 719px)");
-  const [candidateType, setCandidateType] = useState(null);
+  const [candidate, setCandidate] = useState(null);
+  const showCandidates = type => setCandidate({ mode, type });
   const [includeWishPower, setIncludeWishPower] = useState(false);
   const [isDirectionReversed, setIsDirectionReversed] = useState(false);
   const [matrixMode, setMatrixMode] = useState("defense");
@@ -310,6 +313,7 @@ export function TeamAnalysisPanel({
   );
   const [manualMembers, setManualMembers] = useState(() => Array(6).fill(null));
   const [manualSelectedIndex, setManualSelectedIndex] = useState(0);
+  const [beforeImport, setBeforeImport] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const view = mode;
   useEffect(() => {
@@ -367,7 +371,7 @@ export function TeamAnalysisPanel({
     ],
   );
   const uncovered = view === "analysis" ? teamWeaknessRows(analysis).filter((row) => !row.resistant.length) : [];
-  if (candidateType) return <TypeCandidates key={candidateType} type={candidateType} snapshot={snapshot} onClose={() => setCandidateType(null)} onApply={onApplyCandidate} />;
+  if (candidate?.mode === mode) return <TypeCandidates key={candidate.type} type={candidate.type} snapshot={snapshot} onClose={() => setCandidate(null)} onApply={onApplyCandidate} />;
   return (
     <section aria-label={t("队伍分析")} className={`team-analysis is-${view}${view === "analysis" && matrixMode === "defense" ? " is-defense-summary" : ""}`}>
       {view === "analysis" ? (
@@ -407,7 +411,8 @@ export function TeamAnalysisPanel({
             {matrixMode === "defense" && uncovered.length ? (
               <p className="team-analysis__uncovered">
                 <strong>{t("无人抵抗")}</strong>
-                {uncovered.map((row) => <span key={row.type}><ElementIcon size={16} type={row.type} />{typeName(row.type)}</span>)}
+                {uncovered.map(({ type }) => <button key={type} type="button" aria-label={t("查看{v0}属性抗性候选", { v0: type })}
+                  onClick={() => showCandidates(type)}><ElementIcon size={16} type={type} />{typeName(type)} ›</button>)}
               </p>
             ) : null}
             <div className="team-analysis__matrix-layout">
@@ -421,7 +426,7 @@ export function TeamAnalysisPanel({
                 />
               )}
             </div>
-            {matrixMode === "defense" ? <TeamWeaknessSummary analysis={analysis} onCandidates={setCandidateType} /> : null}
+            {matrixMode === "defense" ? <TeamWeaknessSummary analysis={analysis} onCandidates={showCandidates} /> : null}
             </>
           ) : (
             <div className="team-analysis__empty">{t("添加精灵后查看分析")}</div>
@@ -447,11 +452,22 @@ export function TeamAnalysisPanel({
               const source = (teams ?? []).find(
                 (candidate) => candidate.id === manualImportTeamId,
               );
-              if (source) setManualMembers(cloneTeamMembers(source.members));
+              if (!source) return;
               setSelectedCell(null);
+              const next = cloneTeamMembers(source.members);
+              if (JSON.stringify(next) === JSON.stringify(manualMembers)) return;
+              setBeforeImport({ members: manualMembers, index: manualSelectedIndex });
+              setManualMembers(next);
             }}
+            onUndoImport={beforeImport ? () => {
+              setManualMembers(beforeImport.members);
+              setManualSelectedIndex(beforeImport.index);
+              setBeforeImport(null);
+              setSelectedCell(null);
+            } : null}
             onImportTeamChange={setManualImportTeamId}
             onMemberChange={(index, member) => {
+              setBeforeImport(null);
               setManualMembers((current) =>
                 current.map((entry, memberIndex) =>
                   memberIndex === index ? member : entry,
@@ -501,7 +517,7 @@ export function TeamAnalysisPanel({
           ) : null}
           <span>{selectedCell.skillName ?? selectedCell.type}</span>
           <strong>{formatMultiplier(selectedCell.multiplier)}</strong>
-          {selectedCell.type ? <button type="button" onClick={() => setCandidateType(selectedCell.type)}>{t("查看抗性候选")}</button> : null}
+          {selectedCell.type ? <button type="button" onClick={() => showCandidates(selectedCell.type)}>{t("查看抗性候选")}</button> : null}
         </div>
       ) : null}
     </section>

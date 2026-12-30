@@ -26,6 +26,11 @@ test("explains the unavailable and available undo states", () => {
   expect(button).toHaveAttribute("title", "撤回上一步（3） · Ctrl+Z，按住连续撤回");
   fireEvent.click(screen.getByRole("button", { name: "撤回上一步（3）" }));
   expect(onUndo).toHaveBeenCalledTimes(1);
+
+  view.rerender(<FloatingUndoButton count={2} onUndo={onUndo} feedback />);
+  expect(button).toHaveTextContent("已撤回2");
+  fireEvent.click(screen.getByRole("button", { name: "撤回上一步（2）" }));
+  expect(onUndo).toHaveBeenCalledTimes(2);
 });
 
 test("can be dragged without accidentally undoing and remembers its position", () => {

@@ -928,6 +928,10 @@ test("does not mark analysis-only target and solver controls as an unapplied mem
     name: "速度目标精灵",
   });
   expect(targetPicker.value).toMatch(/^音速犬 · \d+（/);
+  const original = targetPicker.value;
+  fireEvent.focus(targetPicker);
+  fireEvent.keyDown(targetPicker, { key: "Enter" });
+  expect(targetPicker).toHaveValue(original);
   chooseSpeedTarget("首领象");
   expect(targetPicker.value).toMatch(/^首领象 · \d+（/);
   expect(onDirtyChange).not.toHaveBeenCalled();

@@ -393,7 +393,7 @@
   }
 
   .result-drawer :is(.skill-result-row, .skill-result-list__columns) {
-    grid-template-columns: 15px minmax(58px, 0.8fr) minmax(0, 1fr) 48px 44px;
+    grid-template-columns: 15px minmax(66px, 0.8fr) minmax(0, 1fr) 48px 44px;
   }
 
   .result-rail__damage {
@@ -405,7 +405,7 @@
   }
 
   .result-rail__hp-control {
-    gap: 4px;
+    gap: 10px;
     grid-template-columns: auto minmax(0, 1fr) 44px;
   }
 
@@ -685,11 +685,8 @@
     height: 18px;
   }
 
-  .calculator-layout--compact .compact-skill__damage {
-    font-size: 10px;
-  }
-
-  .calculator-layout--compact .compact-skill__result strong {
+  .compact-four-skill .compact-skill__damage,
+  .calculator-layout--compact .compact-four-skill .compact-skill__result strong {
     font-size: 10px;
   }
 
@@ -698,9 +695,7 @@
   }
 
   .calculator-layout--compact .compact-single-skill__meta {
-    min-height: 34px;
-    gap: 5px;
-    grid-template-columns: 22px 22px 34px minmax(90px, 1fr);
+    gap: 6px;
   }
 
   .calculator-layout--compact .compact-single-skill__effect {

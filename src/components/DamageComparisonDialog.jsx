@@ -100,7 +100,7 @@ export default function DamageComparisonDialog({ snapshot, source, preferences, 
       <div id="dc-filter-options" className={`dc-web-options${model.filtersOpen ? " is-open" : ""}`}>
         <label>{t("耐久模板")}<select aria-label={t("承伤耐久模板")} value={model.templateId} onChange={(event) => model.setTemplateId(event.target.value)}>{model.templates.map((template) => <option key={template.id} value={template.id}>{t(template.label)}</option>)}</select></label>
         <label>{t("形态范围")}<select aria-label={t("承伤形态范围")} value={model.scope} onChange={(event) => model.setScope(event.target.value)}><option value="final">{t("最终形态＋首领")}</option><option value="all">{t("全部完整种族值形态")}</option></select></label>
-        <select aria-label={t("承伤排序")} value={model.descending ? "desc" : "asc"} onChange={(event) => model.setDescending(event.target.value === "desc")}><option value="asc">{t("承伤从低到高")}</option><option value="desc">{t("承伤从高到低")}</option></select>
+        <label>{t("承伤排序")}<select aria-label={t("承伤排序")} value={model.descending ? "desc" : "asc"} onChange={(event) => model.setDescending(event.target.value === "desc")}><option value="asc">{t("承伤从低到高")}</option><option value="desc">{t("承伤从高到低")}</option></select></label>
       </div>
       <div className="dc-web-filters" role="group" aria-label={t("承伤筛选")}><DamageRangeFilter value={model.filter} onChange={model.setFilter} /><label className="dc-web-inherit"><input type="checkbox" checked={model.inheritTargetStatuses} onChange={(event) => model.setInheritTargetStatuses(event.target.checked)} />{t("沿用星陨／冻结")}</label></div>
       <div className="dc-web-summary"><span role="status">{model.loading ? t("正在计算 {v0}/{v1}", { v0: model.progress?.completed ?? 0, v1: snapshot.spirits.length }) : t("{v0} 只 · {v1}", { v0: model.rows.length, v1: model.template.label })}</span>{!model.filtersOpen ? <span>{model.scope === "all" ? t("全部形态") : t("最终形态＋首领")}{" "}{t("· 承伤")}{model.descending ? t("高→低") : t("低→高")}</span> : null}</div>
@@ -108,6 +108,10 @@ export default function DamageComparisonDialog({ snapshot, source, preferences, 
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
         if (!model.loading && model.rows.length > model.limit && scrollHeight - scrollTop - clientHeight <= 160) model.showMore();
       }}>
+        {model.loading && !model.rows.length ? <div className="dc-web-empty">
+          <progress aria-label={t("承伤计算进度")} max={snapshot.spirits.length} value={model.progress?.completed ?? 0} />
+          <p>{t("可先搜索精灵或调整筛选")}</p>
+        </div> : null}
         {model.error || model.ranking?.issue ? <div className="dc-web-empty"><p role="status">{t(model.error || model.ranking.issue)}</p>{model.ranking?.issueKind === "no-direct-damage" ? alternativeSkill
           ? <button type="button" onClick={() => model.setSelectedSkillIndex(alternativeSkill.index)}>{t("切换到")}{t(alternativeSkill.skill.name)}</button>
           : <button type="button" onClick={onClose}>{t("返回计算器选技能")}</button>

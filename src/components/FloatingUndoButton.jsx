@@ -51,7 +51,7 @@ function writePosition(position, serverId) {
   }
 }
 
-export function FloatingUndoButton({ count = 0, onUndo }) {
+export function FloatingUndoButton({ count = 0, onUndo, feedback = false }) {
   const { serverId } = useRuntime();
   const { t } = useLocale();
   const [preferredPosition, setPreferredPosition] = useState(() => readPosition(serverId));
@@ -128,7 +128,7 @@ export function FloatingUndoButton({ count = 0, onUndo }) {
       title={t("{label} · Ctrl+Z，按住连续撤回", { label })}
       type="button"
     >
-      <ArrowCounterClockwise aria-hidden="true" size={23} weight="bold" />
+      {feedback ? <b aria-hidden="true">已撤回</b> : <ArrowCounterClockwise aria-hidden="true" size={23} weight="bold" />}
       <span aria-hidden="true">{Math.min(count, 50)}</span>
     </button>
   );

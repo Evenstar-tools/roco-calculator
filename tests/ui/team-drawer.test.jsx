@@ -587,7 +587,7 @@ test("成员重排保留顶部操作，个体与配招修改在切换成员后�
   expect(onMemberChange).toHaveBeenCalledTimes(changeCount);
 });
 
-test("configures one of 18 elemental, boss or exotic bloodlines", async () => {
+test("成员血脉完整列出 18 系、首领和奇异，切换成员后保留选择", async () => {
   const user = userEvent.setup();
   render(<DrawerHarness />);
 
@@ -597,8 +597,19 @@ test("configures one of 18 elemental, boss or exotic bloodlines", async () => {
   await user.click(screen.getByRole("option", { name: /音速犬/ }));
 
   const bloodline = screen.getByRole("combobox", { name: "血脉" });
-  expect(within(bloodline).getAllByRole("option")).toHaveLength(20);
-  expect(within(bloodline).getByRole("option", { name: "奇异" })).toHaveValue("exotic");
+  const expected = {
+    normal: "普通", grass: "草", fire: "火", water: "水", light: "光", ground: "地",
+    ice: "冰", dragon: "龙", electric: "电", poison: "毒", bug: "虫", martial: "武",
+    wing: "翼", moe: "萌", ghost: "幽", evil: "恶", machine: "机械", phantom: "幻",
+    boss: "首领", exotic: "奇异",
+  };
+  const options = within(bloodline).getAllByRole("option");
+  expect(options).toHaveLength(Object.keys(expected).length);
+  expect(Object.fromEntries(options.map((option) => [option.value, option.textContent]))).toEqual(expected);
+  await user.selectOptions(bloodline, "exotic");
+  expect(bloodline).toHaveValue("exotic");
+  await user.selectOptions(bloodline, "boss");
+  expect(bloodline).toHaveValue("boss");
   await user.selectOptions(bloodline, "fire");
   expect(bloodline).toHaveValue("fire");
 
@@ -818,6 +829,8 @@ test("one tab row splits member pages from whole-team pages and labels the match
   expect(paneTabs).toHaveTextContent("整队 · 队伍 1 副本");
   expect(screen.queryByRole("list", { name: "分析队伍成员" })).not.toBeInTheDocument();
   expect(screen.getByRole("table", { name: "队伍防守与打击面矩阵" })).toBeVisible();
+  await user.click(screen.getAllByRole("button", { name: /查看.+属性抗性候选/ })[0]);
+  expect(screen.getByLabelText("搜索抗性候选")).toBeVisible();
 
   await user.click(within(paneTabs).getByRole("button", { name: "对位" }));
   expect(content).toHaveAttribute("data-pane", "team");
@@ -826,6 +839,9 @@ test("one tab row splits member pages from whole-team pages and labels the match
   expect(screen.getByRole("combobox", { name: "导入现有队伍" })).toHaveDisplayValue("队伍 1");
   await user.click(screen.getByRole("button", { name: "导入为对手" }));
   expect(screen.getByRole("table", { name: "队伍六乘六对位" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "撤回导入" }));
+  expect(screen.queryByRole("table", { name: "队伍六乘六对位" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "撤回导入" })).toBeNull();
   await user.click(within(paneTabs).getByRole("button", { name: "队伍体检" }));
   expect(content).toHaveAttribute("data-pane", "team");
   const health = screen.getByRole("region", { name: "队伍体检" });

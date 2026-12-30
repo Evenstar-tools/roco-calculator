@@ -11,14 +11,23 @@ export function PresetUpdateNotice({ loadPopularConfigLibrary, onOpen }) {
   useEffect(() => {
     const controller = new AbortController();
     let timer;
+    const dismiss = (event) => {
+      if (event.target.closest?.(".preset-update-notice")) return;
+      controller.abort();
+      setNotice(null);
+    };
+    if (window.innerWidth < 1200) {
+      document.addEventListener("pointerdown", dismiss, { capture: true, signal: controller.signal });
+      document.addEventListener("keydown", dismiss, { capture: true, signal: controller.signal });
+    }
     // Reuse the import preview: only additions and safe preset updates are actionable.
     Promise.resolve().then(() => check(controller.signal)).then((parsed) => {
       if (controller.signal.aborted) return;
       const count = (parsed?.preview?.added ?? 0) + (parsed?.preview?.updated ?? 0);
-      if (count <= 0) return;
+      if (count <= 0) { controller.abort(); return; }
       setNotice({ serverId, count, importOnly: !(parsed?.preview?.updated > 0) });
-      timer = setTimeout(() => setNotice(null), 2000);
-    }).catch(() => {}); // A background check must not interrupt calculation or imply an update.
+      timer = setTimeout(() => { controller.abort(); setNotice(null); }, 2000);
+    }).catch(() => controller.abort()); // A background check must not interrupt calculation or imply an update.
     return () => { controller.abort(); clearTimeout(timer); };
   }, [serverId]);
 

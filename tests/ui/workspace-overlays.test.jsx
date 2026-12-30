@@ -129,6 +129,53 @@ test.each([true, false])("底栏共用容器且两个入口独立，承伤对比
   }
 });
 
+test("精简底栏随当前生命翻转战果，结算优先，未确定的读数不沿用击倒", () => {
+  const props = (defenderHp, changes = {}, viewMode = "compact") => ({
+    menu: { open: false }, share: {}, team: {}, toast: {},
+    mobileResult: { configurationReady: true, open: false, viewMode,
+      result: { attackerName: "火神", defenderName: "水灵", selectedSkillName: "火焰切割", defenderHp,
+        selectedResult: { status: "exact", totalDamage: 70, hpPercent: 70 / 434 * 100,
+          lethal: defenderHp <= 70, ...changes } } },
+  });
+  const { rerender } = renderOverlays(props(71));
+  const bar = screen.getByRole("button", { name: "展开伤害结果" });
+  expect(bar).toHaveAccessibleDescription(/70.*伤害.*占最大生命值.*16\.1%.*余 1 HP/u);
+  expect(bar.querySelector(".mobile-result-bar__percent .sr-only")).toHaveTextContent("占最大生命值");
+  rerender(<WorkspaceOverlays {...props(70)} />);
+  expect(bar).toHaveAccessibleDescription(/70.*伤害.*占最大生命值.*16\.1%.*可击倒/u);
+  rerender(<WorkspaceOverlays {...props(95, {
+    negativeStatusSettlement: { remainingHp: 18, actualStatusDamage: 7, maxHp: 434 },
+  })} />);
+  expect(bar).toHaveAccessibleDescription(/77.*17\.7%.*余 18 HP/u);
+  rerender(<WorkspaceOverlays {...props(70, { status: "unsupported" })} />);
+  expect(bar).toHaveTextContent("待输入");
+  expect(bar).not.toHaveTextContent(/击倒|余|16\.1%/u);
+  rerender(<WorkspaceOverlays {...props(70, {}, "detailed")} />);
+  expect(bar).not.toHaveTextContent("可击倒");
+});
+
+test("S6 四招从具体版切回精简，保留虎啸分解并恢复余血", () => {
+  const portrait = vi.spyOn(window, "matchMedia").mockReturnValue({
+    matches: true, addEventListener() {}, removeEventListener() {},
+  });
+  try {
+    const props = viewMode => ({
+      menu: { open: false }, share: {}, team: {}, toast: {},
+      mobileResult: { configurationReady: true, open: false, viewMode, bySource: true,
+        result: { mode: "four", attackerName: "冰晶古齿虎", defenderName: "水灵", selectedSkillName: "抓挠",
+          defenderHp: 221, selectedResult: { status: "exact", totalDamage: 220, hpPercent: 50.7,
+            mainDamage: 30, traitDamage: 190, traitSettlements: [{ name: "虎啸", hitDamages: [190] }] } } },
+    });
+    const { rerender } = renderOverlays(props("detailed"));
+    const bar = screen.getByRole("button", { name: "展开伤害结果" });
+    expect(bar).toHaveAttribute("data-sources", "true");
+    expect(bar).toHaveAccessibleDescription(/主招 30.*虎啸 190/u);
+    rerender(<WorkspaceOverlays {...props("compact")} />);
+    expect(bar).not.toHaveAttribute("data-sources");
+    expect(bar).toHaveAccessibleDescription(/30 .*虎啸 190.*220.*50\.7%.*余 1 HP/u);
+  } finally { portrait.mockRestore(); }
+});
+
 test.each(["compact", "detailed"])("手机底栏技能名随当前结果更新，模式=%s", (viewMode) => {
   const cases = [
     { attackerName: "圣代甜甜", defenderName: "寂灭骨龙", selectedSkillName: "风吹雪", selectedResult: { totalDamage: 83, hpPercent: 19.5 } },
@@ -162,10 +209,10 @@ test.each([
   renderOverlays({ menu: { open: false }, mobileResult: {
     configurationReady: true, open: false, viewMode: "compact",
     result: { attackerName: "圣代甜甜", defenderName: "寂灭骨龙", selectedSkillName: statusOnly ? "霜降" : "寒潮", selectedResult: {
-      totalDamage: damage, hpPercent: damage / 425 * 100, statusOnly,
+      status: "exact", totalDamage: damage, hpPercent: damage / 425 * 100, statusOnly,
       negativeStatusSettlement: {
-        actualStatusDamage: 0, maxHp: 425,
-        freeze: { stacks: 3, thresholdPercent: 15, immune: false },
+        actualStatusDamage: 0, maxHp: 425, remainingHp: 425 - damage, lethal: !statusOnly,
+        freeze: { stacks: 3, thresholdPercent: 15, immune: false, lethal: !statusOnly },
       },
     } },
   } });
@@ -173,6 +220,8 @@ test.each([
   expect(bar.querySelector(".mobile-result-bar__skill")).toHaveTextContent(statusOnly ? "霜降" : "寒潮");
   expect(bar.querySelector(".mobile-result-bar__damage")).toHaveTextContent(damageText);
   expect(bar.querySelector(".mobile-result-bar__percent")).toHaveTextContent(percentText);
+  if (statusOnly) expect(bar).not.toHaveTextContent(/击倒|余|占最大生命值/u);
+  else expect(bar).toHaveTextContent(/含冻结斩杀线.*102\.5%.*可击倒 · 冻结斩杀/u);
 });
 
 test.each([
@@ -188,7 +237,9 @@ test.each([
   const bar = screen.getByRole("button", { name: "展开伤害结果" });
   expect(bar.querySelector(".mobile-result-bar__skill")).toHaveTextContent("力量增效");
   expect(bar.querySelector(".mobile-result-bar__percent")).toHaveTextContent(text);
+  expect(bar.querySelector(".mobile-result-bar__percent")).toHaveAttribute("data-muted", "true");
   expect(bar.querySelector(".mobile-result-bar__damage")).toHaveTextContent("—");
+  expect(bar).not.toHaveTextContent(/击倒|余|占最大生命值/u);
 });
 
 test.each(["close", "done", "escape", "backdrop"])("显示设置限制焦点并恢复滚动与菜单焦点：%s", (method) => {

@@ -81,11 +81,8 @@
 }
 
 .result-rail__damage {
-  display: block;
   color: #111;
-  font-size: clamp(54px, 5vw, 72px);
   font-weight: 800;
-  letter-spacing: 0.04em;
   line-height: 1;
 }
 
@@ -107,9 +104,7 @@
 }
 
 .result-rail__percent {
-  margin: 7px 0 0;
   color: var(--attack);
-  font-size: 26px;
   font-weight: 800;
   line-height: 1.2;
 }
@@ -137,7 +132,6 @@
   display: grid;
   align-items: center;
   gap: 8px;
-  margin-top: 11px;
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
@@ -219,13 +213,9 @@
 
 .skill-result-row {
   display: grid;
-  min-height: 34px;
   align-items: center;
-  gap: 7px;
-  padding: 0 9px;
+  padding-inline: 9px;
   color: var(--text-muted);
-  font-size: 10px;
-  grid-template-columns: 15px minmax(58px, 0.7fr) minmax(72px, 1fr) 46px;
 }
 
 .skill-result-row.is-selected {
