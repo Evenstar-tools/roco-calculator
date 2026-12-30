@@ -27,6 +27,8 @@ export default function CombatantCard({
   identityOnly = false,
   active = false,
   onActivate,
+  editing,
+  onEdit,
   onParameters,
   panel: preparedPanel,
   health,
@@ -58,6 +60,16 @@ export default function CombatantCard({
   const name = formAt > 0 ? spiritName.slice(0, formAt) : spiritName;
   const form = formAt > 0 ? spiritName.slice(formAt + 1, -1).replace(/(?:的样子|分支|口味)$/u, "") : "";
   const editedHp = Number.isFinite(health?.defenderHp) && health.defenderHp < health.defenderMaxHp;
+  const editProps = onEdit && onParameters ? {
+    "aria-label": `调整${sideLabel}性格和个体`,
+    "aria-pressed": editing,
+    role: "button",
+    tabIndex: 0,
+    onClick(event) {
+      event.stopPropagation();
+      onEdit(side);
+    },
+  } : {};
   const hint = <EntityChangeHint changeInfo={spirit?.changeInfo} />;
   const avatar = imageUrl && imageUrl !== failedUrl ? (
     <SeasonAssetImage
@@ -88,6 +100,7 @@ export default function CombatantCard({
       className={[
         `combatant-card combatant-card--${side}`,
         active ? "combatant-card--active" : "",
+        editing ? "is-editing" : "",
         identityOnly ? "combatant-card--identity-only" : "",
       ].filter(Boolean).join(" ")}
     >
@@ -107,7 +120,7 @@ export default function CombatantCard({
         {onParameters ? <View className="duel-avatar">{avatar}{hint}</View> : avatar}
         <View className="combatant-card__identity">
           {!onParameters && <Text className="combatant-card__label">{sideLabel}</Text>}
-          {onParameters && <View className="duel-kicker">
+          {onParameters && <View className="duel-kicker" {...editProps}>
             <Text className="combatant-card__label">{active ? "出招" : "目标"}</Text>
             {form ? <Text className="duel-form__name">{form}</Text> : null}
             {types.length > 0 && (
@@ -154,7 +167,7 @@ export default function CombatantCard({
               <CurrentHpInput className="duel-hp__input" label={active ? "出招方当前生命" : "目标当前生命"}
                 maxHp={health.defenderMaxHp} onChange={onHealthChange}
                 resetKey={`${side}:${spirit.id}:${active}`} value={health.defenderHp} />
-              <Text className="duel-limit">/ {health.defenderMaxHp}</Text>
+              <Text className="duel-limit" {...editProps}>/ {health.defenderMaxHp}</Text>
             </View>
           ) : null}
           <Button className="duel-params" aria-label={`打开${sideLabel}详细参数`} onClick={onParameters}

@@ -188,6 +188,7 @@ function presentationForSide({
 
 export default function BattleWorkspace({
   compactDemo = true,
+  foldQuick = false,
   damageComparisonEnabled = false,
   configPresetsBySpirit = {},
   favoriteIds = [],
@@ -722,6 +723,11 @@ export default function BattleWorkspace({
     else change();
   }
 
+  function editCombatant(side) {
+    setEditing(side);
+    if (foldQuick && !quickOpen) toggleRail("quick");
+  }
+
   function updateSelectedSlot(targetDirection, side, value) {
     const index = state.directions[targetDirection].selectedSkillIndex;
     const current = state.sides[side].skills.four[index];
@@ -1223,6 +1229,8 @@ export default function BattleWorkspace({
           <View aria-label="对战对象" className="battle-workspace__duel">
             <CombatantCard
               panel={panelsBySide.attacker}
+              editing={compactDemo && editSide === "attacker"}
+              onEdit={editCombatant}
               active={direction === "forward"}
               sideLabel={labels.attacker}
               configuration={state.sides.attacker}
@@ -1258,6 +1266,8 @@ export default function BattleWorkspace({
             />
             <CombatantCard
               panel={panelsBySide.defender}
+              editing={compactDemo && editSide === "defender"}
+              onEdit={editCombatant}
               active={direction === "reverse"}
               sideLabel={labels.defender}
               configuration={state.sides.defender}
@@ -1342,16 +1352,9 @@ export default function BattleWorkspace({
 
           {compactDemo ? <>
             <View className={quickOpen ? "home-adjust quick-edit is-open" : "home-adjust quick-edit"}>
-              <View className="edit-tabs">
-                {["attacker", "defender"].map(side => (
-                  <Button key={side} className={side === editSide ? "edit-side is-editing" : "edit-side"}
-                    aria-pressed={side === editSide} hoverClass="button-hover" onClick={() => setEditing(side)}>
-                    {side === activeSide ? "出招" : "目标"} · {panelsBySide[side]?.nature?.name ?? "普通"}
-                  </Button>
-                ))}
-              </View>
               <QuickCombatantControls
                 configuration={state.sides[editSide]}
+                onSwitchSide={() => setEditing(editSide === "attacker" ? "defender" : "attacker")}
                 side={editSide}
                 sideLabel={"首页" + labels[editSide]}
                 onIvChange={(stat, value) => setIv(editSide, stat, value)}

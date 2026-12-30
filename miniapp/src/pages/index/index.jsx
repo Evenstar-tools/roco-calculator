@@ -819,6 +819,7 @@ export default function IndexPage({ services }) {
         />
       ) : null}
       <BattleWorkspace
+        foldQuick={foldQuick}
         key={pageState.shareSession?.revision ?? "local"}
         initialDirection={pageState.shareSession?.direction ?? "forward"}
         onResultBarHeightChange={measureResult}

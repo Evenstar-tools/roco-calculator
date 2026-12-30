@@ -19,6 +19,7 @@ export default function QuickCombatantControls({
   configuration,
   onIvChange,
   onNatureChange,
+  onSwitchSide,
   side,
   sideLabel = SIDE_LABELS[side] ?? "当前",
 }) {
@@ -48,7 +49,13 @@ export default function QuickCombatantControls({
         aria-label={`${sideLabel}性格六维`}
         className="quick-controls__row quick-controls__row--nature"
       >
-        <Text className="quick-controls__row-label">性格</Text>
+        {onSwitchSide ? (
+          <Button className="quick-controls__row-label home-nature" hoverClass="button-hover"
+            aria-label={`${sideLabel}性格${nature.name}，切换到另一侧`} onClick={onSwitchSide}>
+            <Text>性格</Text>
+            <Text className="home-nature__value">{nature.name}</Text>
+          </Button>
+        ) : <Text className="quick-controls__row-label">性格</Text>}
         {QUICK_STATS.map((stat) => {
           const selected = nature.upStat === stat;
           return (
