@@ -24,11 +24,11 @@ test("小程序再次打开显示同族，切形态与普通搜索独立", () =>
   const onChange = vi.fn(), onFormChange = vi.fn();
   render(<SpiritPicker side="attacker" spirits={snapshot.spirits} value={spirit("梦想三三").id}
     formSide={{ spiritId: spirit("梦想三三").id }} onChange={onChange} onFormChange={onFormChange} open />);
-  expect(screen.getByText("保留本场配置")).toBeInTheDocument();
+  expect(screen.getByText("萌化保留配置")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "切换形态气球猫" }));
   expect(onFormChange).toHaveBeenCalledWith(spirit("气球猫").id);
   expect(onChange).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "保留本场配置" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "萌化保留配置" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByText("载入目标预设"));
   fireEvent.click(screen.getByRole("button", { name: "选择气球猫" }));
   expect(onChange).toHaveBeenCalledWith(spirit("气球猫").id);
@@ -178,7 +178,7 @@ test("形态记忆默认关闭，开启后区分攻守，关闭时清除，写�
   expect(store.size).toBe(0);
   page.unmount();
   page = render(renderView("attacker"));
-  expectPreset("保留本场配置");
+  expectPreset("萌化保留配置");
   toggle();
   choosePreset();
   expect(store.size).toBe(1);
@@ -186,11 +186,11 @@ test("形态记忆默认关闭，开启后区分攻守，关闭时清除，写�
   page = render(renderView("attacker"));
   expectPreset("载入目标预设");
   page.rerender(renderView("defender"));
-  expectPreset("保留本场配置");
+  expectPreset("萌化保留配置");
   toggle();
   expect(store.size).toBe(0);
   page.rerender(renderView("attacker"));
-  expectPreset("保留本场配置");
+  expectPreset("萌化保留配置");
   storage.set = () => {};
   toggle();
   expect(onError).toHaveBeenCalledWith("切形态偏好保存失败");

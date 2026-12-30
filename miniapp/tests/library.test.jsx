@@ -159,6 +159,24 @@ test("预览后外部更改收藏或存档版本时不覆盖", () => {
   expect(storage.get(MINIAPP_CONFIG_LIBRARY_KEY).schemaVersion).toBe(2);
 });
 
+test("旧收藏不再作为可代入的精灵，原 ID 仍随全部配置完整导出", async () => {
+  const id = "spirit_preview_s5_boss-abu";
+  Taro.setStorageSync(MINIAPP_FAVORITES_KEY, [id]);
+  const { context, current } = fixture();
+  await openLibrary(context);
+  render(<LibraryPage />);
+  expect(screen.queryByText("圣龙阿布")).toBeNull();
+  expect(screen.getByText("仅有旧档，可导出")).toBeInTheDocument();
+  click("保存左侧 · 出招幻晶龙炎");
+  expect(button("全部 1 只")).toBeEnabled();
+  expect(screen.queryByText("圣龙阿布")).toBeNull();
+  click("导出");
+  click("复制 JSON");
+  await screen.findByText("已复制 JSON");
+  expect(JSON.parse(Taro.setClipboardData.mock.calls[0][0].data).favoriteSpiritIds).toEqual([id]);
+  expect(current().favoriteIds).toEqual([id]);
+});
+
 test("保存双方、收藏、筛选、导出返回保留选中、删除需确认且保留收藏", async () => {
   const { context, current } = fixture();
   await openLibrary(context);

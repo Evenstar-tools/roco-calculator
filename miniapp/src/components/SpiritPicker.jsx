@@ -180,7 +180,7 @@ export default function SpiritPicker({
           ) : null}
           {route.length > 1 ? (
             <View className="form-choices" aria-label="同族形态">
-              {["保留本场配置", "载入目标预设"].map((name, i) => (
+              {["萌化保留配置", "载入目标预设"].map((name, i) => (
                 <Button key={name} aria-pressed={loadPreset === Boolean(i)}
                   className={loadPreset === Boolean(i) ? "spirit-picker__preset preset-on" : "spirit-picker__preset"}
                   onClick={() => choosePreset(Boolean(i))}>{name}</Button>
