@@ -16,6 +16,10 @@ const SIDE_LABELS = {
   defender: "防守方",
 };
 
+export function showsMoeTrait(configuration, spirit) {
+  return Boolean(configuration?.s6Turn?.moe && spirit?.battleFormTraitRetained);
+}
+
 export default function CombatantCard({
   configuration,
   favorite,
@@ -154,11 +158,6 @@ export default function CombatantCard({
           />
         ) : null}
       </View>
-      {configuration?.s6Turn?.moe && spirit?.battleFormTraitRetained ? (
-        <Text className="combatant-card__form-note">
-          特性沿用：{spirit.traitName}
-        </Text>
-      ) : null}
       {panel ? (
         <View className="duel-stats">
           {Number.isFinite(health?.defenderMaxHp) ? (
@@ -189,6 +188,11 @@ export default function CombatantCard({
       {levelControl ? (
         <BattleLevelControl control={levelControl.control} value={levelControl.value}
           onChange={onLevelChange} side={side} />
+      ) : null}
+      {showsMoeTrait(configuration, spirit) ? (
+        <Text className="combatant-card__form-note">
+          特性沿用：{spirit.traitName}
+        </Text>
       ) : null}
       <SpiritPicker
         sideLabel={sideLabel}

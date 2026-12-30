@@ -323,9 +323,8 @@
   }
 }
 
-/* 形态说明跨头像与名字，给中间换向键留出空隙。等级紧邻 HP，控件保持原高。 */
-.combatant-card--attacker .combatant-card__form-note { margin: 0 21px 0 7px; }
-.combatant-card--defender .combatant-card__form-note { margin: 0 7px 0 21px; }
+/* 单侧萌化或等级不同也要对齐 HP，沿用的特性放在双卡底部。 */
+.combatant-card__form-note { margin: auto 7px 4px; text-align: center; }
 .page--compact-demo .duel-level .combatant-card__summary { flex: none; }
 .duel-level .battle-level-control {
   display: flex; align-items: center; gap: 4px; padding: 6px;

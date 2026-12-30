@@ -55,7 +55,7 @@ import { createShareSummary } from "../view-models/share-summary.js";
 import { createSkillPresentation } from "../view-models/skill-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
 import { createCombatantView } from "../view-models/combatant.js";
-import CombatantCard from "./CombatantCard.jsx";
+import CombatantCard, { showsMoeTrait } from "./CombatantCard.jsx";
 import BattleAdvancedEditor from "./BattleAdvancedEditor.jsx";
 import { openAbility } from "../services/ability-bridge.js";
 import BattleExtras, { activateTurnSkill } from "./BattleExtras.jsx";
@@ -735,7 +735,7 @@ export default function BattleWorkspace({
   const leftLevel = homeLevelControl("attacker");
   const rightLevel = homeLevelControl("defender");
   const levelRow = Boolean(leftLevel || rightLevel);
-  const formRow = Boolean(attacker?.battleFormTraitRetained || defender?.battleFormTraitRetained);
+  const formRow = showsMoeTrait(state.sides.attacker, attacker) || showsMoeTrait(state.sides.defender, defender);
   useEffect(() => {
     if (compactDemo && (openRail || levelRow || formRow) && state.mode === "four") {
       return revealAboveResultBar(Taro, stageScroll);
@@ -1256,7 +1256,7 @@ export default function BattleWorkspace({
     >
       <View className="workspace-layout">
         <View className="workspace-layout__main">
-          <View aria-label="对战对象" className={"battle-workspace__duel" + (levelRow ? " duel-level" : "")}>
+          <View aria-label="对战对象" className={"battle-workspace__duel" + (levelRow || formRow ? " duel-level" : "")}>
             <CombatantCard
               panel={panelsBySide.attacker}
               editing={compactDemo && editSide === "attacker"}
