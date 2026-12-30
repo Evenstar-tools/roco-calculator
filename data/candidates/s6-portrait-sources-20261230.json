@@ -1,0 +1,587 @@
+{
+  "seasonId": "S6",
+  "serverId": "cn",
+  "date": "2026-12-30",
+  "source": "玩家提供的国服 S6 图鉴与配套普通立绘。按内部序号、完整形态和精灵图片键对应。附件说明的原图目录为 img/pet/Pet1024。",
+  "scope": "仅限独立形态的普通头像，未选用共图、异色或缺图条目。图像来源与战斗资料的审核分别处理。",
+  "processing": "普通原色透明 PNG，保留非零 alpha 范围，等比缩放到长边 128 像素。",
+  "rights": "游戏图像归原权利人所有，仅用于非官方、非商业玩家计算器，不包含在 MIT 代码许可内。详见 docs/legal/THIRD_PARTY_NOTICES.md。",
+  "forms": [
+    {
+      "gameId": 3133,
+      "form": "小螂",
+      "sourceImage": "img_Wor_DaoLang1_001_Res",
+      "localUrl": "/assets/spirits/s6-mantis.png"
+    },
+    {
+      "gameId": 3134,
+      "form": "兵螂",
+      "sourceImage": "img_Wor_DaoLang2_001_Res",
+      "localUrl": "/assets/spirits/s6-mantis-guard.png"
+    },
+    {
+      "gameId": 3135,
+      "form": "飞天刀螂",
+      "sourceImage": "img_Wor_DaoLang3_001_Res",
+      "localUrl": "/assets/spirits/s6-mantis-blade.png"
+    },
+    {
+      "gameId": 3338,
+      "form": "冰虎宝",
+      "sourceImage": "img_Ice_BingHu1_001_Res",
+      "localUrl": "/assets/spirits/s6-ice-cub.png"
+    },
+    {
+      "gameId": 3339,
+      "form": "冰晶虎",
+      "sourceImage": "img_Ice_BingHu2_001_Res",
+      "localUrl": "/assets/spirits/s6-ice-tiger.png"
+    },
+    {
+      "gameId": 3340,
+      "form": "冰晶古齿虎",
+      "sourceImage": "img_Ice_BingHu3_001_Res",
+      "localUrl": "/assets/spirits/s6-ancient-tiger.png"
+    },
+    {
+      "gameId": 3562,
+      "form": "堇楹苞",
+      "sourceImage": "img_Poi_DuJiuShou1_001_Res",
+      "localUrl": "/assets/spirits/s6-violet-bud.png"
+    },
+    {
+      "gameId": 3563,
+      "form": "蔓羽兽",
+      "sourceImage": "img_Poi_DuJiuShou2_001_Res",
+      "localUrl": "/assets/spirits/s6-vine-wing.png"
+    },
+    {
+      "gameId": 3564,
+      "form": "厉毒鸩兽",
+      "sourceImage": "img_Poi_DuJiuShou3_001_Res",
+      "localUrl": "/assets/spirits/s6-venoroc.png"
+    },
+    {
+      "gameId": 3586,
+      "form": "梦残卷",
+      "sourceImage": "img_Ill_MengCanJuan1_001_Res",
+      "localUrl": "/assets/spirits/s6-dream-scroll.png"
+    },
+    {
+      "gameId": 3587,
+      "form": "曲率龙卷",
+      "sourceImage": "img_Ill_MengCanJuan2_001_Res",
+      "localUrl": "/assets/spirits/s6-song-bird.png"
+    },
+    {
+      "gameId": 3588,
+      "form": "曲率飞鱼",
+      "sourceImage": "img_Ill_MengCanJuan2_002_Res",
+      "localUrl": "/assets/spirits/s6-song-fish.png"
+    },
+    {
+      "gameId": 3640,
+      "form": "菌宝",
+      "sourceImage": "img_Com_JunBao1_001_Res",
+      "localUrl": "/assets/spirits/s6-mushroom.png"
+    },
+    {
+      "gameId": 3641,
+      "form": "竹笙仔",
+      "sourceImage": "img_Gra_ZhuShengZai2_001_Res",
+      "localUrl": "/assets/spirits/s6-bamboo-cap.png"
+    },
+    {
+      "gameId": 3642,
+      "form": "鬼笔伯爵",
+      "sourceImage": "img_Gra_ZhuShengZai3_001_Res",
+      "localUrl": "/assets/spirits/s6-ghost-mushroom.png"
+    },
+    {
+      "gameId": 3647,
+      "form": "小红侍",
+      "sourceImage": "img_Poi_XiaoHongShi2_001_Res",
+      "localUrl": "/assets/spirits/s6-red-cap.png"
+    },
+    {
+      "gameId": 3648,
+      "form": "绯纱魅影",
+      "sourceImage": "img_Poi_XiaoHongShi3_001_Res",
+      "localUrl": "/assets/spirits/s6-lace-mushroom.png"
+    },
+    {
+      "gameId": 3688,
+      "form": "蔷薇茧",
+      "sourceImage": "img_Wus_QiangWeiJian1_001_Res",
+      "localUrl": "/assets/spirits/s6-rose-bug.png"
+    },
+    {
+      "gameId": 3689,
+      "form": "具足秘剑",
+      "sourceImage": "img_Wus_QiangWeiJian2_001_Res",
+      "localUrl": "/assets/spirits/s6-secret-sword.png"
+    },
+    {
+      "gameId": 3694,
+      "form": "毛线虫",
+      "sourceImage": "img_Men_MaoXianChong1_001_Res",
+      "localUrl": "/assets/spirits/s6-yarn.png"
+    },
+    {
+      "gameId": 3695,
+      "form": "梭织团团",
+      "sourceImage": "img_Men_MaoXianChong3_001_Res",
+      "localUrl": "/assets/spirits/s6-weave.png"
+    },
+    {
+      "gameId": 3696,
+      "form": "针织哼哼",
+      "sourceImage": "img_Men_MaoXianChong3_002_Res",
+      "localUrl": "/assets/spirits/s6-knit.png"
+    },
+    {
+      "gameId": 3702,
+      "form": "啄墓鸟",
+      "sourceImage": "img_Poi_ZhuoYiNiao1_001_Res",
+      "localUrl": "/assets/spirits/s6-grave-bird.png"
+    },
+    {
+      "gameId": 3703,
+      "form": "除病鸟",
+      "sourceImage": "img_Poi_ZhuoYiNiao3_001_Res",
+      "localUrl": "/assets/spirits/s6-funeral-bird.png"
+    },
+    {
+      "gameId": 3720,
+      "form": "松仔（永生的样子）",
+      "sourceImage": "img_Gra_SongZai1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-pine.png"
+    },
+    {
+      "gameId": 3721,
+      "form": "松叶羊（永生的样子）",
+      "sourceImage": "img_Gra_SongZai2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-pine-sheep.png"
+    },
+    {
+      "gameId": 3722,
+      "form": "针叶巡林（永生的样子）",
+      "sourceImage": "img_Gra_SongZai3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-pine-ranger.png"
+    },
+    {
+      "gameId": 3723,
+      "form": "水滴蛇（永生的样子）",
+      "sourceImage": "img_Wat_ShuiDiShe1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-water-snake.png"
+    },
+    {
+      "gameId": 3724,
+      "form": "水蛇锁（永生的样子）",
+      "sourceImage": "img_Wat_ShuiDiShe2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-water-lock.png"
+    },
+    {
+      "gameId": 3725,
+      "form": "游蛇魔使（永生的样子）",
+      "sourceImage": "img_Wat_ShuiDiShe3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-water-mage.png"
+    },
+    {
+      "gameId": 3726,
+      "form": "小勇狮（永生的样子）",
+      "sourceImage": "img_Fir_XiaoYongShi1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-lion.png"
+    },
+    {
+      "gameId": 3727,
+      "form": "炽焰狮（永生的样子）",
+      "sourceImage": "img_Fir_XiaoYongShi2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-flame-lion.png"
+    },
+    {
+      "gameId": 3728,
+      "form": "炽心勇狮（永生的样子）",
+      "sourceImage": "img_Fir_XiaoYongShi3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-brave-lion.png"
+    },
+    {
+      "gameId": 3731,
+      "form": "骨朵鸟",
+      "sourceImage": "img_Poi_GuDuoNiao1_001_Res",
+      "localUrl": "/assets/spirits/s6-bone-bird.png"
+    },
+    {
+      "gameId": 3732,
+      "form": "紫花雀",
+      "sourceImage": "img_Poi_GuDuoNiao3_001_Res",
+      "localUrl": "/assets/spirits/s6-flower-fin.png"
+    },
+    {
+      "gameId": 3769,
+      "form": "乌头蝇",
+      "sourceImage": "img_Wor_WuTouYing1_001_Res",
+      "localUrl": "/assets/spirits/s6-fly-bug.png"
+    },
+    {
+      "gameId": 3770,
+      "form": "乌蝇飞贼",
+      "sourceImage": "img_Wor_WuTouYing2_001_Res",
+      "localUrl": "/assets/spirits/s6-fly-hawk.png"
+    },
+    {
+      "gameId": 3781,
+      "form": "小钻鼠",
+      "sourceImage": "img_Roc_XiaoZuanShu1_001_Res",
+      "localUrl": "/assets/spirits/s6-drill-rat.png"
+    },
+    {
+      "gameId": 3782,
+      "form": "钻钻鼠",
+      "sourceImage": "img_Roc_XiaoZuanShu2_001_Res",
+      "localUrl": "/assets/spirits/s6-drill-mouse.png"
+    },
+    {
+      "gameId": 3783,
+      "form": "霹雳旋风鼠",
+      "sourceImage": "img_Roc_XiaoZuanShu3_001_Res",
+      "localUrl": "/assets/spirits/s6-drill-storm.png"
+    },
+    {
+      "gameId": 3793,
+      "form": "罗达械",
+      "sourceImage": "img_Mac_LuoDaXie1_001_Res",
+      "localUrl": "/assets/spirits/s6-radar.png"
+    },
+    {
+      "gameId": 3794,
+      "form": "罗达战车",
+      "sourceImage": "img_Mac_LuoDaXie2_001_Res",
+      "localUrl": "/assets/spirits/s6-radar-cart.png"
+    },
+    {
+      "gameId": 3795,
+      "form": "罗卡德",
+      "sourceImage": "img_Mac_LuoDaXie3_001_Res",
+      "localUrl": "/assets/spirits/s6-radar-robot.png"
+    },
+    {
+      "gameId": 3825,
+      "form": "鹭灯",
+      "sourceImage": "img_Lig_LuDeng1_001_Res",
+      "localUrl": "/assets/spirits/s6-frog-lamp.png"
+    },
+    {
+      "gameId": 3826,
+      "form": "光怪鹭",
+      "sourceImage": "img_Lig_LuDeng3_001_Res",
+      "localUrl": "/assets/spirits/s6-lantern-heron.png"
+    },
+    {
+      "gameId": 3827,
+      "form": "钨思猴",
+      "sourceImage": "img_Lig_WuSiHou1_001_Res",
+      "localUrl": "/assets/spirits/s6-monkey.png"
+    },
+    {
+      "gameId": 3828,
+      "form": "狐光大师",
+      "sourceImage": "img_Lig_WuSiHou2_001_Res",
+      "localUrl": "/assets/spirits/s6-light-master.png"
+    },
+    {
+      "gameId": 3829,
+      "form": "绿草精灵（幻鸩园丁的样子）",
+      "sourceImage": "img_Gra_LvCaoJL1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-garden-sprite.png"
+    },
+    {
+      "gameId": 3830,
+      "form": "魔草巫灵（幻鸩园丁的样子）",
+      "sourceImage": "img_Gra_LvCaoJL2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-garden-witch.png"
+    },
+    {
+      "gameId": 3832,
+      "form": "削削猬",
+      "sourceImage": "img_Com_XiaoXiaoWei1_001_Res",
+      "localUrl": "/assets/spirits/s6-pencil-hog.png"
+    },
+    {
+      "gameId": 3833,
+      "form": "彩尖猬",
+      "sourceImage": "img_Com_XiaoXiaoWei2_001_Res",
+      "localUrl": "/assets/spirits/s6-color-tip.png"
+    },
+    {
+      "gameId": 3834,
+      "form": "晃晃驹",
+      "sourceImage": "img_Com_HHJu1_001_Res",
+      "localUrl": "/assets/spirits/s6-foal.png"
+    },
+    {
+      "gameId": 3835,
+      "form": "不倒奇驹",
+      "sourceImage": "img_Com_HHJu2_001_Res",
+      "localUrl": "/assets/spirits/s6-rocker.png"
+    },
+    {
+      "gameId": 3836,
+      "form": "记忆石（被遗忘的样子）",
+      "sourceImage": "img_Roc_JiYiShi1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-forgotten-stone.png"
+    },
+    {
+      "gameId": 3837,
+      "form": "弹珠猪",
+      "sourceImage": "img_Roc_DanDanZhu1_001_Res",
+      "localUrl": "/assets/spirits/s6-marble.png"
+    },
+    {
+      "gameId": 3838,
+      "form": "七珠猪",
+      "sourceImage": "img_Roc_DanDanZhu3_001_Res",
+      "localUrl": "/assets/spirits/s6-prism.png"
+    },
+    {
+      "gameId": 3839,
+      "form": "风信舟",
+      "sourceImage": "img_Gho_JiYuanZhou1_001_Res",
+      "localUrl": "/assets/spirits/s6-letter.png"
+    },
+    {
+      "gameId": 3840,
+      "form": "寄远舟",
+      "sourceImage": "img_Gho_JiYuanZhou2_001_Res",
+      "localUrl": "/assets/spirits/s6-boat.png"
+    },
+    {
+      "gameId": 3841,
+      "form": "沙燕儿",
+      "sourceImage": "img_Win_ShaYanEr1_001_Res",
+      "localUrl": "/assets/spirits/s6-swallow.png"
+    },
+    {
+      "gameId": 3842,
+      "form": "纸鸢儿",
+      "sourceImage": "img_Win_ShaYanEr2_001_Res",
+      "localUrl": "/assets/spirits/s6-kite.png"
+    },
+    {
+      "gameId": 3843,
+      "form": "矮脚爬爬（毒花的样子）",
+      "sourceImage": "img_Wor_LangZhu1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-flower-spider.png"
+    },
+    {
+      "gameId": 3844,
+      "form": "恶魔红钻（毒花的样子）",
+      "sourceImage": "img_Wor_LangZhu3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-flower-ruby.png"
+    },
+    {
+      "gameId": 3845,
+      "form": "火榴粒",
+      "sourceImage": "img_Fir_HuoLiuLi1_001_Res",
+      "localUrl": "/assets/spirits/s6-fire-seed.png"
+    },
+    {
+      "gameId": 3846,
+      "form": "猩红榴火",
+      "sourceImage": "img_Fir_HuoLiuLi2_001_Res",
+      "localUrl": "/assets/spirits/s6-red-fire.png"
+    },
+    {
+      "gameId": 3847,
+      "form": "爱米鼠",
+      "sourceImage": "img_Fir_AiMiShu1_001_Res",
+      "localUrl": "/assets/spirits/s6-rice.png"
+    },
+    {
+      "gameId": 3848,
+      "form": "爆米栗鼠",
+      "sourceImage": "img_Fir_AiMiShu2_001_Res",
+      "localUrl": "/assets/spirits/s6-popcorn.png"
+    },
+    {
+      "gameId": 3849,
+      "form": "藻龙骨",
+      "sourceImage": "img_Gho_ZaoLongGu1_001_Res",
+      "localUrl": "/assets/spirits/s6-algae-bone.png"
+    },
+    {
+      "gameId": 3850,
+      "form": "藻目舟",
+      "sourceImage": "img_Gho_ZaoLongGu2_002_Res",
+      "localUrl": "/assets/spirits/s6-sun-boat.png"
+    },
+    {
+      "gameId": 3851,
+      "form": "朽木船",
+      "sourceImage": "img_Gho_ZaoLongGu2_001_Res",
+      "localUrl": "/assets/spirits/s6-raft.png"
+    },
+    {
+      "gameId": 3852,
+      "form": "褓宝豆",
+      "sourceImage": "img_Gra_BBDou1_001_Res",
+      "localUrl": "/assets/spirits/s6-bean.png"
+    },
+    {
+      "gameId": 3853,
+      "form": "轮滑豆",
+      "sourceImage": "img_Gra_BBDou2_001_Res",
+      "localUrl": "/assets/spirits/s6-skate.png"
+    },
+    {
+      "gameId": 3854,
+      "form": "缇塔（星币Ⅲ的样子）",
+      "sourceImage": "img_Mac_TiTa1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-coin-tita.png"
+    },
+    {
+      "gameId": 3855,
+      "form": "声波缇塔（星币Ⅷ的样子）",
+      "sourceImage": "img_Mac_TiTa2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-coin-sonic.png"
+    },
+    {
+      "gameId": 3856,
+      "form": "绿翼鸟（反叛的样子）",
+      "sourceImage": "img_Men_LvYiNiao1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-rebel-green.png"
+    },
+    {
+      "gameId": 3857,
+      "form": "魔翼鸟（反叛的样子）",
+      "sourceImage": "img_Men_LvYiNiao2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-rebel-magic.png"
+    },
+    {
+      "gameId": 3858,
+      "form": "魔眷鸟（反叛的样子）",
+      "sourceImage": "img_Men_LvYiNiao3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-rebel-bird.png"
+    },
+    {
+      "gameId": 3859,
+      "form": "小糖罐",
+      "sourceImage": "img_Men_TangWanYiMiao1_001_Res",
+      "localUrl": "/assets/spirits/s6-candy.png"
+    },
+    {
+      "gameId": 3860,
+      "form": "蜜糖砂翁",
+      "sourceImage": "img_Men_TangWanYiMiao2_001_Res",
+      "localUrl": "/assets/spirits/s6-honey.png"
+    },
+    {
+      "gameId": 3861,
+      "form": "泡芙狸",
+      "sourceImage": "img_Men_PaoFuLi1_001_Res",
+      "localUrl": "/assets/spirits/s6-bubble-fox.png"
+    },
+    {
+      "gameId": 3862,
+      "form": "闪电泡狐",
+      "sourceImage": "img_Men_PaoFuLi3_001_Res",
+      "localUrl": "/assets/spirits/s6-flash-fox.png"
+    },
+    {
+      "gameId": 3863,
+      "form": "红顶剑龙",
+      "sourceImage": "img_Men_HDJianLong1_001_Res",
+      "localUrl": "/assets/spirits/s6-redcrest.png"
+    },
+    {
+      "gameId": 3864,
+      "form": "赤顶翼龙",
+      "sourceImage": "img_Men_HDJianLong2_001_Res",
+      "localUrl": "/assets/spirits/s6-redwing.png"
+    },
+    {
+      "gameId": 3865,
+      "form": "幻晶龙炎",
+      "sourceImage": "img_Men_HDJianLong3_001_Res",
+      "localUrl": "/assets/spirits/s6-dragon.png"
+    },
+    {
+      "gameId": 3866,
+      "form": "小皮擦",
+      "sourceImage": "img_Ill_PiCa1_001_Res",
+      "localUrl": "/assets/spirits/s6-little-eraser.png"
+    },
+    {
+      "gameId": 3867,
+      "form": "抹抹擦",
+      "sourceImage": "img_Ill_PiCa2_001_Res",
+      "localUrl": "/assets/spirits/s6-eraser.png"
+    },
+    {
+      "gameId": 3900,
+      "form": "乖乖鹄（珠光的样子）",
+      "sourceImage": "img_Win_HuaGuiE1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3900.png"
+    },
+    {
+      "gameId": 3901,
+      "form": "蓝珠天鹅（珠光的样子）",
+      "sourceImage": "img_Win_HuaGuiE2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3901.png"
+    },
+    {
+      "gameId": 3902,
+      "form": "翠顶夫人（珠光的样子）",
+      "sourceImage": "img_Win_HuaGuiE3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3902.png"
+    },
+    {
+      "gameId": 3903,
+      "form": "草头鸭（水草的样子）",
+      "sourceImage": "img_Gra_CaoTouYa1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3903.png"
+    },
+    {
+      "gameId": 3904,
+      "form": "卷毛鸭（水草的样子）",
+      "sourceImage": "img_Gra_CaoTouYa2Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3904.png"
+    },
+    {
+      "gameId": 3905,
+      "form": "海豹战士（救生员的样子）",
+      "sourceImage": "img_Wus_HaiBao1Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3905.png"
+    },
+    {
+      "gameId": 3906,
+      "form": "海豹船长（救生员的样子）",
+      "sourceImage": "img_Wus_HaiBao3Ar_001_Res",
+      "localUrl": "/assets/spirits/s6-3906.png"
+    },
+    {
+      "gameId": 5069,
+      "form": "古齿帝牙",
+      "sourceImage": "img_Ice_BingHuBo_001_Res",
+      "localUrl": "/assets/spirits/s6-ancient-fang.png"
+    },
+    {
+      "gameId": 5070,
+      "form": "失光迷鹭",
+      "sourceImage": "img_Lig_LuDengBo_001_Res",
+      "localUrl": "/assets/spirits/s6-heron.png"
+    },
+    {
+      "gameId": 5071,
+      "form": "领海至尊",
+      "sourceImage": "img_Wat_ShenLanJingBo_001_Res",
+      "localUrl": "/assets/spirits/s6-overlord.png"
+    },
+    {
+      "gameId": 5072,
+      "form": "超导缇塔（现在的样子）",
+      "sourceImage": "img_Mac_TiTaBo_001_Res",
+      "localUrl": "/assets/spirits/s6-tita.png"
+    }
+  ]
+}
