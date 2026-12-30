@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const PLATFORM = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../platforms/toy");
 
 /** Only edit the disposable pinned archive; stop if an upstream seam has changed. */
-export function adaptToySource(source) {
+export function adaptToySource(source, { formal = false } = {}) {
   function edit(filename, transform) {
     const target = path.join(source, filename);
     const before = readFileSync(target, "utf8");
@@ -88,6 +88,11 @@ if ("serviceWorker" in navigator && import.meta.env.PROD && !isDesktopApp && !IS
   edit("src/runtime/encounter-retired.html", (replace) => {
     replace('href="/cn/"', 'href="../../index.html"');
   });
+  if (formal) {
+    for (const file of ["pre/index.html", "pre/dianlu/index.html"]) {
+      edit(file, replace => replace("S6 抢先体验</title>", "S6 共绘祈愿</title>"));
+    }
+  }
   edit("pre/main.jsx", (replace, get) => {
     const start = get().indexOf("function showError()");
     const end = get().indexOf("  installPreviewStorage();", start);
@@ -95,14 +100,16 @@ if ("serviceWorker" in navigator && import.meta.env.PROD && !isDesktopApp && !IS
     replace(get().slice(start, end), `function showError() {
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
-  message.textContent = "S6 抢先体验加载失败，请刷新重试。";
+  message.textContent = "S6 加载失败，请刷新重试。";
   document.getElementById("root").replaceChildren(message);
 }
 
 try {
 `);
   });
+  // Existing Toy sessions must survive promotion from the preview channel.
   edit("src/runtime/preview-storage.js", (replace) => {
+    replace("抢先体验存储隔离失败，请返回正式版", "无法读取本机存档，请检查存储权限后重试");
     replace('const PREFIX = "rock-calculator.preview.s5.";', 'const PREFIX = "rock-calculator.toy.preview.s6.";');
   });
 }

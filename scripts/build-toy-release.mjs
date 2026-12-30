@@ -3,7 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, re
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { zipSync } from "fflate";
-import { preparePreviewSource, requireInside, requirePlainTree } from "./build-preview-release.mjs";
+import { preparePreviewSource, readPreviewReleasePin, requireInside, requirePlainTree } from "./build-preview-release.mjs";
 import { prepareDesktopClient } from "./desktop-skill-icons.mjs";
 import { previewChannel } from "./season-preview.mjs";
 import { adaptToyDocuments, adaptToySource } from "./toy-adapter.mjs";
@@ -43,25 +43,38 @@ export function createToyZip(directory, target) {
   return { totalBytes, zipBytes: zip.byteLength };
 }
 
+// Use the formal CN data only once its own S6 channel has taken over.
+export function readToyChannel(root) {
+  const formal = readPreviewReleasePin(root);
+  const preview = previewChannel(root);
+  if (formal.seasonId === "S6") {
+    if (preview?.seasonId === "S6") throw new Error("Disable the S6 preview before formal cutover");
+    return { ...formal, mode: "cn", name: "formal", pinFile: "config/preview-release.json" };
+  }
+  if ((formal.seasonId ?? "S5") !== "S5" || preview?.seasonId !== "S6") {
+    throw new Error("No active CN S6 channel for Toy");
+  }
+  return { ...preview, mode: "pre", name: "preview" };
+}
+
 export function buildToyRelease({ root = ROOT } = {}) {
   root = realpathSync(root);
-  const channel = previewChannel(root);
-  if (channel?.seasonId !== "S6") throw new Error("Expected the active S6 preview source");
-  const { sourceRevision, source } = preparePreviewSource({ root, mode: "pre", pinFile: channel.pinFile });
-  adaptToySource(source);
+  const channel = readToyChannel(root);
+  const { sourceRevision, source } = preparePreviewSource({ root, mode: channel.mode, pinFile: channel.pinFile });
+  adaptToySource(source, { formal: channel.name === "formal" });
   run(process.execPath, ["scripts/runtime-snapshot.mjs", "data/snapshots/current.json", "public/data/runtime.json", "public/assets/spirits/manifest.json"], source);
   run(process.execPath, ["scripts/build-skill-query-data.mjs"], source);
-  run(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "build", "--config", "config/vite.toy.config.mjs", "--mode", "pre"], source);
-  return packageToyRelease({ root, source, sourceRevision });
+  run(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "build", "--config", "config/vite.toy.config.mjs", "--mode", channel.mode], source);
+  return packageToyRelease({ root, source, sourceRevision, mode: channel.mode });
 }
 
 // The archive produced by Vite contains remote skill icons. Stage the same
 // reviewed local PNG and WebP icons as desktop, leaving the skill data and rules intact.
-export function packageToyRelease({ root = ROOT, source, sourceRevision }) {
+export function packageToyRelease({ root = ROOT, source, sourceRevision, mode }) {
   root = realpathSync(root);
   source = requireInside(path.join(root, "output"), realpathSync(source));
-  const channel = previewChannel(root);
-  if (channel?.seasonId !== "S6" || channel.sourceRevision !== sourceRevision) throw new Error("S6 source changed");
+  const channel = readToyChannel(root);
+  if (channel.mode !== mode || channel.sourceRevision !== sourceRevision) throw new Error("S6 source changed");
   const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   const artifact = path.join(source, "dist/client");
   requirePlainTree(artifact);
@@ -96,8 +109,8 @@ export function packageToyRelease({ root = ROOT, source, sourceRevision }) {
   const localized = prepareDesktopClient(source);
   requirePlainTree(localized);
   cpSync(localized, target, { recursive: true });
-  writeFileSync(path.join(target, "toy-build-info.json"), JSON.stringify({ platform: "bilibili-toy", version, sourceRevision, server: "cn", seasonId: channel.seasonId, channel: "preview" }, null, 2) + "\n", "utf8");
-  const zip = path.join(root, `dist/roco-calculator-toy-cn-s6-preview-${version}.zip`);
+  writeFileSync(path.join(target, "toy-build-info.json"), JSON.stringify({ platform: "bilibili-toy", version, sourceRevision, server: "cn", seasonId: channel.seasonId, channel: channel.name }, null, 2) + "\n", "utf8");
+  const zip = path.join(root, `dist/roco-calculator-toy-cn-s6-${channel.name}-${version}.zip`);
   const sizes = createToyZip(target, zip);
   const result = { version, sourceRevision, source, target, zip, ...sizes };
   writeFileSync(path.join(root, "output/toy-build.json"), JSON.stringify(result, null, 2) + "\n", "utf8");
