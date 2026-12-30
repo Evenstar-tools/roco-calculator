@@ -57,6 +57,8 @@
   gap: 4px; padding-bottom: 3px; background: var(--surface-page);
 }
 @media (max-height: 680px) {
+  .sq .sm-body { padding-bottom: calc(6px + env(safe-area-inset-bottom,0px)); }
+  .sq .sm-toolbar { padding-top: 4px; padding-bottom: 4px; }
   .sm-board .sm-detail { gap: 2px; padding: 4px 7px; }
   .sm-board .sm-pinned { gap: 2px; }
   .sm-board .sm-pinned .sm-head { min-height: 34px; }

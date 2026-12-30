@@ -198,11 +198,8 @@ function Workspace({ ctx, loaded, storage }) {
   const title = { pick: analysisSlot == null ? "选择精灵" : team.members[target] ? "换人候选" : "补位候选", compare: "换人对比", code: "阵容码" }[panel];
 
   return <>
-    <View className={editing && !matchOpen && nameDraft === null ? "sq-head sq-actions" : "sq-head"}>
-      {matchOpen ? <>
-        <Button className="sq-btn" onClick={() => setMatchOpen(false)}>返回</Button>
-        <Text className="sq-strong">队伍对位</Text>
-      </> : nameDraft !== null ? <>
+    {!matchOpen && <View className={editing && nameDraft === null ? "sq-head sq-actions" : "sq-head"}>
+      {nameDraft !== null ? <>
         <Input className="sq-field sq-fit" aria-label="队伍名称" placeholder="队伍名称" value={nameDraft}
           focus confirmType="done" onInput={e => setNameDraft(input(e).slice(0, 24))} onConfirm={rename} />
         <Button className="sq-btn" onClick={() => setNameDraft(null)}>取消</Button>
@@ -232,7 +229,7 @@ function Workspace({ ctx, loaded, storage }) {
           <Button className={"sq-btn" + (continuous ? " sq-on" : "")} aria-label="连续添加"
             aria-pressed={continuous} onClick={() => setContinuous(!continuous)}>{continuous ? "✓ " : ""}连续添加</Button>}
       </>}
-    </View>
+    </View>}
     {(warning || error) && <View className="sq-error sq-row" role="alert">
       <Text className="sq-fit">{error || warning}</Text>
       <Button className="sq-btn" onClick={() => error ? setError("") : save(state, false)}>{error ? "关闭" : "重试"}</Button>
@@ -309,9 +306,7 @@ function Workspace({ ctx, loaded, storage }) {
           onUpdateTeam={next => save(changeTeam(state, next))} />}
       </View>
     </ScrollView>
-    {matchOpen && <ScrollView scrollY className="sq-scroll">
-      <View className="sq-main"><Matchup ctx={ctx} team={team} teams={state.teams} draft={matchDraft} /></View>
-    </ScrollView>}
+    {matchOpen && <Matchup ctx={ctx} team={team} teams={state.teams} draft={matchDraft} onClose={() => setMatchOpen(false)} />}
     {!matchOpen && panel === "member" && spirit && <View className="sq-footer">
       {sides.map(({ side, role, position }, i) => <Button key={side} className={"sq-btn sq-" + (i ? "defender" : "attacker")}
         onClick={() => apply(side)}>代入{position} · {role}</Button>)}

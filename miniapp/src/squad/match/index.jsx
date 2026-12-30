@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Picker, Text, View } from "@tarojs/components";
+import { Button, Picker, ScrollView, Text, View } from "@tarojs/components";
 import { matchup, resistances } from "./model.js";
 import "./index.css";
 import { getSnapshotIndexes } from "../../shared/domain/snapshot-indexes.js";
@@ -68,15 +68,10 @@ function Matrix({ ctx, team, opponent, ownSlot, select, view, setView }) {
     </View>;
   }
   return <>
+    <Text className="sm-note">最高属性倍率{cells.some(r => r.some(v => v.multiplier == null)) ? " · — 暂无结果" : ""}</Text>
+    {skipped > 0 && <Text className="sq-bad">{skipped} 位资料不全，未纳入对位</Text>}
     <View className="sm-board">
       <View className="sm-pinned">
-        <View className="sq-row">
-          <Button className="sq-btn sq-on sq-fit" aria-label="切换攻击方向" onClick={() => setView({ ...view, reverse: !reverse })}>
-            {reverse ? "对手攻 → 我方守" : "我方攻 → 对手守"}　⇄
-          </Button>
-          <Button aria-pressed={wish} aria-label="计入愿力冲击" className={"sq-btn" + (wish ? " sq-on" : "")}
-            onClick={() => setView({ ...view, wish: !wish })}>{wish ? "✓ " : "＋ "}愿力冲击</Button>
-        </View>
         <Details chart={snapshot.typeChart} attacker={attackers[row]} defender={defenders[col]} cell={cells[row][col]}
           expanded={expanded} setExpanded={value => setView({ ...view, expanded: value })} />
         <View className="sm-row"><Text className="sm-head sm-key">攻＼守</Text>
@@ -98,12 +93,10 @@ function Matrix({ ctx, team, opponent, ownSlot, select, view, setView }) {
       </View>)}
     </View>
     </View>
-    <Text className="sm-note">最高属性倍率{cells.some(r => r.some(v => v.multiplier == null)) ? " · — 暂无结果" : ""}</Text>
-    {skipped > 0 && <Text className="sq-bad">{skipped} 位资料不全，未纳入对位</Text>}
   </>;
 }
 
-export default function Matchup({ ctx, team, teams = [], draft }) {
+export default function Matchup({ ctx, team, teams = [], draft, onClose }) {
   const { snapshot, petImages } = ctx;
   const { spirits } = getSnapshotIndexes(snapshot);
   const sources = teams.filter(t => t.members.some(Boolean));
@@ -146,7 +139,7 @@ export default function Matchup({ ctx, team, teams = [], draft }) {
     setOpponent({ name: chosen.name, slot: members.findIndex(Boolean), members: JSON.parse(JSON.stringify(members)) });
     show("");
   }
-  return <>
+  const content = <>
     <View className="sq-row">
       <Text className="sq-strong sq-fit sm-own">我方 · {teamLabel(teams, team)}</Text>
       {previous && !panel ? <Button className="sq-btn sm-undo" onClick={() => {
@@ -189,5 +182,20 @@ export default function Matchup({ ctx, team, teams = [], draft }) {
     <View className="sm-panel" style={{ display: panel ? "none" : "flex" }}>
       <Matrix ctx={ctx} team={team} opponent={opponent} ownSlot={ownSlot} select={select} view={view} setView={setView} />
     </View>
+  </>;
+  return <>
+    <View className="sq-head sm-toolbar">
+      <Button className="sq-btn" onClick={onClose}>返回</Button>
+      {!panel && opponent.members.some(Boolean) ? <>
+        <Button className="sq-btn sq-on sq-fit" aria-label="切换攻击方向" onClick={() => setView({ ...view, reverse: !view.reverse })}>
+          {view.reverse ? "对手攻 → 我方守" : "我方攻 → 对手守"} ⇄
+        </Button>
+        <Button aria-pressed={view.wish} aria-label="计入愿力冲击" className={"sq-btn" + (view.wish ? " sq-on" : "")}
+          onClick={() => setView({ ...view, wish: !view.wish })}>{view.wish ? "✓ " : "＋ "}愿力冲击</Button>
+      </> : <Text className="sq-strong">队伍对位</Text>}
+    </View>
+    <ScrollView scrollY className="sq-scroll">
+      <View className="sq-main sm-body">{content}</View>
+    </ScrollView>
   </>;
 }
