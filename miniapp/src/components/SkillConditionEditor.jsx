@@ -1,6 +1,6 @@
 import { isRandomPower, requiresSkillPower } from "../view-models/skill-filters.js";
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Taro from "@tarojs/taro";
 import { revealAboveResultBar } from "../platform/result-interaction.js";
 import { Button, Input, Text, View } from "@tarojs/components";
@@ -236,6 +236,8 @@ export default function SkillConditionEditor({
   const defaultMode = !staticOnly && savedMode === "panel" ? "panel" : "static";
   const [manualOpen, setManualOpen] = useState(false);
   const [powerMode, setPowerMode] = useState(defaultMode);
+  const powerEdit = useRef(null);
+  const finishPowerEdit = () => { powerEdit.current = null; };
 
   useEffect(() => {
     if (collapsible && manualOpen) return revealAboveResultBar(Taro);
@@ -525,6 +527,8 @@ export default function SkillConditionEditor({
               inputMode="numeric"
               min="0"
               max="9999"
+              onBlur={finishPowerEdit}
+              onConfirm={finishPowerEdit}
               onInput={(event) => {
                 const raw = eventValue(event);
                 const invalidPanel = skill?.name === "广播" && powerMode === "panel" &&
@@ -540,7 +544,7 @@ export default function SkillConditionEditor({
                           value: Math.round(numericValue(event, 0, 9999)),
                         },
                   },
-                });
+                }, powerEdit.current ??= {});
               }}
               type="number"
               value={powerValue}

@@ -81,7 +81,7 @@ test("中毒、灼烧免疫和冻结同时存在时保留真实扣血与击倒�
   const frozen = calculate();
   expect(resultConclusion(frozen.selectedResult)).toBe("冻结击倒");
   expect(battleReport(frozen)).toMatchObject({
-    damage: 57, hpChange: "65 → 8 HP", outcome: "冻结击倒", freezeText: "冻结斩杀线 5%", percentText: "16.8%",
+    damage: 57, hpChange: "65 → 8 HP（斩杀前）", outcome: "冻结击倒", freezeText: "冻结斩杀线 5%", percentText: "16.8%",
   });
   rerender(<ResultBar view={frozen} />);
   expect(screen.getByLabelText("当前伤害结果")).toHaveTextContent("冻结击倒");
@@ -166,6 +166,19 @@ test("四格只显示技能读数，切招更新底栏结论与异常结算，�
   fireEvent.click(within(grid).getByText("飞踢"));
   expect(bar).toHaveTextContent("直接击倒");
   checkMatrix();
+  fireEvent.click(within(grid).getByText("飞踢"));
+  const power = screen.getByLabelText("静态威力");
+  for (const value of ["1", "13", "135"]) fireEvent.input(power, { target: { value } });
+  fireEvent.blur(power);
+  fireEvent.input(power, { target: { value: "150" } });
+  fireEvent.click(screen.getByLabelText("关闭伤害结果"));
+  const undo = screen.getByLabelText("撤回上一步");
+  expect(undo).toHaveTextContent("威力");
+  fireEvent.click(undo);
+  expect(within(grid).getByText("135")).toBeVisible();
+  fireEvent.click(undo);
+  expect(within(grid).getByText("110")).toBeVisible();
+  expect(bar).toHaveTextContent("直接击倒");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
   expect(bar).toHaveTextContent("38 → 11 HP");
   fireEvent.click(screen.getByLabelText("编辑战斗条件"));

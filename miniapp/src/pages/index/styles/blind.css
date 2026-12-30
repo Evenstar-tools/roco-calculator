@@ -323,11 +323,23 @@
   }
 }
 
+/* 形态说明跨头像与名字，给中间换向键留出空隙。等级紧邻 HP，控件保持原高。 */
+.combatant-card--attacker .combatant-card__form-note { margin: 0 21px 0 7px; }
+.combatant-card--defender .combatant-card__form-note { margin: 0 7px 0 21px; }
+.page--compact-demo .duel-level .combatant-card__summary { flex: none; }
+.duel-level .battle-level-control {
+  display: flex; align-items: center; gap: 4px; padding: 6px;
+}
+.duel-level .battle-level-control__stepper { flex: 1; }
+
 /* 五字招名与四位伤害同排时给数字留出独立空间。 */
 @media (max-width: 399px) {
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-right: 5px; }
 }
 @media (max-width: 335px) {
+  .page--compact-demo .workspace--four .skill-slots--matrix .slot-main.slot-extreme { padding-right: 3px; }
+  .slot-main.slot-extreme .skill-picker__meta { gap: 1px; }
+  .slot-extreme .slot-power, .slot-extreme .skill-result-row__percent { letter-spacing: -.6px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__trigger { min-width: 42px; width: 42px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .slot-main { padding-right: 4px; }
   .page--compact-demo .workspace--four .skill-slots--matrix .slot-crowded .skill-picker__name { letter-spacing: -.4px; }

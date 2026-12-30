@@ -53,7 +53,8 @@ describe("reference-first responsive CSS", () => {
 
   test("classic calculation colors do not clear the selected scene or header palette", () => {
     const season = styles["season.css"];
-    expect(appHeaderSource).toContain('aria-label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('aria-label={label} role="switch"');
     for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
       expect(season).toContain(`.page--season-${id}:not(.page--classic-calculator-colors)`);
     }
@@ -130,7 +131,7 @@ describe("reference-first responsive CSS", () => {
       existsSync(resolve(process.cwd(), "src/assets/icons/caret-down.svg")),
     ).toBe(false);
     expect(styles["skills.css"]).toContain("--result-success: #218663");
-    expect(styles["skills.css"]).toContain("--result-warning: #d87500");
+    expect(styles["skills.css"]).toContain("--result-warning: #a14f00");
     expect(styles["skills.css"]).toContain("--result-danger: #d74238");
   });
 

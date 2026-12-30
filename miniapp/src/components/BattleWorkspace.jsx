@@ -17,8 +17,10 @@ import { isPureStatusSkill } from "../shared/domain/skill-status-effects.js";
 import { getSkillEffectInputs } from "../shared/domain/skill-effects.js";
 import { starfallStacksFromMarkSlot } from "../shared/domain/marks.js";
 import { createInitialState } from "../shared/state/defaults.js";
+import { clearChangedTargetPower } from "../shared/domain/calculator-view-model.js";
 import { calculatorReducer } from "../shared/state/reducer.js";
 import {
+  projectBattleLevelHealth,
   rememberSingleSkill,
   selectSingleSkill,
   selectSpirit,
@@ -53,6 +55,7 @@ import { isEnemyStarfallTraitControl } from "../shared/domain/trait-runtime.js";
 import { createResultActions } from "../view-models/result-actions.js";
 import { createShareSummary } from "../view-models/share-summary.js";
 import { createSkillPresentation } from "../view-models/skill-presentation.js";
+import { damagePresentation } from "../shared/domain/result-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
 import { createCombatantView } from "../view-models/combatant.js";
 import CombatantCard from "./CombatantCard.jsx";
@@ -477,6 +480,7 @@ export default function BattleWorkspace({
   }
 
   function setSpirit(side, value) {
+    setEditing(side);
     const initialState = createInitialState(snapshot);
     const preset = configPresetsBySpirit[value];
     const result = selectSpirit(store.getState(), {
@@ -503,8 +507,17 @@ export default function BattleWorkspace({
 
   function setForm(side, spiritId) {
     const current = store.getState();
-    const result = switchBattleForm(current, { side, spiritId, snapshot });
-    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, { label: "形态" });
+    setEditing(side);
+    // 明确选回本体时先退出临时形态，否则 S6 会把同名低阶识别成临时形态的萌化。
+    const { battleForm, ...base } = current.sides[side];
+    const restore = battleForm && spiritId === base.spiritId;
+    const origin = restore ? { ...current, sides: { ...current.sides, [side]: base } } : current;
+    let { state: next } = switchBattleForm(origin, { side, spiritId, snapshot });
+    if (restore) {
+      const projected = projectBattleLevelHealth(next, { side, snapshot, force: true });
+      next = clearChangedTargetPower(current, projected, side, snapshot);
+    }
+    if (next !== current) dispatchWithUndo({ type: "state/replace", value: next }, { label: "形态" });
   }
 
   function resetBattleState(nextState = store.getState()) {
@@ -623,11 +636,12 @@ export default function BattleWorkspace({
     dispatchWithUndo({ polarity, side, type: "mark/update", value });
   }
 
-  function updateDirection(targetDirection, value) {
+  function updateDirection(targetDirection, value, batchToken) {
     // 打开选项、确认技能和查看结果可能指向同一格，空操作不占撤回。
     const current = store.getState().directions[targetDirection];
     if (Object.keys(value).every(key => current[key] === value[key])) return;
     const action = { direction: targetDirection, type: "direction/update", value };
+    const undo = { groupKey: batchToken ? null : actionUndoGroup(action), label: undoLabel(action), batchToken };
     const before = store.getState();
     const side = targetDirection === "forward" ? "attacker" : "defender";
     // 单招槽内的快照优先于方向参数。编辑后同步二者，避免连击和威力晚一招才更新。
@@ -636,10 +650,10 @@ export default function BattleWorkspace({
       const next = rememberSingleSkill(calculatorReducer(before, action), {
         direction: targetDirection, side, snapshot,
       });
-      dispatchWithUndo({ type: "state/replace", value: next.state }, { groupKey: actionUndoGroup(action), label: undoLabel(action) });
+      dispatchWithUndo({ type: "state/replace", value: next.state }, undo);
       return;
     }
-    dispatchWithUndo(action);
+    dispatchWithUndo(action, undo);
   }
 
   function updateNegativeStatusRepeat(value) {
@@ -670,7 +684,7 @@ export default function BattleWorkspace({
     dispatchWithUndo({ type: "state/replace", value: { ...next.state, activeDirection: SIDE_DIRECTIONS[side] } }, { label: "换招" });
   }
 
-  function setFourSkill(side, index, value) {
+  function setFourSkill(side, index, value, undo = { label: "换招" }) {
     const current = state.sides[side].skills.four[index];
     if (typeof value === "string" && getSkill(snapshot, current)?.id === value) return;
     clearReplacedSkillAction(side, "four", index, current, value);
@@ -683,7 +697,7 @@ export default function BattleWorkspace({
       direction: activeDirection,
       value: { selectedDamageSource: "skill", selectedSkillIndex: index },
     });
-    dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, { label: "换招" });
+    dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, undo);
   }
 
   // Transfer the whole slot (including overrides) and keep the same skill selected.
@@ -712,10 +726,16 @@ export default function BattleWorkspace({
   }
 
   useEffect(() => setSwapping(false), [direction, state, activeLayer]);
+  const leftLevel = homeLevelControl("attacker");
+  const rightLevel = homeLevelControl("defender");
+  const levelRow = Boolean(leftLevel || rightLevel);
+  const formRow = Boolean(state.sides.attacker.battleForm || state.sides.defender.battleForm);
   useEffect(() => {
-    if (compactDemo && openRail && state.mode === "four") return revealAboveResultBar(Taro, stageScroll);
+    if (compactDemo && (openRail || levelRow || formRow) && state.mode === "four") {
+      return revealAboveResultBar(Taro, stageScroll);
+    }
     stageScroll.current = null;
-  }, [compactDemo, openRail, direction, state.mode]);
+  }, [compactDemo, openRail, direction, state.mode, levelRow, formRow, swapping]);
 
   function toggleRail(section) {
     const change = () => setOpenRail(openRail === section ? null : section);
@@ -728,7 +748,7 @@ export default function BattleWorkspace({
     if (foldQuick && !quickOpen) toggleRail("quick");
   }
 
-  function updateSelectedSlot(targetDirection, side, value) {
+  function updateSelectedSlot(targetDirection, side, value, batchToken) {
     const index = state.directions[targetDirection].selectedSkillIndex;
     const current = state.sides[side].skills.four[index];
     const entry = current && typeof current === "object"
@@ -745,7 +765,7 @@ export default function BattleWorkspace({
         next.displayedPower = null;
       }
     }
-    setFourSkill(side, index, next);
+    setFourSkill(side, index, next, { label: undoLabel({ type: "direction/update", value }), batchToken });
   }
 
   function reapplyActiveStatusContext(action, context) {
@@ -897,12 +917,12 @@ export default function BattleWorkspace({
     updateDirection(direction, { context });
   }
 
-  function updateSkillDirection(value) {
+  function updateSkillDirection(value, batchToken) {
     if (state.mode === "four") {
-      updateSelectedSlot(direction, activeSide, value);
+      updateSelectedSlot(direction, activeSide, value, batchToken);
       return;
     }
-    updateDirection(direction, value);
+    updateDirection(direction, value, batchToken);
   }
 
   function updateResultActionControl(action, input, value) {
@@ -1203,6 +1223,7 @@ export default function BattleWorkspace({
   }
 
   function setTargetHp(currentHp, healthDirection = direction) {
+    setEditing(healthDirection === "forward" ? "defender" : "attacker");
     const maxHp = calculations[healthDirection].defenderMaxHp;
     const safeHp = Number.isFinite(maxHp)
       ? Math.min(maxHp, Math.max(0, Number(currentHp) || 0))
@@ -1226,7 +1247,7 @@ export default function BattleWorkspace({
     >
       <View className="workspace-layout">
         <View className="workspace-layout__main">
-          <View aria-label="对战对象" className="battle-workspace__duel">
+          <View aria-label="对战对象" className={"battle-workspace__duel" + (levelRow ? " duel-level" : "")}>
             <CombatantCard
               panel={panelsBySide.attacker}
               editing={compactDemo && editSide === "attacker"}
@@ -1239,7 +1260,7 @@ export default function BattleWorkspace({
               identityOnly
               imageUrl={getSpiritImageUrl(petImages, attacker)}
               imageUrls={petImages}
-              levelControl={homeLevelControl("attacker")}
+              levelControl={leftLevel}
               onLevelChange={(value) => setHomeLevel("attacker", value)}
               snapshot={snapshot}
               onParameters={compactDemo ? () => setActiveLayer("parameter-attacker") : undefined}
@@ -1276,7 +1297,7 @@ export default function BattleWorkspace({
               identityOnly
               imageUrl={getSpiritImageUrl(petImages, defender)}
               imageUrls={petImages}
-              levelControl={homeLevelControl("defender")}
+              levelControl={rightLevel}
               onLevelChange={(value) => setHomeLevel("defender", value)}
               snapshot={snapshot}
               onParameters={compactDemo ? () => setActiveLayer("parameter-defender") : undefined}
@@ -1782,6 +1803,7 @@ export default function BattleWorkspace({
       {damageComparisonEnabled && activeLayer === "damage-comparison" && comparisonSource ? <DamageComparisonSheet
         key={damageComparisonSourceKey(comparisonSource)} preferences={comparisonPreferences} onPreferencesChange={setComparisonPreferences}
         snapshot={snapshot} source={comparisonSource} petImages={petImages}
+        statusLoss={damagePresentation(calculation.selectedResult).statusDamage}
         onClose={() => setActiveLayer(null)}
         onImport={(spirit, templateId, selectedSkillIndex, inheritTargetStatuses) => {
           const before = store.getState();

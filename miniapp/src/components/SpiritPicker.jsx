@@ -204,7 +204,7 @@ export default function SpiritPicker({
                     mode="aspectFit"
                     src={imageUrl}
                   />
-                ) : null}
+                ) : <Text className="combatant-card__fallback" aria-hidden="true">{(spirit.fullName ?? spirit.name)?.[0]}</Text>}
                 <View className="spirit-picker__result-copy">
                   <View className="spirit-picker__result-title">
                     <Text className="spirit-picker__result-name">

@@ -86,26 +86,26 @@ export default function BattleEnvironmentEditor({
               ) : null,
             )}
           </View>
+          {weather === "dream" ? (
+            <View className="battle-environment__hint">
+              <Text>持续 {direction.context.weatherTurns || 8} 回合</Text>
+              <Text>先手度相同，慢者先动</Text>
+            </View>
+          ) : weather === "sandstorm" || weather === "blizzard" ? (
+            <Text className="battle-environment__hint">仅作用于相关技能和特性，无通用伤害加成</Text>
+          ) : weather === "rain" ? (
+            <NumericField
+              label="雨天回合"
+              max={8}
+              onChange={(value) => onRainChange(Math.min(
+                8,
+                Math.max(0, Math.floor(value)),
+              ))}
+              suffix="回合"
+              value={rainTurns}
+            />
+          ) : null}
         </View>
-        {weather === "dream" ? (
-          <View className="battle-environment__hint">
-            <Text>持续 {direction.context.weatherTurns || 8} 回合</Text>
-            <Text>先手度相同，慢者先动</Text>
-          </View>
-        ) : weather === "sandstorm" || weather === "blizzard" ? (
-          <Text className="battle-environment__hint">仅作用于相关技能和特性，无通用伤害加成</Text>
-        ) : weather === "rain" ? (
-          <NumericField
-            label="雨天回合"
-            max={8}
-            onChange={(value) => onRainChange(Math.min(
-              8,
-              Math.max(0, Math.floor(value)),
-            ))}
-            suffix="回合"
-            value={rainTurns}
-          />
-        ) : null}
       </View>
     </View>
   );

@@ -139,7 +139,11 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         const spirit = spirits[side.spiritId];
         const src = petImages?.[side.spiritId] ?? spirit?.imageUrl;
         const status = saved?.side === key ? saved : null;
-        return spirit && !side.battleForm ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
+        if (side.battleForm) return <View className="lib-save lib-flex" key={key}>
+          <Text className="lib-note">{position} · {role}为临时形态</Text>
+          <Text className="lib-note">切回{spirit?.fullName}再保存</Text>
+        </View>;
+        return spirit ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
           className="lib-btn lib-save" disabled={!!status && !status.done && !status.retry}
           onClick={status?.retry || (() => save(key))}>
           {src && <SeasonAssetImage className="lib-pet" mode="aspectFit" src={src} aria-hidden="true" />}
@@ -152,7 +156,6 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         </Button> : null;
       })}
     </View>
-    {sides.some(({ side }) => battle.sides[side].battleForm) ? <Text className="lib-note">临时形态请切回原形态后保存。</Text> : null}
     {!!records.length && <>
     <View className="lib-row lib-search">
       <View className="lib-lens" aria-hidden="true" />
@@ -214,6 +217,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
               <Text className="lib-skills" aria-label={battle.mode === "single" ? "单技能模式使用首个已配技能" : "技能"}>
                 {entry.skills.map(slot => skills[slot]?.name ?? "空").join(" / ")}
               </Text>
+              <Text className="lib-note">个体值</Text>
               <View className="lib-stats">{QUICK_STATS.map(key =>
                 <View className="lib-stat" key={key}><Text className="lib-note">{STAT_LABELS[key]}</Text><Text className="lib-stat-value">{entry.displayIvs[key]}</Text></View>
               )}</View>

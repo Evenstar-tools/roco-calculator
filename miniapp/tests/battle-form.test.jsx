@@ -76,6 +76,33 @@ test("真实工作区入口切形态保留状态且可撤回，不写预设", ()
   fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
   expect(store.getState().sides.attacker.battleForm).toEqual(initial.sides.attacker.battleForm);
   expect(createCombatantView(snapshot, store.getState().sides.attacker).spirit.fullName).toBe("奇梦咪");
+  fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
+  fireEvent.click(screen.getByRole("button", { name: "切换形态梦想三三" }));
+  const base = store.getState().sides.attacker;
+  expect(base.battleForm).toBeUndefined();
+  expect(base.s6Turn?.moe ?? 0).toBe(0);
+  expect(base.skills).toEqual(initial.sides.attacker.skills);
+  expect(base.displayIvs).toEqual(initial.sides.attacker.displayIvs);
+  persistence.save(store.getState());
+  const remembered = persistence.load(snapshot).sides.attacker;
+  expect(remembered.battleForm).toBeUndefined();
+  expect(remembered.skills).toEqual(base.skills);
+  expect(onPresetAllocationChange).not.toHaveBeenCalled();
+});
+
+test("旧对局的本体萌化读入不丢层数，只在点选本体时恢复并可撤回", () => {
+  const initial = formState();
+  const spiritId = initial.sides.attacker.spiritId;
+  const legacy = switchBattleForm(initial, { side: "attacker", spiritId, snapshot }).state;
+  const store = createCalculatorStore(snapshot, legacy);
+  render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+  expect(store.getState().sides.attacker.s6Turn.moe).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
+  fireEvent.click(screen.getByRole("button", { name: "切换形态梦想三三" }));
+  expect(store.getState().sides.attacker.battleForm).toBeUndefined();
+  expect(store.getState().sides.attacker.s6Turn.moe).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
+  expect(store.getState().sides.attacker).toEqual(legacy.sides.attacker);
 });
 
 

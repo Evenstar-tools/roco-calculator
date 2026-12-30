@@ -757,6 +757,7 @@ export default function IndexPage({ services }) {
         damageComparisonEnabled={pageState.damageComparisonEnabled === true}
         onDamageComparisonChange={changeDamageComparisonEnabled}
         commonConfigCount={pageState.configLibrary.entries.length}
+        configLibrary={pageState.configLibrary}
         commonPresetCount={EXPANDED_COMMON_SPIRIT_CONFIG.entries.length}
         commonConfigStatus={
           pageState.configLibrary.commonConfig?.bundleId

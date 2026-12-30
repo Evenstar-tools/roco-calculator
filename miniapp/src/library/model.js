@@ -1,7 +1,7 @@
 import { createRuntimeTaro } from "../services/runtime-taro.js";
 import { MINIAPP_VERSION } from "../version.js";
 import { createStorageAdapter } from "../services/storage-adapter.js";
-import { configEntrySignature, configPresetsBySpirit, MINIAPP_CONFIG_LIBRARY_KEY, parseBundledConfigLibrary } from "../state/config-library.js";
+import { bundled, configPresetsBySpirit, MINIAPP_CONFIG_LIBRARY_KEY, parseBundledConfigLibrary } from "../state/config-library.js";
 import { MINIAPP_FAVORITES_KEY } from "../state/favorites.js";
 import { getSnapshotIndexes } from "../shared/domain/snapshot-indexes.js";
 import { getNature, STAT_LABELS } from "../shared/domain/natures.js";
@@ -24,10 +24,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const MAX_BYTES = 5 * 1024 * 1024;
 const maxEntries = 2000;
 
-export function bundled(library, entry) {
-  const signature = library.commonConfig.entrySignatures[entry.spiritId];
-  return Boolean(signature && signature === configEntrySignature(entry));
-}
+export { bundled };
 
 function asEntry(side, snapshot) {
   const { spiritId, displayIvs } = side;
@@ -118,7 +115,7 @@ export function differences(snapshot, old, entry) {
     if (a !== b) result.push(label + " " + format(a) + " → " + format(b));
   }
   compare("性格", old.natureId, entry.natureId, id => getNature(id).name);
-  for (const [key, label] of Object.entries(STAT_LABELS)) compare(label, old.displayIvs[key], entry.displayIvs[key]);
+  for (const [key, label] of Object.entries(STAT_LABELS)) compare(label + "个体", old.displayIvs[key], entry.displayIvs[key]);
   entry.skills.forEach((id, i) => compare("技能" + (i + 1), old.skills[i] ?? null, id, value => skills[value]?.name ?? "空"));
   const controls = new Map();
   for (const role of ["attacker", "defender"]) {

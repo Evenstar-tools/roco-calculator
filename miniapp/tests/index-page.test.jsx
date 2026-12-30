@@ -948,7 +948,7 @@ describe("IndexPage", () => {
       expect(services.configLibraryRepository.commit).toHaveBeenCalledTimes(1);
       expect(services.configLibraryRepository.commit.mock.calls[0][2].alsoFavorite).toBe(false);
     });
-    expect(screen.getByText(/当前 1 只，已是最新/u)).toBeInTheDocument();
+    expect(screen.getByText(/整包 \d+ 只 · 本机常用 0 · 个人 1/u)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PVP热门配置已更新" }))
       .toBeDisabled();
     expect(Taro.showToast).toHaveBeenCalledWith(expect.objectContaining({

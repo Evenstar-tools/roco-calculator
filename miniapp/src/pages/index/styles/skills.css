@@ -1676,7 +1676,7 @@
 
 .result-bar {
   --result-success: #218663;
-  --result-warning: #d87500;
+  --result-warning: #a14f00;
   --result-danger: #d74238;
   display: grid;
   min-width: 0;

@@ -145,11 +145,6 @@ export default function CombatantCard({
               种族值待确认
             </Text>
           ) : null}
-          {configuration?.battleForm ? (
-            <Text className="combatant-card__form-note">
-              {spirit?.battleFormTraitRetained ? `特性沿用：${spirit.traitName}` : "本场形态 · 配置已保留"}
-            </Text>
-          ) : null}
         </View>
         {spirit && !identityOnly ? (
           <FavoriteButton
@@ -159,6 +154,11 @@ export default function CombatantCard({
           />
         ) : null}
       </View>
+      {configuration?.battleForm ? (
+        <Text className="combatant-card__form-note">
+          {spirit?.battleFormTraitRetained ? `特性沿用：${spirit.traitName}` : "本场形态 · 保留配置"}
+        </Text>
+      ) : null}
       {panel ? (
         <View className="duel-stats">
           {Number.isFinite(health?.defenderMaxHp) ? (

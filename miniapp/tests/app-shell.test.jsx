@@ -318,6 +318,7 @@ describe("miniapp shell", () => {
     render(
       <AppHeader
         commonConfigCount={213}
+        commonPresetCount={213}
         commonConfigStatus="current"
         dataVersion="data-v1"
         onImportCommonConfig={onImportCommonConfig}
@@ -330,7 +331,7 @@ describe("miniapp shell", () => {
     });
     expect(updatedButton).toBeDisabled();
     expect(updatedButton).toHaveTextContent("已更新");
-    expect(updatedButton).toHaveTextContent("当前 213 只");
+    expect(updatedButton).toHaveTextContent("整包 213 只 · 本机常用 213 · 个人 0");
     fireEvent.click(updatedButton);
     expect(onImportCommonConfig).not.toHaveBeenCalled();
   });
