@@ -242,7 +242,35 @@ const S6_THEME_INTRO = Object.freeze({
     ? { ...item, title: "S6 赛季主题", description: "换上创意园与幻晶龙炎，计算仍使用 S5 数据。" } : item),
 });
 
+const S6_LIVE_INTRO = Object.freeze({
+  ...S6_THEME_INTRO,
+  items: S6_THEME_INTRO.items.map(item => item.id === "theme"
+    ? { ...item, description: "可单独切换赛季装扮，计算数据跟随当前入口。" } : item),
+});
+
 export const USER_RELEASE_NOTES = Object.freeze([
+  createRelease({
+    version: "v2.3.24",
+    date: "2026.12.30",
+    seasonId: "S6",
+    title: "S6「共绘祈愿」国服更新",
+    whatsNew: S6_LIVE_INTRO,
+    summaryHighlights: [
+      "国服计算器切换到 S6。资料以公告为准，待复核的规则仍会标明。",
+      "选宠时更容易分清同名形态，战果栏直接显示余血或击倒。",
+      "从原抢先入口打开的对局会转到国服，保留链接里的配置。",
+    ],
+    features: [
+      "国服使用 S6 精灵、技能和特性，更新 96 张形态头像。S5 奇遇性格计算已下线。",
+      "精简模式可以连续换招、对调攻守并查看结算。展开详情可核对各段伤害。",
+      "国际服继续使用 S3季中数据，国服切季不改变国际服队伍。",
+    ],
+    fixes: [
+      "修正部分技能切换后残留的威力条件，收起战果时仍可辨认冻结等特殊结算。",
+      "调整手机上的选宠、个体配点和承伤对比，减少长名称与操作按钮互相遮挡。",
+      "精灵查询和斩杀线不再列出未实装的圣龙阿布。",
+    ],
+  }),
   createRelease({
     version: "v2.3.21",
     date: "2026.12.27",

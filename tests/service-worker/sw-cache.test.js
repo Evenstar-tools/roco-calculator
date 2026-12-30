@@ -600,21 +600,24 @@ describe("service worker cache policy", () => {
       expect(harness.cacheApi.put).not.toHaveBeenCalled();
     });
 
-  test("navigation prefers the latest page and only falls back to the cached shell offline", async () => {
-    const cachedResponse = new Response("old-page");
-    const networkResponse = new Response("new-page");
-    const harness = createHarness({
-      cached: { "/": cachedResponse },
-      fetchImpl: vi.fn(async () => networkResponse),
-    });
-    const event = dispatchFetch(harness.listeners.fetch, "/", { mode: "navigate" });
+  test.each(["/", "/cn/?from=old", "/dianlu/", "/en/"])(
+    "navigation revalidates the HTTP-cached shell %s after the worker takes over",
+    async (path) => {
+      const cachedResponse = new Response("old-page");
+      const networkResponse = new Response("new-page");
+      const fetchImpl = vi.fn(async (_input, options) =>
+        options?.cache === "no-cache" ? networkResponse : new Response("stale HTML within max-age"));
+      const harness = createHarness({ cached: { [path]: cachedResponse }, fetchImpl });
+      const event = dispatchFetch(harness.listeners.fetch, path, { mode: "navigate" });
 
-    await expect(event.responsePromise).resolves.toBe(networkResponse);
-    expect(harness.cacheApi.put).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "https://calculator.test/" }),
-      expect.anything(),
-    );
-  });
+      await expect(event.responsePromise).resolves.toBe(networkResponse);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(harness.cacheApi.put).toHaveBeenCalledWith(
+        expect.objectContaining({ url: "https://calculator.test" + path }),
+        expect.anything(),
+      );
+    },
+  );
 
   test.each(["/tools/s5-nature/matchup-ui.mjs", "/tools/s5-nature/matchup.css", "/tools/s5-nature/data/catalog.json"])(
     "S5 %s waits for the online revision instead of mixing cached resources with new HTML", async (path) => {

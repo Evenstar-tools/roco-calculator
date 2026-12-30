@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.21-20261227-counter";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.24-20261230-cn";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
@@ -574,8 +574,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (event.request.mode === "navigate") {
+    // A newly activated worker can otherwise cache a still-fresh HTML document
+    // from the previous season, whose hashed scripts no longer exist.
+    const revalidate = ["reload", "no-store"].includes(event.request.cache)
+      ? undefined : { cache: "no-cache" };
     event.respondWith(
-      networkFirst(event.request, navigationFallbacks(url.pathname)).then(
+      networkFirst(event.request, navigationFallbacks(url.pathname), revalidate).then(
         (response) => response ?? Response.error(),
       ),
     );

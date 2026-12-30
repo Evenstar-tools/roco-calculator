@@ -6,7 +6,8 @@ import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
 import { toyPageBase, toyResourceBase } from "../../platforms/toy/runtime/toy-location.js";
 import { adaptToyDocuments } from "../../scripts/toy-adapter.mjs";
-import { createToyZip } from "../../scripts/build-toy-release.mjs";
+import { configurePreview } from "../../scripts/season-preview.mjs";
+import { createToyZip, readToyChannel } from "../../scripts/build-toy-release.mjs";
 
 const fixtures = [];
 function fixture() {
@@ -27,6 +28,30 @@ afterEach(() => {
 });
 
 describe("Toy subpath deployment regressions", () => {
+  test("uses the active S6 channel and fails closed on missing or duplicate sources", () => {
+    const root = fixture();
+    const revision = "a".repeat(40);
+    const preview = "b".repeat(40);
+    const writePin = (file, seasonId, sourceRevision) => {
+      put(root, "config/" + file, JSON.stringify({ schemaVersion: 1, seasonId, sourceRevision }));
+    };
+    put(root, "edgeone.json", JSON.stringify({ redirects: [], rewrites: [] }, null, 2));
+    writePin("preview-release.json", undefined, revision);
+    configurePreview(root, "S6", preview);
+    expect(readToyChannel(root)).toMatchObject({
+      mode: "pre", name: "preview", pinFile: "config/season-preview.json", sourceRevision: preview,
+    });
+    writePin("preview-release.json", "S6", revision);
+    expect(() => readToyChannel(root)).toThrow("Disable the S6 preview");
+    configurePreview(root, "S6", null);
+    expect(readToyChannel(root)).toMatchObject({
+      mode: "cn", name: "formal", pinFile: "config/preview-release.json", sourceRevision: revision,
+    });
+    writePin("preview-release.json", "S5", revision);
+    configurePreview(root, "S6", null);
+    expect(() => readToyChannel(root)).toThrow("No active CN S6 channel");
+  });
+
   test("keeps nested entry navigation in its Toy, independently of the CDN asset host", () => {
     expect(toyPageBase("https://www.bilibili.com/toy/roco-test_v1/dianlu/index.html?tool=deer#state"))
       .toBe("https://www.bilibili.com/toy/roco-test_v1/");
