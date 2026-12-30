@@ -80,6 +80,11 @@ describe("single skill result row", () => {
     expect(trigger).toHaveTextContent("反击150");
     expect(screen.getByRole("button", { name: /^查看听桥伤害 94 16\.3% HP/u }))
       .toHaveTextContent("9416.3%");
+    expect(trigger).not.toHaveClass("slot-extreme");
+    rerender(slot({ skillId: bridge.id, skillName: bridge.name, reflectedPower: 9999,
+      hpPercent: 28225.8, totalDamage: 131532, status: "exact" }));
+    expect(trigger).toHaveClass("slot-extreme");
+    expect(trigger).toHaveTextContent("28225.8%");
     rerender(slot(undefined));
     expect(trigger).toHaveTextContent("防御辅助");
   });
