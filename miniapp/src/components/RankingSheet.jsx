@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button as NativeButton, Input, Picker, ScrollView, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { ELEMENT_TYPES } from "../shared/domain/type-chart.js";
+import { rankingSnapshot } from "../ranking/forms.js";
 import { createDurabilityRanking, selectDurabilityRanking, getDurabilityMultipliers, STANDARD_DURABILITY_TEMPLATES } from "../shared/features/team-ability/domain/durability-ranking.js";
 import { SPEED_TARGET_PROFILES } from "../shared/features/team-ability/domain/speed-targets.js";
 import { createSpeedTargetCatalog, selectSpeedRanking, speedQuery, speedReference, speedBadge, RANKING_METRIC_LABELS, multiplierSummary, multiplierTone } from "../shared/features/team-ability/domain/ranking-tools.js";
@@ -95,7 +96,8 @@ function Tune() {
   return <View className="ranking-tune" aria-hidden="true"><View className="ranking-slider" /><View className="ranking-slider ranking-slider--back" /></View>;
 }
 
-export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImages = {}, filters }) {
+export default function RankingSheet({ kind, onClose, onTrial, snapshot: source, petImages = {}, filters }) {
+  const snapshot = useMemo(() => rankingSnapshot(source), [source]);
   const [queryMode, setQueryMode] = useState(() => {
     if (filters?.queryMode && filters.queryMode !== "auto") return filters.queryMode;
     return filters?.query && speedQuery(filters.query).kind === "text" ? "text" : "actual";
@@ -199,7 +201,7 @@ export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImag
     <View className="ranking-sheet__heading">
       <Text>{detail ? "榜单配置详情" : speed ? "速度线排行" : "耐久排行"}</Text>
       <View className="ranking-inline">
-        {speed && !detail && !more && onTrial ? <Button onClick={() => onTrial(locateSpeed)} aria-label="速度档位试算">查档位</Button> : null}
+        {speed && !detail && !more && onTrial ? <Button onClick={() => onTrial(locateSpeed, snapshot)} aria-label="速度档位试算">查档位</Button> : null}
         <Button className={detail || more ? "" : "ranking-x"} aria-label={detail || more ? "返回" : "关闭"}
           onClick={() => detail ? setDetail(null) : more ? setMore(false) : onClose()}>{detail || more ? "返回" : "×"}</Button>
       </View>

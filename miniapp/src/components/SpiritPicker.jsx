@@ -9,6 +9,7 @@ import {
 import ElementIcon from "./ElementIcon.jsx";
 import EntityChangeHint from "./EntityChangeHint.jsx";
 import { getBattleFormChoices } from "../shared/domain/battle-form.js";
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
 
 const SIDE_LABELS = {
   attacker: "攻击方",
@@ -53,12 +54,13 @@ export default function SpiritPicker({
     [spirits],
   );
   const selected = spirits.find((spirit) => spirit.id === value);
-  const family = onFormChange ? getBattleFormChoices(spirits, formSide) : [];
+  const family = onFormChange ? getBattleFormChoices(spirits, formSide)
+    .filter(spirit => !isSpiritDiscoveryHidden(spirit)) : [];
   const choosingForm = !query.trim() && family.length > 1;
   const favorites = useMemo(() => {
     if (!open || !favoriteIds.length) return [];
     const ids = new Set(favoriteIds);
-    return spirits.filter((spirit) => ids.has(spirit.id));
+    return spirits.filter((spirit) => ids.has(spirit.id) && !isSpiritDiscoveryHidden(spirit));
   }, [favoriteIds, open, spirits]);
   const results = choosingForm ? family : query.trim()
     ? searchSpiritsWithFavorites(index, query, favoriteIds)
@@ -204,7 +206,7 @@ export default function SpiritPicker({
                     mode="aspectFit"
                     src={imageUrl}
                   />
-                ) : <Text className="combatant-card__fallback" aria-hidden="true">{(spirit.fullName ?? spirit.name)?.[0]}</Text>}
+                ) : null}
                 <View className="spirit-picker__result-copy">
                   <View className="spirit-picker__result-title">
                     <Text className="spirit-picker__result-name">

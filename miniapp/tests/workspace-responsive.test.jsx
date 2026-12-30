@@ -283,7 +283,8 @@ describe("responsive battle workspace", () => {
     tap("切换计算方向");
     tap("编辑战斗条件");
     const dialog = within(screen.getByRole("dialog", { name: "战斗条件" }));
-    expect(dialog.queryByRole("button", { name: "雷暴" })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "雷鸣" }));
+    expect(dialog.getByText("开启负面状态结算后，引电 +1 层")).toBeVisible();
     fireEvent.input(dialog.getByLabelText("目标当前生命"), { target: { value: "71" } });
     tap("雨天");
     tap("霞光梦境");

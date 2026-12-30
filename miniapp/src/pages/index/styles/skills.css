@@ -1357,10 +1357,6 @@
   white-space: nowrap;
 }
 
-.battle-environment__weather-button--wide {
-  grid-column: 1 / -1;
-}
-
 .battle-environment__weather-button::after,
 .battle-marks__tab::after,
 .condition-section__toggle::after {
@@ -1676,7 +1672,7 @@
 
 .result-bar {
   --result-success: #218663;
-  --result-warning: #a14f00;
+  --result-warning: #d87500;
   --result-danger: #d74238;
   display: grid;
   min-width: 0;

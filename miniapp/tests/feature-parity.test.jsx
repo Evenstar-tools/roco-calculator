@@ -228,7 +228,7 @@ describe("mini-program desktop feature parity", () => {
       .toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "防守方灼烧层数增加" }))
       .not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "雷暴" }));
+    fireEvent.click(screen.getByRole("button", { name: "雷鸣" }));
     expect(store.getState().directions.forward.context.weatherThunder).toBe(true);
     expect(store.getState().directions.reverse.context.weatherThunder).toBe(true);
   });

@@ -1,4 +1,5 @@
 import { createInitialState } from "../shared/state/defaults.js";
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
 import { selectSingleSkill, rememberSingleSkill } from "../shared/state/calculator-session.js";
 import { getTraitView } from "../shared/domain/calculator-view-model.js";
 import { NATURES } from "../shared/domain/natures.js";
@@ -188,7 +189,8 @@ export function createAiCalculatorService(snapshot) {
       if (spirit && kind !== "skill") fail("invalid_parameters", "spiritId仅用于限定可学技能查询");
       const learnset = spirit && snapshot.learnsets?.find(entry => entry.spiritId === spirit.id);
       const entries = kind === "spirit" ? snapshot.spirits : kind === "skill" ? snapshot.skills : snapshot.traits ?? [];
-      const matches = entries.filter(entry => (!spirit || learnset?.skillIds?.includes(entry.id)) &&
+      const matches = entries.filter(entry => (kind !== "spirit" || !isSpiritDiscoveryHidden(entry)) &&
+        (!spirit || learnset?.skillIds?.includes(entry.id)) &&
         [entry.id, ...namesOf(entry)].some(name => String(name).toLowerCase().includes(search)));
       return {
         status: "ok", kind, query, total: matches.length, truncated: matches.length > limit,

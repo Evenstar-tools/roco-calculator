@@ -47,8 +47,7 @@ export function battleReport(view) {
     lethal, exact, outcome, fallen,
     label: fallen ? "理论伤害" : status ? "合计" : result.damage === null ? "无扣血" : "伤害",
     percentText: Number.isFinite(percent) && result.damage !== null ? `${percent.toFixed(1)}%` : "",
-    hpChange: Number.isFinite(hp) && Number.isFinite(after)
-      ? `${hp} → ${after} HP${result.freezeLethal ? "（斩杀前）" : ""}` : "",
+    hpChange: Number.isFinite(hp) && Number.isFinite(after) ? `${hp} → ${after} HP` : "",
     split: status ? [row.totalDamage > 0 ? `直伤 ${row.totalDamage}` : "", `${label} ${result.statusDamage}`].filter(Boolean).join(" + ") : "",
     freezeText: result.freezePercent > 0 ? `冻结斩杀线 ${result.freezePercent}%` : "",
   };

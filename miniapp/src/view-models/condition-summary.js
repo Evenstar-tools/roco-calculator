@@ -4,7 +4,7 @@ import { currentWeather } from "../shared/state/weather.js";
 export const WEATHER_LABELS = {
   none: "无天气",
   rain: "雨天",
-  thunder: "雷暴",
+  thunder: "雷鸣",
   sandstorm: "沙暴",
   blizzard: "暴风雪",
   dream: "霞光梦境",
@@ -74,7 +74,6 @@ export function createConditionSummary({
 
   const weather = currentWeather(context);
   if (weather === "rain") labels.push(`雨天 ${Math.floor(context.weatherRainTurns)} 回合`);
-  else if (weather === "thunder") labels.push("雷鸣");
   else if (weather !== "none") labels.push(WEATHER_LABELS[weather]);
   if (includeHealth && directionState.currentHp !== null && directionState.currentHp !== undefined) {
     labels.push(`目标 HP ${Math.max(0, Number(directionState.currentHp) || 0)}`);

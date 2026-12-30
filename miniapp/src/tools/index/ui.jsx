@@ -3,6 +3,7 @@ import { Button, Input, Picker, Text, View } from "@tarojs/components";
 import { createSpiritSearchIndex } from "../models/search-index.js";
 import { skillMatchesQuery } from "../models/query.js";
 import { hasCompleteRaceStats } from "../../shared/domain/stat.js";
+import { isSpiritDiscoveryHidden } from "../../shared/domain/spirit-discovery.js";
 import ElementIcon from "../../components/ElementIcon.jsx";
 
 export function Action({ children, active, onClick, disabled, kind = "", label }) {
@@ -56,7 +57,8 @@ export function SkillLabel({ skill }) {
 }
 export function Finder({ snapshot, skills, onPick, onClose, placeholder, except = [] }) {
   const [q, set] = useState("");
-  const index = useMemo(() => skills ? null : createSpiritSearchIndex(snapshot.spirits.filter(s => hasCompleteRaceStats(s.raceStats))), [snapshot, skills]);
+  const index = useMemo(() => skills ? null : createSpiritSearchIndex(snapshot.spirits.filter(s =>
+    !isSpiritDiscoveryHidden(s) && hasCompleteRaceStats(s.raceStats))), [snapshot, skills]);
   const rows = skills ? searchSkills(skills, q) : index.search(q, 800);
   return <View>
     <View className="rt-row"><Search placeholder={placeholder} value={q} onChange={set} />

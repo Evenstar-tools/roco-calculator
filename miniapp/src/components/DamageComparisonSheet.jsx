@@ -3,11 +3,11 @@ import SkillIcon from "./SkillIcon.jsx";
 import { Button, Input, Picker, ScrollView, Slider, Text, View } from "@tarojs/components";
 import { getNature } from "../shared/domain/natures.js";
 import { resolveBattleSpirit } from "../shared/domain/battle-form.js";
-import { NEGATIVE_STATUS_DEFINITIONS } from "../shared/domain/negative-status.js";
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
 import { getDamageComparisonTargetStatuses } from "../shared/domain/skill-damage-ranking.js";
 import { useDamageComparison } from "../shared/features/damage-comparison/useDamageComparison.js";
 import { openDamageExport } from "../services/library-bridge.js";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 function DamageRange({ value, onChange, open, onToggle }) {
   const legacy = { all: [0, 125], half: [0, 50], survive: [0, 100], ko: [100, 125] };
@@ -42,7 +42,7 @@ function Choice({ label, value, options, onChange, title, icon }) {
   </Picker>;
 }
 
-function DamageDetail({ row, model, onImport, cleared }) {
+function DamageDetail({ row, model, onImport }) {
   const [open, setOpen] = useState(false);
   const { panelStats: stats, remainingHp, spirit } = row;
   const description = model.templateDescription(row);
@@ -66,13 +66,15 @@ function DamageDetail({ row, model, onImport, cleared }) {
       <Text className="dc-note">{model.loadoutDescription(row)}</Text>
     </View> : null}
     <Text className="dc-note">榜单未计防守特性，代入后按实战复算</Text>
-    {!!cleared && <Text className="dc-note">{cleared}</Text>}
     <Button className="dc-button dc-primary" onClick={() => onImport(spirit, model.templateId, model.selectedSkillIndex, model.inheritTargetStatuses)}>代入{spirit.fullName}复算</Button>
   </View>;
 }
 
-export default function DamageComparisonSheet({ snapshot, source, petImages = {}, statusLoss, preferences, onPreferencesChange, onClose, onImport }) {
-  const model = useDamageComparison(snapshot, source, preferences, onPreferencesChange);
+export default function DamageComparisonSheet({ snapshot, source, petImages = {}, preferences, onPreferencesChange, onClose, onImport }) {
+  const candidates = useMemo(() => ({
+    ...snapshot, spirits: Object.freeze(snapshot.spirits.filter(spirit => !isSpiritDiscoveryHidden(spirit))),
+  }), [snapshot]);
+  const model = useDamageComparison(candidates, source, preferences, onPreferencesChange);
   const [rangeOpen, setRangeOpen] = useState(false);
   const showFilters = () => {
     setRangeOpen(false);
@@ -90,13 +92,6 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
   const { sourceSide } = model.selection;
   const caster = resolveBattleSpirit(snapshot, source.state.sides[sourceSide]);
   const sourcePortrait = petImages[caster?.id] ?? caster?.imageUrl;
-  const target = sourceSide === "attacker" ? "defender" : "attacker";
-  const removed = Object.entries(source.state.negativeStatuses?.[target] ?? {})
-    .filter(([key, count]) => count > 0 && (key !== "freeze" || !model.inheritTargetStatuses))
-    .map(([key]) => NEGATIVE_STATUS_DEFINITIONS[key]?.label);
-  if (!model.inheritTargetStatuses && getDamageComparisonTargetStatuses(source.state, source.direction).starfall) removed.push("星陨");
-  const cleared = removed.length ? (statusLoss > 0 ? `本局回合末扣 ${statusLoss} HP，榜单未计` : "榜单不计回合末扣血")
-    + `。代入将清除目标的${removed.join("、")}` : "";
   const alternativeSkill = model.selection.options.find(({ index, skill }) => index !== model.selectedSkillIndex && ["physical", "magical", "dual"].includes(skill.category));
   return <View className="dc-sheet" role="dialog" aria-modal="true" aria-label="承伤对比">
     <View className="dc-heading"><Text className="dc-title">承伤对比</Text>
@@ -132,7 +127,7 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
       <Text className="dc-note">{model.scopeDescription}</Text>
       {model.gainSummary ? <Text className="dc-note">增益来源：{model.gainSummary}</Text> : null}
     </View> : null}
-    <View className="dc-summary dc-count"><Text>{model.loading ? `正在计算 ${model.progress?.completed ?? 0}/${snapshot.spirits.length}` : `${model.rows.length} 只 · 目标满血`}
+    <View className="dc-summary dc-count"><Text>{model.loading ? `正在计算 ${model.progress?.completed ?? 0}/${candidates.spirits.length}` : `${model.rows.length} 只 · 目标满血`}
       {inherited.starfall > 0 ? ` · 星陨 ${inherited.starfall} 层` : ""}
       {inherited.freeze > 0 ? ` · 冻结 ${inherited.freeze} 层` : ""}</Text>
       {!model.filtersOpen ? <Choice label="切换耐久模板" title={templateTitle} value={model.templateId} options={templates} onChange={model.setTemplateId} /> : null}
@@ -171,7 +166,7 @@ export default function DamageComparisonSheet({ snapshot, source, petImages = {}
               <Text className="dc-note">{expanded && !row.lethal ? `承伤 ${row.damage} HP` : outcome}</Text>
             </View>
           </Button>
-          {expanded ? <DamageDetail row={row} model={model} onImport={onImport} cleared={cleared} /> : null}
+          {expanded ? <DamageDetail row={row} model={model} onImport={onImport} /> : null}
         </View>;
       })}
     </ScrollView>

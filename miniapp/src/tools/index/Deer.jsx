@@ -8,7 +8,7 @@ import { DEER_NAMES, DEFENSE_TEMPLATES, createDeerSetup, deerVariantsFor, create
 import { switchSpirit } from "../models/deer-config.js";
 import { Action, Finder, Field, Select, Tabs, stats } from "./ui.jsx";
 
-const weather = [["none", "无天气"], ["rain", "雨天"], ["thunder", "雷暴"], ["sandstorm", "沙尘暴"], ["blizzard", "暴风雪"], ["dream", "霞光梦境"]];
+const weather = [["none", "无天气"], ["rain", "雨天"], ["thunder", "雷鸣"], ["sandstorm", "沙尘暴"], ["blizzard", "暴风雪"], ["dream", "霞光梦境"]];
 const natures = NATURES.map(item => [item.id, item.name]);
 const stages = Array.from({ length: 199 }, (_, i) => [i - 99, String(i - 99)]);
 const line = count => count == null ? "—" : count + " 层";

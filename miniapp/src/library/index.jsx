@@ -96,7 +96,8 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         const changes = differences(snapshot, old, entry);
         if (!changes.length && !bundled(configLibrary, old)) { notify({ side, text: "已是最新", done: true }); return; }
         const content = changes.length ? changes.join("\n") : "与常用配置相同，保存为个人配置？";
-        if (!(await Taro.showModal({ title: "更新" + name + "配置", content, confirmText: "保存" }))?.confirm) return;
+        const position = side === "attacker" ? "左侧" : "右侧";
+        if (!(await Taro.showModal({ title: "用" + position + "覆盖" + name + "配置？", content, confirmText: "覆盖" }))?.confirm) return;
       }
       commit(updateEntries(current, { upsert: [entry] }), "已保存", { side });
     } catch (error) { notify(error.message || "保存失败"); }
@@ -139,11 +140,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         const spirit = spirits[side.spiritId];
         const src = petImages?.[side.spiritId] ?? spirit?.imageUrl;
         const status = saved?.side === key ? saved : null;
-        if (side.battleForm) return <View className="lib-save lib-flex" key={key}>
-          <Text className="lib-note">{position} · {role}为临时形态</Text>
-          <Text className="lib-note">切回{spirit?.fullName}再保存</Text>
-        </View>;
-        return spirit ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
+        return spirit && !side.battleForm ? <Button key={key} aria-label={`${status?.retry ? "重试" : ""}保存${position} · ${role}${spirit.fullName}`}
           className="lib-btn lib-save" disabled={!!status && !status.done && !status.retry}
           onClick={status?.retry || (() => save(key))}>
           {src && <SeasonAssetImage className="lib-pet" mode="aspectFit" src={src} aria-hidden="true" />}
@@ -156,6 +153,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
         </Button> : null;
       })}
     </View>
+    {sides.some(({ side }) => battle.sides[side].battleForm) ? <Text className="lib-note">临时形态请切回原形态后保存。</Text> : null}
     {!!records.length && <>
     <View className="lib-row lib-search">
       <View className="lib-lens" aria-hidden="true" />

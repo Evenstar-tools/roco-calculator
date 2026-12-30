@@ -120,7 +120,7 @@ test("switches between static and panel power overrides and restores automatic c
   });
   expect(onDirectionChange).toHaveBeenLastCalledWith({
     overrides: { powerOverride: { mode: "panel", value: 175 } },
-  }, expect.any(Object));
+  });
 
   rerender(
     <SkillConditionEditor
@@ -173,7 +173,7 @@ test("allows manual static power without editable cost for a partially known S4 
       basePower: undefined,
       powerOverride: { mode: "static", value: 90 },
     },
-  }, expect.any(Object));
+  });
 });
 
 test("edits Bug Chirp final hits while preserving the Warm-up bonus", () => {

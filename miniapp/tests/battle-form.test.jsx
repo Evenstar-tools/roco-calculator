@@ -76,35 +76,73 @@ test("真实工作区入口切形态保留状态且可撤回，不写预设", ()
   fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
   expect(store.getState().sides.attacker.battleForm).toEqual(initial.sides.attacker.battleForm);
   expect(createCombatantView(snapshot, store.getState().sides.attacker).spirit.fullName).toBe("奇梦咪");
-  fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
-  fireEvent.click(screen.getByRole("button", { name: "切换形态梦想三三" }));
-  const base = store.getState().sides.attacker;
-  expect(base.battleForm).toBeUndefined();
-  expect(base.s6Turn?.moe ?? 0).toBe(0);
-  expect(base.skills).toEqual(initial.sides.attacker.skills);
-  expect(base.displayIvs).toEqual(initial.sides.attacker.displayIvs);
-  persistence.save(store.getState());
-  const remembered = persistence.load(snapshot).sides.attacker;
-  expect(remembered.battleForm).toBeUndefined();
-  expect(remembered.skills).toEqual(base.skills);
-  expect(onPresetAllocationChange).not.toHaveBeenCalled();
 });
 
-test("旧对局的本体萌化读入不丢层数，只在点选本体时恢复并可撤回", () => {
-  const initial = formState();
-  const spiritId = initial.sides.attacker.spiritId;
-  const legacy = switchBattleForm(initial, { side: "attacker", spiritId, snapshot }).state;
-  const store = createCalculatorStore(snapshot, legacy);
+
+test.each([
+  ["迪莫", "圣火迪莫", "点燃", ["光", "火"]],
+  ["阿布", "超能阿布", "圣龙的守护", ["龙"]],
+])("保留配置切换 %s → %s 使用所选精灵特性和系别，萌化退阶才沿用", (low, high, traitName, types) => {
+  const initialState = createProductInitialState(snapshot);
+  const side = "attacker";
+  const start = selectSpirit(initialState, { initialState, side, snapshot, spiritId: spirit(low).id }).state;
+  const store = createCalculatorStore(snapshot, start);
   render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
-  expect(store.getState().sides.attacker.s6Turn.moe).toBeGreaterThan(0);
-  fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
-  fireEvent.click(screen.getByRole("button", { name: "切换形态梦想三三" }));
-  expect(store.getState().sides.attacker.battleForm).toBeUndefined();
-  expect(store.getState().sides.attacker.s6Turn.moe).toBe(0);
-  fireEvent.click(screen.getByRole("button", { name: /撤回上一步/ }));
-  expect(store.getState().sides.attacker).toEqual(legacy.sides.attacker);
+  const choose = name => {
+    fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
+    fireEvent.click(screen.getByRole("button", { name: "切换形态" + name }));
+  };
+  choose(high);
+  const active = () => createCombatantView(snapshot, store.getState().sides.attacker).spirit;
+  expect(active()).toMatchObject({ fullName: high, traitName, types });
+  expect(screen.queryByText(/特性沿用/)).toBeNull();
+  expect(store.getState().sides.attacker.skills).toEqual(start.sides.attacker.skills);
+  expect(store.getState().sides.attacker.displayIvs).toEqual(start.sides.attacker.displayIvs);
+  expect(createDirectionTraitViews(snapshot, store.getState(), "forward").attacker.name).toBe(traitName);
+  const shared = decodeSharePayload(encodeSharePayload(store.getState()), snapshot);
+  expect(createCombatantView(snapshot, shared.sides.attacker).spirit).toMatchObject({ fullName: high, traitName, types });
+  choose(low);
+  expect(active()).toMatchObject({ fullName: low, traitName, types, battleFormTraitRetained: true });
+  expect(screen.getByText("特性沿用：" + traitName)).toBeVisible();
+  fireEvent.click(screen.getByLabelText("撤回上一步"));
+  expect(active().fullName).toBe(high);
 });
 
+test("古齿帝牙退到冰晶古齿虎仍按骑士誓言行动，撤回后复原", () => {
+  const initialState = createProductInitialState(snapshot);
+  const side = "attacker";
+  const start = selectSpirit(initialState, { initialState, side, snapshot, spiritId: spirit("古齿帝牙").id }).state;
+  const store = createCalculatorStore(snapshot, start);
+  render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+  fireEvent.click(screen.getByRole("button", { name: "攻击方宠物摘要" }));
+  fireEvent.click(screen.getByRole("button", { name: "切换形态冰晶古齿虎" }));
+  const row = store.getState().sides.attacker;
+  expect(row.s6Turn.moe).toBeGreaterThan(0);
+  expect(createCombatantView(snapshot, row).spirit).toMatchObject({ fullName: "冰晶古齿虎", traitName: "骑士誓言" });
+  expect(createDirectionTraitViews(snapshot, store.getState(), "forward").attacker.name).toBe("骑士誓言");
+  fireEvent.click(screen.getByLabelText("撤回上一步"));
+  expect(store.getState().sides.attacker).toEqual(start.sides.attacker);
+});
+
+test("旧档和分享码仍保留隐藏精灵，空搜收藏与手动搜索不提供该项", () => {
+  const initialState = createProductInitialState(snapshot);
+  const hidden = spirit("圣龙阿布");
+  const old = selectSpirit(initialState, { initialState, snapshot, side: "attacker", spiritId: hidden.id }).state;
+  const values = new Map();
+  const persistence = createPersistence({ storage: { get: k => values.get(k), set: (k, v) => values.set(k, v), remove: k => values.delete(k) } });
+  persistence.save(old);
+  const restored = persistence.load(snapshot);
+  expect(restored.sides.attacker.spiritId).toBe(hidden.id);
+  expect(decodeSharePayload(encodeSharePayload(restored), snapshot).sides.attacker.spiritId).toBe(hidden.id);
+  render(<SpiritPicker side="attacker" spirits={snapshot.spirits} value={hidden.id}
+    favoriteIds={[hidden.id, spirit("阿布").id]} onChange={vi.fn()} open />);
+  expect(screen.queryByText("圣龙阿布")).toBeNull();
+  expect(screen.getByText("阿布")).toBeVisible();
+  fireEvent.input(screen.getByLabelText("搜索攻击方宠物"), { target: { value: "阿布" } });
+  expect(screen.queryByText("圣龙阿布")).toBeNull();
+  expect(screen.getByText("超能阿布")).toBeVisible();
+  expect(screen.getByText("武斗酷猫（陪伴阿布的样子）")).toBeVisible();
+});
 
 test("形态记忆默认关闭，开启后区分攻守，关闭时清除，写入失败不误报", () => {
   const store = new Map();

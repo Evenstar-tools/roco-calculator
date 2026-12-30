@@ -40,14 +40,13 @@ export default function BattleEnvironmentEditor({
   onCurrentHpChange,
   onRainChange,
   onWeatherChange,
-  showThunder = false,
+  negativeStatusEnabled = false,
 }) {
   const rainTurns = Math.max(
     0,
     Math.floor(Number(direction.context?.weatherRainTurns) || 0),
   );
   const weather = currentWeather(direction.context);
-  const thunderVisible = showThunder || weather === "thunder";
   const selectWeather = (value) => {
     if (onWeatherChange) onWeatherChange(value);
     else if (value === "none" || value === "rain") onRainChange(value === "none" ? 0 : rainTurns || 8);
@@ -68,29 +67,29 @@ export default function BattleEnvironmentEditor({
         <View className="battle-environment__weather">
           <Text className="battle-environment__label">天气</Text>
           <View className="battle-environment__weather-choices">
-            {Object.entries(WEATHER_LABELS).map(([value, label]) =>
-              value !== "thunder" || thunderVisible ? (
-                <Button
-                  key={value}
-                  aria-label={label}
-                  aria-pressed={weather === value}
-                  className={[
-                    "battle-environment__weather-button",
-                    weather === value && "battle-environment__weather-button--active",
-                    value === "dream" && !thunderVisible && "battle-environment__weather-button--wide",
-                  ].filter(Boolean).join(" ")}
-                  onClick={() => selectWeather(value)}
-                >
-                  {value === "none" ? "无" : label}
-                </Button>
-              ) : null,
-            )}
+            {Object.entries(WEATHER_LABELS).map(([value, label]) => (
+              <Button
+                key={value}
+                aria-label={label}
+                aria-pressed={weather === value}
+                className={weather === value
+                  ? "battle-environment__weather-button battle-environment__weather-button--active"
+                  : "battle-environment__weather-button"}
+                onClick={() => selectWeather(value)}
+              >
+                {value === "none" ? "无" : label}
+              </Button>
+            ))}
           </View>
           {weather === "dream" ? (
             <View className="battle-environment__hint">
               <Text>持续 {direction.context.weatherTurns || 8} 回合</Text>
               <Text>先手度相同，慢者先动</Text>
             </View>
+          ) : weather === "thunder" ? (
+            <Text className="battle-environment__hint">
+              {negativeStatusEnabled ? "结算时引电 +1 层" : "开启负面状态结算后，引电 +1 层"}
+            </Text>
           ) : weather === "sandstorm" || weather === "blizzard" ? (
             <Text className="battle-environment__hint">仅作用于相关技能和特性，无通用伤害加成</Text>
           ) : weather === "rain" ? (

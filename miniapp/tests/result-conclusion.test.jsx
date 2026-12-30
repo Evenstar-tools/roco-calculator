@@ -81,7 +81,7 @@ test("中毒、灼烧免疫和冻结同时存在时保留真实扣血与击倒�
   const frozen = calculate();
   expect(resultConclusion(frozen.selectedResult)).toBe("冻结击倒");
   expect(battleReport(frozen)).toMatchObject({
-    damage: 57, hpChange: "65 → 8 HP（斩杀前）", outcome: "冻结击倒", freezeText: "冻结斩杀线 5%", percentText: "16.8%",
+    damage: 57, hpChange: "65 → 8 HP", outcome: "冻结击倒", freezeText: "冻结斩杀线 5%", percentText: "16.8%",
   });
   rerender(<ResultBar view={frozen} />);
   expect(screen.getByLabelText("当前伤害结果")).toHaveTextContent("冻结击倒");
@@ -141,6 +141,9 @@ test("过充电主卡、编辑值和聚能撤回同步，手动静态值优先�
   fireEvent.click(screen.getByRole("button", { name: /威力与连击/u }));
   fireEvent.input(screen.getByLabelText("静态威力"), { target: { value: "87" } });
   expect(meta()).toHaveTextContent("静态威力 87");
+  fireEvent.blur(screen.getByLabelText("静态威力"));
+  fireEvent.input(screen.getByLabelText("静态威力"), { target: { value: "102" } });
+  expect(meta()).toHaveTextContent("静态威力 102");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
   expect(meta()).toHaveTextContent("威力 95");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
@@ -175,9 +178,8 @@ test("四格只显示技能读数，切招更新底栏结论与异常结算，�
   const undo = screen.getByLabelText("撤回上一步");
   expect(undo).toHaveTextContent("威力");
   fireEvent.click(undo);
-  expect(within(grid).getByText("135")).toBeVisible();
-  fireEvent.click(undo);
   expect(within(grid).getByText("110")).toBeVisible();
+  expect(undo).toHaveTextContent("选招");
   expect(bar).toHaveTextContent("直接击倒");
   fireEvent.click(screen.getByLabelText("撤回上一步"));
   expect(bar).toHaveTextContent("38 → 11 HP");

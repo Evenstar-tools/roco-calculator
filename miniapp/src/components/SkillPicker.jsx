@@ -140,7 +140,6 @@ export default function SkillPicker({
   const activeCategory = categoryOptions.find((option) =>
     option.key === category
   ) ?? categoryOptions[0];
-  const searchOnly = choices.length > 0 && !categoryOptions[0].count;
   const scrollTarget = useMemo(() => {
     if (!filteredChoices.length) return undefined;
     const target = category === "all" && !query.trim() && selected
@@ -253,7 +252,6 @@ export default function SkillPicker({
             slot.className,
             compact ? "slot-main" : "single-main",
             compact && (displayed?.name?.length > 4 || slot.wide) ? "slot-wide" : "",
-            compact && slot.percentLength >= 7 ? "slot-extreme" : "",
             compact && displayed?.name?.length <= 4 && slot.damageLength < 4 ? "slot-regular" : "",
             compact && slot.nonDamage ? "slot-support" : "",
           ].filter(Boolean).join(" ")}
@@ -291,7 +289,7 @@ export default function SkillPicker({
                 <Text className="skill-picker__sheet-count">
                   {query.trim()
                     ? category === "all"
-                      ? `${searchOnly ? "全库 " : ""}${filteredChoices.length} 项匹配`
+                      ? `${filteredChoices.length} 项匹配`
                       : `${activeCategory.label} ${filteredChoices.length} 项`
                     : displayed?.name ? `已选 ${displayed.name}` : "空位"}
                 </Text>
@@ -305,7 +303,7 @@ export default function SkillPicker({
                 ×
               </Button>
             </View>
-            {!searchOnly && <View
+            <View
               aria-label="技能分类"
               className="skill-picker__categories"
               role="group"
@@ -333,7 +331,7 @@ export default function SkillPicker({
                   </Button>
                 );
               })}
-            </View>}
+            </View>
             <View className="skill-picker__search-wrap">
               <View className="skill-picker__search-field">
                 <Image
@@ -355,7 +353,7 @@ export default function SkillPicker({
                     const height = Number(event?.detail?.height);
                     setKeyboardHeight(Number.isFinite(height) && height > 0 ? height : 0);
                   }}
-                  placeholder={searchOnly ? "全库搜索技能名、系别或拼音" : "搜索技能名、系别或拼音"}
+                  placeholder="搜索技能名、系别或拼音"
                   type="text"
                   value={query}
                 />
@@ -436,13 +434,11 @@ export default function SkillPicker({
               ) : (
                 <View className="skill-picker__empty">
                   <Text>
-                    {searchOnly && !query.trim()
-                      ? "暂无本体技能清单，可输入名称从全库换招"
-                      : choices.length
+                    {choices.length
                       ? "当前筛选无结果"
                       : "当前宠物没有可用技能数据"}
                   </Text>
-                  {query.trim() || category !== "all" ? (
+                  {choices.length ? (
                     <Button
                       className="skill-picker__clear"
                       hoverClass="button-hover"

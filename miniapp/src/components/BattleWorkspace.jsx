@@ -17,10 +17,8 @@ import { isPureStatusSkill } from "../shared/domain/skill-status-effects.js";
 import { getSkillEffectInputs } from "../shared/domain/skill-effects.js";
 import { starfallStacksFromMarkSlot } from "../shared/domain/marks.js";
 import { createInitialState } from "../shared/state/defaults.js";
-import { clearChangedTargetPower } from "../shared/domain/calculator-view-model.js";
 import { calculatorReducer } from "../shared/state/reducer.js";
 import {
-  projectBattleLevelHealth,
   rememberSingleSkill,
   selectSingleSkill,
   selectSpirit,
@@ -55,7 +53,6 @@ import { isEnemyStarfallTraitControl } from "../shared/domain/trait-runtime.js";
 import { createResultActions } from "../view-models/result-actions.js";
 import { createShareSummary } from "../view-models/share-summary.js";
 import { createSkillPresentation } from "../view-models/skill-presentation.js";
-import { damagePresentation } from "../shared/domain/result-presentation.js";
 import { getSkill, getSkillChoices } from "../view-models/skills.js";
 import { createCombatantView } from "../view-models/combatant.js";
 import CombatantCard from "./CombatantCard.jsx";
@@ -450,9 +447,26 @@ export default function BattleWorkspace({
     });
   }, [store, quickUndoEnabled]);
 
+  // 同一格重复手填都撤回该招自动威力。聚能、连击、HP 和其他格的配置不变。
+  function automaticPowerState(current) {
+    const reset = { powerOverride: null, displayedPower: null, basePower: null, powerMode: "base" };
+    const side = activeSide;
+    if (current.mode === "single") {
+      const base = calculatorReducer(current, { type: "direction/update", direction, value: { overrides: reset } });
+      return rememberSingleSkill(base, { direction, side, snapshot }).state;
+    }
+    const index = current.directions[direction].selectedSkillIndex;
+    const entry = current.sides[side].skills.four[index];
+    if (!entry || typeof entry === "string") return current;
+    return calculatorReducer(current, { type: "side/set-four-skill", side, index,
+      value: { ...entry, powerMode: "base", displayedPower: null, basePowerOverride: null,
+        overrides: { ...entry.overrides, ...reset } } });
+  }
+
   function recordQuickUndo(options = {}) {
     if (quickUndoEnabled) {
-      quickUndoHistoryRef.current.record(store.getState(), options);
+      const current = store.getState();
+      quickUndoHistoryRef.current.record(options.batchToken ? automaticPowerState(current) : current, options);
       setQuickUndoDepth(quickUndoHistoryRef.current.size());
     }
   }
@@ -508,16 +522,10 @@ export default function BattleWorkspace({
   function setForm(side, spiritId) {
     const current = store.getState();
     setEditing(side);
-    // 明确选回本体时先退出临时形态，否则 S6 会把同名低阶识别成临时形态的萌化。
-    const { battleForm, ...base } = current.sides[side];
-    const restore = battleForm && spiritId === base.spiritId;
-    const origin = restore ? { ...current, sides: { ...current.sides, [side]: base } } : current;
-    let { state: next } = switchBattleForm(origin, { side, spiritId, snapshot });
-    if (restore) {
-      const projected = projectBattleLevelHealth(next, { side, snapshot, force: true });
-      next = clearChangedTargetPower(current, projected, side, snapshot);
-    }
-    if (next !== current) dispatchWithUndo({ type: "state/replace", value: next }, { label: "形态" });
+    const result = switchBattleForm(current, { side, spiritId, snapshot });
+    if (result.state !== current) dispatchWithUndo({ type: "state/replace", value: result.state }, {
+      label: result.state.sides[side].s6Turn?.moe ? "萌化" : "换宠",
+    });
   }
 
   function resetBattleState(nextState = store.getState()) {
@@ -629,7 +637,7 @@ export default function BattleWorkspace({
     dispatchWithUndo({
       type: "state/replace",
       value: updateGlobalWeather(store.getState(), value).state,
-    });
+    }, { label: "天气" });
   }
 
   function setMark(side, polarity, value) {
@@ -729,7 +737,7 @@ export default function BattleWorkspace({
   const leftLevel = homeLevelControl("attacker");
   const rightLevel = homeLevelControl("defender");
   const levelRow = Boolean(leftLevel || rightLevel);
-  const formRow = Boolean(state.sides.attacker.battleForm || state.sides.defender.battleForm);
+  const formRow = Boolean(attacker?.battleFormTraitRetained || defender?.battleFormTraitRetained);
   useEffect(() => {
     if (compactDemo && (openRail || levelRow || formRow) && state.mode === "four") {
       return revealAboveResultBar(Taro, stageScroll);
@@ -917,7 +925,10 @@ export default function BattleWorkspace({
     updateDirection(direction, { context });
   }
 
-  function updateSkillDirection(value, batchToken) {
+  function updateSkillDirection(value) {
+    const batchToken = Object.hasOwn(value.overrides ?? {}, "powerOverride")
+      ? [direction, state.mode === "four" ? activeDirectionState.selectedSkillIndex : "single", selectedSkill?.id].join(":")
+      : null;
     if (state.mode === "four") {
       updateSelectedSlot(direction, activeSide, value, batchToken);
       return;
@@ -1660,7 +1671,7 @@ export default function BattleWorkspace({
                 onCurrentHpChange={setTargetHp}
                 onRainChange={setGlobalRain}
                 onWeatherChange={setGlobalWeather}
-                showThunder={negativeStatusEnabled}
+                negativeStatusEnabled={negativeStatusEnabled}
               />
               {!compactDemo ? (
                 <ActiveAbilityStageBar
@@ -1803,7 +1814,6 @@ export default function BattleWorkspace({
       {damageComparisonEnabled && activeLayer === "damage-comparison" && comparisonSource ? <DamageComparisonSheet
         key={damageComparisonSourceKey(comparisonSource)} preferences={comparisonPreferences} onPreferencesChange={setComparisonPreferences}
         snapshot={snapshot} source={comparisonSource} petImages={petImages}
-        statusLoss={damagePresentation(calculation.selectedResult).statusDamage}
         onClose={() => setActiveLayer(null)}
         onImport={(spirit, templateId, selectedSkillIndex, inheritTargetStatuses) => {
           const before = store.getState();

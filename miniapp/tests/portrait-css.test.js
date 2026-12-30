@@ -131,7 +131,7 @@ describe("reference-first responsive CSS", () => {
       existsSync(resolve(process.cwd(), "src/assets/icons/caret-down.svg")),
     ).toBe(false);
     expect(styles["skills.css"]).toContain("--result-success: #218663");
-    expect(styles["skills.css"]).toContain("--result-warning: #a14f00");
+    expect(styles["skills.css"]).toContain("--result-warning: #d87500");
     expect(styles["skills.css"]).toContain("--result-danger: #d74238");
   });
 

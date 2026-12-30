@@ -56,7 +56,7 @@ it("保留家族搜索、途径和四招交集，错拼与取消均可恢复", (
   expect(screen.getByText("＋ 技能")).toBeVisible();
 });
 
-it("更换精灵恢复原检索，详情反查可回，未收录区别于无匹配", () => {
+it("更换精灵恢复原检索，详情反查可回，未公开的圣龙阿布不进候选", () => {
   render(<Skills loadCatalog={loadCatalog} />);
   tap("精灵查技能");
   type("火神");
@@ -68,9 +68,14 @@ it("更换精灵恢复原检索，详情反查可回，未收录区别于无匹�
   tap("‹ 更换精灵");
   expect(screen.getByRole("textbox")).toHaveValue("火神");
   type("圣龙阿布");
-  tap("圣龙阿布");
-  expect(screen.getByText("该形态的可学技能暂未收录")).toBeVisible();
-  expect(screen.queryByText("查精灵")).toBeNull();
+  expect(screen.queryByText("圣龙阿布")).toBeNull();
+  type("阿布");
+  expect(screen.getByText("阿布")).toBeVisible();
+  type("超能阿布");
+  expect(screen.getByText("超能阿布")).toBeVisible();
+  for (const id of ["S5", "S6"]) {
+    expect(querySpiritFamilies(loadCatalog().getSeason(id), { query: "圣龙阿布" })).toEqual([]);
+  }
 });
 
 it("精灵逐形态求交，缺任一招、途径不同或未收录均不进榜", () => {

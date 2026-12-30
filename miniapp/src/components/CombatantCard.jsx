@@ -154,9 +154,9 @@ export default function CombatantCard({
           />
         ) : null}
       </View>
-      {configuration?.battleForm ? (
+      {configuration?.s6Turn?.moe && spirit?.battleFormTraitRetained ? (
         <Text className="combatant-card__form-note">
-          {spirit?.battleFormTraitRetained ? `特性沿用：${spirit.traitName}` : "本场形态 · 保留配置"}
+          特性沿用：{spirit.traitName}
         </Text>
       ) : null}
       {panel ? (
