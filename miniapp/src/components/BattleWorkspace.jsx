@@ -7,7 +7,7 @@ import {
 } from "react";
 import Taro from "@tarojs/taro";
 import { Button, Text, View } from "@tarojs/components";
-import { restoreResultContext } from "../platform/result-interaction.js";
+import { collapseStages, restoreResultContext, revealAboveResultBar } from "../platform/result-interaction.js";
 import { encodeSharePayloadWithMeta } from "../share/payload.js";
 import {
   applyBattleActivation,
@@ -214,6 +214,7 @@ export default function BattleWorkspace({
   const [actionFeedback, setActionFeedback] = useState(null);
   const [swapping, setSwapping] = useState(false);
   const [stagesOpen, setStagesOpen] = useState(false);
+  const stageScroll = useRef(null);
   const [quickUndoDepth, setQuickUndoDepth] = useState(0);
   const quickUndoHistoryRef = useRef(createUndoHistory({
     coalesceMs: 400,
@@ -706,6 +707,9 @@ export default function BattleWorkspace({
   }
 
   useEffect(() => setSwapping(false), [direction, state, activeLayer]);
+  useEffect(() => {
+    if (compactDemo && stagesOpen && state.mode === "four") return revealAboveResultBar(Taro, stageScroll);
+  }, [compactDemo, stagesOpen, state.mode]);
 
   function updateSelectedSlot(targetDirection, side, value) {
     const index = state.directions[targetDirection].selectedSkillIndex;
@@ -1338,7 +1342,9 @@ export default function BattleWorkspace({
                 ))}
               </View>
               <Button className="rail-stage" aria-label="调整攻防层数" aria-expanded={stagesOpen}
-                onClick={() => setStagesOpen(open => !open)} hoverClass="button-hover">
+                onClick={() => stagesOpen
+                  ? collapseStages(Taro, stageScroll, () => setStagesOpen(false))
+                  : setStagesOpen(true)} hoverClass="button-hover">
                 攻 {activeDirectionState.overrides?.attackLevelStage ?? 0} · 防 {activeDirectionState.overrides?.defenseLevelStage ?? 0}
                 <Text aria-hidden="true" className={stagesOpen ? "fold-mark is-up" : "fold-mark"} />
               </Button>

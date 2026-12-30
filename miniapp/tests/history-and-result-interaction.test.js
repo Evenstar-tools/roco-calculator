@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import {
   RESULT_TRIGGER_ID,
   skillNoteGap,
-  revealPowerEditor,
+  revealAboveResultBar,
+  collapseStages,
   restoreResultContext,
 } from "../src/platform/result-interaction.js";
 import {
@@ -146,10 +147,11 @@ describe("result interaction platform adapter", () => {
     expect(gap(405)).toBe(0);
   });
 
-  test("reveals only a covered power editor and ignores a late read after collapse", () => {
+  test("底栏遮住展开项才滚动，折叠时保留用户自己调整的位置", () => {
     let read;
     const query = {
       select: () => query,
+      selectAll: () => query,
       selectViewport: () => query,
       boundingClientRect() {},
       scrollOffset() {},
@@ -162,7 +164,7 @@ describe("result interaction platform adapter", () => {
     };
     const measure = (bottom) => read([{ bottom }, { top: 670 }, { scrollTop: 44 }]);
 
-    const close = revealPowerEditor(platform);
+    const close = revealAboveResultBar(platform);
     measure(651.55);
     expect(platform.pageScrollTo).not.toHaveBeenCalled();
     measure(695.55);
@@ -170,6 +172,24 @@ describe("result interaction platform adapter", () => {
     close();
     measure(700);
     expect(platform.pageScrollTo).toHaveBeenCalledOnce();
+
+    const stageScroll = { current: null };
+    const stage = (bottom, sorted = false) => {
+      const dispose = revealAboveResultBar(platform, stageScroll);
+      const slots = [{}, {}, {}, { bottom }];
+      read([sorted ? [] : slots, sorted ? slots : [], { top: 396 }, { scrollTop: 0 }]);
+      collapseStages(platform, stageScroll, dispose);
+    };
+    stage(396);
+    expect(platform.pageScrollTo).toHaveBeenCalledOnce();
+    stage(428);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 38, duration: 0 });
+    read([{ scrollTop: 38 }]);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 0, duration: 0 });
+    stage(425, true);
+    read([{ scrollTop: 62 }]);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 35, duration: 0 });
+    expect(stageScroll.current).toBeNull();
   });
 
   test("restores WeApp context with a stable selector and announcement", () => {

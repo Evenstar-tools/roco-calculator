@@ -2,7 +2,7 @@ import { isRandomPower, requiresSkillPower } from "../view-models/skill-filters.
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
 import { useEffect, useState } from "react";
 import Taro from "@tarojs/taro";
-import { revealPowerEditor } from "../platform/result-interaction.js";
+import { revealAboveResultBar } from "../platform/result-interaction.js";
 import { Button, Input, Text, View } from "@tarojs/components";
 import { ConditionField } from "./ConditionField.jsx";
 import {
@@ -238,7 +238,7 @@ export default function SkillConditionEditor({
   const [powerMode, setPowerMode] = useState(defaultMode);
 
   useEffect(() => {
-    if (collapsible && manualOpen) return revealPowerEditor(Taro);
+    if (collapsible && manualOpen) return revealAboveResultBar(Taro);
   }, [collapsible, manualOpen]);
 
   useEffect(() => {
