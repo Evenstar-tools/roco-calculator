@@ -12,6 +12,7 @@ import { activeTeam, addToEmpty, applyMember, availableCandidates, canRestore, c
 import Exchange from "./exchange/index.jsx";
 import { Analysis, Candidate, Editor, Portrait, SearchList } from "./panels.jsx";
 import Matchup from "./match/index.jsx";
+import { slotLabel, teamLabel } from "./labels.js";
 import "../styles/tokens.css";
 import "./index.css";
 
@@ -32,7 +33,6 @@ export default function SquadPage() {
 }
 
 const nameOf = s => s?.fullName ?? s?.name ?? "数据待更新";
-const slotName = s => nameOf(s).replace(/（([^（）]+?)(?:附近)?的样子）$/u, "·$1");
 const input = event => event.detail?.value ?? event.target?.value ?? "";
 const newQuery = () => ({ text: "", type: "", page: 0 });
 const initialAnalysis = { mode: "弱点", expanded: "" };
@@ -68,6 +68,8 @@ function Workspace({ ctx, loaded, storage }) {
     [snapshot, team.members, shortlist.ids]);
   const target = analysisSlot ?? team.slot;
   const occupied = team.members.flatMap((m, i) => m ? [i] : []);
+  const firstEmpty = team.members.findIndex(m => !m);
+  const labels = state.teams.map(t => teamLabel(state.teams, t));
   const pickOrigin = analysisSlot === null ? "member" : "analysis";
 
   function show(next) { training.current = null; setMoving(false); setPanel(next); setError(""); setNameDraft(null); }
@@ -98,7 +100,8 @@ function Workspace({ ctx, loaded, storage }) {
   function browseCandidates(resist = "", slot) {
     const fallback = member ? team.slot : occupied[0];
     if (fallback == null) return;
-    setAnalysisSlot(slot ?? fallback);
+    setContinuous(false);
+    setAnalysisSlot(resist && firstEmpty >= 0 ? firstEmpty : slot ?? fallback);
     setQuery({ ...newQuery(), resist, pool: !resist && candidates.length ? "候选" : "全部" });
     show("pick");
   }
@@ -128,13 +131,19 @@ function Workspace({ ctx, loaded, storage }) {
     if (slot !== team.slot) save(changeTeam(state, { slot }), false);
     show("member");
   }
+  function findMember(id, except = -1) {
+    return team.members.findIndex((m, i) => i !== except && m?.spiritId === id);
+  }
   function propose(next, from) {
     if (!next || currentState.current !== state) return;
     const slot = from === "pick" ? target : team.slot;
-    if (from === "pick" && team.members.some(m => m?.spiritId === next.spiritId)) return;
+    if (findMember(next.spiritId, from === "pick" ? -1 : slot) >= 0) return;
     if (team.members[slot]) {
       setCandidate({ team, slot, member: next, from, origin: from === "pick" ? pickOrigin : "member" });
       show("compare");
+    } else if (from === "pick" && analysisSlot != null) {
+      update({ ...changeMember({ ...team, slot }, next), slot });
+      show("analysis");
     } else if (from === "pick" && continuous) {
       const patch = addToEmpty(team, next);
       if (!patch) return;
@@ -167,7 +176,7 @@ function Workspace({ ctx, loaded, storage }) {
     if (tapIndex === 0) addTeam(emptyTeam("队伍 " + (state.teams.length + 1)));
     if (tapIndex === 1) addTeam({ ...team, name: team.name + " 副本" });
     if (tapIndex === 2) setNameDraft(team.name);
-    if (tapIndex === 3 && (await Taro.showModal({ title: "删除队伍", content: "删除「" + team.name + "」？",
+    if (tapIndex === 3 && (await Taro.showModal({ title: "删除队伍", content: "删除「" + labels[state.active] + "」？",
       confirmText: "删除", confirmColor: "#c93732" })).confirm) {
       const teams = state.teams.filter((_, i) => i !== state.active);
       save({ teams: teams.length ? teams : [emptyTeam("队伍 1")], active: Math.max(0, state.active - 1) });
@@ -186,7 +195,7 @@ function Workspace({ ctx, loaded, storage }) {
     });
   }
   const back = () => show(panel === "compare" ? candidate.from : panel === "pick" ? pickOrigin : "member");
-  const title = { pick: analysisSlot == null ? "选择精灵" : "换人候选", compare: "换人对比", code: "阵容码" }[panel];
+  const title = { pick: analysisSlot == null ? "选择精灵" : team.members[target] ? "换人候选" : "补位候选", compare: "换人对比", code: "阵容码" }[panel];
 
   return <>
     <View className={editing && !matchOpen && nameDraft === null ? "sq-head sq-actions" : "sq-head"}>
@@ -199,9 +208,9 @@ function Workspace({ ctx, loaded, storage }) {
         <Button className="sq-btn" onClick={() => setNameDraft(null)}>取消</Button>
         <Button className="sq-btn sq-primary" disabled={!nameDraft.trim()} onClick={rename}>保存</Button>
       </> : editing ? <>
-        <View className="sq-name"><Picker mode="selector" range={state.teams.map(t => t.name)}
+        <View className="sq-name"><Picker mode="selector" range={labels}
           value={state.active} onChange={e => { save({ ...state, active: Number(e.detail.value) }); show("member"); }}>
-          <View className="sq-title"><Text className="sq-cut">{team.name}</Text><Text>⌄</Text></View>
+          <View className="sq-title"><Text className="sq-cut">{labels[state.active]}</Text><Text>⌄</Text></View>
         </Picker></View>
         <Button className="sq-btn" onClick={manage}>管理</Button>
         <Button className="sq-btn sq-code" aria-label="阵容码" onClick={() => { setCode(""); show("code"); }}>
@@ -213,10 +222,10 @@ function Workspace({ ctx, loaded, storage }) {
         <Button className="sq-btn" onClick={back}>返回</Button>
         <Text className="sq-strong">{title}</Text>
         {panel === "pick" && analysisSlot != null ?
-          <View className="sq-fit"><Picker mode="selector" aria-label="选择换下队员"
-            range={occupied.map(i => (i + 1) + "位 · " + nameOf(spirits[team.members[i].spiritId]))}
-            value={occupied.indexOf(target)} onChange={e => setAnalysisSlot(occupied[Number(e.detail.value)])}>
-            <View className="sq-choice sq-target"><Text className="sq-cut">换下 {target + 1}位 · {nameOf(spirits[team.members[target].spiritId])}</Text>⌄</View>
+          <View className="sq-fit"><Picker mode="selector" aria-label={firstEmpty >= 0 ? "选择补入或换下位置" : "选择换下队员"}
+            range={team.members.map((m, i) => (i + 1) + "位 · " + (m ? nameOf(spirits[m.spiritId]) : "空位"))}
+            value={target} onChange={e => setAnalysisSlot(Number(e.detail.value))}>
+            <View className="sq-choice sq-target"><Text className="sq-cut">{team.members[target] ? "换下" : "补入"} {target + 1}位 · {team.members[target] ? nameOf(spirits[team.members[target].spiritId]) : "空位"}</Text>⌄</View>
           </Picker></View> :
           panel !== "code" && <Text className="sq-secondary sq-fit">第 {panel === "compare" ? candidate.slot + 1 : team.slot + 1} 位</Text>}
         {panel === "pick" && analysisSlot == null && !member &&
@@ -240,7 +249,7 @@ function Workspace({ ctx, loaded, storage }) {
                 onClick={() => chooseSlot(i)}>
                 <Text className="sq-num">{i + 1}</Text>
                 {m ? <><Portrait spirit={s} petImages={petImages} />
-                  <Text className="sq-cut">{slotName(s)}</Text></> : <Text className="sq-plus">＋</Text>}
+                  <Text className="sq-cut">{slotLabel(nameOf(s))}</Text></> : <Text className="sq-plus">＋</Text>}
               </Button>;
             })}
           </View>
@@ -275,14 +284,16 @@ function Workspace({ ctx, loaded, storage }) {
               {sides.map(({ side, role, position }) => {
                 const config = battle.sides[side];
                 const pet = spirits[config.spiritId];
-                return <Button className="sq-btn sq-copy" key={side} aria-label={`复制${role} · ${position}${nameOf(pet)}`}
+                const taken = findMember(config.spiritId, team.slot);
+                const hint = taken < 0 ? "" : `已在${taken + 1}位`;
+                return <Button className="sq-btn sq-copy" key={side} disabled={taken >= 0} aria-label={`复制${role} · ${position}${nameOf(pet)}${hint}`}
                   onClick={() => attempt(() => propose(memberFrom(snapshot, config), "member"))}>
                   <Portrait spirit={pet} petImages={petImages} />
                   <View className="sq-fit">
                     <View className="sq-strong">{nameOf(pet)}</View>
                     <Text className="sq-secondary"><Text className={role === "出招" ? "sq-source" : "sq-target-role"}>{role}</Text> · {position}</Text>
                   </View>
-                  <Text className="sq-copy-link">复制 ›</Text>
+                  <Text className="sq-copy-link">{hint || "复制 ›"}</Text>
                 </Button>;
               })}
             </View>

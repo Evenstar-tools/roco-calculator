@@ -38,6 +38,20 @@ function Check({ children, checked, onClick, tone = "normal", mixed = false }) {
   </Button>;
 }
 
+// 陪伴形态与本体可能使用不同的资源地址，但头像看起来一样。只在同一档有歧义时标出形态。
+function formHint(spirit, targets, portrait) {
+  const name = spirit.fullName;
+  const companion = "（陪伴阿布的样子）";
+  const clash = targets.some(({ spirit: other }) => other.fullName !== name && (
+    other.fullName === name + companion || name === other.fullName + companion ||
+    (other.baseName === spirit.baseName && portrait(other) === portrait(spirit))
+  ));
+  if (!clash) return "";
+  if (name.endsWith(companion)) return "阿布";
+  const form = name.match(/（([^（）]+)）$/u)?.[1];
+  return form ? form.replace(/(?:附近)?的样子$|分支$|口味$/u, "").replace(/^([黑白])棋棋/u, "$1") : "本体";
+}
+
 function SpeedTier({ group, baseline, preview, iconOnly, badges, portrait, lastOpened, inspect, showNames }) {
   const { speed, targets } = group;
   const count = targets.length;
@@ -56,14 +70,21 @@ function SpeedTier({ group, baseline, preview, iconOnly, badges, portrait, lastO
     </View>
     <View className={"ranking-speed-targets" + (iconOnly && !one && count ? " is-icon-only" : "")}>
       {!count && <Text className="ranking-gap">没有同速配置</Text>}
-      {compact.map(target => <Button aria-label={target.name + "，速度 " + target.speed + "，" + target.qualifier}
-        key={target.id + ":" + target.profileId} className={"ranking-speed-target" + (one ? " is-named" : "") + (lastOpened === target ? " is-last-opened" : "")}
-        onClick={() => inspect(target)}>
-        {portrait(target.spirit) && <SeasonAssetImage className="ranking-avatar" mode="aspectFit" src={portrait(target.spirit)} />}
-        {(!iconOnly || one || !portrait(target.spirit)) && <View><Text>{target.name}</Text>
-          {badges && <Text className="ranking-note">{target.qualifier}</Text>}</View>}
-        {badges && <Text className={"ranking-speed-badge is-" + target.profileId}>{speedBadge(target)}</Text>}
-      </Button>)}
+      {compact.map(target => {
+        const label = target.name + "，速度 " + target.speed + "，" + target.qualifier;
+        const image = portrait(target.spirit);
+        const icon = iconOnly && !one && image;
+        const hint = icon && formHint(target.spirit, compact, portrait);
+        return <Button aria-label={label} key={target.id + ":" + target.profileId}
+          className={"ranking-speed-target" + (one ? " is-named" : "") + (lastOpened === target ? " is-last-opened" : "")}
+          onClick={() => inspect(target)}>
+          {image && <SeasonAssetImage className="ranking-avatar" mode="aspectFit" src={image} />}
+          {icon ? <Text className="ranking-a11y">{label}</Text> : <View><Text>{target.name}</Text>
+            {badges && <Text className="ranking-note">{target.qualifier}</Text>}</View>}
+          {hint && <Text className="ranking-form" aria-hidden="true">{hint}</Text>}
+          {badges && <Text className={"ranking-speed-badge is-" + target.profileId}>{speedBadge(target)}</Text>}
+        </Button>;
+      })}
     </View>
     {summary && <Button className="ranking-count" aria-label={"速度 " + speed + "，查看 " + count + " 个配置"}
       onClick={() => one ? inspect(targets[0]) : showNames(speed)}>{count} 个 ›</Button>}
@@ -75,11 +96,13 @@ function Tune() {
 }
 
 export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImages = {}, filters }) {
-  const [query, setQuery] = useState(filters?.query ?? "");
   const [queryMode, setQueryMode] = useState(() => {
     if (filters?.queryMode && filters.queryMode !== "auto") return filters.queryMode;
-    return query && speedQuery(query).kind === "text" ? "text" : "actual";
+    return filters?.query && speedQuery(filters.query).kind === "text" ? "text" : "actual";
   });
+  const [queries, setQueries] = useState(() => filters?.queries ?? { [queryMode]: filters?.query ?? "" });
+  const query = queries[queryMode] ?? "";
+  const setQuery = (value, mode = queryMode) => setQueries(last => ({ ...last, [mode]: value }));
   const [iconOnly, setIconOnly] = useState(filters?.iconOnly ?? true);
   const [anchor, setAnchor] = useState("");
   const [jump, setJump] = useState(null);
@@ -97,12 +120,12 @@ export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImag
   const [lastOpened, setLastOpened] = useState(null);
   const [limit, setLimit] = useState(filters?.limit ?? 60);
   useEffect(() => {
-    if (filters) Object.assign(filters, { query, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit });
-  }, [filters, query, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit]);
+    if (filters) Object.assign(filters, { query, queries, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit });
+  }, [filters, query, queries, queryMode, iconOnly, attackType, multipliers, metric, templateId, role, limit]);
   function locateSpeed({ speed, profileId }) {
     setProfiles([profileId]);
     setQueryMode("actual");
-    setQuery(String(speed));
+    setQuery(String(speed), "actual");
     setLimit(60);
     setJump({});
   }
@@ -145,6 +168,10 @@ export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImag
   const ranking = useMemo(() => durability && selectDurabilityRanking(durability, { query, sortBy: metric }), [durability, query, metric]);
   const rows = ranking ? [...ranking.immuneRows, ...ranking.rows] : [];
   const variants = rows.length > 1 && rows.every(row => row.spiritId === rows[0].spiritId);
+  const basis = ranking && [
+    !variants && ranking.template.label,
+    attackType && multiplierSummary(attackType, multipliers, bins).replace(attackType + "系 · ", ""),
+  ].filter(Boolean).join(" · ");
   const topScore = ranking?.rows[0]?.durability.display[metric];
   useEffect(() => {
     if (more) return;
@@ -162,7 +189,7 @@ export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImag
   const toggle = (value, selected, setter) => setter(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
   const portrait = (spirit) => petImages[spirit.id] ?? spirit.imageUrl ?? spirit.asset?.localUrl;
   const total = speed ? groups.length : ranking.counts.visible;
-  const reset = () => { setQuery(""); setQueryMode("actual"); setJump(null); setAttackType(""); setMultipliers(bins); setRole("all"); setTemplateId("standard-hp-v1"); if (speed) pickProfiles([...SPEED_DEFAULT_PROFILES]); };
+  const reset = () => { setQueries({}); setQueryMode("actual"); setLimit(60); setJump(null); setAttackType(""); setMultipliers(bins); setRole("all"); setTemplateId("standard-hp-v1"); if (speed) pickProfiles([...SPEED_DEFAULT_PROFILES]); };
 
   function openDetail(row) {
     setLastOpened(row);
@@ -249,7 +276,7 @@ export default function RankingSheet({ kind, onClose, onTrial, snapshot, petImag
         })}
       </View> : <View className="ranking-summary">
         <View className="ranking-condition">
-          <Text>{attackType ? multiplierSummary(attackType, multipliers, bins).replace(attackType + "系 · ", "") : "标准耐久"} · </Text>
+          {basis && <Text>{basis} · </Text>}
           {attributes}
         </View>
         <Button aria-label="重置" onClick={reset}>↺ 重置</Button>

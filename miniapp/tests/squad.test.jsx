@@ -116,6 +116,51 @@ test("连续添加跳过已填槽并绕回空位，满员结束，可逐只撤�
   expect(c.onTeamAnalysisMembersChange.mock.lastCall[0][4]).toBe(id("水灵"));
 });
 
+test("图鉴与对局复制都禁止跨位重复，原位仍可对比配置，撤回后可再添加", async () => {
+  const c = ctx();
+  await openSquad(c);
+  render(<SquadPage />);
+  click("复制出招 · 左侧迪莫");
+  click("复制出招 · 左侧迪莫");
+  expect(screen.getByText("确认替换")).toBeVisible();
+  click("取消");
+  click("第2位 添加精灵");
+  const copy = screen.getByRole("button", { name: /复制出招 · 左侧迪莫已在1位/ });
+  expect(copy).toBeDisabled();
+  fireEvent.click(copy);
+  expect(c.onTeamAnalysisMembersChange).toHaveBeenCalledTimes(1);
+  click("从图鉴选择");
+  queryPet("迪莫");
+  expect(screen.getByRole("button", { name: "选择迪莫" })).toBeDisabled();
+  click("返回");
+  click("撤回");
+  click("第2位 添加精灵");
+  click("复制出招 · 左侧迪莫");
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([null, id("迪莫"), null, null, null, null]);
+});
+
+test("调位显示棋色与分支，同名旧队保留序号、人数和原有重复成员，预览不写入", async () => {
+  const c = ctx();
+  const names = ["棋契陛下（白棋棋骑士分支）", "棋契陛下（白棋棋绮后分支）"];
+  const team = { ...emptyTeam("同名"), members: [...names.map(name => pickMember(c, id(name))), null, null, null, null] };
+  const other = { ...team, members: [...team.members.slice(0, 2), team.members[0], null, null, null] };
+  const raw = JSON.stringify({ teams: [team, emptyTeam("空队"), other], active: 0 });
+  Taro.setStorageSync(key, raw);
+  await openSquad(c);
+  render(<SquadPage />);
+  click("调位");
+  expect(screen.getByLabelText("第1位 " + names[0])).toHaveTextContent("白棋·骑士");
+  expect(screen.getByLabelText("第2位 " + names[1])).toHaveTextContent("白棋·绮后");
+  click("取消");
+  expect(screen.getByRole("option", { name: "#1 · 2人 · 同名" })).toBeInTheDocument();
+  click("对位");
+  const picker = screen.getByLabelText("导入现有队伍");
+  expect([...picker.options].map(o => o.text)).toEqual(["#1 · 2人 · 同名", "#3 · 3人 · 同名"]);
+  click("导入为对手");
+  expect(screen.getByLabelText("编辑现场" + names[0] + " 3")).toHaveTextContent("白骑士");
+  expect(Taro.getStorageSync(key)).toBe(raw);
+});
+
 test("右侧出招时复制和代入都定位到对应实体", async () => {
   const c = ctx();
   c.store.dispatch({ type: "direction/activate", value: "reverse" });
@@ -259,9 +304,18 @@ test("未满编也可从无人抵抗直达查询，换人预览使用列表所�
   click("队伍分析 · 3/6");
   click("抗毒候选");
   expect(screen.getByLabelText("抗性筛选").selectedOptions[0].textContent).toBe("毒");
-  click("返回");
+  const target = "选择补入或换下位置";
+  expect(screen.getByLabelText(target).selectedOptions[0].textContent).toBe("4位 · 空位");
+  choose(target, "6位 · 空位");
+  queryPet("罗隐");
+  click("选择罗隐");
+  expect(screen.getByLabelText("队伍分析 · 4/6")).toBeVisible();
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([id("火神"), id("水灵"), id("魔力猫"), null, null, id("罗隐")]);
+  click("撤回");
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual(c.teamAnalysisMembers);
+  c.onTeamAnalysisMembersChange.mockClear();
   click("换人候选 · 0");
-  choose("选择换下队员", "2位 · 水灵");
+  choose(target, "2位 · 水灵");
   queryPet("罗");
   click("选择罗隐");
   expect(screen.getByText("第 2 位")).toBeInTheDocument();
@@ -269,7 +323,7 @@ test("未满编也可从无人抵抗直达查询，换人预览使用列表所�
   expect(c.onTeamAnalysisMembersChange).not.toHaveBeenCalled();
   click("取消");
   expect(screen.getByLabelText("搜索精灵")).toHaveValue("罗");
-  expect(screen.getByLabelText("选择换下队员").selectedOptions[0].textContent).toBe("2位 · 水灵");
+  expect(screen.getByLabelText(target).selectedOptions[0].textContent).toBe("2位 · 水灵");
   click("选择罗隐");
   click("确认替换");
   expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([id("火神"), id("罗隐"), id("魔力猫"), null, null, null]);

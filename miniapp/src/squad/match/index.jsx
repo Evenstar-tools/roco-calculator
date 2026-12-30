@@ -4,6 +4,7 @@ import { matchup, resistances } from "./model.js";
 import "./index.css";
 import { getSnapshotIndexes } from "../../shared/domain/snapshot-indexes.js";
 import { changeMember, emptyTeam, pickMember } from "../model.js";
+import { slotLabel, teamLabel } from "../labels.js";
 import { Editor, Portrait, SearchList } from "../panels.jsx";
 
 const times = value => Number.isFinite(value) ? "×" + value : "—";
@@ -14,11 +15,11 @@ function Details({ chart, attacker, defender, cell, expanded, setExpanded }) {
   const { multiplier, skillName, skillType, sourceKind } = cell;
   const incoming = expanded ? resistances(chart, defender.types) : [];
   const weak = expanded ? resistances(chart, defender.types, true) : [];
-  return <View className={expanded ? "sq-card sm-detail" : "sq-card sm-detail sm-pinned"} aria-label="单元格详情">
+  return <View className="sq-card sm-detail" aria-label="单元格详情">
     <View className="sm-names">
-      <Text>{attacker.slotIndex + 1} · {attacker.name}</Text>
+      <Text aria-label={attacker.name}>{attacker.slotIndex + 1} · {slotLabel(attacker.name)}</Text>
       <Text className="sq-secondary">→</Text>
-      <Text className="sm-defender">{defender.slotIndex + 1} · {defender.name}</Text>
+      <Text className="sm-defender" aria-label={defender.name}>{defender.slotIndex + 1} · {slotLabel(defender.name)}</Text>
     </View>
     <View className="sq-row">
       <View className="sq-fit">
@@ -67,20 +68,22 @@ function Matrix({ ctx, team, opponent, ownSlot, select, view, setView }) {
     </View>;
   }
   return <>
-    <View className="sq-row">
-      <Button className="sq-btn sq-on sq-fit" aria-label="切换攻击方向" onClick={() => setView({ ...view, reverse: !reverse })}>
-        {reverse ? "对手攻 → 我方守" : "我方攻 → 对手守"}　⇄
-      </Button>
-      <Button aria-pressed={wish} aria-label="计入愿力冲击" className={"sq-btn" + (wish ? " sq-on" : "")}
-        onClick={() => setView({ ...view, wish: !wish })}>{wish ? "✓ " : "＋ "}愿力冲击</Button>
-    </View>
     <View className="sm-board">
-    <Details chart={snapshot.typeChart} attacker={attackers[row]} defender={defenders[col]} cell={cells[row][col]}
-      expanded={expanded} setExpanded={value => setView({ ...view, expanded: value })} />
-    <View className="sm-matrix" aria-label="队伍六乘六对位">
-      <View className="sm-row"><Text className="sm-head sm-key">攻＼守</Text>
-        {defenders.map((m, i) => head(m, i === col))}
+      <View className="sm-pinned">
+        <View className="sq-row">
+          <Button className="sq-btn sq-on sq-fit" aria-label="切换攻击方向" onClick={() => setView({ ...view, reverse: !reverse })}>
+            {reverse ? "对手攻 → 我方守" : "我方攻 → 对手守"}　⇄
+          </Button>
+          <Button aria-pressed={wish} aria-label="计入愿力冲击" className={"sq-btn" + (wish ? " sq-on" : "")}
+            onClick={() => setView({ ...view, wish: !wish })}>{wish ? "✓ " : "＋ "}愿力冲击</Button>
+        </View>
+        <Details chart={snapshot.typeChart} attacker={attackers[row]} defender={defenders[col]} cell={cells[row][col]}
+          expanded={expanded} setExpanded={value => setView({ ...view, expanded: value })} />
+        <View className="sm-row"><Text className="sm-head sm-key">攻＼守</Text>
+          {defenders.map((m, i) => head(m, i === col))}
+        </View>
       </View>
+    <View className="sm-matrix" aria-label="队伍六乘六对位">
       {attackers.map((attacker, i) => <View key={attacker.slotIndex} className={"sm-row" + (i === row ? " sm-row-focus" : "")}>
         {head(attacker, i === row)}
         {cells[i].map((v, j) => {
@@ -104,6 +107,7 @@ export default function Matchup({ ctx, team, teams = [], draft }) {
   const { snapshot, petImages } = ctx;
   const { spirits } = getSnapshotIndexes(snapshot);
   const sources = teams.filter(t => t.members.some(Boolean));
+  const labels = sources.map(t => teamLabel(teams, t));
   const saved = draft?.current;
   const [source, setSource] = useState(() => saved?.source ?? Math.max(0, sources.findIndex(t => t !== team)));
   const [opponent, setOpponent] = useState(() => saved?.opponent ?? emptyTeam("现场队伍"));
@@ -144,16 +148,16 @@ export default function Matchup({ ctx, team, teams = [], draft }) {
   }
   return <>
     <View className="sq-row">
-      <Text className="sq-strong sq-fit sm-own">我方 · {team.name}</Text>
+      <Text className="sq-strong sq-fit sm-own">我方 · {teamLabel(teams, team)}</Text>
       {previous && !panel ? <Button className="sq-btn sm-undo" onClick={() => {
         setOpponent(previous); setPrevious(null); show("");
       }}>撤回对手</Button> : <Text className="sq-secondary">临时对手</Text>}
     </View>
     {sources.length > 0 && !panel && <View className="sq-row">
       <View className="sq-fit">
-        <Picker mode="selector" aria-label="导入现有队伍" range={sources.map(t => t.name)} value={source}
+        <Picker mode="selector" aria-label="导入现有队伍" range={labels} value={source}
           onChange={e => setSource(Number(e.detail.value))}>
-          <View className="sq-choice sm-choice"><Text className="sq-cut">{sources[source]?.name}</Text><Text>⌄</Text></View>
+          <View className="sq-choice sm-choice"><Text className="sq-cut">{labels[source]}</Text><Text>⌄</Text></View>
         </Picker>
       </View>
       <Button className="sq-btn sq-primary" disabled={!sources[source]} onClick={load}>导入为对手</Button>
@@ -166,7 +170,7 @@ export default function Matchup({ ctx, team, teams = [], draft }) {
           onClick={() => { setOpponent({ ...opponent, slot: i }); show(s && !m.needsRepair && m.displayIvs && Array.isArray(m.skills?.four) ? "edit" : "pick"); }}>
           <Text className="sm-num">{i + 1}</Text>
           {s ? <Portrait spirit={s} petImages={petImages} /> : <Text className="sq-plus">＋</Text>}
-          {m && <Text className="sq-cut">{s?.fullName ?? "待核"}</Text>}
+          {m && <Text className="sq-cut">{slotLabel(s?.fullName ?? "待核", true)}</Text>}
         </Button>;
       })}
     </View>

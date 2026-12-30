@@ -45,11 +45,13 @@
   padding: 3px 5px; text-align: left; overflow-wrap: anywhere;
 }
 .ranking-sheet .ranking-speed-target.is-named { border: 0; font-size: 16px; font-weight: 700; gap: 10px; padding: 0 0 0 10px; }
-.ranking-sheet .is-icon-only .ranking-speed-target { position: relative; width: 100%; border: 0; padding: 0; justify-content: center; }
+.ranking-sheet .is-icon-only .ranking-speed-target { position: relative; width: 100%; border: 0; padding: 0; justify-content: center; flex-direction: column; gap: 0; }
+.ranking-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ranking-form { font-size: 12px; line-height: 1.25; color: var(--result); font-weight: 600; text-align: center; }
 .ranking-avatar { width: 38px; height: 38px; flex: none; object-fit: contain; }
 .ranking-speed-group .ranking-avatar { width: 44px; height: 44px; }
 .ranking-speed-badge { flex: none; color: var(--result); background: var(--result-soft); border-radius: 9px; padding: 1px 4px; font-size: 12px; }
-.is-icon-only .ranking-speed-badge { position: absolute; bottom: 0; right: 0; }
+.is-icon-only .ranking-speed-badge { position: absolute; top: 0; right: 0; }
 .ranking-sheet .ranking-nearby { width: calc(100% - 40px); margin: 4px auto; justify-content: space-between; color: var(--text-secondary); }
 
 /* 同精灵多等级保留一份头像、名称和模板，与四列数据分开。 */
