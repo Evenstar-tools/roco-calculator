@@ -83,6 +83,7 @@ export default function AppHeader({
           >
             <Text className="tool-mark" aria-hidden="true" />工具
           </Button>
+          <View className="header-divider" aria-hidden="true" />
           <Button
             aria-expanded={settingsOpen}
             aria-label="打开设置"

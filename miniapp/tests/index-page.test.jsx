@@ -269,7 +269,6 @@ describe("IndexPage", () => {
     const first = render(<IndexPage services={services} />);
     fireEvent.click(await screen.findByRole("button", { name: "打开攻击方详细参数" }));
     expect(services.configLibraryRepository.load(snapshot).entries[0]).toMatchObject({ spiritId: "spirit-a", natureId: "neutral" });
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     fireEvent.click(screen.getByRole("button", { name: "攻击方速度正面性格" }));
     fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
     fireEvent.click(screen.getByRole("button", { name: "完成攻击方参数设置" }));

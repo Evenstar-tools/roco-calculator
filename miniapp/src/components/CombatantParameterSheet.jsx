@@ -28,7 +28,6 @@ export default function CombatantParameterSheet({
   sideLabel = SIDE_LABELS[side] ?? "当前",
   snapshot,
 }) {
-  const [quick, setQuick] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const request = useRef(0);
   const damage = calculation?.status === "exact" ? damagePresentation(calculation.selectedResult).damage : null;
@@ -84,16 +83,8 @@ export default function CombatantParameterSheet({
             side={side}
             sideLabel={sideLabel}
             snapshot={snapshot}
-            beforeStats={<>
-              <View className="iv-tools">
-                <Text className="iv-title">个体值<Text className="iv-range"> 0 – 60</Text></Text>
-                <Button aria-expanded={quick} className="iv-quick" onClick={() => setQuick(!quick)}>
-                  快捷调整<Text aria-hidden="true" className={quick ? "iv-caret iv-caret--up" : "iv-caret"} />
-                </Button>
-              </View>
-              {quick && <QuickCombatantControls numeric configuration={configuration} side={side}
-                sideLabel={sideLabel} onIvChange={editIv} onNatureChange={editNature} />}
-            </>}
+            beforeStats={<QuickCombatantControls configuration={configuration} side={side}
+              sideLabel={sideLabel} onIvChange={editIv} onNatureChange={editNature} />}
             afterStats={Number.isFinite(damage) && (
               <View className="iv-result">
                 {skill && <SkillIcon className="iv-result__icon" skill={skill} />}

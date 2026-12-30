@@ -390,15 +390,22 @@ describe("responsive battle workspace", () => {
 
     expect(screen.queryByLabelText("攻击方快速属性配置")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "打开防守方详细参数" }));
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const defenderControls = screen.getByLabelText("防守方快速属性配置");
     expect(within(defenderControls).getByText("性格")).toBeInTheDocument();
     expect(within(defenderControls).getByText("个体")).toBeInTheDocument();
+    const targetSpeed = within(defenderControls).getByLabelText("防守方速度正面性格");
+    const targetIv = screen.getByLabelText("防守方速度个体值");
+    fireEvent.input(targetIv, { target: { value: "35" } });
+    fireEvent.click(targetSpeed.querySelector(".stat-icon"));
+    expect(getNature(store.getState().sides.defender.nature).upStat).toBe("speed");
+    expect(targetIv).toHaveValue(35);
+    expect(targetSpeed).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "完成防守方参数设置" }));
     expect(screen.getByLabelText("攻击方配置")).toHaveClass("combatant-card--active");
     fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const attackerControls = screen.getByLabelText("攻击方快速属性配置");
+    expect(within(attackerControls).getByLabelText("攻击方速度正面性格")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByLabelText("攻击方速度个体值")).toHaveValue(60);
     expect(within(attackerControls).getByText("性格")).toBeInTheDocument();
     expect(within(attackerControls).getByText("个体")).toBeInTheDocument();
     expect(attackerControls.querySelector(".quick-controls__axis")).toBeNull();

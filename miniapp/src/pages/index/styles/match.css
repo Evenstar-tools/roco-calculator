@@ -114,8 +114,7 @@
   .page--compact-demo .duel-long .duel-form-types { display: none; }
   .page--compact-demo .mode-switch__button--active { color: var(--season-selected-ink,#fff); background: var(--result); }
   .page--compact-demo .active-ability-stage__value-line--percent { display: none; }
-  .page--compact-demo .app-header__tools { border-radius: 0; }
-  .page--compact-demo .app-header__tools::after { content: ""; position: absolute; right: -3px; top: 12px; bottom: 12px; border-right: 1px solid rgba(255,255,255,.55); }
+  .header-divider { width: 1px; height: 20px; background: rgba(255,255,255,.45); }
   .duel-traits { display: contents; }
   .duel-traits__side { display: contents; }
   .page--compact-demo .workspace-layout__main > .active-ability-stage {

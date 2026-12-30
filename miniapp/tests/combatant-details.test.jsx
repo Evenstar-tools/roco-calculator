@@ -103,7 +103,6 @@ describe("combatant parameter surfaces", () => {
     render(<CombatantParameterSheet open configuration={configuration}
       onClose={vi.fn()} onIvChange={vi.fn()} onNatureChange={vi.fn()}
       side="attacker" snapshot={snapshot} />);
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const selected = screen.getByLabelText("攻击方物攻正面性格");
     const badge = selected.querySelector(".quick-controls__status-badge");
     expect(badge).not.toBeNull();
@@ -138,8 +137,8 @@ describe("combatant parameter surfaces", () => {
       onClose={vi.fn()} onIvChange={vi.fn()} onNatureChange={vi.fn()} side="attacker" snapshot={snapshot} />;
     const view = render(renderPanel(27, 60));
     expect(view.container.querySelector(".iv-result")).toHaveTextContent(/抓挠\s*伤害\s*27/);
-    expect(screen.getByText("快捷调整")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByLabelText("攻击方快速属性配置")).toBeNull();
+    expect(screen.getByLabelText("攻击方性格六维")).toBeInTheDocument();
+    expect(screen.getByLabelText("攻击方个体六维")).toBeInTheDocument();
     view.rerender(renderPanel(24, 30));
     expect(view.container.querySelector(".iv-result")).toHaveTextContent(/伤害\s*27\s*→\s*24/);
     expect(screen.getByLabelText("攻击方物攻能力")).toHaveTextContent(/271\s*→/);
@@ -199,7 +198,6 @@ describe("combatant parameter surfaces", () => {
     expect(screen.getByLabelText("防守方六项能力")).toHaveClass("iv-editor--defender");
     rerender(<CombatantParameterSheet {...props} sideLabel="目标方" />);
     const target = within(screen.getByRole("dialog", { name: "目标方参数设置" }));
-    fireEvent.click(target.getByRole("button", { name: "快捷调整" }));
     expect(target.getByLabelText("目标方快速属性配置")).toBeInTheDocument();
     expect(target.getByLabelText("目标方性格")).toBeInTheDocument();
     expect(target.getByLabelText("目标方速度个体值")).toBeInTheDocument();
@@ -217,7 +215,6 @@ describe("combatant details", () => {
     const attacker = screen.getByRole("dialog", {
       name: "攻击方参数设置",
     });
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const natureRow = within(attacker).getByLabelText("攻击方性格六维");
     const ivRow = within(attacker).getByLabelText("攻击方个体六维");
 
@@ -253,7 +250,6 @@ describe("combatant details", () => {
     const attacker = screen.getByRole("dialog", {
       name: "攻击方参数设置",
     });
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const quickControls = within(attacker).getByLabelText("攻击方快速属性配置");
     const natureRow = within(attacker).getByLabelText("攻击方性格六维");
     const speedNature = within(attacker).getByRole("button", {
@@ -266,12 +262,14 @@ describe("combatant details", () => {
     expect(within(attacker).getByLabelText("攻击方速度能力")
       .querySelector(".iv-editor__stat-name"))
       .toHaveClass("iv-editor__stat-name--raised");
+    expect(natureRow.querySelector(".nature-picker__effect-down")).toHaveTextContent("↓");
     expect(attacker.querySelectorAll(".iv-editor__stat-name--raised"))
       .toHaveLength(1);
 
     fireEvent.click(speedNature);
     expect(store.getState().sides.attacker.nature).toBe("neutral");
     expect(speedNature).toHaveAttribute("aria-pressed", "false");
+    expect(natureRow.querySelector(".nature-picker__effect-down")).toBeNull();
     expect(attacker.querySelectorAll(".iv-editor__stat-name--raised"))
       .toHaveLength(0);
     expect(within(natureRow).getByText("性格")).toBeInTheDocument();
@@ -304,7 +302,6 @@ describe("combatant details", () => {
     const attacker = screen.getByRole("dialog", {
       name: "攻击方参数设置",
     });
-    fireEvent.click(screen.getByRole("button", { name: "快捷调整" }));
     const speedNature = within(attacker).getByRole("button", {
       name: "攻击方速度正面性格",
     });
@@ -436,7 +433,7 @@ describe("combatant details", () => {
     expect(within(physicalAttack).getByLabelText("种族 128")).toHaveTextContent("128");
     expect(within(physicalAttack).getByLabelText("攻击方物攻个体值")).toBe(ivInput);
     expect(within(attacker).getByLabelText("攻击方六项能力").querySelector(".iv-editor__head"))
-      .toHaveTextContent("能力种族个体面板");
+      .toHaveTextContent("能力种族个体 0–60面板");
   });
 
   test("filters the long nature list from a dedicated search field", () => {

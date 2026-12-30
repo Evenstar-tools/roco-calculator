@@ -180,7 +180,7 @@
 }
 .nature-picker__caption,.iv-title { font-size: 15px; font-weight: 700; }
 .nature-picker__value { color: var(--result); font-weight: 700; }
-.nature-picker__effect,.nature-picker__option-effect,.iv-range {
+.nature-picker__effect,.nature-picker__option-effect {
   color: var(--text-secondary); font-size: 12px; font-weight: 400;
 }
 .nature-picker__neutral { flex: 0 0 auto; color: var(--text-secondary); white-space: nowrap; font-weight: 400; }
@@ -266,7 +266,7 @@
 .iv-tools {
   display: flex; align-items: center; justify-content: space-between; min-height: 54px;
 }
-.iv-quick,.iv-result {
+.iv-result {
   display: flex; align-items: center; gap: 8px; padding: 0 10px; margin: 0;
   min-height: 44px; border-radius: 10px; color: var(--result); background: var(--result-soft);
   font-size: 14px; font-weight: 650;
@@ -308,10 +308,15 @@
   font-size: inherit;
 }
 
+.parameter-sheet .combatant-details .quick-controls { gap: 4px; padding: 6px 0; }
 .parameter-sheet .quick-controls__summary { display: none; }
-.parameter-sheet .quick-controls__row { grid-template-columns: 26px repeat(6,minmax(0,1fr)); gap: 0; }
-.parameter-sheet .quick-controls__option { min-height: 44px; }
-.parameter-sheet .quick-controls__row-label { font-size: 12px; }
+.parameter-sheet .quick-controls .quick-controls__row { grid-template-columns: 26px repeat(6,minmax(0,1fr)); gap: 0; }
+.parameter-sheet .quick-controls .quick-controls__option { min-height: 48px; }
+.parameter-sheet .quick-controls .quick-controls__stat-label { font-size: 12px; line-height: 16px; }
+.parameter-sheet .quick-controls .quick-controls__icon-stage, .parameter-sheet .quick-controls .quick-controls__icon-stage .stat-icon { width: 22px; height: 22px; }
+.parameter-sheet .quick-controls .quick-controls__row-label { font-size: 12px; }
+.parameter-sheet .quick-controls .quick-controls__status-badge { width: 14px; height: 14px; }
+.parameter-sheet .nature-picker__caption { display: none; }
 .parameter-sheet__overlay .parameter-sheet { max-height: min(100vh, 820px); }
 .parameter-sheet .parameter-sheet__identity { align-items: center; gap: 8px; }
 .parameter-sheet .parameter-sheet__identity .stat-icon { flex: none; width: 28px; height: 28px; }
@@ -337,6 +342,8 @@
 .panel-durability__stats { padding: 0 0 10px; }
 @media (max-height: 600px) {
   .parameter-sheet__overlay .parameter-sheet { border: 0; border-radius: 0; }
+  .parameter-sheet .combatant-details .quick-controls { padding: 0; gap: 2px; }
+  .parameter-sheet .quick-controls .quick-controls__option { min-height: 44px; }
   .parameter-sheet .parameter-sheet__header { min-height: 46px; padding: 0 14px; }
   .parameter-sheet .nature-picker__trigger,.iv-tools,.iv-editor__stat,.iv-result { min-height: 44px; }
   .iv-editor__head { min-height: 20px; }

@@ -252,6 +252,7 @@ export default function SkillPicker({
             slot.className,
             compact ? "slot-main" : "single-main",
             compact && (displayed?.name?.length > 4 || slot.wide) ? "slot-wide" : "",
+            compact && displayed?.name?.length <= 4 && slot.damageLength < 4 ? "slot-regular" : "",
             compact && slot.nonDamage ? "slot-support" : "",
           ].filter(Boolean).join(" ")}
           hoverClass="button-hover"

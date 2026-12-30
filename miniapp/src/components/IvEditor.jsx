@@ -57,7 +57,7 @@ export default function IvEditor({ onChange, raisedStat, loweredStat, side, side
   return (
     <View aria-label={`${sideLabel}六项能力`} className={`iv-editor iv-editor--${side}`}>
       <View className="iv-editor__head">
-        <Text>能力</Text><Text>种族</Text><Text>个体</Text><Text className="iv-editor__panel-label">面板</Text>
+        <Text>能力</Text><Text>种族</Text><Text>个体 0–60</Text><Text className="iv-editor__panel-label">面板</Text>
       </View>
       {stats.map((stat) => (
         <StatEditor

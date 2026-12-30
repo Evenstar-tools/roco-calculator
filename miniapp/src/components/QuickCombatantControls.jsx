@@ -17,7 +17,6 @@ const SIDE_LABELS = Object.freeze({
 
 export default function QuickCombatantControls({
   configuration,
-  numeric,
   onIvChange,
   onNatureChange,
   side,
@@ -74,7 +73,7 @@ export default function QuickCombatantControls({
                 <StatIcon label={STAT_LABELS[stat]} stat={stat} />
               </View>
               <Text className="quick-controls__stat-label">
-                {STAT_LABELS[stat]}
+                {STAT_LABELS[stat]}{nature.downStat === stat && <Text className="nature-picker__effect-down">↓</Text>}
               </Text>
               {selected && !failedBadges.nature ? (
                 <Image
@@ -109,11 +108,9 @@ export default function QuickCombatantControls({
               key={stat}
               onClick={() => onIvChange(stat, selected ? 0 : 60)}
             >
-              {numeric ? <Text>{displayIvs[stat] ?? 0}</Text> : (
-                <View className="quick-controls__icon-stage">
-                  <StatIcon label={STAT_LABELS[stat]} stat={stat} />
-                </View>
-              )}
+              <View className="quick-controls__icon-stage">
+                <StatIcon label={STAT_LABELS[stat]} stat={stat} />
+              </View>
               <Text className="quick-controls__stat-label">
                 {STAT_LABELS[stat]}
               </Text>
