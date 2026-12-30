@@ -171,6 +171,8 @@
   .page--compact-demo .combatant-card__name { font-size: 15px; line-height: 18px; }
   .page--compact-demo .direction-switch { top: 54px; }
   .duel-stats { padding: 0 7px 6px; gap: 3px; font-size: 12px; }
+  .duel-hp { gap: 2px; }
+  .page--compact-demo .duel-unit { padding-left: 3px; }
   .duel-hp__input { width: 48px; }
   .page--compact-demo .mode-switch { width: 104px; }
   .page--compact-demo .mode-switch__button { font-size: 13px; white-space: nowrap; }
