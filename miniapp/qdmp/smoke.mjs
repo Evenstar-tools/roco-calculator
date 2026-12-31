@@ -85,6 +85,32 @@ async function run(width, height) {
     await page.waitForTimeout(700);
     await find("工具").waitFor();
   }
+  async function checkKeyboard(trigger, field, list, row, query, close) {
+    const visible = selector => active().locator(selector + ":visible").first();
+    await visible(trigger).tap();
+    const input = visible(field + " input");
+    await input.tap();
+    try {
+      // Resizing the actual container triggers Dimina's keyboardheightchange.
+      // A second subtraction previously left the list with only its border.
+      await page.setViewportSize({width, height: width === 320 ? 315 : 465});
+      await input.fill(query);
+      await visible(row).waitFor();
+      await page.waitForTimeout(350);
+      const [search, results, item] = await Promise.all(
+        [field, list, row].map(selector => visible(selector).boundingBox()));
+      assert.ok(search.y + search.height <= results.y + 1, "搜索与结果重叠");
+      assert.ok(results.height >= item.height && results.y + results.height <= page.viewportSize().height + 1,
+        "键盘挤掉了首条候选或遮挡了列表");
+      await visible(".picker-search-clear").tap();
+      await active().waitForFunction(() => document.activeElement.tagName === "INPUT" &&
+        document.activeElement.value === "");
+    } finally {
+      await page.setViewportSize({width, height});
+    }
+    await visible(close).tap();
+    await visible(field).waitFor({state: "hidden"});
+  }
   async function storageNotice() {
     // 读写失败仅提示，原页面仍可操作，再次打开时原存档应保留。
     const inject = (failure) => page.evaluate((value) => {
@@ -120,6 +146,10 @@ async function run(width, height) {
   try {
     await open();
     await snapshot("01-home");
+    await checkKeyboard(".combatant-card__name", ".spirit-picker__search-field",
+      ".spirit-picker__results", ".spirit-picker__result", "火", ".spirit-picker__cancel");
+    await checkKeyboard(".skill-picker__trigger", ".skill-picker__search-field",
+      ".skill-picker__options", ".skill-picker__option", "击", ".skill-picker__close");
     if (width === 320) {
       // 下方输入框获得焦点时，外层不应滚进 SDK 隐藏的操作菜单。
       await active().locator(".power-summary:visible").first().tap();

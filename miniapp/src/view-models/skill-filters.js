@@ -48,34 +48,24 @@ function skillSearchText(skill) {
     .join("|");
 }
 
-export function buildSkillCategoryOptions(choices = []) {
-  const browsableChoices = choices.filter(
-    (skill) => skill?.pickerVisibility !== "search-only",
-  );
-  const counts = new Map(CATEGORY_ORDER.map((key) => [key, 0]));
-  let otherCount = 0;
-  for (const skill of browsableChoices) {
-    if (KNOWN_CATEGORIES.has(skill?.category)) {
-      counts.set(skill.category, counts.get(skill.category) + 1);
-    } else {
-      otherCount += 1;
+export function buildSkillCategoryOptions(choices = [], matches) {
+  const browsable = choices.filter(skill => skill?.pickerVisibility !== "search-only");
+  const rows = matches ?? browsable;
+  const options = [{ count: rows.length, key: "all", label: "全部" }];
+  for (const key of [...CATEGORY_ORDER, "other"]) {
+    const includes = skill => inSkillCategory(skill, key);
+    const count = rows.filter(includes).length;
+    // Keep a normal tab at zero, but only add search-only tabs for a hit.
+    if (count || (matches && browsable.some(includes))) {
+      options.push({ count, key, label: SKILL_CATEGORY_LABELS[key] ?? "其他" });
     }
   }
-
-  const options = [
-    { count: browsableChoices.length, key: "all", label: "全部" },
-    ...CATEGORY_ORDER
-      .map((key) => ({
-        count: counts.get(key),
-        key,
-        label: SKILL_CATEGORY_LABELS[key],
-      }))
-      .filter((option) => option.count > 0),
-  ];
-  if (otherCount > 0) {
-    options.push({ count: otherCount, key: "other", label: "其他" });
-  }
   return options;
+}
+
+export function inSkillCategory(skill, category) {
+  return category === "all" || skill?.category === category ||
+    (category === "other" && !KNOWN_CATEGORIES.has(skill?.category));
 }
 
 export function filterSkillChoices(
@@ -87,11 +77,7 @@ export function filterSkillChoices(
     if (skill?.pickerVisibility === "search-only" && !needle) {
       return false;
     }
-    const categoryMatches =
-      category === "all" ||
-      skill?.category === category ||
-      (category === "other" && !KNOWN_CATEGORIES.has(skill?.category));
-    return categoryMatches &&
+    return inSkillCategory(skill, category) &&
       (!needle || skillSearchText(skill).includes(needle));
   });
 }

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePickerInset } from "./usePickerInset.js";
+import { usePickerFocus } from "./usePickerFocus.js";
 import {
   Button,
   Image,
@@ -11,6 +13,7 @@ import selectedIcon from "../assets/icons/status-check.png";
 import {
   buildSkillCategoryOptions,
   filterSkillChoices,
+  inSkillCategory,
   unresolvedPowerLabel,
   SKILL_CATEGORY_LABELS,
 } from "../view-models/skill-filters.js";
@@ -18,6 +21,8 @@ import searchIcon from "../assets/icons/search.png";
 import ElementIcon from "./ElementIcon.jsx";
 import SkillIcon from "./SkillIcon.jsx";
 import EntityChangeHint from "./EntityChangeHint.jsx";
+
+const BATCH = 12;
 
 function entryId(entry) {
   if (typeof entry === "string") return entry;
@@ -103,7 +108,11 @@ export default function SkillPicker({
   const [category, setCategory] = useState("all");
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [query, setQuery] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [limit, setLimit] = useState(BATCH);
+  const [listKey, setListKey] = useState(0);
+  const touched = useRef(false);
+  const pickerInset = usePickerInset(open, keyboardHeight);
+  const [inputProps, setSearchFocused] = usePickerFocus(open, setKeyboardHeight);
   const selectedId = entryId(value);
   const selected = choices.find((skill) => skill.id === selectedId);
   const fallbackName = fallbackSkill?.skillName ?? fallbackSkill?.name;
@@ -129,35 +138,36 @@ export default function SkillPicker({
     selected,
     fallbackMatchesSelection ? fallbackDisplay : null,
   );
+  const matches = useMemo(() => filterSkillChoices(choices, { query }), [choices, query]);
   const categoryOptions = useMemo(
-    () => buildSkillCategoryOptions(choices),
-    [choices],
+    () => buildSkillCategoryOptions(choices, matches), [choices, matches],
   );
-  const filteredChoices = useMemo(
-    () => filterSkillChoices(choices, { category, query }),
-    [category, choices, query],
-  );
-  const activeCategory = categoryOptions.find((option) =>
-    option.key === category
-  ) ?? categoryOptions[0];
-  const scrollTarget = useMemo(() => {
-    if (!filteredChoices.length) return undefined;
-    const target = category === "all" && !query.trim() && selected
-      ? selected
-      : filteredChoices[0];
-    return `skill-picker-option-${target.id}`;
-  }, [category, filteredChoices, query, selected]);
+  const activeCategory = categoryOptions.find(option => option.key === category) ?? categoryOptions[0];
+  const filteredChoices = useMemo(() => {
+    if (activeCategory.key !== "all") return matches.filter(skill => inSkillCategory(skill, activeCategory.key));
+    // Keep the current skill reachable without rendering every preceding row.
+    if (!query.trim() && selected && matches.includes(selected)) {
+      return [selected, ...matches.filter(skill => skill !== selected)];
+    }
+    return matches;
+  }, [activeCategory, matches, query, selected]);
+  const more = filteredChoices.length > limit;
+  const loadMore = () => { if (more) setLimit(limit + BATCH); };
 
   useEffect(() => {
-    if (!categoryOptions.some((option) => option.key === category)) {
-      setCategory("all");
-    }
-  }, [category, categoryOptions]);
+    if (category !== activeCategory.key) setCategory(activeCategory.key);
+  }, [category, activeCategory]);
 
-  function resetFilters() {
-    setCategory("all");
-    setQuery("");
+  function updateFilters(nextCategory, nextQuery) {
+    if (touched.current || limit > BATCH) {
+      touched.current = false;
+      setListKey(key => key + 1);
+    }
+    setLimit(BATCH);
+    setCategory(nextCategory);
+    setQuery(nextQuery);
   }
+  const resetFilters = () => updateFilters("all", "");
 
   function toggle() {
     if (fixed) { onOpen?.(); return; }
@@ -269,7 +279,7 @@ export default function SkillPicker({
           className="skill-picker__overlay"
           catchMove
           style={{
-            "--skill-picker-keyboard-height": `${keyboardHeight}px`,
+            "--skill-picker-keyboard-height": pickerInset,
           }}
         >
           <View
@@ -306,11 +316,11 @@ export default function SkillPicker({
             </View>
             <View
               aria-label="技能分类"
-              className="skill-picker__categories"
+              className={"skill-picker__categories" + (categoryOptions.length === 6 ? " skill-picker__categories--six" : "")}
               role="group"
             >
               {categoryOptions.map((option) => {
-                const isActive = option.key === category;
+                const isActive = option.key === activeCategory.key;
                 return (
                   <Button
                     aria-label={`筛选${option.label}技能，共 ${option.count} 项`}
@@ -321,9 +331,7 @@ export default function SkillPicker({
                     ].filter(Boolean).join(" ")}
                     hoverClass="button-hover"
                     key={option.key}
-                    onClick={() => setCategory(
-                      isActive && option.key !== "all" ? "all" : option.key
-                    )}
+                    onClick={() => updateFilters(isActive ? "all" : option.key, query)}
                   >
                     <Text>{option.label}</Text>
                     <Text className="skill-picker__category-count">
@@ -346,14 +354,8 @@ export default function SkillPicker({
                   aria-label={`搜索${label}`}
                   className="skill-picker__search"
                   confirmType="search"
-                  focus={searchFocused}
-                  onBlur={() => setSearchFocused(false)}
-                  onFocus={() => setSearchFocused(true)}
-                  onInput={(event) => setQuery(readInputValue(event))}
-                  onKeyboardHeightChange={(event) => {
-                    const height = Number(event?.detail?.height);
-                    setKeyboardHeight(Number.isFinite(height) && height > 0 ? height : 0);
-                  }}
+                  {...inputProps}
+                  onInput={(event) => updateFilters(category, readInputValue(event))}
                   placeholder="搜索技能名、系别或拼音"
                   type="text"
                   value={query}
@@ -364,7 +366,7 @@ export default function SkillPicker({
                     className="picker-search-clear"
                     hoverClass="button-hover"
                     onClick={() => {
-                      setQuery("");
+                      updateFilters(category, "");
                       setSearchFocused(true);
                     }}
                   >
@@ -374,15 +376,18 @@ export default function SkillPicker({
               </View>
             </View>
             <ScrollView
+              key={listKey}
               aria-label={`${label}可选技能`}
               className="skill-picker__options"
-              scrollIntoView={scrollTarget}
+              lowerThreshold={144}
+              onScrollToLower={loadMore}
+              onTouchStart={() => { touched.current = true; }}
               scrollY
               showScrollbar={false}
             >
               <View className="skill-picker__options-content">
               {filteredChoices.length ? (
-                filteredChoices.map((skill) => {
+                filteredChoices.slice(0, limit).map((skill) => {
                   const isSelected = skill.id === selectedId;
                   const used = otherSlots?.flatMap((item, i) => entryId(item) === skill.id ? [i + 1] : []);
                   const occupied = used?.length ? `已在第${used.join("、")}格` : "";
@@ -450,6 +455,8 @@ export default function SkillPicker({
                   ) : null}
                 </View>
               )}
+              {more && <Button className="skill-picker__clear skill-picker__more" hoverClass="button-hover"
+                onClick={loadMore}>继续显示</Button>}
               </View>
             </ScrollView>
           </View>

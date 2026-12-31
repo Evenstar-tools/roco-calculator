@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Taro, { __setRouterParams } from "@tarojs/taro";
 import { afterEach, expect, it, vi } from "vitest";
 import snapshot from "../src/data/bundled-runtime.js";
 import Tools from "../src/tools/index/index.jsx";
 import Balance from "../src/tools/index/Balance.jsx";
+import { Field } from "../src/tools/index/ui.jsx";
 import { loadCatalog } from "../src/tools/models/catalog.js";
 import { querySpiritFamilies, spiritSkills } from "../src/tools/models/query.js";
 import { initialRound, advanceRound } from "../src/tools/models/round.js";
@@ -214,6 +215,61 @@ it("传动重配后继续第 3 回合，保留撤销记录和当前技能", () =
   expect(screen.getByText("第 2 回合", { selector: ".rt-title" })).toBeVisible();
 });
 
+it("电鹿输入整数立即生效，未完成的编辑只在确认或失焦时校正，切换后舍弃旧草稿", () => {
+  const change = vi.fn();
+  const field = value => <Field label="目标 HP %" min={1} value={value} onChange={change} />;
+  const { rerender } = render(field(100));
+  const hp = screen.getByLabelText("目标 HP %");
+  const edit = value => fireEvent.input(hp, { target: { value } });
+  edit("50");
+  expect(change).toHaveBeenCalledWith(50);
+  rerender(field(50));
+  fireEvent.blur(hp);
+  edit("");
+  expect(hp).toHaveValue(null);
+  fireEvent.blur(hp);
+  expect(hp).toHaveValue(50);
+  edit("999");
+  expect(hp).toHaveValue(999);
+  expect(change).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(hp, { key: "Enter" });
+  fireEvent.blur(hp);
+  expect(change.mock.calls).toEqual([[50], [100]]);
+  rerender(field(100));
+  edit("37.6");
+  expect(hp).toHaveValue(37.6);
+  fireEvent.blur(hp);
+  expect(change.mock.lastCall).toEqual([38]);
+  rerender(field(38));
+  edit("0");
+  rerender(field(75));
+  expect(hp).toHaveValue(75);
+  fireEvent.blur(hp, { detail: { value: "0" } });
+  expect(change).toHaveBeenCalledTimes(3);
+});
+
+it("电鹿重置、换精灵和套用耐久模板后，迟到的失焦不覆盖新设置", () => {
+  __setRouterParams({ tool: "deer" });
+  render(<Tools />);
+  function replaceBeforeBlur(input, value, replace) {
+    fireEvent.input(input, { target: { value } });
+    act(() => {
+      replace();
+      fireEvent.blur(input);
+    });
+  }
+  const hp = () => screen.getByLabelText("目标 HP %");
+  replaceBeforeBlur(hp(), "0", () => fireEvent.click(screen.getByText("重置")));
+  expect(hp()).toHaveValue(100);
+  fireEvent.click(screen.getByText("战斗条件"));
+  const ivs = () => screen.getAllByLabelText("魔攻个体");
+  replaceBeforeBlur(ivs()[0], "99", () => fireEvent.click(screen.getByRole("button", { name: "爵士鹿" })));
+  expect(ivs()[0]).toHaveValue(0);
+  replaceBeforeBlur(ivs()[1], "99", () => fireEvent.change(screen.getByLabelText("自定义耐久"), { target: { value: "3" } }));
+  expect(ivs()[1]).toHaveValue(0);
+  expect(screen.getByLabelText("自定义耐久")).toHaveValue("3");
+});
+
 it("电鹿接先发和单招分别标出斩杀层数与剩余 HP", async () => {
   __setRouterParams({ tool: "deer" });
   const { container } = render(<Tools />);
@@ -228,6 +284,8 @@ it("电鹿接先发和单招分别标出斩杀层数与剩余 HP", async () => {
   expect(summary()[0]).toHaveTextContent(minimum + " 层余 " + current.remainingHp);
   expect(summary()[1]).toHaveTextContent(comboMinimum + " 层余 " + (current.comboLethal ? 0 : current.targetHp - current.comboDamage));
   expect(container.querySelector(".rt-threshold-head")).toHaveTextContent("单招接先发");
+  fireEvent.input(screen.getByLabelText("目标 HP %"), { target: { value: "50" } });
+  await waitFor(() => expect(container.querySelector(".rt-threshold-head")).toHaveTextContent("HP 240/480"));
 });
 
 it("preserves a usable fallback for native failures and unknown routes", () => {

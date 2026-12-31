@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import { NATURES } from "../../shared/domain/natures.js";
 import { getTraitView } from "../../shared/domain/calculator-view-model.js";
@@ -90,8 +90,18 @@ export default function Deer({ snapshot, connection }) {
   const find = (side) => snapshot.spirits.find(s => s.id === side.spiritId);
   const target = find(defender);
   const deer = find(attacker).fullName;
-  const options = patch => setSetup(old => ({ ...old, ...patch }));
+  // EMP 的失焦回调可能晚于重置或换精灵。整套替换时丢弃旧输入和在途回调。
+  const form = useRef(0);
+  const revision = form.current;
+  function replace(next) {
+    form.current++;
+    setSetup(next);
+  }
+  function options(patch) {
+    if (revision === form.current) setSetup(old => ({ ...old, ...patch }));
+  }
   function side(key, patch, manual = false) {
+    if (revision !== form.current) return;
     setSetup(old => ({ ...old, ...(manual && key === "defender" ? { defenseTemplate: "custom" } : {}),
       state: { ...old.state, sides: { ...old.state.sides, [key]: { ...old.state.sides[key], ...patch } } } }));
   }
@@ -101,19 +111,19 @@ export default function Deer({ snapshot, connection }) {
     options({ state: { ...state, directions: { ...state.directions, forward } } });
   }
   if (picking) return <Finder placeholder="目标精灵名或拼音" snapshot={snapshot} onClose={() => setPicking(false)}
-    onPick={spirit => { setSetup(switchSpirit(snapshot, setup, "defender", spirit)); setPicking(false); }} />;
-  return <>
+    onPick={spirit => { replace(switchSpirit(snapshot, setup, "defender", spirit)); setPicking(false); }} />;
+  return <Fragment key={revision}>
     <View className="rt-row">
       <Tabs options={DEER_NAMES.map(name => [name, name])} value={deer}
-        onChange={name => setSetup(switchSpirit(snapshot, setup, "attacker", snapshot.spirits.find(s => s.fullName === name)))} />
+        onChange={name => replace(switchSpirit(snapshot, setup, "attacker", snapshot.spirits.find(s => s.fullName === name)))} />
       <Field label="入场层数" value={setup.stacks} max={99} onChange={stacks => options({ stacks })} />
     </View>
     <View className="rt-row">
       <Action kind="target" onClick={() => setPicking(true)}>{target.fullName}　›</Action>
       <Select options={DEFENSE_TEMPLATES.map(t => [t.id, t.label])} label={setup.defenseTemplate === "current" ? "当前耐久" : "自定义耐久"} value={setup.defenseTemplate}
         onChange={defenseTemplate => {
-          side("defender", applyDeerPreset(defender, DEFENSE_TEMPLATES.find(t => t.id === defenseTemplate)));
-          options({ defenseTemplate });
+          const unit = applyDeerPreset(defender, DEFENSE_TEMPLATES.find(t => t.id === defenseTemplate));
+          replace({ ...setup, defenseTemplate, state: { ...state, sides: { ...state.sides, defender: unit } } });
         }} />
     </View>
     <View className="rt-grid">
@@ -123,7 +133,7 @@ export default function Deer({ snapshot, connection }) {
     <View className="rt-row">
       <Action active={setup.showFollowup} onClick={() => options({ showFollowup: !setup.showFollowup })}>接先发补刀</Action>
       <Action kind="link" onClick={() => setAdvanced(!advanced)}>{advanced ? "收起条件" : "战斗条件"}</Action>
-      <Action kind="link" onClick={() => setSetup(createDeerSetup(snapshot))}>重置</Action>
+      <Action kind="link" onClick={() => replace(createDeerSetup(snapshot))}>重置</Action>
     </View>
     {advanced && <>
       <View className="rt-grid">
@@ -166,5 +176,5 @@ export default function Deer({ snapshot, connection }) {
       })}
     </>}
     <Thresholds setup={setup} snapshot={snapshot} target={target} />
-  </>;
+  </Fragment>;
 }

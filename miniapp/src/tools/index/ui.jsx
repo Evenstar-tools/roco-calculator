@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Button, Input, Picker, Text, View } from "@tarojs/components";
 import { createSpiritSearchIndex } from "../models/search-index.js";
 import { skillMatchesQuery } from "../models/query.js";
@@ -32,16 +32,28 @@ export function Search({ value, onChange, placeholder }) {
 }
 export function Field({ label, value, min = 0, max = 100, onChange }) {
   const [draft, setDraft] = useState(null);
-  function commit(e) {
-    const raw = e.detail.value;
+  useEffect(() => setDraft(null), [value, min, max]);
+  function edit(event) {
+    const raw = String(event.detail?.value ?? event.target?.value ?? "");
+    const next = Number(raw);
+    if (!/^-?\d+$/.test(raw) || next < min || next > max) {
+      setDraft(raw);
+      return;
+    }
     setDraft(null);
-    if (!raw || !Number.isFinite(Number(raw))) return;
-    const next = Math.max(min, Math.min(max, Math.round(Number(raw))));
+    if (next !== value) onChange(next);
+  }
+  function commit() {
+    // 只收本次未完成的编辑。重置或切换后的迟到失焦事件不能写回旧值。
+    if (draft === null) return;
+    setDraft(null);
+    if (!draft.trim() || !Number.isFinite(Number(draft))) return;
+    const next = Math.max(min, Math.min(max, Math.round(Number(draft))));
     if (next !== value) onChange(next);
   }
   return <View className="rt-field"><Text>{label}</Text>
-    <Input type="number" aria-label={label} value={draft ?? String(value)}
-      onInput={e => setDraft(e.detail.value)} onBlur={commit} />
+    <Input type="number" confirmType="done" aria-label={label} value={draft ?? String(value)}
+      onInput={edit} onConfirm={commit} onBlur={commit} />
   </View>;
 }
 export function Pages({ rows, render, pageSize = 12, empty = "没有匹配结果", start = 1, onPage }) {

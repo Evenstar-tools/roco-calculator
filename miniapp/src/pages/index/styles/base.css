@@ -48,9 +48,10 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-.button-hover {
-  opacity: 0.82;
-  transform: scale(0.98);
+@media (prefers-reduced-motion: no-preference) {
+  .button-hover, .pick-press {
+    transform: scale(0.98);
+  }
 }
 
 .page {

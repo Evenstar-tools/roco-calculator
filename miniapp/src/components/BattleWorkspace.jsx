@@ -1340,7 +1340,9 @@ export default function BattleWorkspace({
                 <View
                   aria-label={`打开${panel.label}详细参数`}
                   className="side-configuration__heading"
-                  hoverClass="button-hover"
+                  hoverClass={activeLayer ? "none" : "pick-press"}
+                  hoverStartTime={0}
+                  hoverStayTime={60}
                   onClick={() => {
                     setDirection(SIDE_DIRECTIONS[panel.side]);
                     setActiveLayer(`parameter-${panel.side}`);

@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { nativeButtonTiming, stationarySheets } from "../../scripts/miniapp/weapp-feedback.mjs";
+import { compactWxPalette, nativeButtonTiming, stationarySheets } from "../../scripts/miniapp/weapp-feedback.mjs";
+
+test("微信主包与分包使用同一组色值，保留回退色和动态键盘高度", () => {
+  const theme = compactWxPalette(".page{--text-primary:#111;--surface-card:white}");
+  const page = compactWxPalette(".a{color:var(--text-primary,var(--surface-card));bottom:var(--spirit-keyboard)}");
+  expect(theme).toBe(".page{--rt:#111;--rc:white}");
+  expect(page).toBe(".a{color:var(--rt,var(--rc));bottom:var(--spirit-keyboard)}");
+  expect(() => compactWxPalette(".a{--rt:red}")).toThrow(/重名/);
+});
 
 test("微信只改原生按钮的默认时间，保留显式值、禁用、手势与分享", () => {
   const template = '<view hover-start-time="{{xs.b(i.p2,50)}}">' +

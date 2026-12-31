@@ -369,6 +369,45 @@ test("groups thunderstorm burst sources behind a stable summary", () => {
 });
 
 describe("mini program skill workflow", () => {
+  test("长技能列表逐批展开，重搜回首批，补齐搜索独有类别并在清空后恢复已选", () => {
+    const choices = Array.from({ length: 36 }, (_, i) => ({
+      id: "s" + i, name: "连击" + i, category: ["physical", "status", "magical"][i % 3],
+    }));
+    choices.push(
+      { id: "d", name: "反击", category: "defense", pickerVisibility: "search-only" },
+      { id: "o", name: "愿力冲击", category: "dual", pickerVisibility: "search-only" },
+    );
+    const select = vi.fn();
+    render(<SkillPicker label="技能" choices={choices} value="s35" onChange={select} />);
+    fireEvent.click(screen.getByLabelText("选择技能"));
+    const list = () => screen.getByLabelText("技能可选技能");
+    const rows = () => [...list().querySelectorAll(".skill-picker__option")];
+    const first = rows()[0];
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(rows()).toHaveLength(12);
+    fireEvent.scroll(list());
+    expect(rows()[0]).toBe(first);
+    expect(rows()).toHaveLength(24);
+    fireEvent.click(screen.getByText("继续显示"));
+    expect(new Set(rows().map(row => row.id)).size).toBe(36);
+    expect(screen.queryByText("继续显示")).not.toBeInTheDocument();
+    const search = screen.getByLabelText("搜索技能");
+    fireEvent.input(search, { target: { value: "击" } });
+    expect(screen.getByLabelText("技能分类")).toHaveClass("skill-picker__categories--six");
+    expect(screen.getByLabelText("筛选全部技能，共 38 项")).toBeInTheDocument();
+    expect(screen.getByLabelText("筛选防御技能，共 1 项")).toBeInTheDocument();
+    expect(rows()).toHaveLength(12);
+    expect(rows()[0]).toHaveTextContent("连击0");
+    fireEvent.click(screen.getByLabelText("筛选其他技能，共 1 项"));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("愿力冲击");
+    fireEvent.click(screen.getByLabelText("清空技能搜索"));
+    expect(screen.getByLabelText("筛选全部技能，共 36 项")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("技能分类")).not.toHaveClass("skill-picker__categories--six");
+    expect(rows()[0]).toHaveAttribute("aria-pressed", "true");
+    expect(select).not.toHaveBeenCalled();
+  });
+
   test("filters the skill sheet by category and search with reversible state", () => {
     const onChange = vi.fn();
     const choices = [
@@ -482,6 +521,7 @@ describe("mini program skill workflow", () => {
 
     fireEvent.input(search, { target: { value: "不存在" } });
     expect(within(dialog).getByText("当前筛选无结果")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 0 项" })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "清除筛选" }));
     expect(search).toHaveValue("");
     expect(within(dialog).getByRole("button", { name: "筛选全部技能，共 5 项" })).toHaveAttribute("aria-pressed", "true");
@@ -604,6 +644,10 @@ describe("mini program skill workflow", () => {
     expect(screen.getByRole("button", { name: "筛选全部技能，共 1 项" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("愿力冲击")).not.toBeInTheDocument();
 
+    fireEvent.input(screen.getByLabelText("搜索攻击方技能 1"), {
+      target: { value: "愿" },
+    });
+    expect(screen.getByRole("button", { name: "筛选物理技能，共 0 项" })).toBeInTheDocument();
     fireEvent.input(screen.getByLabelText("搜索攻击方技能 1"), {
       target: { value: "愿力冲击" },
     });

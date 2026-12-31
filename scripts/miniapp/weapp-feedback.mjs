@@ -3,6 +3,28 @@ import { URL as NodeURL } from "node:url";
 
 const postcss = createRequire(new NodeURL("../../miniapp/package.json", import.meta.url))("postcss");
 
+// These palette tokens are private to WXSS. Rename definitions and references
+// together across common.wxss, the main page and every subpackage. Never
+// shorten runtime variables (keyboard, theme, inline styles) or selectors.
+const palette = new Map([
+  ["--border-neutral", "--rb"], ["--text-secondary", "--rs"],
+  ["--text-primary", "--rt"], ["--surface-card", "--rc"],
+  ["--surface-muted", "--rm"], ["--text-muted", "--ru"],
+]);
+const aliases = new Set(palette.values());
+export function compactWxPalette(css) {
+  const sheet = postcss.parse(css);
+  sheet.walkDecls(decl => {
+    if (aliases.has(decl.prop)) throw new Error("微信样式变量重名 " + decl.prop);
+    decl.prop = palette.get(decl.prop) ?? decl.prop;
+    if (decl.value.includes("var(")) {
+      decl.value = decl.value.replace(/(var\(\s*)(--[\w-]+)/g,
+        (match, prefix, key) => prefix + (palette.get(key) ?? key));
+    }
+  });
+  return sheet.toString();
+}
+
 // Taro serializes the component's own values through xs.b. Change only its
 // fallback for native buttons, leaving View, disabled and tap bindings alone.
 export function nativeButtonTiming(wxml) {

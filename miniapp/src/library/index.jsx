@@ -57,7 +57,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
   const { configLibrary, favoriteIds } = current;
   const { spirits, skills } = getSnapshotIndexes(snapshot);
   const search = useMemo(() => new Map(createSpiritSearchIndex(snapshot).items.map(item =>
-    [item.spirit.id, item.searchText + "|" + (item.spirit.dexNo ?? "")])), [snapshot]);
+    [item.spirit.id, { name: item.nameText, text: item.searchText + "|" + (item.spirit.dexNo ?? "") }])), [snapshot]);
   const records = useMemo(() => {
     const configs = new Map(configLibrary.entries.map(item => [item.spiritId, item]));
     const favorites = new Set(favoriteIds);
@@ -72,7 +72,9 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
   const exportingAll = !records.length || (filter === "全部" && !term);
   const hasStored = configLibrary.entries.length || favoriteIds.length;
   const rows = records.filter(row => (filter === "全部" || filter === row.group || (filter === "收藏" && row.favorite)) &&
-    (!term || search.get(row.id)?.includes(term)));
+    (!term || search.get(row.id).text.includes(term)));
+  const exact = term && rows.find(row => search.get(row.id).name === term);
+  const displayRows = exact && exact !== rows[0] ? [exact, ...rows.filter(row => row !== exact)] : rows;
   const battle = store.getState();
   // 保存卡和代入按钮固定对应真实左右，文案随方向标明出招方与目标。
   const seats = battleSeats(battle);
@@ -181,7 +183,7 @@ function Directory({ ctx, current, commit, notify, saved, startExport, startImpo
           setQuery(""); setFilter("全部"); setLimit(pageSize);
         }}>查看全部</Button>}
       </View>}
-      {rows.slice(0, limit).map(({ id, entry, group, favorite }) => {
+      {displayRows.slice(0, limit).map(({ id, entry, group, favorite }) => {
         const spirit = spirits[id];
         const name = spirit.fullName;
         const open = expanded === id;
