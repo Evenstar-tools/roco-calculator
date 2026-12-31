@@ -6,6 +6,33 @@ const {
   verifyPreflight,
 } = require("../../scripts/miniapp/release-config.cjs");
 
+// Taro groups any module with multiple direct importers into common.js.
+// Two views from the same subpackage do not need to load their models at launch.
+function keepPackageModulesLocal() {
+  const root = path.resolve(__dirname, "../src").replaceAll("\\", "/") + "/";
+  return {
+    name: "roco-keep-subpackage-modules-local",
+    outputOptions(output) {
+      const pickChunk = output.manualChunks;
+      if (typeof pickChunk !== "function") return;
+      output.manualChunks = (id, context) => {
+        const file = id.replaceAll("\\", "/");
+        if (file.startsWith(root)) {
+          const folder = file.slice(root.length).split("/")[0];
+          if (["squad", "tools", "library", "ability", "ranking"].includes(folder)) {
+            const prefix = root + folder + "/";
+            const info = context.getModuleInfo(id);
+            if (info?.importers.every((parent) => parent.replaceAll("\\", "/").startsWith(prefix))) {
+              return undefined;
+            }
+          }
+        }
+        return pickChunk(id, context);
+      };
+    },
+  };
+}
+
 module.exports = defineConfig(async (merge, { mode }) => {
   const releaseConfig = loadReleaseConfig({
     environment: process.env,
@@ -33,7 +60,9 @@ module.exports = defineConfig(async (merge, { mode }) => {
     sourceRoot: "src",
     outputRoot: "dist",
     framework: "react",
-    compiler: "vite",
+    compiler: target === "weapp"
+      ? { type: "vite", vitePlugins: [keepPackageModulesLocal()] }
+      : "vite",
     cache: {
       enable: true
     },
@@ -49,6 +78,13 @@ module.exports = defineConfig(async (merge, { mode }) => {
       )
     },
     mini: {
+      // Preserve the original PNG and WebP bytes instead of inlining base64.
+      ...(target === "weapp" ? {
+        imageUrlLoaderOption: {
+          limit: false,
+          name: (id) => path.relative(path.resolve(__dirname, "../src"), id).replaceAll("\\", "/"),
+        },
+      } : {}),
       postcss: {
         pxtransform: {
           enable: true,

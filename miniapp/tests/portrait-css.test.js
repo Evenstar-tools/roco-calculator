@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -19,11 +19,12 @@ const styleFiles = [
   "compact-demo.css",
   "entity-change-hints.css",
   "season.css",
-  "rankings.css",
   "damage-comparison.css",
+  "match.css",
+  "blind.css",
 ];
 const styles = Object.fromEntries(
-  styleFiles.map((file) => [
+  [...styleFiles, "rankings.css"].map((file) => [
     file,
     readSource(`src/pages/index/styles/${file}`),
   ]),
@@ -52,7 +53,8 @@ describe("reference-first responsive CSS", () => {
 
   test("classic calculation colors do not clear the selected scene or header palette", () => {
     const season = styles["season.css"];
-    expect(appHeaderSource).toContain('aria-label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('aria-label={label} role="switch"');
     for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
       expect(season).toContain(`.page--season-${id}:not(.page--classic-calculator-colors)`);
     }
@@ -64,6 +66,7 @@ describe("reference-first responsive CSS", () => {
 
   test("keeps result names and ranking visibility icons readable in dark mode", () => {
     expect(styles["overlays.css"]).toMatch(/\.result-row\s*\{[^}]*color:\s*var\(--text-primary\);/u);
+    expect(readSource("src/ranking/index.css")).toContain('@import "../pages/index/styles/rankings.css";');
     expect(styles["rankings.css"]).toMatch(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*\.ranking-eye image,\.ranking-eye taro-image-core\s*\{\s*filter:\s*brightness\(0\) invert\(\.88\);/u);
   });
 
@@ -81,7 +84,7 @@ describe("reference-first responsive CSS", () => {
     expect(skills).toMatch(/\.result-bar__target-input\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/u);
     expect(skills).toMatch(/\.result-bar__target-input\s*>\s*\.weui-input\s*\{[^}]*text-align:\s*center;/u);
     expect(skills).toMatch(/\.result-bar__action\s*\{[^}]*width:\s*100%;[^}]*margin:\s*0;/u);
-    expect(styles["responsive.css"]).toMatch(/\.result-bar__action-label\s*\{[^}]*display:\s*inline;/u);
+    expect(styles["responsive.css"]).toMatch(/\.result-bar__action,\s*\.result-bar \.dc-result-actions \.dc-entry\s*\{[^}]*display:\s*flex;[^}]*min-height:\s*44px;/u);
   });
 
   test("loads shared tokens before the ordered style modules", () => {
@@ -246,7 +249,7 @@ describe("reference-first responsive CSS", () => {
     expect(responsive).toMatch(/\.skill-panel:not\(\.skill-panel--active\)[\s\S]*display:\s*none/u);
     expect(responsive).toMatch(/\.result-bar[\s\S]*display:\s*none/u);
     expect(responsive).toMatch(
-      /\.result-bar\s*\{[\s\S]*min-height:\s*calc\(var\(--result-bar-height\)\s*\+\s*var\(--safe-area-bottom\)\)/u,
+      /padding-bottom:\s*calc\(var\(--result-bar-space,\s*calc\(var\(--result-bar-height\)\s*\+\s*var\(--safe-area-bottom\)\)/u,
     );
   });
 
@@ -378,13 +381,10 @@ describe("reference-first responsive CSS", () => {
     );
   });
 
-  test("keeps the share preview trigger above the result scroll surface", () => {
-    expect(styles["overlays.css"]).toMatch(
-      /\.result-sheet__share\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*3;[^}]*flex:\s*0 0 auto;/su,
-    );
-    expect(styles["overlays.css"]).toMatch(
-      /\.result-sheet__share::after\s*\{[^}]*pointer-events:\s*none;/su,
-    );
+  test("keeps the share trigger below the calculation inside the result scroll surface", () => {
+    expect(resultSheetSource).toMatch(/<ScrollView\s+className="result-sheet__scroll"[\s\S]*<SkillConditionEditor[\s\S]*className="result-sheet__share"[\s\S]*<\/ScrollView>/u);
+    expect(styles["overlays.css"]).toMatch(/\.result-sheet__share\s*\{[^}]*min-height:\s*44px;/u);
+    expect(styles["overlays.css"]).not.toMatch(/\.result-sheet__share\s*\{[^}]*position:\s*(fixed|absolute|sticky)/u);
   });
 
   test("aligns share confirmation actions as two equal centered controls", () => {
@@ -610,6 +610,13 @@ describe("reference-first responsive CSS", () => {
 
   test("avoids unsupported compound pseudo selectors in native WXSS", () => {
     expect(allCss).not.toContain(":last-child:nth-child(odd)");
-    expect(styles["damage-comparison.css"]).not.toMatch(/>\s*\*/u);
+    // wcsc compiles subpackages lazily. Bare pseudo-classes after a combinator
+    // leave navigation waiting even when the main page launches successfully.
+    for (const name of readdirSync(resolve(process.cwd(), "src"), { recursive: true })) {
+      if (!name.endsWith(".css")) continue;
+      const css = readSource("src/" + name).replace(/\/\*[\s\S]*?\*\//gu, "");
+      // Taro replaces top-level reset selectors such as *, *::before.
+      expect(css, name).not.toMatch(/[>+~]\s*[:*]/u);
+    }
   });
 });

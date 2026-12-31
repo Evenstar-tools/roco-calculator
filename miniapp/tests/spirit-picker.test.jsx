@@ -70,7 +70,7 @@ describe("SpiritPicker", () => {
       .not.toBeInTheDocument();
     expect(screen.queryByLabelText("攻击方宠物搜索结果"))
       .not.toBeInTheDocument();
-    expect(screen.getByText("输入名称关键字，选择后自动带出技能与种族值"))
+    expect(screen.getByText("输入精灵名称搜索"))
       .toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
 
@@ -305,7 +305,7 @@ describe("BattleWorkspace combatants", () => {
     ).toBeInTheDocument();
   });
 
-  test("moves the active combatant styling with the selected side", () => {
+  test("keeps the attacking side while choosing a target and switches explicitly", () => {
     const snapshot = {
       meta: { id: "data-v1", rulesVersion: "rules-v1" },
       spirits,
@@ -321,6 +321,9 @@ describe("BattleWorkspace combatants", () => {
     expect(defender).not.toHaveClass("combatant-card--active");
 
     fireEvent.click(screen.getByLabelText("防守方宠物摘要"));
+    expect(attacker).toHaveClass("combatant-card--active");
+    fireEvent.click(screen.getByText("取消"));
+    fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
     expect(attacker).not.toHaveClass("combatant-card--active");
     expect(defender).toHaveClass("combatant-card--active");
   });
@@ -500,8 +503,8 @@ describe("BattleWorkspace combatants", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
 
-    const attacker = screen.getByLabelText("攻击方配置");
-    const defender = screen.getByLabelText("防守方配置");
+    const attacker = screen.getByLabelText("目标方配置");
+    const defender = screen.getByLabelText("出招方配置");
     expect(attacker).toHaveClass("combatant-card--attacker");
     expect(attacker).toHaveTextContent("音速犬");
     expect(defender).toHaveClass("combatant-card--defender");
@@ -511,7 +514,7 @@ describe("BattleWorkspace combatants", () => {
       hitCount: 9,
       overrides: { attackLevelStage: 8, basePower: 999 },
     });
-    expect(screen.getByLabelText("防守方宠物摘要"))
+    expect(screen.getByLabelText("出招方宠物摘要"))
       .toHaveAttribute("aria-pressed", "true");
   });
 });

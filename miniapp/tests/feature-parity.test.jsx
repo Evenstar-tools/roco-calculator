@@ -228,7 +228,7 @@ describe("mini-program desktop feature parity", () => {
       .toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "防守方灼烧层数增加" }))
       .not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "雷暴" }));
+    fireEvent.click(screen.getByRole("button", { name: "雷鸣" }));
     expect(store.getState().directions.forward.context.weatherThunder).toBe(true);
     expect(store.getState().directions.reverse.context.weatherThunder).toBe(true);
   });
@@ -323,7 +323,7 @@ describe("mini-program desktop feature parity", () => {
         bloodlineMagicTriggered: false,
       },
     });
-    expect(screen.getByText("当前仅光合治愈参与伤害结算"))
+    expect(screen.getByText("仅光合治愈计入伤害"))
       .toBeInTheDocument();
   });
 
@@ -470,10 +470,13 @@ describe("mini-program desktop feature parity", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "关闭伤害结果" }));
-    fireEvent.click(screen.getByRole("button", { name: "选择攻击方技能 2" }));
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "关闭攻击方技能 2选项" })[1],
-    );
+    const replace = screen.getByRole("button", { name: "选择攻击方技能 2" });
+    const oldIndex = store.getState().directions.forward.selectedSkillIndex;
+    fireEvent.click(replace);
+    fireEvent.click(screen.getAllByRole("button", { name: "关闭攻击方技能 2选项" })[1]);
+    expect(store.getState().directions.forward.selectedSkillIndex).toBe(oldIndex);
+    fireEvent.click(replace.closest(".slot-pair").querySelector(".slot-main .skill-picker__name"));
+    expect(store.getState().directions.forward.selectedSkillIndex).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "展开伤害结果" }));
     const attackResult = createCalculationView(
       snapshot,

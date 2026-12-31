@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { Button, Image, Text, View } from "@tarojs/components";
-import caretDownIcon from "../assets/icons/caret-down.png";
-import caretRightIcon from "../assets/icons/caret-right.png";
+import { Button, Text, View } from "@tarojs/components";
 
 function classes(...values) {
   return values.filter(Boolean).join(" ");
@@ -35,13 +33,7 @@ export default function ConditionSection({
         {summary ? (
           <Text className="condition-section__summary">{summary}</Text>
         ) : null}
-        <Image
-          alt=""
-          aria-hidden="true"
-          className="condition-section__caret"
-          mode="aspectFit"
-          src={open ? caretDownIcon : caretRightIcon}
-        />
+        <View aria-hidden="true" className="condition-section__caret" />
       </Button>
       {open ? (
         <View className="condition-section__content">{children}</View>

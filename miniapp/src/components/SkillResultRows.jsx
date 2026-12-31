@@ -1,5 +1,6 @@
 import { Button, Text, View } from "@tarojs/components";
 import {
+  actualDamagePercent,
   compactStatusSummary,
   damagePresentation,
   resultTone,
@@ -45,10 +46,10 @@ export default function SkillResultRows({
               className={`result-row__damage result-row__damage--${tone}`}
             >
               {exact
-                ? `${presentation.percent.toFixed(1)}%`
+                ? `${actualDamagePercent(presentation).toFixed(1)}%`
                 : row.status === "exact"
                   ? `${row.totalDamage} 伤害`
-                  : row.message}
+                  : row.message === "非伤害技能不计算伤害" ? "非伤害技能" : row.message}
             </Text>
             {statusSummary ? (
               <View className="result-row__status">

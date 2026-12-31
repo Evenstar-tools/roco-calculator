@@ -7,12 +7,16 @@ function finitePower(value) {
     : null;
 }
 
+function isPanelInput(value) {
+  return typeof value === "number" || (typeof value === "string" && /^\d+$/u.test(value));
+}
+
 function validCurrentOverride(current) {
   if (!current || typeof current !== "object") return null;
   const value = finitePower(current.value);
   if (value === null) return null;
   if (current.mode === "panel") {
-    return Number.isInteger(value)
+    return isPanelInput(current.value) && Number.isInteger(value)
       ? { mode: "panel", source: "manual-panel", value }
       : null;
   }
@@ -39,7 +43,7 @@ export function resolvePowerOverride({
   const resolvedCurrent = validCurrentOverride(current);
   if (resolvedCurrent) return resolvedCurrent;
 
-  if (legacyPowerMode === "displayed") {
+  if (legacyPowerMode === "displayed" && isPanelInput(legacyDisplayedPower)) {
     const value = finitePower(legacyDisplayedPower);
     if (value !== null && Number.isInteger(value)) {
       return { mode: "panel", source: "legacy-displayed", value };

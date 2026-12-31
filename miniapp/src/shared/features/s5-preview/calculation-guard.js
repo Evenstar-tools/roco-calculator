@@ -1,3 +1,4 @@
+import { hasDiscSwapBroadcast } from "../../domain/trait-effects.js";
 import { getEffectiveTraits } from "../../domain/effective-traits.js";
 import { getS5PreviewTraitEvaluation } from "../../domain/s5-preview-traits.js";
 import { carriedSkillTotalCost } from "../../domain/skill-result/loadout.js";
@@ -49,6 +50,7 @@ export function withS5PreviewCalculationGuard(view, snapshot, state) {
     if (!snapshot) continue;
     for (const trait of getEffectiveTraits(snapshot, { ...state?.sides?.[side], spirit: view?.sides?.[side]?.spirit })) {
       for (const name of trait.s5PendingSkillNames ?? []) {
+        if (name === "广播" && hasDiscSwapBroadcast(trait)) continue;
         const skill = snapshot.skills.find(skill => skill.name === name);
         if (skill) traitReasons[direction].set(skill.id, trait.s5PendingReason);
       }
@@ -61,7 +63,8 @@ export function withS5PreviewCalculationGuard(view, snapshot, state) {
     const seen = seenByDirection[direction];
     if (seen.has(value)) return seen.get(value);
     if (isDamageResult(value)) {
-      const reason = globalReason ?? skillReasons.get(value.skillId) ?? traitReasons[direction].get(value.skillId);
+      const skillId = value.skillId ?? value.id;
+      const reason = globalReason ?? skillReasons.get(skillId) ?? traitReasons[direction].get(skillId);
       if (!reason) return value;
       // Copy identity only: computed power, damage, settlements and gain sources
       // must not survive underneath an unsupported status.

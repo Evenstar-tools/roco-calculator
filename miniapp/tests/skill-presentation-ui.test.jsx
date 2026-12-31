@@ -205,6 +205,14 @@ describe("skill and trait presentation UI", () => {
     expect(screen.getByLabelText("静态威力")).toHaveValue(140);
   });
 
+  test("啄击的默认连击与当前手动连击分别显示", () => {
+    render(<SkillConditionEditor context={{}} direction={{ hitCount: 1, overrides: { hitCount: 1 } }}
+      skill={{ id: "peck", name: "啄击", basePower: 15, category: "physical", description: "造成物伤，2连击。" }}
+      result={{ hitCount: 1, staticPower: 15 }} />);
+    expect(screen.getByLabelText("基础技能参数")).toHaveTextContent("技能默认 2 连击");
+    expect(screen.getByLabelText("连击数")).toHaveValue(1);
+  });
+
   test("keeps a bonus-only trait visible", () => {
     render(
       <TraitConditionEditor

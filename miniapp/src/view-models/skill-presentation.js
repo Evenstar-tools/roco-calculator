@@ -23,6 +23,7 @@ export function createSkillPresentation({
   carriedSkills = [],
   context = {},
   currentIndex = 0,
+  enemyEnergy,
   includeGaleTurbineCompanion = true,
   negativeStatusEnabled = false,
   negativeStatusContext = context,
@@ -80,5 +81,6 @@ export function createSkillPresentation({
     usageExplanation: skillUsageExplanation(result),
     usageDetails: skillUsageDetails(result),
     inputs: getVisibleSkillInputs(skill, context, extraInputs),
+    linkedEnemyEnergy: Number.isInteger(enemyEnergy) ? enemyEnergy : null,
   };
 }

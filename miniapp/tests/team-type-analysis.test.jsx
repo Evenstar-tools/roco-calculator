@@ -89,6 +89,9 @@ describe("mini-program team defensive analysis", () => {
       target: { value: "水系" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "选择水系成员" }));
+    expect(onMembersChange).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("试排 · 未写入 3/6")).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "应用到当前队伍" }));
     expect(onMembersChange).toHaveBeenCalledWith([
       "grass", "fire", "water", null, null, null,
     ]);

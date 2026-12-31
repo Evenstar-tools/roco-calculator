@@ -1,5 +1,5 @@
 import { normalizeNatureId } from "../shared/domain/natures.js";
-import { damagePresentation } from "../shared/domain/result-presentation.js";
+import { battleReport, shortForm } from "../view-models/result-presentation.js";
 import { isValidBattleForm } from "../shared/domain/battle-form.js";
 import { isValidS6Turn } from "../shared/state/s6-turn-storage.js";
 import { normalizeMarksState } from "../shared/domain/marks.js";
@@ -8,12 +8,14 @@ import { normalizeNegativeStatusState } from "../shared/domain/negative-status.j
 import { getSpiritSkillSlotCapacity } from "../shared/domain/skill-slot-capacity.js";
 import { createInitialState } from "../shared/state/defaults.js";
 import { extractTraitValues } from "../shared/state/trait-values.js";
-import { sanitizePublicContext } from "./context-schema.js";
+import { restoreDreamWeather, sanitizePublicContext } from "./context-schema.js";
 import { withMiniappBattleLevelDefaults } from "../state/battle-level-defaults.js";
 
 const SHARE_VERSION = 2;
 const PARAMETER_SHARE_VERSION = 3;
 const STATUS_PREVIEW_SHARE_VERSION = 4;
+const DRAGON_BITE_SHARE_VERSION = 5;
+const DAMAGE_SOURCE_SHARE_VERSION = 6;
 const STATUS_PREVIEW_CONTEXT_KEYS = [
   "negativeStatusRepeatSkillsBySlot", "negativeStatusCounterAttack",
   "negativeStatusCounterDefense", "negativeStatusCounterState",
@@ -21,13 +23,13 @@ const STATUS_PREVIEW_CONTEXT_KEYS = [
 ];
 const REQUIRED_CONTEXT_KEYS = [
   "negativeStatusUseCountsBySlot", "weatherRainTurns", "weatherTurns",
-  "weatherThunder", "weatherSandstorm", "weatherBlizzard",
+  "weatherThunder", "weatherSandstorm", "weatherBlizzard", "weatherDream",
   "bloodlineMagicId", "bloodlineMagicTriggered",
   ...STATUS_PREVIEW_CONTEXT_KEYS,
 ];
 const GLOBAL_WEATHER_CONTEXT_KEYS = [
   "weatherRainTurns", "weatherTurns", "weatherThunder", "weatherSandstorm",
-  "weatherBlizzard", "blizzardWeather",
+  "weatherBlizzard", "blizzardWeather", "weatherDream",
 ];
 const MAX_ENCODED_LENGTH = 899;
 const BASE64_ALPHABET =
@@ -60,6 +62,7 @@ const CONTEXT_KEY_ALIASES = Object.freeze({
   weatherThunder: "wT",
   weatherSandstorm: "ws",
   weatherBlizzard: "wb",
+  weatherDream: "wD",
   bloodlineMagicId: "bm",
   bloodlineMagicTriggered: "bt",
 });
@@ -329,12 +332,12 @@ function compactSide(side, globalWeatherContext) {
 
 function compactMarks(value, legacyDirections) {
   const marks = normalizeMarksState(value, legacyDirections);
-  return ["attacker", "defender"].map((side) => [
-    marks[side].positive.id,
-    marks[side].positive.stacks,
-    marks[side].negative.id,
-    marks[side].negative.stacks,
-  ]);
+  return ["attacker", "defender"].map((side) => {
+    const { positive, negative } = marks[side];
+    const row = [positive.id, positive.stacks, negative.id, negative.stacks];
+    if (positive.id === "dragon-bite" && positive.triggerCount > 0) row.push(positive.triggerCount);
+    return row;
+  });
 }
 
 function compactNegativeStatuses(value) {
@@ -388,8 +391,13 @@ function compactDirection(direction) {
       : finiteInRange(direction.currentHp, 0, 99999, null);
   const sourceContext = direction?.context ?? {};
   const omittedKeys = [];
-  if (["weatherRainTurns", "weatherThunder", "weatherSandstorm", "weatherBlizzard"]
+  if (sourceContext.weatherDream === true) {
+    // 梦境不叠加其他天气。两边都带无效开关会挤掉对局码里的技能信息。
+    omittedKeys.push("weatherRainTurns", "weatherThunder", "weatherSandstorm", "weatherBlizzard", "blizzardWeather");
+    if (sourceContext.weatherTurns === 8) omittedKeys.push("weatherTurns");
+  } else if (["weatherRainTurns", "weatherThunder", "weatherSandstorm", "weatherBlizzard"]
     .some(key => Object.hasOwn(sourceContext, key))) {
+    if (sourceContext.weatherDream === false) omittedKeys.push("weatherDream");
     if (Object.hasOwn(sourceContext, "weatherBlizzard") &&
       sourceContext.blizzardWeather === sourceContext.weatherBlizzard) {
       omittedKeys.push("blizzardWeather");
@@ -402,6 +410,10 @@ function compactDirection(direction) {
   const overrides = compactOverrides(direction?.overrides);
 
   if (selectedSkillIndex !== 0) compact.x = selectedSkillIndex;
+  if (direction?.selectedDamageSource === "trait") compact.d = 1;
+  if (direction?.selectedDamageSource === "bloodline") compact.d = 2;
+  const traitHits = integerInRange(direction?.traitDamageHitCount, 1, 99, 1);
+  if (traitHits !== 1) compact.i = traitHits;
   if (reduction !== 1) compact.q = reduction;
   if (hitCount !== 1) compact.h = hitCount;
   if (statusTriggerCount !== undefined && statusTriggerCount !== 1) {
@@ -613,6 +625,20 @@ function fitPayloadWithMeta(payload) {
     }
     encoded = toBase64Url(JSON.stringify(minimal));
   }
+  if (encoded.length > MAX_ENCODED_LENGTH) {
+    // Minimal links contain no skill slots. Drop repeat IDs and their use
+    // counts together, preserving the shared direction for as long as possible.
+    const order = minimal.y === "r" ? [minimal.f, minimal.r] : [minimal.r, minimal.f];
+    for (const removeContext of [false, true]) {
+      for (const direction of order) {
+        if (!direction.c || encoded.length <= MAX_ENCODED_LENGTH) continue;
+        delete direction.c.nr;
+        delete direction.c.nu;
+        if (removeContext || !Object.keys(direction.c).length) delete direction.c;
+        encoded = toBase64Url(JSON.stringify(minimal));
+      }
+    }
+  }
   return { completeness: "minimal", encoded };
 }
 
@@ -627,7 +653,13 @@ export function encodeSharePayloadWithMeta(state, { direction } = {}) {
       : context[key] === true || Number(context[key]) > 0) ||
       Object.keys(context.negativeStatusUseCountsBySlot ?? {}).some(slot => /^(?:[5-7]|single)$/u.test(slot));
   });
-  const requiresLatestClient = requiresStatusPreviewClient || contexts
+  const marks = compactMarks(state?.marks, state?.directions);
+  const requiresDragonBiteClient = marks.some(row => row.length > 4);
+  const f = compactDirection(state?.directions?.forward);
+  const r = compactDirection(state?.directions?.reverse);
+  // Older clients must not silently recalculate a trait or bloodline as a skill.
+  const special = Boolean(f.d || f.i || r.d || r.i);
+  const requiresLatestClient = special || requiresDragonBiteClient || requiresStatusPreviewClient || contexts
     .some(value => {
       const context = sanitizePublicContext(value?.context) ?? {};
       return REQUIRED_CONTEXT_KEYS.some(key => key === "negativeStatusUseCountsBySlot"
@@ -636,15 +668,16 @@ export function encodeSharePayloadWithMeta(state, { direction } = {}) {
           : typeof context[key] === "number" ? context[key] > 0 : context[key] === true);
     });
   const payload = {
-    v: requiresStatusPreviewClient ? STATUS_PREVIEW_SHARE_VERSION
+    v: special ? DAMAGE_SOURCE_SHARE_VERSION
+      : requiresDragonBiteClient ? DRAGON_BITE_SHARE_VERSION
+      : requiresStatusPreviewClient ? STATUS_PREVIEW_SHARE_VERSION
       : requiresLatestClient ? PARAMETER_SHARE_VERSION : SHARE_VERSION,
     m: state?.mode === "four" ? "four" : "single",
     ...(direction === "reverse" ? { y: "r" } : {}),
     a: compactSide(state?.sides?.attacker, state?.directions?.forward?.context),
     d: compactSide(state?.sides?.defender, state?.directions?.reverse?.context),
-    f: compactDirection(state?.directions?.forward),
-    r: compactDirection(state?.directions?.reverse),
-    z: compactMarks(state?.marks, state?.directions),
+    f, r,
+    z: marks,
     ...(state?.calculationOptions?.includeNegativeStatusSettlement === true
       ? {
           e: 1,
@@ -708,11 +741,11 @@ function expandOverrides(value) {
   return Object.keys(expanded).length ? expanded : undefined;
 }
 
-function expandSkill(entry, allowedSkillIds) {
+function expandSkill(entry, allowedSkillIds, defaultSlot) {
   const skillId = safeIdentifier(
     typeof entry === "string" ? entry : entry?.s,
   );
-  if (!skillId || !allowedSkillIds.has(skillId)) return null;
+  if (!skillId || (!allowedSkillIds.has(skillId) && skillId !== defaultSlot)) return null;
   if (typeof entry === "string") return skillId;
 
   const result = { skillId };
@@ -794,20 +827,21 @@ function expandSide(
     requestedSpiritId && spiritIds.has(requestedSpiritId)
       ? requestedSpiritId
       : fallback.spiritId;
-  const allowedSkillIds = legalSkillIds(
-    snapshot,
-    spiritId,
-    skillIds,
-  );
+  const allowedSkillIds = legalSkillIds(snapshot, spiritId, skillIds);
+  // The built-in example may include moves outside this spirit's learnset.
+  // Accept only that side's original slot, never a repaired or swapped identity.
+  const defaultSlots = requestedSpiritId === fallback.spiritId && spiritIds.has(requestedSpiritId)
+    ? fallback.skills
+    : null;
   const capacity = getSpiritSkillSlotCapacity(snapshot, spiritId);
   const ivs = Array.isArray(raw?.i) ? raw.i : [];
   const four = Array.isArray(raw?.k)
     ? Array.from({ length: capacity }, (_, index) =>
-        expandSkill(raw.k[index], allowedSkillIds),
+        expandSkill(raw.k[index], allowedSkillIds, defaultSlots?.four[index]),
       )
     : [...fallback.skills.four];
   const single = Object.hasOwn(raw ?? {}, "u")
-    ? expandSkill(raw.u, allowedSkillIds)
+    ? expandSkill(raw.u, allowedSkillIds, defaultSlots?.single)
     : fallback.skills.single;
 
   const expanded = {
@@ -855,7 +889,7 @@ function expandSide(
   };
 }
 
-function expandDirection(raw, fallback) {
+function expandDirection(raw, fallback, version) {
   const currentHp =
     raw?.p === null || raw?.p === undefined
       ? null
@@ -867,6 +901,10 @@ function expandDirection(raw, fallback) {
   }
   return {
     ...fallback,
+    ...(version >= DAMAGE_SOURCE_SHARE_VERSION ? {
+      selectedDamageSource: raw?.d === 1 ? "trait" : raw?.d === 2 ? "bloodline" : "skill",
+      traitDamageHitCount: integerInRange(raw?.i, 1, 99, 1),
+    } : {}),
     selectedSkillIndex: integerInRange(raw?.x, 0, 6, 0),
     reduction: finiteInRange(raw?.q, 0, 1, 1),
     hitCount: integerInRange(raw?.h, 1, 100, 1),
@@ -881,7 +919,7 @@ function expandDirection(raw, fallback) {
   };
 }
 
-function expandMarks(raw, legacyDirections) {
+function expandMarks(raw, legacyDirections, version) {
   if (!Array.isArray(raw)) {
     return normalizeMarksState(undefined, legacyDirections);
   }
@@ -891,7 +929,12 @@ function expandMarks(raw, legacyDirections) {
       return [
         side,
         {
-          positive: { id: compact[0], stacks: compact[1] },
+          positive: {
+            id: compact[0],
+            stacks: compact[1],
+            triggerCount: version >= DRAGON_BITE_SHARE_VERSION && Number.isFinite(compact[4])
+              ? compact[4] : 0,
+          },
           negative: { id: compact[2], stacks: compact[3] },
         },
       ];
@@ -936,7 +979,7 @@ export function decodeSharePayloadResult(encoded, snapshot) {
       !payload ||
       typeof payload !== "object" ||
       Array.isArray(payload) ||
-      ![1, SHARE_VERSION, PARAMETER_SHARE_VERSION, STATUS_PREVIEW_SHARE_VERSION].includes(payload.v)
+      ![1, SHARE_VERSION, PARAMETER_SHARE_VERSION, STATUS_PREVIEW_SHARE_VERSION, DRAGON_BITE_SHARE_VERSION, DAMAGE_SOURCE_SHARE_VERSION].includes(payload.v)
     ) {
       return invalidDecodeResult();
     }
@@ -949,16 +992,18 @@ export function decodeSharePayloadResult(encoded, snapshot) {
       forward: expandDirection(
         payload.f,
         fallback.directions.forward,
+        payload.v,
       ),
       reverse: expandDirection(
         payload.r,
         fallback.directions.reverse,
+        payload.v,
       ),
     };
     const state = {
       ...fallback,
       mode: payload.m === "four" ? "four" : "single",
-      marks: expandMarks(payload.v >= 2 ? payload.z : undefined, directions),
+      marks: expandMarks(payload.v >= 2 ? payload.z : undefined, directions, payload.v),
       calculationOptions: {
         includeNegativeStatusSettlement: payload.e === 1,
       },
@@ -992,7 +1037,7 @@ export function decodeSharePayloadResult(encoded, snapshot) {
           ? "reduced"
           : "full",
       direction: payload.y === "r" ? "reverse" : "forward",
-      state: withMiniappBattleLevelDefaults(snapshot, state),
+      state: withMiniappBattleLevelDefaults(snapshot, restoreDreamWeather(state)),
       status: payload.v >= 2 ? "valid" : "repaired",
     };
   } catch {
@@ -1014,25 +1059,21 @@ function titleText(value, fallback) {
 
 export function createShareMessage(view, state, direction = "forward") {
   const encoded = encodeSharePayload(state, { direction });
-  const attacker = titleText(view?.attackerName, "攻击方");
-  const defender = titleText(view?.defenderName, "防守方");
+  const attacker = titleText(shortForm(view?.attackerName), "出招");
+  const defender = titleText(shortForm(view?.defenderName), "目标");
   const result = view?.selectedResult;
-  const presentation = damagePresentation(result);
-  const damageLabel = result?.statusOnly && presentation.damage === null
-    ? presentation.freezePercent > 0 ? presentation.freezeLethal ? "冻结击倒" : "冻结斩杀线" : "无扣血"
-    : `${presentation.damage ?? 0}伤害`;
-  const detail =
-    view?.status === "exact" &&
-    Number.isFinite(result?.totalDamage)
-      ? `${titleText(result.skillName, "当前技能")} ${damageLabel}${
-          Number.isFinite(result?.hpPercent)
-            ? `（${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}）`
-            : ""
-        }`
-      : "计算配置";
-
+  const report = battleReport(view);
+  const amount = Number.isFinite(report.damage) ? `${report.damage}${report.fallen ? "理论伤害" : "伤害"}` : "";
+  const detail = report.exact
+    ? [`${titleText(result.skillName, "当前技能")} ${amount}`.trim(), report.outcome, report.split,
+      report.freezeText, report.percentText && "满血 " + report.percentText, report.hpChange]
+    : ["计算配置"];
+  let title = `${attacker} → ${defender}｜${detail[0]}`.slice(0, 60);
+  for (const part of detail.slice(1)) {
+    if (part && title.length + 3 + part.length <= 60) title += " · " + part;
+  }
   return {
-    title: `${attacker} → ${defender}｜${detail}`.slice(0, 60),
+    title,
     path: `/pages/index/index?share=${encoded}`,
   };
 }

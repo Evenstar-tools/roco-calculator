@@ -7,7 +7,7 @@ import {
 } from "@tarojs/components";
 import { useState } from "react";
 import {
-  damagePresentation,
+  battleReport,
   hasBurnPreview,
   statusLossText,
   resultTone,
@@ -172,16 +172,13 @@ function NegativeStatusSettlement({ canRepeat, onRepeatChange, repeated, settlem
 }
 
 function ResultSummary({
-  damagePercent,
-  damagePercentText,
+  maxHp,
   presentation,
   damageTone,
-  remainingHp,
   result,
 }) {
   return (
     <View aria-label="伤害摘要" className="result-sheet__summary">
-      <Text className="result-sheet__skill-name">{result.skillName}</Text>
       {result.powerSummary ? (
         <Text className="result-sheet__power-summary">
           {result.powerSummary}
@@ -189,30 +186,31 @@ function ResultSummary({
       ) : null}
       <View className="result-sheet__primary">
         <Text className="result-sheet__damage">{presentation.damage ?? "—"}</Text>
-        <Text
-          className={`result-sheet__damage-percent result-sheet__damage-percent--${damageTone}`}
-        >
-          {damagePercentText}
-        </Text>
-        <Text className="result-sheet__remaining">{presentation.outcome ?? `剩余 ${remainingHp} HP`}</Text>
+        <View className="result-sheet__metric">
+          <Text>{presentation.label}</Text>
+          <Text className={`result-sheet__damage-percent result-sheet__damage-percent--${damageTone}`}>
+            {presentation.percentText || "—"}
+          </Text>
+        </View>
+        <Text className="result-sheet__remaining">{presentation.outcome.replace(/^余 /u, "剩余 ") || "剩余 -- HP"}</Text>
       </View>
       <View
-        aria-label={Number.isFinite(damagePercent)
-          ? `伤害占目标生命 ${damagePercent.toFixed(1)}%`
-          : "伤害占目标生命待计算"}
+        aria-label={presentation.percentText ? `伤害占目标生命 ${presentation.percentText}` : "伤害占目标生命待计算"}
         className="result-sheet__health"
         role="img"
       >
         <View className="result-sheet__health-track">
           <DamageSegments presentation={presentation} className={`result-sheet__health-fill--${damageTone}`} />
         </View>
-        <Text className="result-sheet__health-value">
-          {Number.isFinite(damagePercent)
-            ? `${damagePercent.toFixed(1)}%`
-            : "--"}
-        </Text>
       </View>
-      {presentation.detail ? <Text className="result-sheet__coverage-detail">{presentation.detail}</Text> : null}
+      <View className="result-sheet__denominator">
+        {presentation.hpChange ? <Text>{presentation.hpChange}</Text> : null}
+        {Number.isFinite(maxHp) ? <Text>满血 {maxHp} HP</Text> : null}
+      </View>
+      {presentation.split ? <Text className="result-sheet__coverage-detail">{presentation.split}</Text> : null}
+      {presentation.freezeText ? <Text className="result-sheet__coverage-detail">
+        {presentation.freezeText}{presentation.percentText ? ` · 含冻结 ${presentation.percent.toFixed(1)}%` : ""}
+      </Text> : null}
     </View>
   );
 }
@@ -237,6 +235,7 @@ export default function ResultSheet({
   shareCompleteness = "full",
   shareRequiresLatestClient = false,
   shareSummary,
+  linkedCharge,
   showSkillConditions = false,
   showTypeAnalysis = false,
   skillConditionContext,
@@ -253,15 +252,10 @@ export default function ResultSheet({
 
   const exact = view?.status === "exact";
   const result = view?.selectedResult;
-  const presentation = damagePresentation(result);
-  const damagePercent = presentation.percent;
-  const damagePercentText = Number.isFinite(damagePercent)
-    ? `${damagePercent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}`
-    : "--% HP";
-  const damageTone = resultTone(damagePercent);
-  const remainingHp = Number.isFinite(presentation.remainingHp)
-    ? presentation.remainingHp
-    : "--";
+  const skillRow = view?.rows?.[view.rows.length === 1 ? 0 : selectedIndex];
+  const heading = result?.skillName || skillRow?.skillName || skillConditionSkill?.name;
+  const presentation = battleReport(view);
+  const damageTone = resultTone(presentation.percent);
   return (
     <View className="result-sheet__overlay" onClick={onClose}>
       <View
@@ -273,7 +267,7 @@ export default function ResultSheet({
       >
         <View className="result-sheet__header">
           <View className="result-sheet__heading">
-            <Text className="result-sheet__title">伤害结果</Text>
+            <Text className="result-sheet__title">{heading || "伤害结果"}</Text>
             <View className="result-sheet__direction">
               <Text className="result-sheet__attacker">
                 {view?.attackerName ?? "攻击方"}
@@ -291,7 +285,7 @@ export default function ResultSheet({
             className="result-sheet__close"
             onClick={onClose}
           >
-            关闭
+            ×
           </Button>
         </View>
         <ScrollView
@@ -302,11 +296,9 @@ export default function ResultSheet({
           <View className="result-sheet__scroll-content">
           {exact ? (
             <ResultSummary
-              damagePercent={damagePercent}
-              damagePercentText={damagePercentText}
+              maxHp={view.defenderMaxHp}
               presentation={presentation}
               damageTone={damageTone}
-              remainingHp={remainingHp}
               result={result}
             />
           ) : null}
@@ -318,11 +310,8 @@ export default function ResultSheet({
               settlement={result?.negativeStatusSettlement}
             />
           ) : null}
-          {exact && view?.rows?.length > 1 ? (
+          {view?.rows?.length > 1 ? (
             <View className="result-sheet__comparison">
-              <Text className="result-sheet__section-title">
-                技能结果
-              </Text>
               <SkillResultRows
                 onSelect={onSelectSkill}
                 rows={view.rows}
@@ -339,6 +328,7 @@ export default function ResultSheet({
             onControlChange={onActionControlChange}
             parameterContent={showSkillConditions ? (
               <SkillConditionEditor
+                linkedCharge={linkedCharge}
                 context={skillConditionContext}
                 direction={skillConditionDirection}
                 onContextChange={onSkillConditionContextChange}
@@ -349,7 +339,7 @@ export default function ResultSheet({
                 statusActivation={skillConditionStatusActivation}
               />
             ) : null}
-            parameterSummary={skillConditionSkill?.name}
+            parameterSummary={skillConditionSkill?.name !== heading ? skillConditionSkill?.name : null}
           />
           {result?.gainSummary ? (
             <View className="result-sheet__conditions" aria-label="计算条件">
@@ -444,7 +434,9 @@ export default function ResultSheet({
                 </View>
               ) : null}
               {result.formulaSteps?.length ? (
-                <ResultFormulaAudit result={result} />
+                <ConditionSection title="伤害计算过程">
+                  <ResultFormulaAudit result={result} />
+                </ConditionSection>
               ) : null}
             </>
           ) : (
@@ -455,9 +447,9 @@ export default function ResultSheet({
               <Text className="result-sheet__unresolved-title">
                 {view?.message === "非伤害技能不计算伤害" ? "非伤害技能" : "伤害暂未解析"}
               </Text>
-              <Text className="result-sheet__message">
-                {view?.message}
-              </Text>
+              {view?.message && view.message !== "非伤害技能不计算伤害" ? (
+                <Text className="result-sheet__message">{view.message}</Text>
+              ) : null}
             </View>
           )}
           {showTypeAnalysis && view?.typeAnalysis ? (
@@ -469,17 +461,18 @@ export default function ResultSheet({
               <TypeAnalysisPanel analysis={view.typeAnalysis} />
             </ConditionSection>
           ) : null}
+            <Button
+              aria-label="预览并分享"
+              className="result-sheet__share"
+              hoverClass="button-hover"
+              onClick={() => setSharePreviewOpen(true)}
+            >
+              预览并分享
+            </Button>
           </View>
         </ScrollView>
-        <Button
-          aria-label="预览并分享"
-          className="result-sheet__share"
-          hoverClass="button-hover"
-          onClick={() => setSharePreviewOpen(true)}
-        >
-          预览并分享
-        </Button>
         <SharePreviewSheet
+          linkedCharge={skillConditionSkill?.name === "过充电" && linkedCharge}
           completeness={shareCompleteness}
           requiresLatestClient={shareRequiresLatestClient}
           onClose={() => setSharePreviewOpen(false)}

@@ -20,9 +20,19 @@ export function normalizeSkillQuery(value) {
     .replace(/[\s·（）()_\-/|]+/gu, "");
 }
 
+// 待确认的可能只是耗能。怨灵有固定威力，占星术可按当次实战值结算。
+export const requiresSkillPower = skill =>
+  skill?.calculationStatus === "pending-skill-data" && !Number.isFinite(skill.basePower);
+export const isRandomPower = skill => skill?.s6CardRule && skill.name === "占星术" && skill.basePower == null;
+
+export function unresolvedPowerLabel(skill) {
+  if (!requiresSkillPower(skill) || Number.isFinite(skill.manualPanelPower)) return "";
+  return isRandomPower(skill) ? "威力随机" : "参数待确认";
+}
+
 function skillSearchText(skill) {
   const power = Number(skill?.basePower);
-  const cost = Number(skill?.cost);
+  const cost = skill?.cost;
   const type = skill?.type ?? "";
   return [
     skill?.searchText,
@@ -30,9 +40,7 @@ function skillSearchText(skill) {
     type,
     type ? `${type}系` : "",
     SKILL_CATEGORY_LABELS[skill?.category] ?? skill?.category,
-    skill?.calculationStatus === "pending-skill-data"
-      ? "参数待确认"
-      : Number.isFinite(power) && power > 0 ? `威力${power}` : "辅助",
+    unresolvedPowerLabel(skill) || (Number.isFinite(power) && power > 0 ? `威力${power}` : "辅助"),
     Number.isFinite(cost) ? `能量${cost}` : "",
   ]
     .filter(Boolean)

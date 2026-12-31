@@ -66,9 +66,8 @@
   font-size: 13px;
 }
 
-.quick-undo:disabled {
-  color: #a3abb5 !important;
-  background: #f5f6f7;
+.quick-undo--disabled {
+  opacity: .55;
 }
 
 .quick-undo--pressed {
@@ -129,17 +128,11 @@
   border: 1px solid var(--border-neutral);
   border-radius: var(--radius-control);
   background: var(--surface-muted);
-}
-
-.skill-panel--attacker {
-  --side-color: var(--attacker);
-}
-
-.skill-panel--defender {
   --side-color: var(--defender);
 }
 
 .skill-panel--active {
+  --side-color: var(--attacker);
   background: var(--surface-card);
 }
 
@@ -223,10 +216,18 @@
   text-align: left;
 }
 
-.skill-picker__trigger--empty {
-  grid-template-columns: minmax(0, 1fr);
+.slot-add {
+  grid-column: 1 / -1;
 }
 
+.slot-add .skill-picker__trigger {
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  color: var(--result);
+}
+
+.skill-picker__trigger--empty,
 .skill-picker__trigger--without-icon {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -236,6 +237,7 @@
 }
 
 .skill-icon {
+  order: -1;
   display: block;
   width: 28px;
   height: 28px;
@@ -932,6 +934,16 @@
   gap: 6px;
 }
 
+.mark-editor__choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767px) {
+  .battle-marks__editor .mark-editor > .condition-editor__label {
+    display: none;
+  }
+}
+
 .condition-editor__choice,
 .condition-editor__toggle,
 .trait-editor__control,
@@ -1286,29 +1298,27 @@
   gap: 8px;
 }
 
-.battle-environment__heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.battle-environment__title {
-  font-weight: 720;
-}
-
 .battle-environment__hint {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
   color: var(--text-muted);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .battle-environment__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
+  grid-template-rows: auto 1fr;
   gap: 8px;
 }
 
 .battle-environment__weather {
   display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   min-width: 0;
   gap: 6px;
 }
@@ -1342,6 +1352,11 @@
   line-height: 1;
 }
 
+.battle-environment__weather-button {
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
 .battle-environment__weather-button::after,
 .battle-marks__tab::after,
 .condition-section__toggle::after {
@@ -1365,6 +1380,8 @@
 
 .battle-environment__input {
   width: 100%;
+  padding: 0 4px;
+  text-align: center;
   height: var(--touch-target);
   font-size: 14px;
   line-height: var(--touch-target);
@@ -1420,9 +1437,16 @@
 }
 
 .condition-section__caret {
-  display: block;
-  width: 18px;
-  height: 18px;
+  width: 9px;
+  height: 9px;
+  margin-left: 3px;
+  border-top: 2px solid var(--text-secondary);
+  border-right: 2px solid var(--text-secondary);
+  transform: rotate(45deg);
+}
+
+.condition-section--open > .condition-section__toggle .condition-section__caret {
+  transform: rotate(135deg);
 }
 
 .condition-section__content {
@@ -1519,8 +1543,8 @@
   gap: 6px;
 }
 
-.battle-advanced__bloodline-option,
-.battle-advanced__bloodline-trigger {
+.battle-advanced .battle-advanced__bloodline-option,
+.battle-advanced .battle-advanced__bloodline-trigger {
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--touch-target);
@@ -1534,15 +1558,17 @@
   line-height: var(--touch-target);
 }
 
-.battle-advanced__bloodline-option--selected,
-.battle-advanced__bloodline-trigger--active {
+.battle-advanced .battle-advanced__bloodline-option--selected,
+.battle-advanced .battle-advanced__bloodline-trigger--active {
   border-color: var(--success);
   background: var(--success-soft);
-  color: var(--success);
+  color: var(--success-ink);
 }
 
-.battle-advanced__bloodline-option:disabled {
-  opacity: 0.48;
+.battle-advanced .battle-advanced__bloodline-option[disabled]:not([disabled="false"]) {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-style: dashed;
 }
 
 .battle-marks {
@@ -1738,16 +1764,19 @@
   font-weight: 750;
 }
 
+.skill-result-row__percent--success,
 .result-bar__percent--success,
 .result-bar__row-percent--success {
   color: var(--result-success);
 }
 
+.skill-result-row__percent--warning,
 .result-bar__percent--warning,
 .result-bar__row-percent--warning {
   color: var(--result-warning);
 }
 
+.skill-result-row__percent--danger,
 .result-bar__percent--danger,
 .result-bar__row-percent--danger {
   color: var(--result-danger);

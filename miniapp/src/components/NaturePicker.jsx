@@ -36,11 +36,10 @@ function NatureEffect({ nature }) {
   );
 }
 
-export default function NaturePicker({ onChange, side, value }) {
+export default function NaturePicker({ onChange, side, sideLabel = SIDE_LABELS[side] ?? "当前", value }) {
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const selected = getNature(value);
-  const sideLabel = SIDE_LABELS[side] ?? "当前";
   const groups = useMemo(
     () =>
       QUICK_STATS.map((stat) => ({
@@ -97,6 +96,7 @@ export default function NaturePicker({ onChange, side, value }) {
           <Text className="nature-picker__value">{selected.name}</Text>
         </View>
         <NatureEffect nature={selected} />
+        <Text aria-hidden="true" className={expanded ? "iv-caret iv-caret--up" : "iv-caret"} />
       </Button>
 
       {expanded ? (

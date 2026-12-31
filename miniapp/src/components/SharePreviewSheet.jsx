@@ -1,6 +1,7 @@
 import { Button, ScrollView, Text, View } from "@tarojs/components";
-import { damagePresentation, resultTone } from "../view-models/result-presentation.js";
+import { battleReport, resultTone } from "../view-models/result-presentation.js";
 import DamageSegments from "./DamageSegments.jsx";
+import { skillInputValue } from "../view-models/condition-summary.js";
 
 function completenessLabel(value) {
   if (value === "full") return "将发送完整配置";
@@ -17,9 +18,10 @@ function optionLabel(input, value) {
     ?? String(value);
 }
 
-function skillParameterLabels({ context = {}, direction = {}, presentation }) {
+function skillParameterLabels({ context = {}, direction = {}, linkedCharge, presentation }) {
   const labels = (presentation?.inputs ?? []).flatMap((input) => {
-    const value = context[inputKey(input)] ?? input.defaultValue;
+    if (linkedCharge && inputKey(input) === "s5OverchargeChargeCount") return [];
+    const value = skillInputValue(context, input);
     if (input.type === "boolean") {
       if (value === true) return [input.label];
       return input.defaultValue === true ? [`${input.label}关闭`] : [];
@@ -60,6 +62,7 @@ export default function SharePreviewSheet({
   completeness = "full",
   requiresLatestClient = false,
   onClose,
+  linkedCharge,
   open,
   skillContext,
   skillDirection,
@@ -70,12 +73,12 @@ export default function SharePreviewSheet({
   if (!open) return null;
 
   const selected = view?.selectedResult;
-  const presentation = damagePresentation(selected);
-  const percent = presentation.percent;
-  const tone = resultTone(percent);
+  const presentation = battleReport(view);
+  const tone = resultTone(presentation.percent);
   const parameterLabels = [
     ...skillParameterLabels({
       context: skillContext,
+      linkedCharge,
       direction: skillDirection,
       presentation: skillPresentation,
     }),
@@ -120,23 +123,24 @@ export default function SharePreviewSheet({
           <Text className="share-preview__skill">
             {selected?.skillName ?? view?.message ?? "计算结果"}
           </Text>
-          <View className="share-preview__damage-row">
-            <Text className="share-preview__damage">
-              {presentation.damage ?? "—"}
-            </Text>
-            <Text className={`share-preview__percent share-preview__percent--${tone}`}>
-              {Number.isFinite(percent) ? `${percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}` : "暂不可计算"}
-            </Text>
-          </View>
-          <View className="share-preview__health">
-            <View className="share-preview__health-track">
-              <DamageSegments presentation={presentation} className={`share-preview__health-fill--${tone}`} />
+          {presentation.exact ? <>
+            <View className="share-preview__damage-row">
+              <Text className="share-preview__damage">{presentation.damage ?? "—"}</Text>
+              <View className="share-preview__metric">
+                <Text>{presentation.label}</Text>
+                {presentation.percentText ? <Text className={`share-preview__percent share-preview__percent--${tone}`}>满血 {presentation.percentText}</Text> : null}
+              </View>
+              <Text className="share-preview__remaining">{presentation.outcome}</Text>
             </View>
-            <Text className="share-preview__remaining">
-              {presentation.outcome ?? (Number.isFinite(presentation.remainingHp)
-                ? `剩余 ${presentation.remainingHp} HP` : "等待补充条件")}
-            </Text>
-          </View>
+            <View className="share-preview__health">
+              <View className="share-preview__health-track">
+                <DamageSegments presentation={presentation} className={`share-preview__health-fill--${tone}`} />
+              </View>
+              <Text>{presentation.hpChange}</Text>
+            </View>
+            {presentation.split ? <Text className="share-preview__note">{presentation.split}</Text> : null}
+            {presentation.freezeText ? <Text className="share-preview__note">{presentation.freezeText}</Text> : null}
+          </> : selected?.skillName && view?.message ? <Text>{view.message}</Text> : null}
         </View>
 
         <View aria-label="分享配置摘要" className="share-preview__configuration">

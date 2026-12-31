@@ -1,4 +1,11 @@
 import { SWEET_TRAP_ENERGY_RANGE } from "../shared/domain/skill-effects.js";
+import { currentWeather, synchronizeWeather } from "../shared/state/weather.js";
+
+// 对局码和存档只保留全场天气，技能槽与特性开关由同一套规则重建。
+export function restoreDreamWeather(state) {
+  const active = Object.values(state.directions).find(({ context }) => currentWeather(context) === "dream");
+  return active ? synchronizeWeather(state, "dream", active.context.weatherTurns) : state;
+}
 
 const BOOLEAN_FIELDS = [
   "actedAfterEnemy",
@@ -44,6 +51,7 @@ const BOOLEAN_FIELDS = [
   "weatherThunder",
   "weatherSandstorm",
   "weatherBlizzard",
+  "weatherDream",
 ];
 
 const NUMBER_FIELDS = {

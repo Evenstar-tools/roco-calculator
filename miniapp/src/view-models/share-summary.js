@@ -162,7 +162,8 @@ export function createShareSummary({
     ),
     conditions: uniqueLabels([
       ...conditionSummary.labels.filter(
-        (label) => !/^特性 \d+$/u.test(label),
+        (label) => !/^特性 \d+$/u.test(label) &&
+          !(label.startsWith("储备金 ·") && traitConditions.some(item => item.startsWith("储备金："))),
       ),
       ...traitConditions,
       ...statusConditions,

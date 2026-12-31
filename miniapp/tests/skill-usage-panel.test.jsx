@@ -50,7 +50,32 @@ test("未使用且没有预览时不渲染空容器，使用后只增加一条�
   expect(container).toBeEmptyDOMElement();
   rerender(<SkillUsageSummary usage={{ count: 2, powerGain: 20, hitCountGain: 2, currentEffects: ["静态威力 +20", "魔攻 +6 层"] }} nextHint="本次可得：普·威力+10" />);
   expect(container.querySelectorAll('.skill-usage__main')).toHaveLength(1);
-  expect(screen.getByText("累计状态：已使用×2 增益：威力+20 · 连击+2 当前：魔攻 +6 层")).toBeVisible();
+  expect(screen.getByText("此前 2 次 增益：威力+20 · 连击+2 当前：魔攻 +6 层")).toBeVisible();
+});
+
+test.each([null, undefined])("特性层数未设上限（%s）时可从零增加、直接输入并减少", (max) => {
+  const onChange = vi.fn();
+  const input = { type: "number", label: "触发层数", min: 0, max };
+  const { rerender } = render(<ConditionField input={input} value={0} onChange={onChange} />);
+  expect(screen.getByLabelText("触发层数减少")).toBeDisabled();
+  fireEvent.click(screen.getByLabelText("触发层数增加"));
+  expect(onChange).toHaveBeenLastCalledWith(1);
+  fireEvent.input(screen.getByLabelText("触发层数"), { target: { value: "21" } });
+  expect(onChange).toHaveBeenLastCalledWith(21);
+  rerender(<ConditionField input={input} value={21} onChange={onChange} />);
+  fireEvent.click(screen.getByLabelText("触发层数减少"));
+  expect(onChange).toHaveBeenLastCalledWith(20);
+});
+
+test.each([0, 20])("特性层数到达显式上限 %i 时不能再增加或输入越界值", (max) => {
+  const onChange = vi.fn();
+  render(<ConditionField input={{ type: "number", label: "触发层数", max }} value={max} onChange={onChange} />);
+  expect(screen.getByLabelText("触发层数增加")).toBeDisabled();
+  const input = screen.getByLabelText("触发层数");
+  fireEvent.input(input, { target: { value: String(max + 1) } });
+  fireEvent.blur(input);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(input).toHaveValue(max);
 });
 
 test("次数控件复用原输入并支持重置，不增加第二个输入", () => {

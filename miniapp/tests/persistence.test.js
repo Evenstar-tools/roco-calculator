@@ -1,4 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
+import { createCalculatorStore } from "../src/state/calculator-store.js";
+import { createAutosaveController } from "../src/state/autosave.js";
+import { createUndoHistory, undoLabel } from "../src/state/undo-history.js";
 import {
   MINIAPP_DAMAGE_COMPARISON_ENABLED_KEY,
   MINIAPP_MEMORY_ENABLED_KEY,
@@ -240,6 +243,34 @@ function createExpectedDefaults(snapshot) {
 }
 
 describe("createPersistence", () => {
+  test("换向与血量按操作撤回，立即关闭仍记住方向、槽位和条件，兼容旧档", () => {
+    const snapshot = createSnapshot();
+    const storage = createMemoryStorage();
+    const persistence = createPersistence({ storage });
+    const store = createCalculatorStore(snapshot, createConfiguredState(snapshot));
+    const autosave = createAutosaveController({ persistence, store });
+    const history = createUndoHistory();
+    function act(action) {
+      history.record(store.getState(), { label: undoLabel(action) });
+      store.dispatch(action);
+    }
+    act({ type: "direction/update", direction: "forward", value: { currentHp: 27 } });
+    act({ type: "direction/update", direction: "reverse", value: { selectedSkillIndex: 2, hitCount: 3 } });
+    act({ type: "direction/activate", value: "reverse" });
+    autosave.dispose();
+    const restored = createCalculatorStore(snapshot, persistence.load(snapshot)).getState();
+    expect(restored.activeDirection).toBe("reverse");
+    expect(restored.directions.forward.currentHp).toBe(27);
+    expect(restored.directions.reverse).toMatchObject({ selectedSkillIndex: 2, hitCount: 3 });
+    expect(history.peekLabel()).toBe("换向");
+    expect(history.undo().state.directions.forward.currentHp).toBe(27);
+    expect(history.peekLabel()).toBe("选招");
+    history.undo();
+    expect(history.peekLabel()).toBe("血量");
+    persistence.save(history.undo().state);
+    expect(persistence.load(snapshot).activeDirection).toBeUndefined();
+  });
+
   test("preserves negative status calculation inputs in configuration memory", () => {
     const snapshot = createSnapshot();
     const storage = createMemoryStorage();

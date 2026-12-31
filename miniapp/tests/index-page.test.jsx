@@ -259,7 +259,7 @@ describe("IndexPage", () => {
     expect(screen.getByRole("button", { name: "每次进入随机主题" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("已收藏配点修改同步预设，重新打开仍可使用用户预设", async () => {
+  test("本场试算和撤回不改个人配置，显式保存后重开仍可使用", async () => {
     const snapshot = createSnapshot();
     const services = createDefaultServices({ bundledData: snapshot, taro: createStorageTaro() });
     services.persistence.setQuickUndoEnabled(true);
@@ -267,16 +267,23 @@ describe("IndexPage", () => {
     services.configLibraryRepository.saveAllocation(createInitialState(snapshot).sides.attacker, snapshot);
     services.favoritesRepository.replace(["spirit-a"]);
     const first = render(<IndexPage services={services} />);
-    await screen.findByRole("button", { name: "攻击方速度正面性格" });
+    fireEvent.click(await screen.findByRole("button", { name: "打开攻击方详细参数" }));
     expect(services.configLibraryRepository.load(snapshot).entries[0]).toMatchObject({ spiritId: "spirit-a", natureId: "neutral" });
     fireEvent.click(screen.getByRole("button", { name: "攻击方速度正面性格" }));
+    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
+    fireEvent.click(screen.getByRole("button", { name: "完成攻击方参数设置" }));
+    expect(services.configLibraryRepository.load(snapshot).entries[0]).toMatchObject({
+      natureId: "neutral", displayIvs: { hp: 60 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存个人配点" }));
+    await screen.findByText("已保存个人配点");
     const updated = services.configLibraryRepository.load(snapshot).entries[0];
     expect(updated.natureId).not.toBe("neutral");
-    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
-    expect(services.configLibraryRepository.load(snapshot).entries[0].displayIvs.hp).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "撤回上一步" }));
-    expect(services.configLibraryRepository.load(snapshot).entries[0].displayIvs.hp).toBe(60);
-    fireEvent.click(screen.getByRole("button", { name: "攻击方生命个体加点" }));
+    expect(updated.displayIvs.hp).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "完成攻击方参数设置" }));
+    fireEvent.click(screen.getByRole("button", { name: /撤回/ }));
+    expect(services.configLibraryRepository.load(snapshot).entries[0]).toEqual(updated);
     first.unmount();
     render(<IndexPage services={services} />);
     await screen.findByRole("button", { name: "承伤对比" });
@@ -366,12 +373,12 @@ describe("IndexPage", () => {
       .not.toBeInTheDocument();
   });
 
-  test("registers a safe share message and restores shared calculator inputs", async () => {
+  test.each(["forward", "reverse"])("分享方向 %s 在预览、载入和恢复原样时保持一致", async (direction) => {
     const snapshot = createSnapshot();
     const state = createInitialState(snapshot);
     state.mode = "four";
     state.sides.attacker.nature = "adamant";
-    const encoded = encodeSharePayload(state);
+    const encoded = encodeSharePayload(state, {direction});
     __setRouterParams({ share: encoded });
 
     render(
@@ -380,18 +387,22 @@ describe("IndexPage", () => {
       />,
     );
 
-    expect(await screen.findByText("好友分享快照 · 已载入"))
+    expect(await screen.findByText("对局预览"))
       .toBeInTheDocument();
     expect(screen.getByText("本次预览不会覆盖你的本机配置"))
       .toBeInTheDocument();
+    const matchup = direction === "reverse" ? "水灵 → 音速犬" : "音速犬 → 水灵";
+    expect(__getShareMessage().title).toContain(matchup);
     fireEvent.click(screen.getByRole("button", {
       name: "用此配置继续计算",
     }));
     expect(screen.getByRole("button", { name: "四技能模式" }))
       .toHaveAttribute("aria-pressed", "true");
-    await waitFor(() => {
-      expect(__getShareMessage().title).toMatch(/^音速犬 → 水灵｜/u);
-    });
+    expect(__getShareMessage().title).toContain(matchup);
+    fireEvent.click(screen.getByRole("button", {name:"切换计算方向"}));
+    expect(__getShareMessage().title).not.toContain(matchup);
+    fireEvent.click(screen.getByRole("button", {name:"恢复分享原样"}));
+    expect(__getShareMessage().title).toContain(matchup);
     const message = __getShareMessage();
     expect(message.path).toMatch(
       /^\/pages\/index\/index\?share=[A-Za-z0-9_-]+$/u,
@@ -415,7 +426,7 @@ describe("IndexPage", () => {
     expect(expected.damage).toBeGreaterThan(0);
     __setRouterParams({ share: encodeSharePayload(sharedState) });
     const { container } = render(<IndexPage services={services} />);
-    await screen.findByText("好友分享快照 · 已载入");
+    await screen.findByText("对局预览");
     expect(container.querySelector(".shared-result__damage")).toHaveTextContent(String(expected.damage));
     expect(services.persistence.setNegativeStatusEnabled).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "用此配置继续计算" }));
@@ -449,7 +460,7 @@ describe("IndexPage", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText("好友分享快照 · 已载入"))
+    expect(screen.getByText("对局预览"))
       .toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "四技能模式" }))
       .not.toBeInTheDocument();
@@ -491,6 +502,32 @@ describe("IndexPage", () => {
     });
     expect(services.persistence.save).toHaveBeenCalledTimes(1);
     expect(services.persistence.save.mock.calls[0][0].mode).toBe("single");
+  });
+
+  test.each([true, false])("返回本机再重启时恢复原配置，遵循配置记忆开关 %s", async (enabled) => {
+    const snapshot = createSnapshot();
+    const taro = createStorageTaro();
+    const services = createDefaultServices({bundledData:snapshot, taro});
+    const local = createInitialState(snapshot);
+    local.mode = "single";
+    services.persistence.setMemoryEnabled(enabled);
+    if (enabled) services.persistence.save(local);
+    const save = vi.spyOn(services.persistence, "save");
+    __setRouterParams({share:encodeSharePayload(local)});
+    const page = render(<IndexPage services={services} />);
+    fireEvent.click(await screen.findByRole("button", {name:"用此配置继续计算"}));
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", {name:"四技能模式"}));
+    act(() => { vi.advanceTimersByTime(500); });
+    if (enabled) expect(services.persistence.load(snapshot).mode).toBe("four");
+    fireEvent.click(screen.getByRole("button", {name:"返回我的配置"}));
+    act(() => { vi.advanceTimersByTime(500); });
+    if (!enabled) expect(save).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    page.unmount();
+    __setRouterParams();
+    render(<IndexPage services={createDefaultServices({bundledData:snapshot, taro})} />);
+    expect(await screen.findByRole("button", {name:"单技能模式"})).toHaveAttribute("aria-pressed", "true");
   });
 
   test("shows an explicit invalid-share state without replacing local memory", async () => {
@@ -909,8 +946,9 @@ describe("IndexPage", () => {
 
     await waitFor(() => {
       expect(services.configLibraryRepository.commit).toHaveBeenCalledTimes(1);
+      expect(services.configLibraryRepository.commit.mock.calls[0][2].alsoFavorite).toBe(false);
     });
-    expect(screen.getByText(/当前 1 只，已是最新/u)).toBeInTheDocument();
+    expect(screen.getByText(/整包 \d+ 只 · 本机常用 0 · 个人 1/u)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PVP热门配置已更新" }))
       .toBeDisabled();
     expect(Taro.showToast).toHaveBeenCalledWith(expect.objectContaining({
@@ -928,11 +966,11 @@ describe("IndexPage", () => {
     }));
 
     expect(screen.getByLabelText("攻击方配置")).toHaveTextContent("水灵");
-    expect(screen.getByLabelText("攻击方快速属性配置"))
+    expect(screen.getByRole("button", { name: "打开攻击方详细参数" }))
       .toHaveTextContent("胆小");
   });
 
-  test("cancels pending saves when the page unmounts", async () => {
+  test("立即退出时写入最后一次更改，停止延时重复写入", async () => {
     vi.useFakeTimers();
     const services = createUserSettingServices();
     const { unmount } = render(<IndexPage services={services} />);
@@ -944,10 +982,11 @@ describe("IndexPage", () => {
       screen.getByRole("button", { name: "四技能模式" }),
     );
     unmount();
+    expect(services.persistence.save).toHaveBeenCalledWith(expect.objectContaining({ mode: "four" }));
     act(() => {
       vi.advanceTimersByTime(250);
     });
-    expect(services.persistence.save).not.toHaveBeenCalled();
+    expect(services.persistence.save).toHaveBeenCalledTimes(1);
   });
 
   test("does not reset the page when reset confirmation is cancelled", async () => {

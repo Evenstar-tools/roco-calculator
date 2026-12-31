@@ -1,4 +1,5 @@
 import { calculateMatchup } from "./calculate.js";
+import { clearChangedTargetPower } from "./calculator-view-model.js";
 import { withS5PreviewCalculationGuard } from "../features/s5-preview/calculation-guard.js";
 import { getNature, getNatureMultipliers, STAT_LABELS } from "./natures.js";
 import { normalizeMarksState, starfallStacksFromMarkSlot } from "./marks.js";
@@ -120,11 +121,11 @@ export function damageComparisonIssue(snapshot, state, direction = "forward", se
   const power = resolvePowerOverride({
     current: details.overrides?.powerOverride ?? details.powerOverride ?? overrides.powerOverride,
     legacyBasePower: details.overrides?.basePower ?? details.basePowerOverride ?? overrides.basePower,
-    legacyDisplayedPower: details.overrides?.displayedPower ?? overrides.displayedPower,
-    legacyPowerMode: details.overrides?.powerMode ?? overrides.powerMode,
+    legacyDisplayedPower: details.overrides?.displayedPower ?? details.displayedPower ?? overrides.displayedPower,
+    legacyPowerMode: details.overrides?.powerMode ?? details.powerMode ?? overrides.powerMode,
   });
   if (power.mode === "panel") return "显示威力已手动锁定，请先恢复自动计算或改用静态威力";
-  if (skill.name === "听桥" || ["enemy_total_skill_cost_power", "enemy_skill_power_multiplier"].includes(skill.ruleId)) {
+  if (skill.name === "听桥" || (skill.s6CardRule && skill.name === "硬门") || ["enemy_total_skill_cost_power", "enemy_skill_power_multiplier"].includes(skill.ruleId)) {
     return "该技能依赖对手配招或出招，请在主计算器指定对手后复算";
   }
   return null;
@@ -154,7 +155,7 @@ export function buildDamageComparisonInput({ snapshot, state, spirit, direction 
     context.enemyFrozen = statuses.freeze > 0;
   }
   const panelStats = calculateAllPanelStats({ spirit, displayIvs: template.displayIvs, natureMultipliers: getNatureMultipliers(template.natureId) });
-  return {
+  return clearChangedTargetPower(state, {
     ...state,
     ...(snapshot.meta?.serverId === "global" ? { serverId: "global" } : {}),
     level: 60,
@@ -172,7 +173,7 @@ export function buildDamageComparisonInput({ snapshot, state, spirit, direction 
       [direction]: { ...cleanTargetValues(attackDirection), context, currentHp: panelStats.hp, reduction: 1, starfallStacks: statuses.starfall, selectedSkillIndex: index, selectedDamageSource: "skill" },
       [other]: { ...initial.directions[other], currentHp: state.directions[other].currentHp, context: { ...weather, currentHpPercent: state.directions[other].context?.currentHpPercent } },
     },
-  };
+  }, targetSide, snapshot, true);
 }
 
 function comparisonFreeze(snapshot, input, direction, selection, result, includeApplications) {
@@ -222,6 +223,7 @@ export async function createSkillDamageRanking({ snapshot, state, direction = "f
   const selection = getDamageComparisonSelection(snapshot, state, direction, selectedSkillIndex);
   const template = getDamageComparisonTemplate(state, direction, templateId);
   const rows = [], excluded = [];
+  let unresolvedCount = 0;
   if (issue) return { rows, excluded, template, issue };
   const spirits = snapshot.spirits ?? [];
   for (let index = 0; index < spirits.length; index += 1) {
@@ -251,8 +253,10 @@ export async function createSkillDamageRanking({ snapshot, state, direction = "f
           calculation: calculateMatchup(snapshot, calculationInput),
         }, snapshot, calculationInput).calculation;
         const result = calculation[direction].selectedResult;
-        if (result?.status !== "exact" || !Number.isFinite(result.totalDamage)) reason = result?.reason || "无直接伤害或缺少计算条件";
-        else if (["status", "defense"].includes(selection.selected.skill.category) && result.totalDamage === 0) reason = "该技能无直接伤害";
+        if (result?.status !== "exact" || !Number.isFinite(result.totalDamage)) {
+          reason = result?.reason || "无直接伤害或缺少计算条件";
+          if (result?.reason && ["unsupported", "needs_input"].includes(result.status)) unresolvedCount += 1;
+        } else if (["status", "defense"].includes(selection.selected.skill.category) && result.totalDamage === 0) reason = "该技能无直接伤害";
         else {
           const panelStats = input.sides[targetSide].panelStats;
           const freeze = comparisonFreeze(snapshot, input, direction, selection, result, state.calculationOptions?.includeNegativeStatusSettlement === true);
@@ -277,6 +281,11 @@ export async function createSkillDamageRanking({ snapshot, state, direction = "f
   const eligible = excluded.filter(({ reason }) => !["种族值不完整", "不在当前形态范围"].includes(reason));
   if (rows.length === 0 && eligible.length > 0 && eligible.every(({ reason }) => ["该技能无直接伤害", "非伤害技能不计算伤害"].includes(reason))) {
     return { rows, excluded, template, issue: "当前技能无直接伤害，本榜不计回合末异常。请选择伤害技能。", issueKind: "no-direct-damage" };
+  }
+  // 仅当每个有效目标都缺同一计算条件时，展示正式原因。空范围与筛选无结果另行处理。
+  if (rows.length === 0 && unresolvedCount > 0 && eligible.length === unresolvedCount &&
+      eligible.every(({ reason }) => reason === eligible[0].reason)) {
+    return { rows, excluded, template, issue: eligible[0].reason };
   }
   return { rows: filterSkillDamageRanking(rows), excluded, template, issue: null };
 }

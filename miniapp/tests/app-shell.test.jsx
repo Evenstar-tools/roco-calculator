@@ -84,7 +84,7 @@ describe("miniapp shell", () => {
     expect(background.querySelectorAll("img")).toHaveLength(1);
     expect(background.querySelector("img").getAttribute("src")).toContain(`https://rococalc.top/assets/season/${seasonId}-`);
     expect(background.querySelector(".season-sky__wolf")).toBeNull();
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("S6 共绘祈愿");
   });
 
   test.each(["s1", "s2", "s3", "s4", "s5"])("the S6 default preserves saved %s preferences", (id) => {
@@ -142,7 +142,7 @@ describe("miniapp shell", () => {
     expect(shuffle).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("registers native sharing without overriding the current app season title", async () => {
+  test("registers native sharing with one native app title and one visible season", async () => {
     vi.stubGlobal("definePageConfig", (config) => config);
     vi.stubGlobal("defineAppConfig", (config) => config);
     try {
@@ -150,7 +150,7 @@ describe("miniapp shell", () => {
       const { default: appConfig } = await import("../src/app.config.js");
       expect(config.enableShareAppMessage).toBe(true);
       expect(config.navigationBarTitleText).toBe(appConfig.window.navigationBarTitleText);
-      expect(config.navigationBarTitleText).toBe("洛克计算器 · S6「共绘祈愿」");
+      expect(config.navigationBarTitleText).toBe("洛克计算器");
       expect(readFileSync(resolve(process.cwd(), "src/index.html"), "utf8"))
         .toContain("<title>洛克计算器 · S6</title>");
     } finally {
@@ -158,18 +158,22 @@ describe("miniapp shell", () => {
     }
   });
 
-  test("ranking entrances use the menu row anatomy and close settings before navigation", () => {
+  test("tools and rankings share the toolbox and return to the current calculation", () => {
     const onOpenRanking = vi.fn();
-    render(<AppHeader onOpenRanking={onOpenRanking} />);
-    for (const [kind, label] of [["speed", "速度线排行"], ["durability", "耐久排行"]]) {
-      fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
-      const entry = screen.getByRole("button", { name: label });
-      expect(entry.querySelector(".settings-sheet__copy .settings-sheet__label")).toHaveTextContent(label);
-      expect(entry.querySelector(".settings-sheet__description")).not.toBeEmptyDOMElement();
-      expect(entry.querySelector(".settings-sheet__entry-icon")).toHaveAttribute("mode", "aspectFit");
-      fireEvent.click(entry);
-      expect(onOpenRanking).toHaveBeenLastCalledWith(kind);
-      expect(screen.queryByRole("dialog", { name: "设置" })).not.toBeInTheDocument();
+    const onOpenTool = vi.fn();
+    render(<AppHeader onOpenRanking={onOpenRanking} onOpenTool={onOpenTool} />);
+    for (const [kind, label, action] of [
+      ["speed", "速度线排行", onOpenRanking], ["durability", "耐久排行", onOpenRanking],
+      ["types", "属性查询", onOpenTool], ["deer", "电鹿斩杀线", onOpenTool],
+      ["transmission", "传动计算器", onOpenTool], ["squad", "队伍", onOpenTool],
+      ["trial", "种族值试算", onOpenTool], ["library", "配置库", onOpenTool],
+      ["skills", "技能检索", onOpenTool], ["balance", "平衡调整回顾", onOpenTool],
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name: "打开工具箱" }));
+      const tools = screen.getByRole("dialog", { name: "工具箱" });
+      fireEvent.click(within(tools).getByRole("button", { name: label }));
+      expect(action).toHaveBeenLastCalledWith(kind);
+      expect(screen.queryByRole("dialog", { name: "工具箱" })).not.toBeInTheDocument();
     }
   });
 
@@ -183,7 +187,7 @@ describe("miniapp shell", () => {
       expect(image.getAttribute("src")).toMatch(/assets\/season\/s4-.+\.webp/u);
     }
     expect(screen.queryAllByRole("img")).toHaveLength(0);
-    expect(container.querySelector(".app-header__title")).toHaveTextContent("洛克计算器 · S6");
+    expect(container.querySelector(".app-header__title")).toHaveTextContent("S6 共绘祈愿");
     fireEvent.click(screen.getByRole("button", { name: "打开设置" }));
     expect(screen.getByRole("dialog", { name: "设置" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭设置" }));
@@ -282,18 +286,20 @@ describe("miniapp shell", () => {
     const importButton = screen.getByRole("button", {
       name: "导入PVP热门配置",
     });
-    expect(importButton).toHaveTextContent("一键导入");
+    expect(importButton).toHaveTextContent("保留个人修改与已有收藏");
     fireEvent.click(importButton);
-    expect(onImportCommonConfig).toHaveBeenCalledTimes(1);
+    expect(onImportCommonConfig).toHaveBeenCalledExactlyOnceWith(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "同时收藏常用精灵" }));
+    fireEvent.click(importButton);
+    expect(onImportCommonConfig).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole("button", { name: "重置本页" }))
       .toBeInTheDocument();
     const settingsText = dialog.textContent;
     expect(settingsText.indexOf("重置本页"))
       .toBeLessThan(settingsText.indexOf("常用精灵配置"));
     expect(dialog.querySelector(".settings-sheet__body-content").firstElementChild)
-      .toHaveTextContent("查询工具");
-    expect(within(dialog).getByRole("button", { name: "耐久排行" })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: "速度线排行" })).toBeEnabled();
+      .toHaveTextContent("计算设置");
+    expect(within(dialog).queryByRole("button", { name: "速度线排行" })).not.toBeInTheDocument();
     expect(settingsText.indexOf("重置本页"))
       .toBeLessThan(settingsText.indexOf("数据来源"));
     expect(screen.getByText("数据来源")).toBeInTheDocument();
@@ -312,6 +318,7 @@ describe("miniapp shell", () => {
     render(
       <AppHeader
         commonConfigCount={213}
+        commonPresetCount={213}
         commonConfigStatus="current"
         dataVersion="data-v1"
         onImportCommonConfig={onImportCommonConfig}
@@ -324,7 +331,7 @@ describe("miniapp shell", () => {
     });
     expect(updatedButton).toBeDisabled();
     expect(updatedButton).toHaveTextContent("已更新");
-    expect(updatedButton).toHaveTextContent("当前 213 只");
+    expect(updatedButton).toHaveTextContent("整包 213 只 · 本机常用 213 · 个人 0");
     fireEvent.click(updatedButton);
     expect(onImportCommonConfig).not.toHaveBeenCalled();
   });

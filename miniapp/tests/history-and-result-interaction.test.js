@@ -2,6 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 
 import {
   RESULT_TRIGGER_ID,
+  skillNoteGap,
+  revealAboveResultBar,
+  collapseStages,
   restoreResultContext,
 } from "../src/platform/result-interaction.js";
 import {
@@ -131,6 +134,62 @@ describe("result interaction platform adapter", () => {
     expect(restoreResultContext({ platform, trigger })).toBe("h5-focus");
     expect(trigger.focus).toHaveBeenCalledOnce();
     expect(platform.nextTick).not.toHaveBeenCalled();
+  });
+
+  test("四招说明只有被底栏截断时才整体下移，滚动与重复测量不累加", () => {
+    const gap = (top, scroll = 0, previous = 0) =>
+      skillNoteGap({ top, height: 39 }, { top: 396 }, scroll, previous);
+    expect(gap(383)).toBe(13);
+    expect(gap(375)).toBe(21);
+    expect(gap(396, 0, 13)).toBe(13);
+    expect(gap(345, 51, 13)).toBe(13);
+    expect(gap(357)).toBe(0);
+    expect(gap(405)).toBe(0);
+  });
+
+  test("底栏遮住展开项才滚动，折叠时保留用户自己调整的位置", () => {
+    let read;
+    const query = {
+      select: () => query,
+      selectAll: () => query,
+      selectViewport: () => query,
+      boundingClientRect() {},
+      scrollOffset() {},
+      exec(callback) { read = callback; },
+    };
+    const platform = {
+      nextTick: (callback) => callback(),
+      createSelectorQuery: () => query,
+      pageScrollTo: vi.fn(),
+    };
+    const measure = (bottom) => read([{ bottom }, { top: 670 }, { scrollTop: 44 }]);
+
+    const close = revealAboveResultBar(platform);
+    measure(651.55);
+    expect(platform.pageScrollTo).not.toHaveBeenCalled();
+    measure(695.55);
+    expect(platform.pageScrollTo).toHaveBeenCalledWith({ scrollTop: 78, duration: 0 });
+    close();
+    measure(700);
+    expect(platform.pageScrollTo).toHaveBeenCalledOnce();
+
+    const stageScroll = { current: null };
+    const stage = (bottom, sorted = false) => {
+      const dispose = revealAboveResultBar(platform, stageScroll);
+      const slots = [{}, {}, {}, { bottom }];
+      read([sorted ? [] : slots, sorted ? slots : [], { top: 396 }, { scrollTop: 0 }]);
+      collapseStages(platform, stageScroll, dispose);
+    };
+    stage(396);
+    expect(platform.pageScrollTo).toHaveBeenCalledOnce();
+    stage(428);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 38, duration: 0 });
+    read([{ scrollTop: 38 }]);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 0, duration: 0 });
+    stage(425, true);
+    read([{ scrollTop: 62 }]);
+    expect(platform.pageScrollTo).toHaveBeenLastCalledWith({ scrollTop: 35, duration: 0 });
+    expect(stageScroll.current).toBeNull();
   });
 
   test("restores WeApp context with a stable selector and announcement", () => {

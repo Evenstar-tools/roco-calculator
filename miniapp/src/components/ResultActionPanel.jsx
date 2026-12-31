@@ -51,9 +51,6 @@ export default function ResultActionPanel({
 
   return (
     <View aria-label="结果调整工作台" className="result-actions">
-      <View className="result-actions__heading">
-        <Text className="result-sheet__section-title">结果调整</Text>
-      </View>
       <View aria-label="调整分类" className="result-actions__categories">
         {CATEGORIES.map((item) => (
           <Button
@@ -77,15 +74,10 @@ export default function ResultActionPanel({
       </View>
       {category === "parameters" ? (
         <View aria-label="当前技能参数" className="result-actions__parameters">
-          <View className="result-actions__parameter-heading">
-            <Text className="result-actions__parameter-label">当前技能</Text>
-            <Text className="result-actions__parameter-name">
-              {parameterSummary ?? "未选择技能"}
-            </Text>
-          </View>
+          {parameterSummary ? <Text className="result-sheet__section-title">技能 · {parameterSummary}</Text> : null}
           {parameterContent ?? (
             <Text className="result-actions__empty">
-              调整当前技能的威力、连击和应对条件。
+              当前技能没有可调参数
             </Text>
           )}
         </View>
@@ -124,7 +116,7 @@ export default function ResultActionPanel({
                   </Text>
                   {action.triggerHint ? (
                     <Text className="result-actions__trigger">
-                      触发说明 · {action.triggerHint}
+                      {action.triggerHint}
                     </Text>
                   ) : null}
                   <SkillUsageSummary summary={action.usageSummary} usage={action.usage} nextHint={action.effectHint} details={action.usageDetails} />
