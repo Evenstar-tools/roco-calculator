@@ -10,6 +10,7 @@ const announcement = JSON.parse(readFileSync(new URL("../data/candidates/s6-anno
 const cards = JSON.parse(readFileSync(new URL("../data/candidates/s6-spirit-cards-20261222.json", import.meta.url), "utf8"));
 const study = JSON.parse(readFileSync(new URL("../data/candidates/s6-learnsets-20261223.json", import.meta.url), "utf8"));
 const bosses = JSON.parse(readFileSync(new URL("../data/candidates/s6-bosses-20261225.json", import.meta.url), "utf8"));
+const verified = JSON.parse(readFileSync(new URL("../data/candidates/s6-verified-20261231.json", import.meta.url), "utf8"));
 const { patch } = announcement;
 const labels = { hp: "生命", physicalAttack: "物攻", magicalAttack: "魔攻", physicalDefense: "物防",
   magicalDefense: "魔防", speed: "速度", cost: "能耗", basePower: "威力", description: "技能效果" };
@@ -71,7 +72,7 @@ export function applyS6Announcement(snapshot) {
     const old = unique(traits, row => row.name === change.trait && owner.traitIds.includes(row.id), change.trait);
     expectValue(old.description, change.before, change.trait);
     keep("spirits", owner, ["traitIds", "traitDescription"]);
-    // The bulletin names the evolved form only. Do not change 呼呼猪 or 玳龟 via their shared trait ID.
+    // Keep the S5 definition for history. Reuse its S6 variant only for independently verified forms.
     if (spirits.some(row => row !== owner && row.traitIds.includes(old.id))) {
       const id = old.id + "_s6_" + change.id;
       traits.push({ ...old, id, description: change.after, s6Adjusted: true, introducedSeason: "S6" });
@@ -83,6 +84,16 @@ export function applyS6Announcement(snapshot) {
     owner.traitDescription = change.after;
     record(owner, [{ kind: "trait", field: "traitDescription", label: "特性·" + change.trait,
       before: change.before, after: change.after }]);
+  }
+  for (const { target, reference, trait } of verified.traits) {
+    const owner = spirit(target), evolved = spirit(reference);
+    const old = unique(traits, row => row.name === trait && owner.traitIds.includes(row.id), trait);
+    const adjusted = unique(traits, row => row.name === trait && row.s6Adjusted && evolved.traitIds.includes(row.id), trait);
+    expectValue(adjusted.id, old.id + "_s6_" + reference[1], trait);
+    expectValue(owner.traitDescription, old.description, trait);
+    keep("spirits", owner, ["traitIds", "traitDescription"]);
+    owner.traitIds = owner.traitIds.map(id => id === old.id ? adjusted.id : id);
+    owner.traitDescription = adjusted.description;
   }
   for (const [name, from, to] of [
     ["圣龙的心愿", "己方精灵每使用", "己方其他精灵每使用"],
@@ -192,7 +203,7 @@ export function applyS6Announcement(snapshot) {
     owner.previewDefaults = { ...owner.previewDefaults, skillIds: revised.skills };
     if (revised.natureId) owner.previewDefaults.natureId = revised.natureId;
   }
-  for (const { name, gameId: id, stones } of study.existing) {
+  const bindStones = ({ name, gameId: id, stones }) => {
     const owner = spirit([name, id]), pool = pools.get(owner.id);
     for (const title of stones) {
       const ability = skill(title);
@@ -203,8 +214,15 @@ export function applyS6Announcement(snapshot) {
       const methods = (pool.acquisitions?.[ability.id] ?? []).filter(value => value !== "公告新增，学习途径待确认");
       (pool.acquisitions ??= {})[ability.id] = [...new Set([...methods, "技能石"])];
     }
+  };
+  study.existing.forEach(bindStones);
+  bindS6Catalog(snapshot, baseline, record, verified.bloodlines);
+  // 图鉴补录独立于 12 月公告，避免给已有历史追加无依据的公告记录。
+  for (const { skill: name, skillId, targets } of verified.stones) {
+    const ability = mappedSkill(skills, skillId);
+    expectValue(ability.name, name, name);
+    for (const [owner, id] of targets) bindStones({ name: owner, gameId: id, stones: [name] });
   }
-  bindS6Catalog(snapshot, baseline, record);
   // 试算配招与已核实的首领学习面分开。虫群仅由首领特性替换。
   for (const form of bosses.forms) {
     const boss = unique(spirits, row => row.fullName === form.name, form.name);
