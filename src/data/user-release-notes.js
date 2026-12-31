@@ -244,6 +244,23 @@ const S6_THEME_INTRO = Object.freeze({
 
 export const USER_RELEASE_NOTES = Object.freeze([
   createRelease({
+    version: "v2.3.25",
+    date: "2026.12.31",
+    seasonId: "S6",
+    title: "S6 开季技能与特性校正",
+    whatsNew: S6_THEME_INTRO,
+    summaryHighlights: [
+      "呼呼猪每带一个冰系技能，地系技能威力增加 15%。",
+      "玳龟受到攻击伤害后，出招方会获得 2 层星陨。",
+      "补齐跳水、灯笼果和筑梦的技能石学习途径。",
+    ],
+    fixes: [
+      "修正呼呼猪的冻土加成，以及玳龟受击后的星陨结算。",
+      "补齐 14 只精灵的技能石记录，给 23 个形态的血脉技能标明 15 级学习条件。",
+      "以上调整仅适用于国服。国际服继续使用 S3季中数据。",
+    ],
+  }),
+  createRelease({
     version: "v2.3.24",
     date: "2026.12.30",
     seasonId: "S6",
