@@ -13,6 +13,11 @@ text {
   box-sizing: border-box;
 }
 
+/* Native press classes also apply in tool subpackages without the home CSS. */
+.button-hover, .pick-press {
+  opacity: .82;
+}
+
 /* 微信原生占位组件和 H5 输入框有不同的样式入口。 */
 .input-placeholder, .textarea-placeholder { opacity: 1; color: #5c6876; }
 input::placeholder, textarea::placeholder { opacity: 1; color: #5c6876; }

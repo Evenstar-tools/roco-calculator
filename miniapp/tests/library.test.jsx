@@ -177,6 +177,23 @@ test("旧收藏不再作为可代入的精灵，原 ID 仍随全部配置完整�
   expect(current().favoriteIds).toEqual([id]);
 });
 
+test("配置库只将精确本名置顶，保留同族匹配和筛选导出顺序", async () => {
+  const ids = ["迪莫", "圣光迪莫", "火花"].map(name => spirit(name).id);
+  Taro.setStorageSync(MINIAPP_FAVORITES_KEY, ids);
+  const { context } = fixture();
+  await openLibrary(context);
+  render(<LibraryPage />);
+  const visible = () => screen.getAllByRole("button", { name: /^查看.+配置$/ });
+  type("筛选配置", "圣光");
+  expect(visible()).toEqual([button("查看迪莫配置"), button("查看圣光迪莫配置")]);
+  type("筛选配置", "圣光迪莫");
+  expect(visible()).toEqual([button("查看圣光迪莫配置"), button("查看迪莫配置")]);
+  click("导出");
+  click("复制 JSON");
+  await screen.findByText("已复制 JSON");
+  expect(JSON.parse(Taro.setClipboardData.mock.calls[0][0].data).favoriteSpiritIds).toEqual(ids.slice(0, 2));
+});
+
 test("保存双方、收藏、筛选、导出返回保留选中、删除需确认且保留收藏", async () => {
   const { context, current } = fixture();
   await openLibrary(context);

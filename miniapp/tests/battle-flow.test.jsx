@@ -8,6 +8,12 @@ import { createCalculationView } from "../src/view-models/calculation.js";
 const slotPower = label => screen.getByLabelText(label).closest(".slot-pair").querySelector(".skill-picker__meta");
 const tap = label => fireEvent.click(screen.getByLabelText(label));
 
+function searchAndSelectSkill(name) {
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.input(dialog.getByRole("textbox"), { target: { value: name } });
+  fireEvent.click(dialog.getByText(name));
+}
+
 function battle() {
   const store = createCalculatorStore(snapshot);
   render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
@@ -50,7 +56,7 @@ test("占星术未给本次威力不出伤，手填显示威力只算一次，�
   fireEvent.input(screen.getByLabelText("搜索攻击方宠物"), { target: { value: "星星眼" } });
   tap("选择星星眼");
   tap("选择攻击方单技能");
-  fireEvent.click(within(screen.getByRole("dialog")).getByText("占星术"));
+  searchAndSelectSkill("占星术");
   expect(row().status).toBe("unresolved");
   const card = screen.getByLabelText("选择攻击方单技能").closest(".single-pair");
   expect(card).toHaveTextContent("威力随机");
@@ -172,7 +178,7 @@ test.each(["forward", "reverse"])("单招 %s 从午夜噪音切广播不沿用�
   const row = () => createCalculationView(snapshot, store.getState(), direction).rows[0];
   const change = name => {
     tap(`选择${direction === "forward" ? "攻击方" : "出招方"}单技能`);
-    fireEvent.click(within(screen.getByRole("dialog")).getByText(name));
+    searchAndSelectSkill(name);
   };
   const expand = () => {
     if (!screen.queryByLabelText("连击数")) {

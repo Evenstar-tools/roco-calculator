@@ -1291,6 +1291,24 @@
   opacity: 0.78;
 }
 
+/* Some search results include a sixth category, e.g. dual attacks. */
+.skill-picker__categories--six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.skill-picker__categories--six .skill-picker__category {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+.skill-picker__options-content .skill-picker__more {
+  width: 100%;
+  color: var(--result);
+  background: var(--result-soft);
+}
+
 .skill-picker__search {
   width: auto;
   height: 42px;

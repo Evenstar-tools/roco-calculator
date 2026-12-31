@@ -76,3 +76,48 @@
   background: var(--surface-pressed);
   color: var(--text-primary) !important;
 }
+
+/* 微信键盘通常不改视口高度。空间紧张时先回收选宠框上方的留白。 */
+.combatant-card--identity-only .spirit-picker--open {
+  --wx-pet-top: calc(env(safe-area-inset-top, 0px) + clamp(12px, 100vh - var(--spirit-keyboard, 0px) - 238px, 70px));
+}
+.combatant-card--identity-only .spirit-picker--open .spirit-picker__search-field {
+  top: var(--wx-pet-top);
+}
+.combatant-card--identity-only .spirit-picker--open .spirit-picker__hint,
+.combatant-card--identity-only .spirit-picker--open .spirit-picker__results {
+  top: calc(var(--wx-pet-top) + 52px);
+  max-height: min(62vh, 520px, 100vh - var(--spirit-keyboard, 0px) - var(--wx-pet-top) - 66px);
+  overflow-y: auto;
+}
+
+/* 可用高度不足 275px 时，把关闭键移到搜索框旁，保留全部分类和触区。
+   微信的媒体查询看不到键盘，折叠量取 0px 或 1px，按原控件高度换算。 */
+.skill-picker__sheet {
+  --wx-fold: clamp(0px, 275px - 100vh + var(--skill-picker-keyboard-height, 0px) + env(safe-area-inset-top, 0px), 1px);
+}
+.skill-picker__sheet .skill-picker__sheet-header {
+  position: relative;
+  flex: none;
+  padding: 0 14px;
+  min-height: calc(52px - 52 * var(--wx-fold));
+  border-bottom-width: calc(1px - var(--wx-fold));
+}
+.skill-picker__sheet .skill-picker__sheet-heading {
+  max-height: calc(52px - 52 * var(--wx-fold));
+  padding-right: 72px;
+  overflow: hidden;
+}
+.skill-picker__sheet .skill-picker__close {
+  position: absolute;
+  top: calc(4px + 49 * var(--wx-fold));
+  right: 14px;
+  z-index: 1;
+}
+.skill-picker__sheet .skill-picker__categories {
+  flex: none;
+  padding-top: calc(8px - 4 * var(--wx-fold));
+}
+.skill-picker__sheet .skill-picker__search-wrap {
+  padding: calc(10px - 6 * var(--wx-fold)) calc(14px + 72 * var(--wx-fold)) calc(10px - 6 * var(--wx-fold)) 14px;
+}

@@ -112,7 +112,9 @@ export default function CombatantCard({
         aria-label={`${sideLabel}宠物摘要`}
         aria-pressed={identityOnly ? active : undefined}
         className={"combatant-card__summary" + (form ? " duel-form" : "") + (name.length >= 5 || form.length >= 5 ? " duel-long" : "") + (name.length > 5 ? " duel-extra" : "")}
-        hoverClass="button-hover"
+        hoverClass={pickerOpen ? "none" : "pick-press"}
+        hoverStartTime={0}
+        hoverStayTime={60}
         onClick={(event) => {
           event.stopPropagation();
           onActivate?.();

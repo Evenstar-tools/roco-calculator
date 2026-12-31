@@ -1,6 +1,8 @@
 import { useFormPreferences } from "../state/form-preferences.jsx";
 import SeasonAssetImage from "./SeasonAssetImage.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePickerInset } from "./usePickerInset.js";
+import { usePickerFocus } from "./usePickerFocus.js";
 import { Button, Input, Text, View } from "@tarojs/components";
 import {
   createSpiritSearchIndex,
@@ -44,11 +46,23 @@ export default function SpiritPicker({
   }
   const [query, setQuery] = useState("");
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [searchFocused, setSearchFocused] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = typeof controlledOpen === "boolean"
     ? controlledOpen
     : internalOpen;
+  const pickerInset = usePickerInset(open, keyboardHeight);
+  const [inputProps, setSearchFocused] = usePickerFocus(open, setKeyboardHeight);
+  // Keep matching rows and their images mounted while typing. After a list
+  // gesture, the next query needs a fresh container to reset native scrolling.
+  const touched = useRef(false);
+  const [listKey, setListKey] = useState(0);
+  function changeQuery(next) {
+    if (touched.current && next !== query) {
+      touched.current = false;
+      setListKey(key => key + 1);
+    }
+    setQuery(next);
+  }
   const index = useMemo(
     () => createSpiritSearchIndex({ spirits }),
     [spirits],
@@ -101,7 +115,7 @@ export default function SpiritPicker({
   return (
     <View
       className={open ? "spirit-picker spirit-picker--open" : "spirit-picker"}
-      style={open ? { "--spirit-keyboard": `${keyboardHeight}px` } : undefined}
+      style={open ? { "--spirit-keyboard": pickerInset } : undefined}
       onClick={(event) => event.stopPropagation()}
     >
       {open ? (
@@ -130,16 +144,13 @@ export default function SpiritPicker({
           className="spirit-picker__input"
           adjustPosition={false}
           confirmType="search"
-          onKeyboardHeightChange={(event) => setKeyboardHeight(Math.max(0, Number(event?.detail?.height) || 0))}
-          focus={searchFocused}
-          onBlur={() => setSearchFocused(false)}
-          onFocus={() => setSearchFocused(true)}
+          {...inputProps}
           placeholder={`搜索${sideLabel === "攻击方" || sideLabel === "出招方" ? "出招" : sideLabel === "防守方" || sideLabel === "目标方" ? "目标" : ""}精灵`}
           type="text"
           value={query}
           onInput={(event) => {
-            setOpen(true);
-            setQuery(readInputValue(event));
+            if (!open) setOpen(true);
+            changeQuery(readInputValue(event));
           }}
         />
         {query ? (
@@ -148,7 +159,7 @@ export default function SpiritPicker({
             className="picker-search-clear"
             hoverClass="button-hover"
             onClick={() => {
-              setQuery("");
+              changeQuery("");
               setSearchFocused(true);
             }}
           >
@@ -171,7 +182,9 @@ export default function SpiritPicker({
       ) : null}
       {open && (query.trim() || choosingForm || favorites.length > 0) ? (
         <View
-          key={query.trim()}
+          key={listKey}
+          onTouchStart={() => { touched.current = true; }}
+          onScroll={() => { touched.current = true; }}
           aria-label={`${sideLabel}宠物搜索结果`}
           className="spirit-picker__results"
         >

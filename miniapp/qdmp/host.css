@@ -48,6 +48,60 @@
 }
 /* Dimina wraps the search input. Leave room for the clear action. */
 .ab-search .dd-input-wrapper { min-width: 0; flex: 1; }
+.dd-input:focus-visible, .dd-textarea:focus-visible {
+  outline-offset: -2PX;
+}
+.page .spirit-picker__search-field:focus-within,
+.page .skill-picker__search-field:focus-within {
+  border-color: var(--defender);
+  box-shadow: inset 0 0 0 1PX var(--defender);
+}
+.page .spirit-picker__search-field .dd-input,
+.page .skill-picker__search-field .dd-input {
+  font-size: 16PX;
+  outline: none;
+}
+.page .spirit-picker__search-field .dd-input-placeholder {
+  width: calc(100% - 26PX);
+}
+.page .spirit-picker__search-field .dd-input-wrapper,
+.page .skill-picker__search-field .dd-input-wrapper {
+  flex: 1;
+  min-width: 0;
+  height: 44PX;
+}
+/* Keep the search and first match stationary as the IME opens and closes. */
+.page .combatant-card--identity-only .spirit-picker--open .spirit-picker__search-field {
+  top: calc(env(safe-area-inset-top, 0PX) + 14PX) !important;
+}
+.page .combatant-card--identity-only .spirit-picker--open .spirit-picker__hint,
+.page .combatant-card--identity-only .spirit-picker--open .spirit-picker__results {
+  top: calc(env(safe-area-inset-top, 0PX) + 66PX) !important;
+  max-height: min(520PX, calc(100vh - var(--spirit-keyboard, 0PX) - 76PX - env(safe-area-inset-top, 0PX))) !important;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+.page .spirit-picker__backdrop {
+  animation: none !important;
+}
+/* On short keyboard viewports keep the filters and one full skill row. */
+@media (max-height: 275PX) {
+  .page .skill-picker__sheet .skill-picker__sheet-header {
+    position: absolute;
+    top: 4PX;
+    right: 4PX;
+    padding: 0 !important;
+    min-height: 44PX !important;
+    width: 44PX;
+  }
+  .page .skill-picker__sheet .skill-picker__sheet-heading { display: none !important; }
+  .page .skill-picker__sheet .skill-picker__close { width: 44PX; flex: 0 0 44PX; }
+  .page .skill-picker__sheet .skill-picker__search-wrap {
+    order: -1;
+    padding: 4PX 52PX 0 8PX;
+  }
+  .page .skill-picker__sheet .skill-picker__categories { padding: 4PX 8PX; flex: none; }
+}
 /* The page compiler adds a scope attribute to .ab-page .ab-btn. */
 .ab-page .ab-search .ab-btn.ab-link { flex: 0 0 44PX; white-space: nowrap; }
 /* QD preview */
@@ -136,6 +190,9 @@
 
 /* Match the native pressed states until Dimina applies its hover class.
    Bound :active feedback because mobile browsers can retain it after release. */
+.dd-button, .combatant-card__summary, .side-configuration__heading {
+  touch-action: manipulation;
+}
 @keyframes qd-tap {
   from, to { opacity: .82; transform: scale(.98); }
 }
@@ -143,10 +200,15 @@
   from, to { background-color: var(--surface-pressed); color: var(--text-primary); transform: scale(.94); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .combatant-card__summary:active,
+  .side-configuration__heading:active,
   .rail-conditions:not(.dd-button--disabled):active,
   .conditions-sheet__close:not(.dd-button--disabled):active,
   .battle-environment__weather-button:not(.dd-button--disabled):active,
   .condition-section__toggle:not(.dd-button--disabled):active,
+  .spirit-picker__result:not(.dd-button--disabled):active,
+  .skill-picker__option:not(.dd-button--disabled):active,
+  .skill-picker__trigger:not(.dd-button--disabled):active,
   .skill-result-row__result:not(.dd-button--disabled):active {
     animation: qd-tap 50ms;
   }

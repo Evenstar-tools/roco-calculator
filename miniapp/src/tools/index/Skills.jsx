@@ -168,7 +168,7 @@ export default function Skills({ initial = {}, loadCatalog }) {
     </View>}
     {!missing && (current === "S6" || (spirit && current !== "S3" && gains?.length > 0)) &&
       <View className="rt-row">
-        {current === "S6" && <Text className="rt-hint">S6 预览 · 未列出不代表无法学习</Text>}
+        {current === "S6" && <Text className="rt-hint">S6 · 未列出不代表无法学习</Text>}
         {spirit && current !== "S3" && gains?.length > 0 && <Action kind="link" active={filter === "new"}
           label={filter ? "显示全部可学技能" : "只看新增可学技能 " + gains.length}
           onClick={() => patch({ filter: filter ? "" : "new" })}>{filter ? "显示全部" : "只看新增 " + gains.length}</Action>}

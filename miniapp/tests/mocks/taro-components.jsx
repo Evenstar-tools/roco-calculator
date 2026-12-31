@@ -1,10 +1,12 @@
 import React from "react";
 
-export function View({ catchMove, children, hoverClass, ...props }) {
+export function View({ catchMove, children, hoverClass, hoverStartTime, hoverStayTime, ...props }) {
   return (
     <div
       data-catch-move={catchMove ? "true" : "false"}
       data-hover-class={hoverClass}
+      data-hover-start-time={hoverStartTime}
+      data-hover-stay-time={hoverStayTime}
       {...props}
     >
       {children}

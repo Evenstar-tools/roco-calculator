@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { compactPng } from "./compact-weapp-png.mjs";
-import { nativeButtonTiming, stationarySheets } from "./weapp-feedback.mjs";
+import { compactWxPalette, nativeButtonTiming, stationarySheets } from "./weapp-feedback.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptRoot, "..", "..");
@@ -35,7 +35,7 @@ for (const file of walkFiles(distRoot)) {
   const original = fs.readFileSync(file, "utf8");
   let optimized = original;
 
-  if (extension === ".wxss" && Buffer.byteLength(original) > 1024) {
+  if (extension === ".wxss") {
     // Taro rewrites tag selectors to .h5-button, but the squad template uses
     // native WeChat buttons. Preserve their tag specificity and the H5/EMP CSS.
     let styles = original;
@@ -45,7 +45,12 @@ for (const file of walkFiles(distRoot)) {
       const conditions = fs.readFileSync(path.join(miniappRoot, "config", "weapp-conditions.css"), "utf8");
       styles = stationarySheets(original, conditions);
     }
-    const output = new CleanCSS({ level: 1, rebase: false }).minify(styles);
+    // Keep the tiny app.wxss import manifest intact. common.wxss still needs
+    // the same palette names as every page that imports it.
+    const compact = compactWxPalette(styles);
+    const output = Buffer.byteLength(original) > 1024
+      ? new CleanCSS({ level: 1, rebase: false, inline: ["none"] }).minify(compact)
+      : { styles: compact, errors: [] };
     if (output.errors.length > 0) {
       throw new Error(`WXSS 压缩失败 ${file}: ${output.errors.join("; ")}`);
     }
