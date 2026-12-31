@@ -1,4 +1,4 @@
-const CACHE_NAME = "rock-calculator-webapp-v2.3.24-20261230-cn";
+const CACHE_NAME = "rock-calculator-webapp-v2.3.25-20261231-cn";
 const CACHE_PREFIX = "rock-calculator-webapp-";
 const PREVIEW_ACTIVE = false;
 const COMPRESSED_CATALOG = false;
