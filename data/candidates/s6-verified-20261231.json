@@ -1,0 +1,235 @@
+{
+  "source": {
+    "season": "S6",
+    "region": "cn",
+    "checked": "2026-12-31",
+    "catalog": "https://wiki.biligame.com/nrc/index.php?oldid=25879",
+    "learnsets": "https://wiki.biligame.com/nrc/index.php?oldid=25878",
+    "scope": "按同一形态核对图鉴与学习表，补技能石、血脉等级并复用已有 S6 特性，保留历史数据。",
+    "license": "BWIKI · CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "traits": [
+    {
+      "target": [
+        "呼呼猪",
+        3262
+      ],
+      "reference": [
+        "獠牙猪",
+        3263
+      ],
+      "trait": "冻土",
+      "traitGameId": 200120,
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25449",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=24754"
+    },
+    {
+      "target": [
+        "玳龟",
+        3589
+      ],
+      "reference": [
+        "玳塔",
+        3590
+      ],
+      "trait": "乌龟塔理论",
+      "traitGameId": 200324,
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25659",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=24715"
+    }
+  ],
+  "stones": [
+    {
+      "skill": "跳水",
+      "skillId": 7050580,
+      "targets": [
+        [
+          "小鼠獭",
+          3315
+        ],
+        [
+          "燕尾獭",
+          3316
+        ],
+        [
+          "卷胡巨獭",
+          3317
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25520",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=25264"
+    },
+    {
+      "skill": "跳水",
+      "skillId": 7050580,
+      "targets": [
+        [
+          "水滴蛇",
+          3597
+        ],
+        [
+          "水蛇锁",
+          3598
+        ],
+        [
+          "游蛇魔使",
+          3599
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25855",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=25264"
+    },
+    {
+      "skill": "跳水",
+      "skillId": 7050580,
+      "targets": [
+        [
+          "学院呱呱",
+          3620
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25490",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=25264"
+    },
+    {
+      "skill": "灯笼果",
+      "skillId": 7030660,
+      "targets": [
+        [
+          "呆小路",
+          3093
+        ],
+        [
+          "舞动路路",
+          3094
+        ],
+        [
+          "白发路路",
+          3095
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25831",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=25080"
+    },
+    {
+      "skill": "灯笼果",
+      "skillId": 7030660,
+      "targets": [
+        [
+          "西瓜虫",
+          3816
+        ],
+        [
+          "冬虫夏瓜",
+          3817
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25711",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=25080"
+    },
+    {
+      "skill": "筑梦",
+      "skillId": 7160430,
+      "targets": [
+        [
+          "稻草人（暖和的样子）",
+          3877
+        ],
+        [
+          "稻草守护者（暖和的样子）",
+          3878
+        ]
+      ],
+      "source": "https://wiki.biligame.com/nrc/index.php?oldid=25677",
+      "definition": "https://wiki.biligame.com/nrc/index.php?oldid=22696"
+    }
+  ],
+  "bloodlines": {
+    "level": 15,
+    "groups": [
+      {
+        "gameIds": [
+          5077
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25400"
+      },
+      {
+        "gameIds": [
+          3338,
+          3339,
+          3340
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25412"
+      },
+      {
+        "gameIds": [
+          5069
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25439"
+      },
+      {
+        "gameIds": [
+          5070
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25483"
+      },
+      {
+        "gameIds": [
+          3866,
+          3867
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25510"
+      },
+      {
+        "gameIds": [
+          3863,
+          3864,
+          3865
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25531"
+      },
+      {
+        "gameIds": [
+          3843,
+          3844
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25546"
+      },
+      {
+        "gameIds": [
+          3834,
+          3835
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25561"
+      },
+      {
+        "gameIds": [
+          3861,
+          3862
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25623"
+      },
+      {
+        "gameIds": [
+          3731,
+          3732
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25684"
+      },
+      {
+        "gameIds": [
+          3852,
+          3853
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25710"
+      },
+      {
+        "gameIds": [
+          3825,
+          3826
+        ],
+        "source": "https://wiki.biligame.com/nrc/index.php?oldid=25764"
+      }
+    ]
+  }
+}

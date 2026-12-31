@@ -72,8 +72,9 @@ function addVariant(snapshot, form, list, record) {
   if (isNew) record(row, [{ kind: "new", label: "S6 新形态", after: variantName }], true);
 }
 
-// 仅在抢先版应用。形态按各自的条目绑定，首领不复制普通形态技能，分支不共用技能池。
-export function bindS6Catalog(snapshot, baseline, record) {
+// 按游戏编号区分形态。图鉴未核过的分支保留原有血脉途径，不推定学习等级。
+export function bindS6Catalog(snapshot, baseline, record, bloodlines) {
+  const withLevel = new Set(bloodlines.groups.flatMap(group => group.gameIds));
   check(snapshot.meta.seasonId === "S6" && data.source.kind === "manual_preview" &&
     data.source.version === mapping.sources.s6Preview.version, "赛季或来源不一致");
   const skills = bindSkills(snapshot);
@@ -130,7 +131,10 @@ export function bindS6Catalog(snapshot, baseline, record) {
     }
     for (const skill of form.exclusive ?? []) learn(skill, "专属技能");
     for (const skill of form.stones) learn(skill, "技能石");
-    for (const [element, skill] of Object.entries(form.bloodlines)) learn(skill, element + "系血脉", element);
+    const levelLabel = withLevel.has(id) ? " Lv." + bloodlines.level : "";
+    for (const [element, skill] of Object.entries(form.bloodlines)) {
+      learn(skill, element + "系血脉" + levelLabel, element);
+    }
     if (form.banned) spirit.rankedBannedSkillIds = form.banned.map(gameId => {
       check(acquisitions[mapping.skills[gameId]], name + " 排位禁用");
       return mapping.skills[gameId];

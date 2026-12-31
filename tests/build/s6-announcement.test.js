@@ -77,8 +77,30 @@ it("publishes only confirmed S6 stats and preserves S5 across the wire", () => {
   expect(pool("圣火迪莫", current).acquisitions[skill("毒沼").id]).toEqual(["技能石"]);
   expect(owner("小灵菇").changeInfo.currentSpiritUpdate).toBeUndefined();
   expect(owner("小灵菇").changeInfo.patch.seasonId).toBe("S4");
-  expect(owner("呼呼猪").traitDescription).toContain("10%");
-  expect(owner("玳龟").traitDescription).toEqual(owner("玳龟", previous).traitDescription);
+  for (const [low, high, before, after] of [
+    ["呼呼猪", "獠牙猪", "10%", "15%"], ["玳龟", "玳塔", "3层星陨", "2层星陨"],
+  ]) {
+    expect(owner(low, previous).traitDescription).toContain(before);
+    expect(owner(low).traitDescription).toContain(after);
+    expect(owner(low).traitIds).toEqual(owner(high).traitIds);
+    expect(owner(low).traitIds).not.toEqual(owner(low, previous).traitIds);
+  }
+});
+
+it("S6 图鉴补入的技能石只在对应形态正反查询可见，S5 保持原样", () => {
+  for (const [name, ids] of [
+    ["跳水", [3315, 3316, 3317, 3597, 3598, 3599, 3620]],
+    ["灯笼果", [3093, 3094, 3095, 3816, 3817]], ["筑梦", [3877, 3878]],
+  ]) {
+    const key = skill(name).id;
+    const found = new Set(skillLearners(current, key).map(item => item.id));
+    for (const id of ids) {
+      const spiritId = mapping.spirits[id];
+      expect(found.has(spiritId), name + id).toBe(true);
+      expect(current.learnsets.find(row => row.spiritId === spiritId).acquisitions[key]).toEqual(["技能石"]);
+      expect(previous.learnsets.find(row => row.spiritId === spiritId).skillIds).not.toContain(key);
+    }
+  }
 });
 
 it("首领逐形态绑定六维，按各自的学习表正反查，排除特性替换，也不覆盖 S5", () => {
@@ -123,6 +145,10 @@ it("首领仅在视频对应的60级零个体中性面板校正五项", () => {
 it("逐形态核对六维、特性和学习途径，两个同名技能按学习者往返阵容码", () => {
   const forms = [...catalogData.forms, ...catalogData.supplement.forms];
   expect(new Set(forms.map(form => form.id)).size).toBe(118);
+  const level15 = new Set([3338, 3339, 3340, 3731, 3732, 3825, 3826, 3834, 3835, 3843, 3844, 3852,
+    3853, 3861, 3862, 3863, 3864, 3865, 3866, 3867, 5069, 5070, 5077]);
+  expect(forms.filter(form => level15.has(form.id)).reduce(
+    (count, form) => count + Object.keys(form.bloodlines).length, 0)).toBe(414);
   expect(skill("降灵").cost).toBe(2);
   expect(skillCostLabel(skill("降灵", current))).toBe("2 / 4");
   expect(skillCostLabel(skill("降灵", previous))).toBe(2);
@@ -142,7 +168,7 @@ it("逐形态核对六维、特性和学习途径，两个同名技能按学习�
       ...Object.entries(form.levels).map(([id, level]) => [Number(id), "默认学习 Lv." + level]),
       ...(form.exclusive ?? []).map(id => [id, "专属技能"]),
       ...form.stones.map(id => [id, "技能石"]),
-      ...Object.entries(form.bloodlines).map(([type, id]) => [id, type + "系血脉"]),
+      ...Object.entries(form.bloodlines).map(([type, id]) => [id, type + (level15.has(form.id) ? "系血脉 Lv.15" : "系血脉")]),
     ];
     const learned = pool(form.name, current);
     expect(learned.skillIds, form.name).toHaveLength(methods.length);
@@ -485,12 +511,12 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   expect(methods("冰晶古齿虎", "全力撞击")).toEqual(["技能石"]);
   expect(skillLearners(current, skill("先发制人").id).some(row => row.fullName === "冰晶古齿虎")).toBe(false);
   expect(methods("幻晶龙炎", "火爪")).toEqual(["技能石"]);
-  expect(methods("幻晶龙炎", "火焰冲锋")).toEqual(["火系血脉"]);
-  expect(methods("不倒奇驹", "引燃")).toEqual(["火系血脉"]);
-  expect(methods("冰晶古齿虎", "缠丝劲")).toEqual(["武系血脉"]);
+  expect(methods("幻晶龙炎", "火焰冲锋")).toEqual(["火系血脉 Lv.15"]);
+  expect(methods("不倒奇驹", "引燃")).toEqual(["火系血脉 Lv.15"]);
+  expect(methods("冰晶古齿虎", "缠丝劲")).toEqual(["武系血脉 Lv.15"]);
   expect(methods("紫花雀", "坏死")).toEqual(["默认学习 Lv.45"]);
   expect(methods("紫花雀", "飞箭")).toEqual(["默认学习 Lv.31"]);
-  expect(methods("晃晃驹", "引燃")).toEqual(["火系血脉"]);
+  expect(methods("晃晃驹", "引燃")).toEqual(["火系血脉 Lv.15"]);
   expect(methods("褓宝豆", "风起")).toEqual(["技能石"]);
   expect(methods("小皮擦", "清洗")).toEqual(["技能石"]);
   expect(methods("小皮擦", "硬化")).toBeUndefined();
@@ -504,14 +530,15 @@ it("keeps preview levels, stones and bloodlines searchable without leaking them 
   expect(dragon.skillIds).toHaveLength(46);
   expect(dragon.bloodlineSkillIds).toHaveLength(18);
   expect(dragon.acquisitions[skill("梦回童年").id]).toEqual(["专属技能"]);
-  expect(dragon.acquisitions[skill("拍击").id]).toEqual(["普通系血脉"]);
+  expect(dragon.acquisitions[skill("拍击").id]).toEqual(["普通系血脉 Lv.15"]);
   expect(getSkillChoices(runtime, dragon.spiritId).find(row => row.name === "拍击")).toMatchObject({
     bloodlineSkill: true, learnable: true,
   });
   expect(pool("幻晶龙炎", previous).bloodlineSkillIds ?? []).toEqual([]);
   const old = pool("学院呱呱", previous), next = pool("学院呱呱", current);
   const added = next.skillIds.filter(id => !old.skillIds.includes(id));
-  expect(added).toHaveLength(32);
+  expect(added).toHaveLength(33);
+  expect(added).toContain(mapping.skills[7050580]);
   expect(added.every(id => next.acquisitions[id]?.includes("技能石"))).toBe(true);
 });
 
