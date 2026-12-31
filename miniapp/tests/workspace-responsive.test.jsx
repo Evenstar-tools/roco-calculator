@@ -283,7 +283,8 @@ describe("responsive battle workspace", () => {
     tap("切换计算方向");
     tap("编辑战斗条件");
     const dialog = within(screen.getByRole("dialog", { name: "战斗条件" }));
-    expect(dialog.queryByRole("button", { name: "雷暴" })).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "雷鸣" }));
+    expect(dialog.getByText("开启负面状态结算后，引电 +1 层")).toBeVisible();
     fireEvent.input(dialog.getByLabelText("目标当前生命"), { target: { value: "71" } });
     tap("雨天");
     tap("霞光梦境");
@@ -340,7 +341,10 @@ describe("responsive battle workspace", () => {
       "src",
       "https://images.example.test/flash-impact.png",
     );
-    const firstSkillMeta = within(firstSkillTrigger).getByText("物理")
+    const readout = firstSkillTrigger.closest(".slot-pair").querySelector(".slot-main");
+    expect(readout.querySelector(".skill-icon")).toBeNull();
+    expect(firstSkillTrigger).not.toHaveTextContent("换招");
+    const firstSkillMeta = within(readout).getByText("物理")
       .parentElement;
     expect(firstSkillMeta).toHaveClass("skill-picker__meta");
     expect(firstSkillMeta.parentElement).toHaveClass(
@@ -380,6 +384,45 @@ describe("responsive battle workspace", () => {
     expect(attackerSkills.querySelectorAll(".skill-result-row")).toHaveLength(4);
   });
 
+  test("首页直调锁定选中的一侧，换向、撤回和原有手调值互不干扰", () => {
+    const snapshot = createSnapshot();
+    const store = createCalculatorStore(snapshot);
+    store.dispatch({ type: "side/set-iv", side: "defender", stat: "speed", value: 35 });
+    const { container } = render(<BattleWorkspace quickUndoEnabled snapshot={snapshot} store={store} />);
+    const home = container.querySelector(".home-adjust");
+    const target = container.querySelector(".combatant-card--defender .duel-kicker");
+    const current = home.querySelector(".home-nature__value");
+    expect(home.querySelector(".edit-tabs")).toBeNull();
+    expect(current).toHaveTextContent("普通");
+    const change = () => fireEvent.click(home.querySelector(".quick-controls__row--nature .stat-icon"));
+    const undo = () => fireEvent.click(screen.getByRole("button", { name: "撤回上一步" }));
+    fireEvent.click(target);
+    expect(target).toHaveAttribute("aria-pressed", "true");
+    change();
+    const boosted = store.getState().sides.defender;
+    expect(current).toHaveTextContent(getNature(boosted.nature).name);
+    fireEvent.click(container.querySelector(".combatant-card--attacker .duel-limit"));
+    expect(current).toHaveTextContent("普通");
+    fireEvent.click(home.querySelector(".home-nature"));
+    expect(current).toHaveTextContent(getNature(boosted.nature).name);
+    expect(getNature(boosted.nature).upStat).toBe("hp");
+    expect(boosted.displayIvs.speed).toBe(35);
+    expect(store.getState().sides.attacker.nature).toBe("neutral");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
+    expect(target).toHaveTextContent("出招");
+    change();
+    expect(store.getState().sides.defender.nature).toBe("neutral");
+    expect(current).toHaveTextContent("普通");
+    undo();
+    expect(store.getState().sides.defender.nature).toBe(boosted.nature);
+    undo();
+    expect(target).toHaveTextContent("目标");
+    undo();
+    expect(store.getState().sides.defender.nature).toBe("neutral");
+    expect(store.getState().sides.defender.displayIvs.speed).toBe(35);
+  });
+
   test("opens both quick controls from the combatants without changing the attack direction", () => {
     const snapshot = createSnapshot();
     const store = createCalculatorStore(snapshot);
@@ -390,10 +433,19 @@ describe("responsive battle workspace", () => {
     const defenderControls = screen.getByLabelText("防守方快速属性配置");
     expect(within(defenderControls).getByText("性格")).toBeInTheDocument();
     expect(within(defenderControls).getByText("个体")).toBeInTheDocument();
+    const targetSpeed = within(defenderControls).getByLabelText("防守方速度正面性格");
+    const targetIv = screen.getByLabelText("防守方速度个体值");
+    fireEvent.input(targetIv, { target: { value: "35" } });
+    fireEvent.click(targetSpeed.querySelector(".stat-icon"));
+    expect(getNature(store.getState().sides.defender.nature).upStat).toBe("speed");
+    expect(targetIv).toHaveValue(35);
+    expect(targetSpeed).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "完成防守方参数设置" }));
     expect(screen.getByLabelText("攻击方配置")).toHaveClass("combatant-card--active");
     fireEvent.click(screen.getByRole("button", { name: "打开攻击方详细参数" }));
     const attackerControls = screen.getByLabelText("攻击方快速属性配置");
+    expect(within(attackerControls).getByLabelText("攻击方速度正面性格")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByLabelText("攻击方速度个体值")).toHaveValue(60);
     expect(within(attackerControls).getByText("性格")).toBeInTheDocument();
     expect(within(attackerControls).getByText("个体")).toBeInTheDocument();
     expect(attackerControls.querySelector(".quick-controls__axis")).toBeNull();
@@ -443,7 +495,8 @@ describe("responsive battle workspace", () => {
     expect(detailTrigger.tagName).toBe("BUTTON");
     fireEvent.click(detailTrigger);
 
-    expect(screen.getByLabelText("面板耐久")).toHaveTextContent(/物理 \d+魔法 \d+综合 \d+/);
+    fireEvent.click(screen.getByRole("button", { name: "面板耐久" }));
+    expect(document.querySelector(".panel-durability__stats")).toHaveTextContent(/物理 \d+魔法 \d+综合 \d+/);
     expect(screen.getByRole("dialog", { name: "攻击方参数设置" }))
       .toBeInTheDocument();
   });

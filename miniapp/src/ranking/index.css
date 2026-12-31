@@ -3,28 +3,119 @@
 @import "../pages/index/styles/season.css";
 @import "../pages/index/styles/rankings.css";
 
-.ranking-sheet .ranking-inline .ranking-action { min-height: 44px; min-width: 44px; }
 .ranking-page { min-height: 100vh; }
-.ranking-page .ranking-profile-pills {
-  flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 0 12px 8px; gap: 4px; border-bottom: 1px solid var(--border-neutral);
+.ranking-profile-pills {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  margin: 0 var(--gutter) 8px; gap: 4px;
 }
-.ranking-page .ranking-sheet .ranking-profile-pill {
-  display: flex; justify-content: center; min-width: 0; height: auto; min-height: 44px; margin: 0;
-  gap: 3px; padding: 3px 2px; white-space: normal; border-radius: 8px; line-height: 1.35;
+.ranking-sheet .ranking-profile-pill { gap: 3px; padding: 2px; border: 1px solid var(--rank-line); font-size: 12px; }
+.ranking-profile-pill__letter { flex: none; min-width: 17px; background: var(--surface-muted); border-radius: 8px; }
+.ranking-sheet .ranking-profile-pill.is-checked { background: var(--result-soft); border-color: var(--result); color: var(--result); }
+.ranking-reference {
+  display: flex; align-items: center; background: var(--rank-field); min-height: 71px;
+  margin: 0 var(--gutter) 16px; border-radius: 12px;
 }
-.ranking-profile-pill .ranking-profile-pill__letter { box-sizing: border-box; padding: 0; flex: none; }
-.ranking-page .ranking-sheet .ranking-query-modes .ranking-action,
-.ranking-page .ranking-toolbar .ranking-action, .ranking-page .ranking-reference .ranking-action {
-  min-width: 44px; min-height: 44px; font-size: 13px;
+.ranking-reference .ranking-action { flex: 1; flex-direction: column; gap: 2px; padding: 0; color: var(--text-secondary); font-size: 13px; }
+.ranking-reference .ranking-action + .ranking-action { border-left: 1px solid var(--rank-line); border-radius: 0; }
+.ranking-count-value { color: var(--text-primary); font-weight: 800; font-size: 25px; line-height: 1.16; }
+.ranking-section,.ranking-speeds { background: var(--rank-ground); }
+.ranking-section { padding: 0 7px 0 14px; min-height: 55px; font-size: 16px; font-weight: 700; }
+.ranking-section .ranking-action { color: var(--result); font-size: 13px; }
+.ranking-tiers { margin: 0 14px; border-radius: 14px; background: var(--surface-card); }
+.ranking-speed-group {
+  display: grid; grid-template-columns: 54px minmax(0,1fr); gap: 6px;
+  padding: 10px 9px 10px 12px; min-height: 56px; box-sizing: border-box;
 }
-.ranking-page .ranking-reference { font-size: 13px; margin-top: 4px; }
-.ranking-page .ranking-speed-guide .is-active { border: 1px solid currentColor; color: #60519a; font-weight: 600; }
+.ranking-speed-group + .ranking-speed-group { border-top: 1px solid var(--rank-line); }
+.ranking-speed-group.has-count { grid-template-columns: 54px minmax(0,1fr) 48px; padding-top: 14px; padding-bottom: 14px; min-height: 82px; }
+.ranking-speed-group.is-reference { background: var(--result-soft); box-shadow: inset 4px 0 var(--result); }
+.ranking-speed-number,.ranking-sheet .ranking-count { position: sticky; top: 0; align-self: start; }
+.ranking-speed-number { font-weight: 700; font-size: 20px; padding: 2px 0; text-align: center; overflow-wrap: anywhere; }
+.ranking-sheet .ranking-count { color: var(--text-secondary); font-size: 13px; padding: 0; white-space: nowrap; }
+.is-brief .ranking-speed-number,.ranking-sheet .is-brief .ranking-count { align-self: center; }
+.ranking-speed-count { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
+.is-reference .ranking-speed-number,.is-reference .ranking-delta,.ranking-gap { color: var(--result); }
+.ranking-speed-group.is-blank { padding-top: 5px; padding-bottom: 5px; align-items: center; }
+.ranking-gap { padding-left: 13px; font-size: 15px; font-weight: 600; }
+.ranking-speed-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.ranking-speed-targets.is-icon-only { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+.has-count .ranking-speed-targets { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.ranking-sheet .ranking-speed-target {
+  max-width: 100%; min-width: 0; justify-content: flex-start; gap: 5px; border: 1px solid var(--rank-line);
+  padding: 3px 5px; text-align: left; overflow-wrap: anywhere;
+}
+.ranking-sheet .ranking-speed-target.is-named { border: 0; font-size: 16px; font-weight: 700; gap: 10px; padding: 0 0 0 10px; }
+.ranking-sheet .is-icon-only .ranking-speed-target { position: relative; width: 100%; border: 0; padding: 0; justify-content: center; flex-direction: column; gap: 0; }
+.ranking-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ranking-form { font-size: 12px; line-height: 1.25; color: var(--result); font-weight: 600; text-align: center; }
+.ranking-avatar { width: 38px; height: 38px; flex: none; object-fit: contain; }
+.ranking-speed-group .ranking-avatar { width: 44px; height: 44px; }
+.ranking-speed-badge { flex: none; color: var(--result); background: var(--result-soft); border-radius: 9px; padding: 1px 4px; font-size: 12px; }
+.is-icon-only .ranking-speed-badge { position: absolute; top: 0; right: 0; }
+.ranking-sheet .ranking-nearby { width: calc(100% - 40px); margin: 4px auto; justify-content: space-between; color: var(--text-secondary); }
+
+/* 同精灵多等级保留一份头像、名称和模板，与四列数据分开。 */
+.ranking-condition,.ranking-identity,.ranking-pet { display: flex; align-items: center; min-width: 0; }
+.ranking-pet,.ranking-identity { gap: 6px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.ranking-identity { min-height: 78px; margin: 0 var(--gutter); border-top: 1px solid var(--rank-line); font-size: 15px; }
+.ranking-template { margin-left: auto; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+.ranking-columns,.ranking-sheet .ranking-row {
+  display: grid; grid-template-columns: 50px minmax(0,1fr) 32px 76px; gap: 5px;
+  align-items: center; box-sizing: border-box; text-align: right;
+  margin: 0 var(--gutter); padding: 0 7px; font-size: 14px;
+}
+.ranking-columns { min-height: 36px; background: var(--rank-field); color: var(--text-secondary); font-size: 12px; border-radius: 7px; }
+.ranking-sheet .ranking-row { min-height: 64px; width: calc(100% - 2 * var(--gutter)); border-bottom: 1px solid var(--rank-line); border-radius: 0; }
+.ranking-sheet .ranking-variants { grid-template-columns: 52px 54px minmax(36px,1fr) minmax(98px,1.12fr) 14px; column-gap: 7px; }
+.ranking-sheet .ranking-row.ranking-variants { min-height: 73px; font-size: 15px; }
+.ranking-level,.ranking-columns.ranking-variants { text-align: center; }
+.ranking-level { font-weight: 700; font-size: 16px; }
+.ranking-rank,.ranking-row__rank { text-align: left; color: var(--text-secondary); }
+.ranking-score,.ranking-hp { text-align: right; }
+.ranking-row__score { color: var(--result); font-size: 16px; font-weight: 700; }
+.ranking-variants .ranking-row__score { font-size: 18px; }
+.ranking-chevron { color: var(--text-secondary); font-size: 21px; }
+.ranking-track { height: 4px; margin: 5px 0 0; background: var(--result-soft); border-radius: 2px; }
+.ranking-fill { height: 4px; background: var(--result); border-radius: 2px; }
 @media (max-width: 360px) {
-  .ranking-page .ranking-sheet .ranking-profile-pill { padding: 3px 0; gap: 2px; }
-  .ranking-page .ranking-profile-pill__letter { min-width: 16px; height: 18px; }
+  .ranking-sheet { --gutter: 12px; }
+  .ranking-tiers { margin: 0 10px; }
+  .ranking-speed-group,.ranking-speed-group.has-count { padding-left: 8px; padding-right: 8px; column-gap: 4px; grid-template-columns: 44px minmax(0,1fr); }
+  .ranking-speed-group.has-count { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .ranking-speed-targets { gap: 2px; }
+  .ranking-avatar { width: 34px; height: 34px; }
+  .ranking-speed-group .ranking-avatar { width: 40px; height: 40px; }
+  .ranking-sheet .ranking-speed-target.is-named { padding-left: 5px; gap: 5px; }
+  .ranking-profile-pill__letter { display: none; }
+  .ranking-pet .ranking-avatar { width: 26px; height: 26px; }
+  .ranking-sheet .ranking-row,.ranking-columns { padding: 0 4px; grid-template-columns: 48px minmax(0,1fr) 30px 66px; }
+  .ranking-sheet .ranking-variants { grid-template-columns: 49px 48px minmax(32px,1fr) minmax(94px,1.3fr) 12px; column-gap: 4px; }
+  .ranking-speed-group .ranking-count { font-size: 12px; }
+  .ranking-prefix { padding-left: 8px; }
+  .ranking-multipliers { gap: 2px; }
+  .ranking-sheet .ranking-check { padding: 0 1px; gap: 1px; }
 }
-@media (prefers-color-scheme: dark) {
-  .ranking-page .ranking-speed-guide .is-active, .ranking-page .ranking-reference .ranking-action,
-  .ranking-page .ranking-speed-number { color: #d3c2ff; }
+@media (max-height: 700px) {
+  .ranking-sheet__heading { height: 48px; }
+  .ranking-speed-guide,.ranking-metrics,.ranking-toolbar { margin-top: 6px; }
+  .ranking-reference { min-height: 60px; margin-bottom: 8px; }
+  .ranking-section { min-height: 44px; }
+  .ranking-speed-group.has-count { min-height: 60px; padding-top: 6px; padding-bottom: 6px; }
+  .ranking-identity { min-height: 54px; }
+  .ranking-columns { min-height: 28px; }
+  .ranking-sheet .ranking-row.ranking-variants { min-height: 53px; }
+}
+@media (max-height: 535px) {
+  .ranking-more { padding: 10px var(--gutter); gap: 6px; }
+  .ranking-sheet__heading,.ranking-summary { min-height: 44px; height: 44px; }
+  .is-comparison .ranking-metrics,.is-comparison .ranking-toolbar { margin-top: 2px; }
+  .ranking-reference { min-height: 50px; margin-bottom: 4px; }
+  .ranking-count-value { font-size: 21px; }
+  .ranking-speed-number { font-size: 18px; line-height: 1.18; }
+  .ranking-speed-group.has-count,.ranking-speed-group.is-blank { min-height: 44px; padding-top: 0; padding-bottom: 0; }
+  .ranking-speed-guide,.ranking-toolbar { margin-top: 4px; }
+  .ranking-identity { min-height: 39px; }
+  .ranking-template,.ranking-identity .ranking-note { line-height: 1.25; }
+  .ranking-columns { min-height: 24px; }
+  .ranking-sheet .ranking-row.ranking-variants { min-height: 44px; }
 }

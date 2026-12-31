@@ -14,6 +14,7 @@ export default function DirectionSwitch({ direction, onSwap }) {
         hoverClass="button-hover"
         onClick={onSwap}
       >
+        <Text className="skill-picker__a11y">切换计算方向</Text>
         <Image
           alt="交换攻守"
           aria-label="交换攻守"

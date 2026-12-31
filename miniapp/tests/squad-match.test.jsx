@@ -82,6 +82,18 @@ test("导入副本、查看格子抗性、切攻防和愿力、现场清招再�
   expect(details()).toHaveTextContent("极寒领域");
   click("查看抗性");
   expect(details()).toHaveTextContent("小翼龙 · 抵抗与免疫");
+  const pinned = details().closest(".sm-pinned");
+  const toolbar = button("切换攻击方向").closest(".sq-head");
+  expect(toolbar).toContainElement(button("返回"));
+  expect(toolbar).toContainElement(button("计入愿力冲击"));
+  expect(toolbar.closest(".sq-scroll")).toBeNull();
+  expect(pinned.querySelectorAll(".sm-head")).toHaveLength(7);
+  fireEvent.click(grid()[35]);
+  expect(details()).toHaveTextContent(/卡瓦重.*机幕方舟/);
+  expect(pinned).toContainElement(button("收起抗性"));
+  fireEvent.click(grid()[0]);
+  expect(details()).toHaveTextContent(/火神.*魔力猫/);
+  click("彩虹独角兽对小翼龙打击×3");
   click("切换攻击方向");
   expect(details()).toHaveTextContent(/小翼龙.*彩虹独角兽/);
   expect(grid().filter(b => b.getAttribute("aria-pressed") === "true")).toHaveLength(1);

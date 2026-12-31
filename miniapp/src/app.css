@@ -12,3 +12,11 @@ view,
 text {
   box-sizing: border-box;
 }
+
+/* 微信原生占位组件和 H5 输入框有不同的样式入口。 */
+.input-placeholder, .textarea-placeholder { opacity: 1; color: #5c6876; }
+input::placeholder, textarea::placeholder { opacity: 1; color: #5c6876; }
+@media (prefers-color-scheme: dark) {
+  .input-placeholder, .textarea-placeholder { color: #b7c6d9; }
+  input::placeholder, textarea::placeholder { color: #b7c6d9; }
+}

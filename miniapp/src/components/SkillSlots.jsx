@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
+import Taro from "@tarojs/taro";
+import { skillNoteGap } from "../platform/result-interaction.js";
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
 import { Button, Text, View } from "@tarojs/components";
 import SingleSkillResultRow from "./SingleSkillResultRow.jsx";
 
 export default function SkillSlots({
+  avoidFooter,
   choices,
   fallbackSkills = [],
   label,
@@ -17,11 +21,36 @@ export default function SkillSlots({
   showSkillIcons = true,
   values,
 }) {
+  const [gap, setGap] = useState(0);
+  const hasNote = presentation?.description || presentation?.effectHint || presentation?.usageSummary;
+  useEffect(() => {
+    if (!avoidFooter || !hasNote) return;
+    let active = true;
+    const measure = () => Taro.nextTick?.(() => {
+      if (!active) return;
+      const query = Taro.createSelectorQuery?.();
+      if (!query?.selectViewport) return;
+      query.select(".skill-panel--active .skill-context-note").boundingClientRect();
+      query.select(".result-bar").boundingClientRect();
+      query.selectViewport().scrollOffset();
+      query.exec(([note, footer, viewport] = []) => {
+        if (!active || !note || !footer || !Number.isFinite(viewport?.scrollTop)) return;
+        setGap(previous => skillNoteGap(note, footer, viewport.scrollTop, previous));
+      });
+    });
+    measure();
+    Taro.onWindowResize?.(measure);
+    return () => {
+      active = false;
+      Taro.offWindowResize?.(measure);
+    };
+  }, [avoidFooter, hasNote, presentation, onSwap]);
+
   const slotCount = Math.max(4, values?.length ?? 0, rows?.length ?? 0);
   return (
     <View
       aria-label={`${label}四技能`}
-      className="skill-slots skill-slots--matrix"
+      className={onSwap ? "skill-slots skill-slots--matrix slot-order" : "skill-slots skill-slots--matrix"}
     >
       {onSwap ? (
         <Text className="exchange-tip" role="status">
@@ -46,6 +75,7 @@ export default function SkillSlots({
           <SingleSkillResultRow
             choices={choices}
             compact
+            otherSlots={values.map((entry, i) => i === index ? null : entry)}
             fixed={fixed}
             fallbackSkill={fallbackSkills[index] ?? row}
             label={`${label}技能 ${index + 1}`}
@@ -56,8 +86,8 @@ export default function SkillSlots({
             }}
             onOpen={values[index] == null ? undefined : () => onSelect(index)}
             onOpenResult={() => {
-              onSelect(index);
-              onOpenResult?.(index);
+              if (selectedIndex === index) onOpenResult?.(index);
+              else onSelect(index);
             }}
             resultsHidden={resultsHidden}
             row={row}
@@ -67,10 +97,11 @@ export default function SkillSlots({
           />
         );
       })}
-      {presentation?.description || presentation?.effectHint || presentation?.usageSummary ? (
+      {hasNote ? (
         <View
           aria-label={`${label}\u5f53\u524d\u6280\u80fd\u8bf4\u660e`}
           className="skill-context-note"
+          style={avoidFooter && gap ? { "--note-gap": `${gap}px` } : undefined}
         >
           {presentation.description ? (
             <Text className="skill-context-note__description">

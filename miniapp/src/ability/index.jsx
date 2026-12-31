@@ -25,16 +25,25 @@ const delta = value => (value > 0 ? "+" : "") + number(value);
 const leave = () => Taro.navigateBack({ delta: 1 }).catch(() => Taro.reLaunch({ url: "/pages/index/index" }));
 
 function Btn({ children, active, kind = "", onClick, disabled, label }) {
-  return <Button aria-label={label} disabled={disabled} onClick={onClick}
+  return <Button aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}
     className={["ab-btn", kind && "ab-" + kind, active && "ab-on", disabled && "ab-off"].filter(Boolean).join(" ")}>
     {children}
   </Button>;
 }
 
+// 每层独立记住位置。首次进入速度表和方案时从顶部开始，取消时回到原控件。
+function Pane({ children, position }) {
+  const [start] = useState(() => position?.current ?? 0);
+  return <ScrollView scrollY className="ab-scroll" scrollTop={start}
+    onScroll={position ? event => { position.current = event.detail?.scrollTop ?? event.currentTarget.scrollTop; } : undefined}>
+    <View className="ab-body">{children}</View>
+  </ScrollView>;
+}
+
 function Search({ text, change, placeholder }) {
-  return <View className="ab-search"><Input aria-label={placeholder} value={text} placeholder={placeholder}
+  return <View className="ab-search"><Input aria-label={placeholder} placeholderClass="ab-placeholder" value={text} placeholder={placeholder}
     onInput={e => change(e.detail?.value ?? e.target?.value ?? "")} confirmType="search" />
-    {text && <Btn kind="link" onClick={() => change("")}>清空</Btn>}</View>;
+    {text && <Btn kind="clear" label="清空" onClick={() => change("")}>×</Btn>}</View>;
 }
 
 function TargetList({ snapshot, onPick, onClose, seed, filters, onFilters, speed, currentId }) {
@@ -87,6 +96,7 @@ function SpeedGroups({ snapshot, onPick, onClose, onLocate, speed, trial }) {
     if (trial) Object.assign(trial, { query, limit, detail });
   }, [trial, query, limit, detail]);
   const [choice, setChoice] = useState(null);
+  const position = useRef(0);
   function locate(target) {
     if (onLocate) {
       const reference = { speed: target.speed, profileId: target.profileId };
@@ -98,9 +108,9 @@ function SpeedGroups({ snapshot, onPick, onClose, onLocate, speed, trial }) {
   }
   const groups = useMemo(() => createBaseSpeedGroups({ snapshot }), [snapshot]);
   const visible = selectBaseSpeedGroups(groups, query);
-  return <>
-    {choice && <TargetList snapshot={snapshot} onPick={onPick} onClose={() => setChoice(null)} seed={choice} speed={speed} />}
-    <View className={choice ? "ab-hide" : "ab-block"}>
+  if (choice) return <Pane key="targets"><TargetList snapshot={snapshot} onPick={onPick}
+    onClose={() => setChoice(null)} seed={choice} speed={speed} /></Pane>;
+  return <Pane key="groups" position={position}>
       <View className="ab-line"><Text className="ab-title">种族速度档位</Text>
         {onClose && <Btn kind="link" onClick={onClose}>返回分析</Btn>}</View>
       <Search placeholder="精灵、图鉴号或种族速度" text={query} change={text => { setQuery(text); setDetail(null); setLimit(7); }} />
@@ -125,16 +135,21 @@ function SpeedGroups({ snapshot, onPick, onClose, onLocate, speed, trial }) {
           </View>)}
       </View>)}
       {visible.length > limit && <Btn onClick={() => setLimit(limit + 7)}>显示更多档位</Btn>}
-    </View>
-  </>;
+  </Pane>;
 }
 
-function Compare({ base, result, old, build }) {
+function Compare({ base, result, old, build, target, boosted }) {
   return <>
     <View className="ab-line"><Text className="ab-title">应用前核对</Text><Text className="ab-sub">原配置 → 新配置</Text></View>
     <View className="ab-line"><Text>性格</Text><Text>{nature(old.natureId)} → {nature(build.natureId)}</Text></View>
     <View className="ab-line"><Text>个体</Text><Text>{investment(old.displayIvs)} → {investment(build.values)}</Text></View>
-    {statKeys.filter(key => base.panel[key] !== result.panel[key]).map(key =>
+    <View className="ab-line"><Text>速度</Text><Text>{base.panel.speed} → {result.panel.speed}</Text></View>
+    {target && <View className="ab-detail">
+      <View className="ab-line"><Text>目标 · {target.name}</Text><Text>{target.speed}</Text></View>
+      <View className="ab-line"><Text>{boosted ? "含加成 " : "方案实速 "}{build.effectiveSpeed}</Text>
+        <Text className={build.effectiveSpeed < target.speed ? "ab-warn" : "ab-name"}>{speedGap(build.effectiveSpeed, target.speed)}</Text></View>
+    </View>}
+    {statKeys.filter(key => key !== "speed" && base.panel[key] !== result.panel[key]).map(key =>
       <View key={key} className="ab-line"><Text>{STAT_LABELS[key]}</Text>
         <Text>{base.panel[key]} → {result.panel[key]}</Text></View>)}
     {metrics.map(([key, title]) => <View className="ab-line" key={key}>
@@ -142,7 +157,27 @@ function Compare({ base, result, old, build }) {
     </View>)}
   </>;
 }
+function SpeedEffects({ modifiers, active, toggle }) {
+  const groups = new Map();
+  for (const item of modifiers) {
+    const key = item.source === "trait" && item.stack != null ? item.groupId : item.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return [...groups].map(([key, items]) => {
+    const layered = items.length > 1;
+    return <View key={key}>
+      {layered && <View className="ab-name">{items[0].label.replace(/（\d+层）$/u, "")}</View>}
+      <View className={layered ? "ab-layers" : "ab-wrap"}>{items.map(item => <Btn key={item.id}
+        active={active.includes(item.id)} label={item.label + " " + delta(item.amount)} onClick={() => toggle(item)}>
+        {layered ? <><Text>{item.stack} 层</Text><Text>{delta(item.amount)}</Text></> : item.label + " " + delta(item.amount)}
+      </Btn>)}</View>
+    </View>;
+  });
+}
 function Analysis({ ctx, original }) {
+  const position = useRef(0);
+  const [beforeEffect, setBeforeEffect] = useState(null);
   const { snapshot } = ctx;
   const label = ctx.member ? "当前队员" : ctx.side === "attacker" ? "攻击方" : "防御方";
   const [draft, setDraft] = useState(original);
@@ -163,17 +198,21 @@ function Analysis({ ctx, original }) {
     [snapshot, draft, targets, lockedTarget, active, locks, mode]);
   const { panel, validation, recommendation, target, speed, modifiers, speedResult } = result;
   const allMax = statKeys.every(key => draft.displayIvs[key] === 60);
-  const select = next => { setTarget(next); setMode("at-least"); setView(""); };
+  const excess = validation.activeCount - validation.maxActiveStats;
+  const select = next => { setBeforeEffect(null); setTarget(next); setMode("at-least"); setView(""); };
   function update(values) {
+    setBeforeEffect(null);
     setDraft({ ...draft, displayIvs: values }); setReplace("");
   }
   function toggle(stat) {
     const step = transitionAbilityInvestment({ values: draft.displayIvs, stat, selected: !draft.displayIvs[stat] });
-    if (step.changed) update(step.values);
-    else if (step.reason) setReplace(stat);
+    if (step.changed) {
+      if (excess > 0) setLocks(locks.filter(key => key !== stat));
+      update(step.values);
+    } else if (step.reason && excess <= 0) setReplace(stat);
   }
   function reset() {
-    setDraft(original); setTarget(null); setMode("keep"); setActive([]); setReplace("");
+    setBeforeEffect(null); setDraft(original); setTarget(null); setMode("keep"); setActive([]); setReplace("");
     setFilters(null); setGroups({});
     setLocks(["physicalAttack", "magicalAttack"].filter(key => original.displayIvs[key] === 60));
   }
@@ -186,35 +225,39 @@ function Analysis({ ctx, original }) {
     if (problem) { setError(problem); busy.current = false; return; }
     await leave();
   }
-  if (view === "targets") return <TargetList snapshot={snapshot} onPick={select} onClose={() => setView("")}
-    speed={speed} currentId={target?.id} filters={filters} onFilters={setFilters} />;
+  if (view === "targets") return <Pane key="targets"><TargetList snapshot={snapshot} onPick={select} onClose={() => setView("")}
+    speed={speed} currentId={target?.id} filters={filters} onFilters={setFilters} /></Pane>;
   if (view === "groups") return <SpeedGroups snapshot={snapshot} trial={groups} onClose={() => setView("")} speed={speed}
     onPick={target => { setFilters(null); select(target); }} />;
-  if (pending) return <>
+  if (pending) return <Pane key="review">
     <View className="ab-name">{label} · {draft.spirit.fullName} · {draft.level} 级</View>
-    <Compare base={baseline} result={pending} old={original} build={pending} />
+    <Compare base={baseline} result={pending} old={original} build={pending} target={target} boosted={active.length > 0} />
     {!!active.length && <View className="ab-sub">速度加成仅用于筛选方案</View>}
     {error && <View className="ab-warn">{error}</View>}
     <View className="ab-line">
       <Btn onClick={() => { setPending(null); setError(""); }}>取消</Btn>
       <Btn kind="primary" onClick={commit}>确认应用到{label}</Btn>
     </View>
-  </>;
-  return <>
+  </Pane>;
+  return <Pane key="analysis" position={position}>
     <View className="ab-line"><Text className="ab-title">{draft.spirit.fullName}</Text>
       <Text className="ab-sub">{label} · {draft.level} 级</Text><Btn kind="link" onClick={reset}>重置</Btn></View>
     <View className="ab-line">
       <Picker mode="selector" range={NATURES.map(n => n.upStat ? n.name + "　＋" + STAT_LABELS[n.upStat] + "　－" + STAT_LABELS[n.downStat] : n.name)} value={Math.max(0, NATURES.findIndex(n => n.id === draft.natureId))}
-        onChange={event => setDraft({ ...draft, natureId: NATURES[Number(event.detail.value)].id })}>
+        onChange={event => { setBeforeEffect(null); setDraft({ ...draft, natureId: NATURES[Number(event.detail.value)].id }); }}>
         <View className="ab-picker">性格　{nature(draft.natureId)}　⌄</View>
       </Picker>
-      <Text className="ab-sub">{allMax ? "全满试算" : validation.valid ? "个体 60 · 已选 " + validation.activeCount + "/3" : "历史个体待调整"}</Text>
+      <Text className="ab-sub">{allMax ? "全满试算" : validation.valid ? "个体 60 · 已选 " + validation.activeCount + "/3" : "个体试算"}</Text>
     </View>
+    {excess > 0 && <Text className="ab-warn" role="status">
+      已选 {validation.activeCount} 项，培养最多 3 项。点亮项取消，还需减少 {excess} 项
+    </Text>}
     <View className="ab-grid">{statKeys.map(key => {
-      const stats = <><Text>{STAT_LABELS[key]}</Text><Text className="ab-name">{panel[key]}</Text></>;
-      return allMax ? <View className="ab-line ab-detail" key={key}>{stats}</View>
-        : <Btn kind="stat" key={key} active={draft.displayIvs[key] === 60}
-          label={STAT_LABELS[key] + "个体 " + draft.displayIvs[key]} onClick={() => toggle(key)}>{stats}</Btn>;
+      const value = draft.displayIvs[key];
+      return <Btn kind="stat" key={key} active={value > 0} disabled={excess > 0 && !value}
+        label={STAT_LABELS[key] + "个体 " + value} onClick={() => toggle(key)}>
+        <Text>{STAT_LABELS[key]}</Text><Text className="ab-name">{panel[key]}</Text>
+      </Btn>;
     })}</View>
     <View className="ab-grid ab-totals">
       {metrics.map(([key, name]) => <View key={key}>
@@ -229,7 +272,7 @@ function Analysis({ ctx, original }) {
       </View>
     </View>}
     {!validation.valid && <View className="ab-line ab-detail">
-      <Text>{allMax ? "培养最多选三项满个体。确认应用前保留原配置。" : "个体仅支持 0 或 60，最多三项"}</Text>
+      <Text>{excess > 0 ? "试算不改变原配置" : "个体仅支持 0 或 60，点选清除中间值"}</Text>
       <Btn kind="link" onClick={() => { update({ ...zeroValues }); setLocks([]); }}>
         {allMax ? "开始分配" : "清空重选"}
       </Btn>
@@ -245,11 +288,15 @@ function Analysis({ ctx, original }) {
       {target && <Text className="ab-name">{speedGap(speed, target.speed)}</Text>}
     </View>
     {validation.valid && reasons[speedResult?.status] && <View className="ab-sub">{reasons[speedResult.status]}</View>}
-    {modifiers.length > 0 && <View className="ab-wrap">{modifiers.map(item => <Btn key={item.id}
-      active={active.includes(item.id)} onClick={() => setActive(active.includes(item.id)
-        ? active.filter(id => id !== item.id)
-        : [...active.filter(id => modifiers.find(m => m.id === id)?.groupId !== item.groupId), item.id])}>
-      {item.label} {delta(item.amount)}</Btn>)}</View>}
+    {modifiers.length > 0 && <SpeedEffects modifiers={modifiers} active={active} toggle={item => {
+      setBeforeEffect(target);
+      setActive(active.includes(item.id) ? active.filter(id => id !== item.id)
+        : [...active.filter(id => modifiers.find(m => m.id === id)?.groupId !== item.groupId), item.id]);
+    }} />}
+    {beforeEffect && target && <Text className="ab-sub" role="status">
+      {target.id === beforeEffect.id ? "目标未变 · " + target.name + " " + target.speed :
+        "自动换目标 · " + beforeEffect.name + " " + beforeEffect.speed + " → " + target.speed}
+    </Text>}
     {validation.valid && <>
     <View className="ab-title">耐久方案</View>
     <View className="ab-grid">{modes.map(([id, text]) => <Btn key={id} active={mode === id} onClick={() => {
@@ -277,7 +324,7 @@ function Analysis({ ctx, original }) {
     }) : <View className="ab-warn">{recommendation?.conflicts?.[0]?.code === "SPEED_TARGET_UNREACHABLE" ?
         "速度个体 60 仍达不到目标，换一个目标再试" : "没有满足条件的方案，请调整目标或解除锁定"}</View>}
     </>}
-  </>;
+  </Pane>;
 }
 
 export default function AbilityPage() {
@@ -289,12 +336,8 @@ export default function AbilityPage() {
   return <View className={native ? "page ab-page ab-native" : "page ab-page"}>
     {!native && <View className="ab-head"><Btn kind="link" onClick={leave}>‹ 返回</Btn>
       <Text>{title}</Text></View>}
-    <ScrollView scrollY className="ab-scroll">
-      <View className="ab-body">
-        {ctx?.mode === "speed" ? <SpeedGroups snapshot={ctx.snapshot} onLocate={ctx.onLocate} trial={ctx.trial} /> :
-          original ? <Analysis ctx={ctx} original={original} /> :
-          <View className="ab-sub">{ctx ? "请选择种族值完整的精灵" : "请从计算器或队伍进入"}</View>}
-      </View>
-    </ScrollView>
+    {ctx?.mode === "speed" ? <SpeedGroups snapshot={ctx.snapshot} onLocate={ctx.onLocate} trial={ctx.trial} /> :
+      original ? <Analysis ctx={ctx} original={original} /> :
+      <Pane><View className="ab-sub">{ctx ? "请选择种族值完整的精灵" : "请从计算器或队伍进入"}</View></Pane>}
   </View>;
 }

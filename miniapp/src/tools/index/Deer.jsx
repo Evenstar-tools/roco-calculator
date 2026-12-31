@@ -8,11 +8,22 @@ import { DEER_NAMES, DEFENSE_TEMPLATES, createDeerSetup, deerVariantsFor, create
 import { switchSpirit } from "../models/deer-config.js";
 import { Action, Finder, Field, Select, Tabs, stats } from "./ui.jsx";
 
-const weather = [["none", "无天气"], ["rain", "雨天"], ["thunder", "雷暴"], ["sandstorm", "沙尘暴"], ["blizzard", "暴风雪"], ["dream", "霞光梦境"]];
+const weather = [["none", "无天气"], ["rain", "雨天"], ["thunder", "雷鸣"], ["sandstorm", "沙尘暴"], ["blizzard", "暴风雪"], ["dream", "霞光梦境"]];
 const natures = NATURES.map(item => [item.id, item.name]);
 const stages = Array.from({ length: 199 }, (_, i) => [i - 99, String(i - 99)]);
 const line = count => count == null ? "—" : count + " 层";
-function Thresholds({ setup, snapshot }) {
+function ThresholdCell({ row, combo }) {
+  const { current: hit } = row;
+  if (combo && row.id === "first") return <Text>—</Text>;
+  const lethal = combo ? hit.comboLethal : hit.lethal;
+  const remaining = !combo ? hit.remainingHp : !hit.lethalKnown || hit.comboDamage == null
+    ? null : lethal ? 0 : Math.max(0, hit.targetHp - hit.comboDamage);
+  return <View className="rt-threshold-cell">
+    <Text className={lethal ? "rt-down" : "rt-name"}>{line(combo ? row.comboMinimum : row.minimum)}</Text>
+    <Text className="rt-hint">{remaining == null ? "—" : "余 " + remaining}</Text>
+  </View>;
+}
+function Thresholds({ setup, snapshot, target }) {
   const [result, setResult] = useState(null);
   const [expanded, setExpanded] = useState("");
   useEffect(() => {
@@ -36,19 +47,23 @@ function Thresholds({ setup, snapshot }) {
   if (result.error) return <View className="rt-warning">{result.error}</View>;
   const { speed, targetHp, maxHp, defenseLimitations } = result.rows[0].current;
   return <>
-    <View className="rt-row"><Text className="rt-title">{speed.label}</Text>
-      <Text className="rt-hint">速度 {speed.attacker} / {speed.defender} · 目标 HP {targetHp}/{maxHp}</Text></View>
     {!!defenseLimitations.length && <View className="rt-warning">{defenseLimitations.join("、")}影响斩杀，本次仅列伤害</View>}
-    <View className={setup.showFollowup ? "rt-threshold rt-hint" : "rt-threshold rt-solo rt-hint"}>
-      <Text className="rt-threshold-label">技能 · 最低入场层数</Text><Text>伤害</Text>
-      <Text>斩杀</Text>{setup.showFollowup && <Text>接先发</Text>}
+    <View className="rt-threshold-head">
+      <View className="rt-row">
+        <Text className="rt-name">{target.fullName} · HP {targetHp}/{maxHp}</Text>
+        <Text className="rt-hint">{speed.label} {speed.attacker} / {speed.defender}</Text>
+      </View>
+      <View className={setup.showFollowup ? "rt-threshold rt-hint" : "rt-threshold rt-solo rt-hint"}>
+        <Text className="rt-threshold-label">最低入场层数</Text><Text>伤害</Text>
+        <Text>单招</Text>{setup.showFollowup && <Text>接先发</Text>}
+      </View>
     </View>
     {result.rows.map(row => <View className="rt-entry" key={row.id}>
       <Action kind="list" onClick={() => setExpanded(expanded === row.id ? "" : row.id)}>
         <View className={setup.showFollowup ? "rt-threshold" : "rt-threshold rt-solo"}>
           <Text className="rt-threshold-label">{row.label}<Text className="rt-chevron">{expanded === row.id ? " ⌃" : " ⌄"}</Text></Text><Text>{row.current.damage ?? "—"}</Text>
-          <Text className={row.current.lethal ? "rt-down" : ""}>{line(row.minimum)}</Text>
-          {setup.showFollowup && <Text className={row.current.comboLethal ? "rt-down" : ""}>{line(row.comboMinimum)}</Text>}
+          <ThresholdCell row={row} />
+          {setup.showFollowup && <ThresholdCell row={row} combo />}
         </View>
       </Action>
       {expanded === row.id && <View className="rt-desc">
@@ -150,6 +165,6 @@ export default function Deer({ snapshot, connection }) {
         </View>;
       })}
     </>}
-    <Thresholds setup={setup} snapshot={snapshot} />
+    <Thresholds setup={setup} snapshot={snapshot} target={target} />
   </>;
 }

@@ -7,17 +7,15 @@ import {
   displayLevelCoefficient,
 } from "../view-models/formula-audit.js";
 
-function FormulaChip({ label, tone = "neutral", value }) {
+function FormulaChip({ label, tone = "neutral", value, operator, rounding }) {
   return (
-    <View className={`result-formula__chip result-formula__chip--${tone}`}>
+    <View className={`result-formula__chip result-formula__chip--${tone}${rounding ? " is-rounded" : ""}`}>
+      {operator ? <Text className="result-formula__operator">{operator}</Text> : null}
+      {rounding ? <Text className="result-formula__rounding">{rounding}</Text> : null}
       {label ? <Text className="result-formula__chip-label">{label}</Text> : null}
       <Text className="result-formula__chip-value">{value}</Text>
     </View>
   );
-}
-
-function FormulaOperator({ children }) {
-  return <Text className="result-formula__operator">{children}</Text>;
 }
 
 function FormulaRow({ children, title, tone }) {
@@ -27,10 +25,6 @@ function FormulaRow({ children, title, tone }) {
       <View className="result-formula__expression">{children}</View>
     </View>
   );
-}
-
-function FormulaRounding({ children }) {
-  return <Text className="result-formula__rounding">{children}</Text>;
 }
 
 function percentExpression(power, gains) {
@@ -70,8 +64,7 @@ function BloodlineFormulaAudit({ audit }) {
           tone="power"
           value={displayFormulaNumber(bloodline.immediateHealing)}
         />
-        <FormulaOperator>→</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="→"
           label="实际回复"
           tone="result"
           value={displayFormulaNumber(bloodline.actualHealing)}
@@ -83,14 +76,12 @@ function BloodlineFormulaAudit({ audit }) {
           tone="power"
           value={displayFormulaNumber(bloodline.perTurnHealing)}
         />
-        <FormulaOperator>×</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="×"
           label="回合数"
           tone="power"
           value={displayFormulaNumber(bloodline.endTurnTicks)}
         />
-        <FormulaOperator>=</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="="
           label="名义合计（未扣溢出）"
           tone="result"
           value={displayFormulaNumber(bloodline.nominalEndTurnTotal)}
@@ -102,8 +93,7 @@ function BloodlineFormulaAudit({ audit }) {
           tone="total"
           value={displayFormulaNumber(bloodline.actualHealing)}
         />
-        <FormulaOperator>=</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="="
           label="真伤"
           tone="result"
           value={displayFormulaNumber(bloodline.damage)}
@@ -131,6 +121,8 @@ export default function ResultFormulaAudit({ result }) {
     power.percentRaw !== null && Number(power.percentRaw) !== Number(power.percentAfter));
   const hasPowerStages = !power.manualPanel && (hasCondition || power.fixedSteps.length > 0 || hasPercent);
   const displayNeedsRounding = Number(audit.formulaPower.internal) !== Number(audit.formulaPower.displayed);
+  const percentRounding = power.percentRaw === null ? "规则结算"
+    : Number(power.percentRaw) === Number(power.percentAfter) ? "" : "向下取整";
   const simpleTotal = total.hitCount === 1 && Number(total.finalMultiplier) === 1 &&
     total.additionalDamage === 0 && total.reassemblyDamage === 0 && total.traitDamage === 0;
   const recordedPower = Number(power.conditional ?? power.base ?? power.percentBefore) +
@@ -157,8 +149,7 @@ export default function ResultFormulaAudit({ result }) {
         />
         {hasPowerStages && hasCondition ? (
           <>
-            <FormulaOperator>→</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="→"
               label={gainTermLabel("条件后", gains.condition)}
               tone="power"
               value={displayFormulaNumber(power.conditional)}
@@ -167,8 +158,7 @@ export default function ResultFormulaAudit({ result }) {
         ) : null}
         {hasPowerStages && power.fixedSteps.map((step, index) => (
             <View className="result-formula__term" key={`${step.label}-${index}`}>
-              <FormulaOperator>{step.amount > 0 ? "+" : "−"}</FormulaOperator>
-              <FormulaChip
+              <FormulaChip operator={step.amount > 0 ? "+" : "−"}
                 label={fixedStepLabel(step, gains)}
                 tone="power"
                 value={displayFormulaNumber(Math.abs(step.amount))}
@@ -177,42 +167,29 @@ export default function ResultFormulaAudit({ result }) {
         ))}
         {hasPowerStages && (power.fixedSteps.length > 0 || !powerChainMatches) && power.hasPercentStep ? (
           <>
-            <FormulaOperator>{powerChainMatches ? "=" : "→"}</FormulaOperator>
-            <FormulaChip label="加成基数" tone="display" value={displayFormulaNumber(power.percentBefore)} />
+            <FormulaChip operator={powerChainMatches ? "=" : "→"} label="加成基数" tone="display" value={displayFormulaNumber(power.percentBefore)} />
           </>
         ) : null}
         {hasPercent ? (
           <>
-            <FormulaOperator>×</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="×"
               label="同区加成"
               tone="power"
               value={percentExpression(power, gains)}
             />
-            {power.percentRaw !== null && Number(power.percentRaw) !== Number(power.percentAfter) ? (
-              <>
-                <FormulaOperator>=</FormulaOperator>
-                <FormulaChip label="未取整" tone="display" value={displayFormulaNumber(power.percentRaw)} />
-                <FormulaOperator>→</FormulaOperator>
-                <FormulaRounding>向下取整</FormulaRounding>
-              </>
-            ) : power.percentRaw === null ? <>
-              <FormulaOperator>→</FormulaOperator>
-              <FormulaRounding>规则结算</FormulaRounding>
-            </> : <FormulaOperator>=</FormulaOperator>}
-            <FormulaChip label={factors.length || displayNeedsRounding ? "加成后威力" : "显示威力"} tone={factors.length || displayNeedsRounding ? "display" : "result"} value={displayFormulaNumber(power.percentAfter)} />
+            {percentRounding === "向下取整" ?
+              <FormulaChip operator="=" label="未取整" tone="display" value={displayFormulaNumber(power.percentRaw)} /> : null}
+            <FormulaChip operator={percentRounding ? "→" : "="} rounding={percentRounding} label={factors.length || displayNeedsRounding ? "加成后威力" : "显示威力"} tone={factors.length || displayNeedsRounding ? "display" : "result"} value={displayFormulaNumber(power.percentAfter)} />
           </>
         ) : null}
         {showBeforeFactors ? (
           <>
-            <FormulaOperator>{powerChainMatches ? "=" : "→"}</FormulaOperator>
-            <FormulaChip label="加成后威力" tone="display" value={displayFormulaNumber(power.effective)} />
+            <FormulaChip operator={powerChainMatches ? "=" : "→"} label="加成后威力" tone="display" value={displayFormulaNumber(power.effective)} />
           </>
         ) : null}
         {factors.map((factor) => (
             <View className="result-formula__term" key={factor.label}>
-              <FormulaOperator>×</FormulaOperator>
-              <FormulaChip
+              <FormulaChip operator="×"
                 label={factor.label === "克制" ? "克制倍率" : factor.label}
                 tone="display"
                 value={displayFormulaNumber(factor.value)}
@@ -222,17 +199,14 @@ export default function ResultFormulaAudit({ result }) {
         {displayNeedsRounding ? (
           <>
             {!(showBeforeFactors && factors.length === 0) ? <>
-            <FormulaOperator>=</FormulaOperator>
-            <FormulaChip label="未取整" tone="display" value={displayFormulaNumber(audit.formulaPower.internal)} />
+            <FormulaChip operator="=" label="未取整" tone="display" value={displayFormulaNumber(audit.formulaPower.internal)} />
             </> : null}
-            <FormulaOperator>→</FormulaOperator>
-            <FormulaRounding>向下取整</FormulaRounding>
           </>
         ) : null}
         {(hasPowerStages && !hasPercent || factors.length > 0 || displayNeedsRounding) && !power.manualPanel ? (
           <>
-            {!displayNeedsRounding ? <FormulaOperator>{hasPowerStages && !hasPercent && factors.length === 0 && !powerChainMatches ? "→" : "="}</FormulaOperator> : null}
-            <FormulaChip label="显示威力" tone="result" value={displayFormulaNumber(audit.formulaPower.displayed)} />
+            <FormulaChip operator={displayNeedsRounding || (hasPowerStages && !hasPercent && factors.length === 0 && !powerChainMatches) ? "→" : "="}
+              rounding={displayNeedsRounding ? "向下取整" : null} label="显示威力" tone="result" value={displayFormulaNumber(audit.formulaPower.displayed)} />
           </>
         ) : null}
       </FormulaRow>
@@ -243,44 +217,36 @@ export default function ResultFormulaAudit({ result }) {
           tone="one-hit"
           value={displayFormulaNumber(numerator.attack)}
         />
-        <FormulaOperator>×</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="×"
           label="威力"
           tone="one-hit"
           value={displayFormulaNumber(numerator.power)}
         />
-        <FormulaOperator>×</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="×"
           label="等级系数"
           tone="one-hit"
           value={displayLevelCoefficient(numerator.coefficient, numerator.level)}
         />
-        <FormulaOperator>→</FormulaOperator>
-        <FormulaRounding>四舍五入</FormulaRounding>
-        <FormulaChip
+        <FormulaChip operator="→" rounding="四舍五入"
           label="伤害分子"
           tone="one-hit"
           value={displayFormulaNumber(numerator.afterRound)}
         />
-        <FormulaOperator>÷</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="÷"
           label={gainTermLabel(audit.defenseLabel, gains.defense, "层")}
           tone="one-hit"
           value={displayFormulaNumber(oneHit.defense)}
         />
         {Number(oneHit.reduction) !== 1 ? (
           <>
-            <FormulaOperator>×</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="×"
               label={gainLabels(gains.reduction) || "伤害保留"}
               tone="one-hit"
               value={displayFormulaNumber(oneHit.reduction)}
             />
           </>
         ) : null}
-        <FormulaOperator>→</FormulaOperator>
-        <FormulaRounding>向下取整</FormulaRounding>
-        <FormulaChip
+        <FormulaChip operator="→" rounding="向下取整"
           label="结果"
           tone="result"
           value={displayFormulaNumber(oneHit.afterFloor)}
@@ -296,15 +262,12 @@ export default function ResultFormulaAudit({ result }) {
         />
         {Number(total.finalMultiplier) !== 1 ? (
           <>
-            <FormulaOperator>×</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="×"
               label={gainLabels(gains.final) || "最终倍率"}
               tone="total"
               value={displayFormulaNumber(total.finalMultiplier)}
             />
-            <FormulaOperator>→</FormulaOperator>
-            <FormulaRounding>向下取整</FormulaRounding>
-            <FormulaChip
+            <FormulaChip operator="→" rounding="向下取整"
               label="结算后每段"
               tone="total"
               value={displayFormulaNumber(total.oneHitAfterFinal)}
@@ -313,14 +276,12 @@ export default function ResultFormulaAudit({ result }) {
         ) : null}
         {total.hitCount > 1 ? (
           <>
-            <FormulaOperator>×</FormulaOperator>
-            <FormulaChip label={gainTermLabel("段数", gains.hits)} tone="total" value={total.hitCount} />
+            <FormulaChip operator="×" label={gainTermLabel("段数", gains.hits)} tone="total" value={total.hitCount} />
           </>
         ) : null}
         {total.additionalDamage > 0 ? (
           <>
-            <FormulaOperator>+</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="+"
               label="星陨追加"
               tone="total"
               value={displayFormulaNumber(total.additionalDamage)}
@@ -329,8 +290,7 @@ export default function ResultFormulaAudit({ result }) {
         ) : null}
         {total.reassemblyDamage > 0 ? (
           <>
-            <FormulaOperator>+</FormulaOperator>
-            <FormulaChip
+            <FormulaChip operator="+"
               label="重组追加"
               tone="total"
               value={displayFormulaNumber(total.reassemblyDamage)}
@@ -339,12 +299,10 @@ export default function ResultFormulaAudit({ result }) {
         ) : null}
         {total.traitDamage > 0 ? (
           <>
-            <FormulaOperator>+</FormulaOperator>
-            <FormulaChip label="特性追加" tone="total" value={displayFormulaNumber(total.traitDamage)} />
+            <FormulaChip operator="+" label="特性追加" tone="total" value={displayFormulaNumber(total.traitDamage)} />
           </>
         ) : null}
-        <FormulaOperator>=</FormulaOperator>
-        <FormulaChip
+        <FormulaChip operator="="
           label="结果"
           tone="result"
           value={displayFormulaNumber(total.value)}

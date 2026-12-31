@@ -2,7 +2,7 @@ import { forwardRef, useEffect } from "react";
 import Taro from "@tarojs/taro";
 import { Button, Text, View } from "@tarojs/components";
 import { RESULT_TRIGGER_ID } from "../platform/result-interaction.js";
-import { damagePresentation, resultTone } from "../view-models/result-presentation.js";
+import { actualDamagePercent, battleReport, damagePresentation, resultTone, shortForm } from "../view-models/result-presentation.js";
 import DamageSegments from "./DamageSegments.jsx";
 import CurrentHpInput from "./CurrentHpInput.jsx";
 
@@ -22,16 +22,18 @@ const ResultBar = forwardRef(function ResultBar(
 ) {
   const exact = view?.status === "exact";
   const result = view?.selectedResult;
-  const presentation = damagePresentation(result);
-  const damagePercent =
-    exact && Number.isFinite(result?.hpPercent)
-      ? `${presentation.freezePercent > 0 ? "含冻结 " : presentation.statusDamage > 0 ? "合计 " : ""}${presentation.percent.toFixed(1)}%`
-      : "--";
+  const presentation = battleReport(view);
   const damageTone = resultTone(exact ? presentation.percent : null);
-  const remainingHp =
-    exact && Number.isFinite(presentation.remainingHp)
-      ? presentation.remainingHp
-      : "--";
+  const { fallen, freezeText, hpChange, outcome, percentText, split } = presentation;
+  const adjusted = view?.defenderHp < view?.defenderMaxHp;
+  const transition = adjusted && !fallen && !presentation.lethal && !freezeText && !split && hpChange;
+  const metricLabel = split ? (result?.totalDamage > 0 ? "合计" : "异常")
+    : fallen || presentation.damage === null ? presentation.label : "";
+  const damagePercent = percentText || "—";
+  const source = shortForm(view?.attackerName) ?? "出招";
+  const target = shortForm(view?.defenderName) ?? "目标";
+  const species = source.split("·")[0] + "·";
+  const pairedForms = source !== target && source.startsWith(species) && target.startsWith(species);
   const targetHp = Number.isFinite(view?.defenderHp)
     ? view.defenderHp
     : "";
@@ -48,7 +50,7 @@ const ResultBar = forwardRef(function ResultBar(
     if (!onHeightChange) return;
     let active = true;
     const report = rect => {
-      if (active && rect?.height > 0) onHeightChange(Math.ceil(rect.height));
+      if (active && rect?.height > 0) onHeightChange(Math.ceil(rect.height), rect.top);
     };
     const element = typeof document !== "undefined" ? document.querySelector(".result-bar") : null;
     const measure = () => {
@@ -73,13 +75,9 @@ const ResultBar = forwardRef(function ResultBar(
     <View aria-label="当前伤害结果" className={onOpenComparison ? "result-bar result-bar--compare" : "result-bar"}>
       <View className="result-bar__matchup">
         <View className="result-bar__names">
-          <Text className={`result-bar__attacker-name${view?.attackerName?.length <= 4 ? " result-bar__name-short" : ""}`}>
-            {view?.attackerName ?? "攻击方"}
-          </Text>
+          <Text className="result-bar__attacker-name" aria-label={source}>{pairedForms ? source.slice(species.length) : source}</Text>
           <Text className="result-bar__arrow">→</Text>
-          <Text className={`result-bar__defender-name${view?.defenderName?.length <= 4 ? " result-bar__name-short" : ""}`}>
-            {view?.defenderName ?? "防守方"}
-          </Text>
+          <Text className="result-bar__defender-name" aria-label={target}>{pairedForms ? target.slice(species.length) : target}</Text>
         </View>
         <View className="result-bar__skill-row">
           <Text className="result-bar__skill">
@@ -93,22 +91,21 @@ const ResultBar = forwardRef(function ResultBar(
       <View className="result-bar__metrics">
         {exact ? <>
         <View className="result-bar__primary-value">
-          <Text aria-label="确定性伤害" className="result-bar__damage">
-            {exact ? presentation.damage ?? "—" : "--"}
+          <Text aria-label={fallen ? "理论伤害" : "确定性伤害"} className="result-bar__damage">
+            {presentation.damage ?? "—"}
           </Text>
-          <View className="result-bar__metric-copy">
-            <Text className="result-bar__metric-label">{presentation.statusDamage > 0 ? "合计伤害" : "伤害"}</Text>
-            <Text
-              aria-label={presentation.detail ?? `伤害占目标生命上限 ${damagePercent}`}
-              className={`result-bar__percent result-bar__percent--${damageTone}`}
-            >
-              {damagePercent}
-            </Text>
-          </View>
+          {percentText ? <Text
+            aria-label={`伤害占目标生命上限 ${percentText}`}
+            className={`result-bar__percent result-bar__percent--${damageTone}`}
+          >
+            {metricLabel ? `${metricLabel} ` : ""}{percentText}
+          </Text> : metricLabel ? <Text className="result-bar__metric-label">{metricLabel}</Text> : null}
         </View>
-        <Text className={`result-bar__remaining result-bar__mobile-remaining${presentation.lethal ? " is-lethal" : ""}`}>
-          {presentation.freezeLethal ? "冻结击倒" : presentation.outcome ? "可击倒" : `余 ${remainingHp} HP`}
-        </Text>
+        <View className="result-bar__verdict">
+          <Text className={`result-bar__remaining result-bar__mobile-remaining${presentation.lethal ? " is-lethal" : ""}`}>
+            {transition || outcome}
+          </Text>
+        </View>
         </> : <Text className="result-bar__unknown">{unresolved}</Text>}
       </View>
       <View className="result-bar__health">
@@ -117,9 +114,7 @@ const ResultBar = forwardRef(function ResultBar(
             <DamageSegments presentation={presentation} className={`result-bar__track-fill result-bar__track-fill--${damageTone}`} />
           </View>
           <Text className="result-bar__track-value">
-            {exact && Number.isFinite(result?.hpPercent)
-              ? `${presentation.percent.toFixed(1)}%`
-              : "--"}
+            {exact ? damagePercent : "--"}
           </Text>
         </View>
         <View className="result-bar__target-hp">
@@ -163,7 +158,7 @@ const ResultBar = forwardRef(function ResultBar(
                 <Text
                   className={`result-bar__row-percent result-bar__row-percent--${rowTone}`}
                 >
-                  {rowExact ? `${rowPresentation.percent.toFixed(1)}%` : "--"}
+                  {rowExact ? `${actualDamagePercent(rowPresentation).toFixed(1)}%` : "--"}
                 </Text>
               </View>
             );

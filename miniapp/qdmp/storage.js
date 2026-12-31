@@ -6,6 +6,7 @@ export function createQdStorage(host, { timeout = 2400, onError = () => {} } = {
   const values = new Map();
   const dirty = new Set();
   const running = new Map();
+  const failed = new Set();
   let generation = 0;
   let writable = false;
 
@@ -41,8 +42,9 @@ export function createQdStorage(host, { timeout = 2400, onError = () => {} } = {
     const exists = values.has(key);
     const task = call(exists ? "setStorage" : "removeStorage", {
       key: PREFIX + key, ...(exists ? {data: values.get(key)} : {}),
-    }).catch(() => {
+    }).then(() => failed.delete(key)).catch(() => {
       if (dirty.has(key)) return;
+      failed.add(key);
       onError("本次更改未能保存");
     }).finally(() => {
       running.delete(key);
@@ -80,12 +82,38 @@ export function createQdStorage(host, { timeout = 2400, onError = () => {} } = {
     }
   }
 
+  // Synchronous reads see the session cache. Only the host callback settles a save.
+  async function confirmStorageSave(keys, retry = false) {
+    if (!writable) return false;
+    const names = Array.isArray(keys) ? keys : [keys];
+    if (retry) for (const key of names) {
+      if (failed.has(key) && !running.has(key)) edit(key);
+    }
+    const current = names.map(key => values.get(key));
+    let timer;
+    try {
+      const pending = async () => {
+        while (names.some(key => running.has(key))) {
+          await Promise.all(names.map(key => running.get(key)));
+        }
+        return names.every((key, i) => !failed.has(key) && !dirty.has(key) && values.get(key) === current[i]);
+      };
+      return await Promise.race([
+        pending(),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), timeout); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   return {
     hydrate,
     async flush() {
       while (running.size) await Promise.all(running.values());
     },
     sync: {
+      confirmStorageSave,
       getStorageSync(key) { return values.get(key); },
       setStorageSync(key, data) { values.set(key, data); edit(key); },
       removeStorageSync(key) { values.delete(key); edit(key); },

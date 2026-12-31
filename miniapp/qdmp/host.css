@@ -1,9 +1,3 @@
-.qd-title {
-  display: block;
-  font-size: 20PX;
-  font-weight: 700;
-  line-height: 1.4;
-}
 .qd-help {
   display: block;
   line-height: 1.6;
@@ -25,43 +19,6 @@
   border: 1PX solid #dfdbd4;
   border-radius: 10PX;
 }
-.dd-button.qd-button.qd-primary {
-  background: #62519f;
-  border-color: #62519f;
-  color: #fff;
-}
-.tools-sheet .dd-button.qd-import {
-  margin-left: auto;
-  color: #574391;
-  background: #f4efff;
-  border-color: #e3d8fb;
-}
-.qd-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 800;
-  background: rgba(18,24,30,0.48);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12PX;
-  box-sizing: border-box;
-}
-.qd-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 10PX;
-  padding: 16PX;
-  width: 100%;
-  max-width: 440PX;
-  max-height: 100%;
-  overflow-y: auto;
-  box-sizing: border-box;
-  color: #1d252d;
-  background: #fff;
-  border-radius: 16PX;
-}
-.qd-row { display: flex; justify-content: space-between; align-items: center; }
 .qd-input {
   display: block;
   box-sizing: border-box;
@@ -79,11 +36,16 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.qd-warning { font-size: 14PX; color: #a32825; line-height: 20PX; }
 .qd-fallback { display: flex; flex-direction: column; flex: 0 0 auto; gap: 6PX; padding-top: 6PX; }
 .qd-fallback .qd-input { height: 80PX; }
-.share-preview .share-preview__header .share-preview__subtitle,
-.share-preview .share-preview__configuration .share-preview__load-note { color: #505a66; font-size: 12PX; }
+@media (prefers-color-scheme: dark) {
+  .qd-fallback .qd-help { color: #b9c6d6; }
+  .qd-fallback .qd-input, .share-preview .dd-button.qd-button {
+    background: #152030;
+    color: #e7edf5;
+    border-color: #53657c;
+  }
+}
 /* Dimina wraps the search input. Leave room for the clear action. */
 .ab-search .dd-input-wrapper { min-width: 0; flex: 1; }
 /* The page compiler adds a scope attribute to .ab-page .ab-btn. */
@@ -95,4 +57,131 @@
   height: 100vh;
   box-sizing: border-box;
   overflow-y: auto;
+}
+
+/* Qiandao battle conditions. Keep the numeric controls in one column, including rain turns. */
+.conditions-sheet .battle-environment .battle-environment__grid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+}
+.conditions-sheet .battle-environment .battle-environment__weather {
+  grid-area: auto;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12PX;
+}
+.conditions-sheet .battle-environment__weather .battle-environment__weather-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.conditions-sheet .dd-button.battle-environment__weather-button--active {
+  color: var(--success-ink);
+}
+.conditions-sheet .battle-environment .battle-environment__hint,
+.conditions-sheet .battle-environment .battle-environment__field {
+  grid-column: 1 / -1;
+}
+.conditions-sheet .battle-environment .battle-environment__field,
+.conditions-sheet .trait-editor__controls .condition-editor__field--number {
+  grid-template-columns: minmax(0, 1fr) 156PX;
+  align-items: center;
+  gap: 8PX;
+}
+.conditions-sheet .battle-environment .battle-environment__suffix,
+.conditions-sheet .battle-environment .battle-environment__hint {
+  color: var(--text-secondary);
+}
+.conditions-sheet .battle-environment .battle-environment__input {
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.conditions-sheet .battle-environment .battle-environment__label,
+.conditions-sheet .trait-editor__controls .condition-editor__label {
+  color: var(--text-primary);
+  font-size: 13PX;
+  line-height: 19PX;
+}
+.conditions-sheet .battle-environment__weather > .battle-environment__label {
+  line-height: var(--touch-target);
+}
+.conditions-sheet .battle-environment .dd-input-wrapper,
+.conditions-sheet .trait-editor__controls .dd-input-wrapper {
+  min-width: 0;
+}
+
+.conditions-sheet .condition-section--traits .dd-button.condition-section__toggle {
+  min-height: 48PX;
+}
+.conditions-sheet .condition-section--traits.condition-section--open .condition-section__summary {
+  visibility: hidden;
+}
+.conditions-sheet .condition-section--traits .condition-editor__group,
+.conditions-sheet .condition-section--traits .trait-editor__controls {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6PX;
+}
+.conditions-sheet .trait-editor__heading .trait-editor__name {
+  color: var(--result);
+  font-size: 15PX;
+}
+.conditions-sheet .condition-section--traits .trait-editor__description {
+  display: block;
+  overflow: visible;
+}
+.conditions-sheet .trait-editor__controls .condition-editor__number-stepper {
+  box-sizing: border-box;
+}
+.conditions-sheet .trait-editor__controls .dd-button.condition-editor__step-button:not(.condition-editor__step-button--disabled):not(.condition-editor__step-button--pressed) {
+  background: var(--result-soft);
+  color: var(--result) !important;
+}
+
+/* Match the native pressed states until Dimina applies its hover class.
+   Bound :active feedback because mobile browsers can retain it after release. */
+@keyframes qd-tap {
+  from, to { opacity: .82; transform: scale(.98); }
+}
+@keyframes qd-step {
+  from, to { background-color: var(--surface-pressed); color: var(--text-primary); transform: scale(.94); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-conditions:not(.dd-button--disabled):active,
+  .conditions-sheet__close:not(.dd-button--disabled):active,
+  .battle-environment__weather-button:not(.dd-button--disabled):active,
+  .condition-section__toggle:not(.dd-button--disabled):active,
+  .skill-result-row__result:not(.dd-button--disabled):active {
+    animation: qd-tap 50ms;
+  }
+  .conditions-sheet .condition-editor__step-button:not(.dd-button--disabled):active {
+    animation: qd-step 50ms;
+  }
+}
+
+/* EMP scopes and loads the page stylesheet after the app styles. Override
+   only the entrance animations so hit boxes stay put from the first frame. */
+.page .conditions-sheet__overlay,
+.page .settings-sheet__overlay,
+.page .parameter-sheet__overlay,
+.page .result-sheet__overlay,
+.page .skill-picker__overlay,
+.page .skill-picker__backdrop {
+  animation: none !important;
+}
+@keyframes qd-sheet-in {
+  from { opacity: .88; }
+  to { opacity: 1; }
+}
+.page .conditions-sheet,
+.page .settings-sheet,
+.page .parameter-sheet,
+.page .result-sheet,
+.page .skill-picker__sheet {
+  animation: qd-sheet-in 100ms ease-out !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page .conditions-sheet,
+  .page .settings-sheet,
+  .page .parameter-sheet,
+  .page .result-sheet,
+  .page .skill-picker__sheet {
+    animation: none !important;
+  }
 }

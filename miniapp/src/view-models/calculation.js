@@ -155,6 +155,7 @@ function toResultRow(result, defenderHp, defenderMaxHp, preserveReason = false) 
 
   return {
     ...decoratePowerResult(result),
+    defenderHp,
     remainingHp,
     remainingHpPercent,
   };

@@ -75,7 +75,7 @@ describe("createConfigLibraryRepository", () => {
     expect(() => repository.saveAllocation({ spiritId: "spirit-a" }, snapshot)).toThrow("预设配点无效");
     expect(repository.load(snapshot).entries).toHaveLength(2);
   });
-  test("imports a bundled configuration into favorites and persistent presets", () => {
+  test("常用配置默认不加星，只有明确选择同时收藏才合并原收藏", () => {
     const storage = createMemoryStorage();
     const favoritesRepository = createFavoritesRepository({ storage });
     favoritesRepository.load(snapshot);
@@ -95,8 +95,12 @@ describe("createConfigLibraryRepository", () => {
         spiritId: "spirit-a",
       }),
     ]);
-    expect(committed.favorites).toEqual(["spirit-a"]);
-    expect(favoritesRepository.list()).toEqual(["spirit-a"]);
+    expect(committed.favorites).toEqual([]);
+    expect(committed.preview.favoritesAdded).toBe(0);
+    favoritesRepository.toggle("spirit-b");
+    expect(repository.commit(repository.preview(library(), snapshot), snapshot).favorites).toEqual(["spirit-b"]);
+    repository.commit(repository.preview(library(), snapshot), snapshot, { alsoFavorite: true });
+    expect(favoritesRepository.list()).toEqual(["spirit-b", "spirit-a"]);
     expect(repository.load(snapshot).entries).toEqual(committed.entries);
     expect(repository.load(snapshot).commonConfig.bundleId)
       .toBe(committed.commonConfig.bundleId);

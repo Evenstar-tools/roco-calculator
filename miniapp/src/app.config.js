@@ -10,7 +10,7 @@ export default defineAppConfig({
   darkmode: true,
   themeLocation: "theme.json",
   window: {
-    navigationBarTitleText: "洛克计算器 · S6「共绘祈愿」",
+    navigationBarTitleText: "洛克计算器",
     navigationBarBackgroundColor: "@navigationBackground",
     navigationBarTextStyle: "white",
     backgroundColor: "@pageBackground",

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Input } from "@tarojs/components";
+import Taro from "@tarojs/taro";
 
 export default function CurrentHpInput({ className, label, maxHp, onChange, resetKey, value }) {
   const [draft, setDraft] = useState(Number.isFinite(value) ? String(value) : "");
@@ -10,6 +11,9 @@ export default function CurrentHpInput({ className, label, maxHp, onChange, rese
     const next = draft.trim() === "" || !Number.isFinite(numeric)
       ? value
       : Math.min(maxHp ?? numeric, Math.max(0, Math.floor(numeric)));
+    if (draft.trim() && Number.isFinite(maxHp) && (numeric < 0 || numeric > maxHp)) {
+      Taro.showToast({ icon: "none", title: `血量范围 0–${maxHp}，已改为 ${next}` });
+    }
     setDraft(Number.isFinite(next) ? String(next) : "");
     if (Number.isFinite(next) && next !== value) onChange?.(next);
   }

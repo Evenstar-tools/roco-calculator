@@ -2147,12 +2147,6 @@
   background: var(--border-strong);
 }
 
-.result-sheet__health-value {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-emphasis);
-}
-
 .result-sheet__comparison,
 .result-sheet__trait-result,
 .result-sheet__audit-group,
@@ -2561,109 +2555,29 @@
 }
 
 .result-formula {
-  border: 1px solid var(--border-neutral);
-  border-radius: 10px;
-  background: var(--surface-card);
-  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
-
-.result-formula__row:first-child {
-  border-top: 0;
-}
-
-.result-formula__row {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: start;
-  gap: 8px;
-  padding: 10px 11px;
-  border-top: 1px dashed var(--border-neutral);
-}
-
-.result-formula__row-title {
-  padding-top: 6px;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 730;
-}
-
-.result-formula__expression {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.result-formula__term {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
+.result-formula__row { display: grid; gap: 4px; padding: 9px 0; }
+.result-formula__row + .result-formula__row { border-top: 1px solid var(--border-neutral); }
+.result-formula__row-title { color: var(--text-primary); font-weight: 700; }
+.result-formula__expression { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.result-formula__term { max-width: 100%; }
 .result-formula__chip {
   display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 30px;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
-  padding: 4px 7px;
-  border: 1px solid #e1c98f;
-  border-radius: 7px;
-  /* 跟随主题底色，深色下数值不再是浅底浅字。 */
-  background: var(--surface-card);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: var(--weight-emphasis);
-}
-
-.result-formula__chip--display {
-  border-color: #d3caf3;
-}
-
-.result-formula__chip--one-hit {
-  border-color: #cbdcec;
-}
-
-.result-formula__chip--total {
-  border-color: #c8dfce;
-}
-
-.result-formula__chip--result {
-  border-color: #b9c9ed;
-  background: #eef3ff;
-  color: #2f3da2;
-}
-
-.result-formula__chip-label {
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 620;
-}
-
-.result-formula__chip-value {
+  max-width: 100%;
   min-width: 0;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  color: var(--text-primary);
 }
-
-.result-formula__operator {
-  color: #8b744d;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.result-formula__rounding {
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--surface-muted);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 680;
-  white-space: nowrap;
-}
+.result-formula__chip.is-rounded { flex-basis: 100%; }
+.result-formula__chip--result { color: var(--result); font-weight: 750; }
+.result-formula__chip-label { min-width: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.result-formula__chip-value { overflow-wrap: anywhere; font-weight: 700; }
+.result-formula__operator { color: var(--text-secondary); font-weight: 700; }
+.result-formula__rounding { min-width: 4em; color: var(--text-secondary); }
 
 .result-sheet__unresolved-title {
   display: block;
@@ -2671,27 +2585,17 @@
 }
 
 .result-sheet__share {
-  position: relative;
-  z-index: 3;
-  flex: 0 0 auto;
-  min-height: 50px;
-  margin: 0 14px 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 16px 0 0;
   border-radius: var(--radius-control);
   background: var(--result);
   color: #fff;
   font-weight: var(--weight-section);
+  line-height: 44px;
 }
-
-.result-sheet__share::after {
-  pointer-events: none;
-}
-
-/* H5 按钮默认宽 100% 且无行高，与微信原生按钮对齐。 */
-.result-sheet__share {
-  box-sizing: border-box;
-  width: auto;
-  line-height: 50px;
-}
+.result-sheet__share::after { border: 0; }
 
 .skill-picker__search .weui-input {
   height: 100%;

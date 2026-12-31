@@ -37,9 +37,20 @@ export function loadCatalog() {
       for (const [kind, id, indices] of patch.records) {
         const entity = sources[kind].get(id);
         const name = entity.fullName || entity.name;
-        if (needle && ![name, entity.pinyin, entity.initials, entity.searchText, ...(entity.aliases ?? [])]
-          .some(text => text?.toLowerCase().includes(needle))) continue;
-        const items = indices.map(i => data.items[i]).filter(item => !category || category === item.category);
+        const entityMatch = !needle || [name, entity.pinyin, entity.initials, entity.searchText, ...(entity.aliases ?? [])]
+          .some(text => text?.toLowerCase().includes(needle));
+        const seen = new Set();
+        const items = indices.map(i => data.items[i]).filter(item => {
+          if (category && category !== item.category) return false;
+          if (!entityMatch && ![item.before, item.after, item.label, item.note]
+            .some(value => String(value ?? "").toLowerCase().includes(needle))) return false;
+          if (item.field !== "description") return true;
+          // 同一项前后文可能同时列在「技能效果」和「机制」下。
+          const key = JSON.stringify([item.before, item.after, item.note]);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
         if (items.length) rows.push({ patch, kind, id, name, items });
       }
     }

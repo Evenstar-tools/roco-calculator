@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createConditionSummary } from "../src/view-models/condition-summary.js";
+import { calculateNegativeStatusSettlement } from "../src/shared/domain/negative-status.js";
 
 describe("createConditionSummary", () => {
   test.each([["weatherThunder", "雷鸣"], ["weatherSandstorm", "沙暴"], ["weatherBlizzard", "暴风雪"], ["weatherDream", "霞光梦境"]])("显示%s的天气记录", (key, label) => {
@@ -78,6 +79,33 @@ describe("createConditionSummary", () => {
       "印记 1",
     ]));
     expect(summary.labels).not.toContain("触发应对");
+  });
+
+  test("直伤已击倒也保留目标手设状态，不把技能附加、天气或免疫算成实际扣血", () => {
+    const state = {
+      directions: { forward: {}, reverse: {} },
+      calculationOptions: { includeNegativeStatusSettlement: true },
+      negativeStatuses: { defender: { poison: 1 }, attacker: { burn: 2 } },
+    };
+    const summary = (damage, direction = "forward") => {
+      const settlement = calculateNegativeStatusSettlement({
+        directDamage: damage, enabled: true,
+        defender: { currentHp: 80, maxHp: 428, types: ["火"] },
+        statuses: state.negativeStatuses[direction === "forward" ? "defender" : "attacker"],
+        applications: damage >= 80 ? { poison: 1, freeze: 2 } : {},
+        thunderWeather: damage >= 80,
+      });
+      return createConditionSummary({ state, direction, view: { selectedResult: { negativeStatusSettlement: settlement } } });
+    };
+    expect(summary(69)).toEqual({ count: 1, labels: ["目标中毒 ×1"] });
+    expect(summary(85)).toEqual({ count: 1, labels: ["目标中毒 ×1（未结算）"] });
+    expect(summary(69, "reverse").labels).toEqual(["灼烧免疫"]);
+    expect(summary(85, "reverse").labels).toEqual(["目标灼烧 ×2（未结算）"]);
+    state.negativeStatuses.defender.poison = 0;
+    expect(summary(85).count).toBe(0);
+    state.calculationOptions.includeNegativeStatusSettlement = false;
+    expect(summary(85, "reverse").count).toBe(0);
+    expect(summary(69, "reverse").count).toBe(0);
   });
 
   test("reports the empty default state without a fake three-item count", () => {

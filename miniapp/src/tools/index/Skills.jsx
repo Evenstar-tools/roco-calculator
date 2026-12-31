@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
-import { Picker, Text, View } from "@tarojs/components";
+import { useMemo, useRef, useState } from "react";
+import { Picker, ScrollView, Text, View } from "@tarojs/components";
 import { querySpiritFamilies, spiritSkills, acquisitionSummary, matchesSource } from "../models/query.js";
 import { ELEMENT_TYPES } from "../../shared/domain/type-chart.js";
+import { isSpiritDiscoveryHidden } from "../../shared/domain/spirit-discovery.js";
 import { Action, Pages, Search, Select, SkillLabel, Tabs, searchSkills, stats } from "./ui.jsx";
 import "./skills.css";
 
@@ -58,17 +59,33 @@ export default function Skills({ initial = {}, loadCatalog }) {
   const { getSeason, seasons } = loadCatalog();
   const [current, setCurrent] = useState(seasons[0]);
   const season = getSeason(current);
-  const [page, setPage] = useState(() => initial.spirit
+  const [page, show] = useState(() => initial.spirit
     ? { mode: "spirit", target: initial.spirit }
     : { mode: "skill", ids: initial.skill ? [initial.skill] : [] });
   const { mode, target, ids = empty, adding, query = "", learner = "", source = "", type = "",
     category = "", filter = "", open, back } = page;
-  const patch = values => setPage(previous => ({ ...previous, ...values }));
+  const saved = useRef({});
+  const position = useRef(0);
+  const [screen, setScreen] = useState(0);
+  const capture = () => ({ ...page, top: position.current });
+  function setPage(next, reset = false) {
+    if (reset) saved.current = {};
+    else saved.current[mode] = capture();
+    position.current = next.top ?? 0;
+    show(next);
+    setScreen(id => id + 1);
+  }
+  const patch = values => {
+    const retain = Object.hasOwn(values, "open") && !Object.hasOwn(values, "target");
+    if (!retain) position.current = 0;
+    show({ ...page, ...values, ...(!retain && { step: 1, top: 0 }) });
+  };
+  const paging = { start: page.step, onPage: step => show(current => ({ ...current, step })) };
   const spirit = season.spirits.find(item => item.id === target);
   const selected = ids.map(id => season.skills.find(skill => skill.id === id)).filter(Boolean);
   const bySpirit = mode === "spirit" && !spirit;
   const learners = mode === "skill" && !!selected.length && !adding;
-  const related = spirit ? season.spirits.filter(item => familyId(item) === familyId(spirit)) : empty;
+  const related = spirit ? season.spirits.filter(item => familyId(item) === familyId(spirit) && !isSpiritDiscoveryHidden(item)) : empty;
   const learnsets = useMemo(() => new Map(season.learnsets.map(entry => [entry.spiritId, entry])), [season]);
   const gains = spirit && season.gains.get(spirit.id);
   const learnable = useMemo(() => spirit ? spiritSkills(season, spirit.id) : empty, [season, spirit]);
@@ -89,7 +106,7 @@ export default function Skills({ initial = {}, loadCatalog }) {
   // 列表和详情各管自己的筛选。反查时保留来源页，取消加招也回到原交集。
   function choose(skill) {
     if (adding) setPage({ ...back, ids: [...ids, skill.id] });
-    else setPage({ mode: "skill", ids: [skill.id], back: page });
+    else setPage({ mode: "skill", ids: [skill.id], back: capture() });
   }
   function remove(id) {
     const rest = ids.filter(value => value !== id);
@@ -98,18 +115,20 @@ export default function Skills({ initial = {}, loadCatalog }) {
     else patch({ ids: rest });
   }
   function openSpirit(id, members) {
-    setPage({ mode: "spirit", target: id, back: page, matches: learners ? members.map(item => item.id) : null });
+    setPage({ mode: "spirit", target: id, back: capture(), matches: learners ? members.map(item => item.id) : null });
   }
   const backName = back?.target && season.spirits.find(item => item.id === back.target)?.fullName;
   const returnTo = spirit ? (back?.ids?.length ? "返回可学精灵" : "更换精灵")
     : learners && backName ? "返回" + backName + "技能" : "";
   const key = [query, learner, current, mode, target, ids.join(","), source, type, category, filter, adding].join("|");
-  return <View className="rt-skills">
-    <View className="rt-row">
+  return <ScrollView key={screen} className="rt-scroll" scrollY scrollTop={page.top ?? 0}
+    onScroll={event => { position.current = event.detail?.scrollTop ?? event.currentTarget.scrollTop; }}>
+    <View className="rt-body rt-skills">
+    <View className="rt-row rt-query-nav">
       <Tabs label="检索方向" value={mode} options={[["skill", "技能查精灵"], ["spirit", "精灵查技能"]]}
-        onChange={id => { if (id !== mode) setPage({ mode: id }); }} />
+        onChange={id => { if (id !== mode) setPage(saved.current[id] ?? { mode: id }); }} />
       <Select label="查询赛季" options={seasons.map(id => [id, id])} value={current}
-        onChange={id => { if (id !== current) { setCurrent(id); setPage({ mode }); } }} />
+        onChange={id => { if (id !== current) { setCurrent(id); setPage({ mode }, true); } }} />
     </View>
     {returnTo && <View className="rt-row">
       <Action kind="link" onClick={() => setPage(back ?? { mode })}>‹ {returnTo}</Action>
@@ -128,7 +147,7 @@ export default function Skills({ initial = {}, loadCatalog }) {
       <View className="rt-wrap">{selected.map(skill => <Action key={skill.id} active onClick={() => remove(skill.id)}>
         {skill.name} ×
       </Action>)}
-        {ids.length < 4 && <Action onClick={() => setPage(adding ? back : { mode, ids, adding: true, back: page })}>
+        {ids.length < 4 && <Action onClick={() => setPage(adding ? back : { mode, ids, adding: true, back: capture() })}>
           {adding ? "取消" : "＋ 技能"}
         </Action>}
       </View>
@@ -154,12 +173,13 @@ export default function Skills({ initial = {}, loadCatalog }) {
           label={filter ? "显示全部可学技能" : "只看新增可学技能 " + gains.length}
           onClick={() => patch({ filter: filter ? "" : "new" })}>{filter ? "显示全部" : "只看新增 " + gains.length}</Action>}
       </View>}
-    {learners || bySpirit ? <Pages key={key} rows={families} empty={learners ? "没有匹配家族，可清除筛选或减少技能" : "没有匹配精灵"}
+    {learners || bySpirit ? <Pages key={key} {...paging} rows={families} empty={learners ? "没有匹配家族，可清除筛选或减少技能" : "没有匹配精灵"}
       render={group => <Family key={group.id} group={group} skills={selected} learnsets={learnsets} onOpen={openSpirit} />} /> :
-      <Pages key={key} rows={rows} empty={missing ? "该形态的可学技能暂未收录" : "没有匹配结果"}
+      <Pages key={key} {...paging} rows={rows} empty={missing ? "该形态的可学技能暂未收录" : "没有匹配结果"}
         render={skill => <Skill key={skill.id} skill={skill} spirit={spirit}
           expanded={open === skill.id} onExpand={() => patch({ open: open === skill.id ? "" : skill.id })}
           gain={spirit ? gains?.includes(skill.id) : season.newSkills.has(skill.id)}
           onPick={() => choose(skill)} />} />}
-  </View>;
+    </View>
+  </ScrollView>;
 }

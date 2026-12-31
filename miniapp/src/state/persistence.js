@@ -584,6 +584,7 @@ function repairPersistedState(snapshot, persistedState) {
 
   return {
     ...defaults,
+    ...(persistedState.activeDirection === "reverse" ? { activeDirection: "reverse" } : {}),
     mode:
       persistedState.mode === "single" || persistedState.mode === "four"
         ? persistedState.mode
@@ -818,6 +819,7 @@ export function createPersistence({ storage }) {
         dataVersion: state?.versions?.data ?? null,
         state: {
           mode: state?.mode,
+          ...(state?.activeDirection === "reverse" ? { activeDirection: "reverse" } : {}),
           marks: normalizeMarksState(state?.marks, state?.directions),
           calculationOptions: {
             includeNegativeStatusSettlement:

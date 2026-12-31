@@ -28,8 +28,9 @@ describe("结果可读性", () => {
     expect(styles("overlays")).toMatch(/\.result-row--message \.result-row__track \{\s*display: none;/);
   });
 
-  test("公式胶囊跟随主题底色，深色下结果胶囊另配色", () => {
-    expect(styles("overlays")).toMatch(/\.result-formula__chip \{[^}]*background: var\(--surface-card\);/);
+  test("只读计算项不再模拟按钮，深色下结果单独配色", () => {
+    const chip = styles("overlays").match(/\.result-formula__chip \{[^}]*\}/)[0];
+    expect(chip).not.toMatch(/border|background/);
     expect(styles("season")).toMatch(/@media \(prefers-color-scheme: dark\) \{[\s\S]*\.result-formula__chip--result \{[^}]*color: #c3cdff;/);
   });
 });

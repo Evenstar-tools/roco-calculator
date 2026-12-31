@@ -21,6 +21,7 @@ const styleFiles = [
   "season.css",
   "damage-comparison.css",
   "match.css",
+  "blind.css",
 ];
 const styles = Object.fromEntries(
   [...styleFiles, "rankings.css"].map((file) => [
@@ -52,7 +53,8 @@ describe("reference-first responsive CSS", () => {
 
   test("classic calculation colors do not clear the selected scene or header palette", () => {
     const season = styles["season.css"];
-    expect(appHeaderSource).toContain('aria-label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('label="计算界面保持经典配色"');
+    expect(appHeaderSource).toContain('aria-label={label} role="switch"');
     for (const id of ["s1", "s2", "s3", "s5", "s6"]) {
       expect(season).toContain(`.page--season-${id}:not(.page--classic-calculator-colors)`);
     }
@@ -82,7 +84,7 @@ describe("reference-first responsive CSS", () => {
     expect(skills).toMatch(/\.result-bar__target-input\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/u);
     expect(skills).toMatch(/\.result-bar__target-input\s*>\s*\.weui-input\s*\{[^}]*text-align:\s*center;/u);
     expect(skills).toMatch(/\.result-bar__action\s*\{[^}]*width:\s*100%;[^}]*margin:\s*0;/u);
-    expect(styles["responsive.css"]).toMatch(/\.result-bar__action-label\s*\{[^}]*display:\s*inline;/u);
+    expect(styles["responsive.css"]).toMatch(/\.result-bar__action,\s*\.result-bar \.dc-result-actions \.dc-entry\s*\{[^}]*display:\s*flex;[^}]*min-height:\s*44px;/u);
   });
 
   test("loads shared tokens before the ordered style modules", () => {
@@ -247,7 +249,7 @@ describe("reference-first responsive CSS", () => {
     expect(responsive).toMatch(/\.skill-panel:not\(\.skill-panel--active\)[\s\S]*display:\s*none/u);
     expect(responsive).toMatch(/\.result-bar[\s\S]*display:\s*none/u);
     expect(responsive).toMatch(
-      /\.result-bar\s*\{[\s\S]*min-height:\s*calc\(var\(--result-bar-height\)\s*\+\s*var\(--safe-area-bottom\)\)/u,
+      /padding-bottom:\s*calc\(var\(--result-bar-space,\s*calc\(var\(--result-bar-height\)\s*\+\s*var\(--safe-area-bottom\)\)/u,
     );
   });
 
@@ -379,13 +381,10 @@ describe("reference-first responsive CSS", () => {
     );
   });
 
-  test("keeps the share preview trigger above the result scroll surface", () => {
-    expect(styles["overlays.css"]).toMatch(
-      /\.result-sheet__share\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*3;[^}]*flex:\s*0 0 auto;/su,
-    );
-    expect(styles["overlays.css"]).toMatch(
-      /\.result-sheet__share::after\s*\{[^}]*pointer-events:\s*none;/su,
-    );
+  test("keeps the share trigger below the calculation inside the result scroll surface", () => {
+    expect(resultSheetSource).toMatch(/<ScrollView\s+className="result-sheet__scroll"[\s\S]*<SkillConditionEditor[\s\S]*className="result-sheet__share"[\s\S]*<\/ScrollView>/u);
+    expect(styles["overlays.css"]).toMatch(/\.result-sheet__share\s*\{[^}]*min-height:\s*44px;/u);
+    expect(styles["overlays.css"]).not.toMatch(/\.result-sheet__share\s*\{[^}]*position:\s*(fixed|absolute|sticky)/u);
   });
 
   test("aligns share confirmation actions as two equal centered controls", () => {

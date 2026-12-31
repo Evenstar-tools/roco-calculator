@@ -20,21 +20,28 @@
   width: 36px; height: 36px; border-radius: 50%; color: var(--side-color); background: var(--side-soft);
   font-weight: 700; font-size: 18px;
 }
-/* 新宠标记和形态说明不与宠名挤在同一行。 */
-.duel-avatar { display: grid; justify-items: center; }
-.duel-avatar .entity-new-badge { padding: 0 2px; }
-.duel-form { flex-wrap: wrap; }
-.duel-form__name { width: 100%; text-align: center; font-size: 12px; line-height: 17px; color: var(--text-secondary); }
-.duel-stats { display: flex; align-items: center; gap: 12px; padding: 7px 10px; color: var(--text-secondary); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.duel-params { flex: 1; padding: 0; min-height: 44px; font-size: inherit; line-height: inherit; color: inherit; background: transparent; font-weight: 500; }
-.duel-params__row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+/* 姓名和形态分行，左右两方同向阅读。两组临场参数均可直接点按。 */
+.duel-rail { display: none; }
+.duel-avatar { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--side-soft); }
+.duel-avatar .entity-new-badge { position: absolute; bottom: -4px; right: -2px; padding: 0 3px; }
+.duel-avatar .entity-change-hint { position: absolute; right: -2px; bottom: -3px; display: flex; align-items: center; justify-content: center; min-width: 22px; width: 22px; height: 22px; margin: 0; border-radius: 50%; background: var(--surface-card); }
+.duel-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; color: var(--text-secondary); line-height: 17px; }
+.duel-kicker .combatant-card__label { color: var(--side-color); font-size: 13px; font-weight: 700; }
+.duel-kicker .combatant-card__types { padding-left: 5px; border-left: 1px solid var(--border-neutral); line-height: 14px; font-size: 12px; }
+.duel-form__name { font-size: 12px; font-weight: 650; line-height: 17px; }
+.fold-mark { display: inline-block; flex: none; width: 6px; height: 6px; transform: translateY(-2px) rotate(45deg); border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; color: var(--text-secondary); }
+.fold-mark.is-up { transform: translateY(2px) rotate(225deg); }
+.duel-stats { display: grid; gap: 4px; padding: 0 10px 8px; color: var(--text-secondary); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.duel-params { display: flex; align-items: center; justify-content: space-between; margin: 0; width: 100%; padding: 0; min-height: 44px; font-size: inherit; line-height: inherit; color: inherit; background: transparent; font-weight: 500; }
+.duel-params__row { display: flex; align-items: center; gap: 4px; }
 .duel-params__link { color: var(--result); font-weight: 650; }
-.duel-params__value { color: var(--text-primary); font-size: 16px; font-weight: 700; }
-.duel-hp { display: grid; justify-items: center; color: var(--text-secondary); white-space: nowrap; }
-.duel-hp__input { width: 62px; height: 44px; text-align: center; background: var(--result-soft); color: var(--result); border-radius: 9px; font-size: 18px; font-weight: 700; }
+.duel-params__value { color: var(--text-primary); font-size: 15px; font-weight: 700; }
+.duel-hp { display: flex; align-items: center; justify-content: start; gap: 5px; color: var(--text-secondary); white-space: nowrap; }
+.duel-hp__input { width: 56px; height: 44px; text-align: center; background: var(--result-soft); color: var(--result); border-radius: 10px; font-size: 19px; font-weight: 700; }
+.edited-hp .duel-hp__input { color: var(--attacker); background: var(--attacker-soft); }
 @media (min-width: 768px) {
-  .duel-params { display: flex; justify-content: space-around; }
-  .duel-params__row { flex-direction: column; justify-content: center; gap: 4px; }
+  .duel-stats { display: flex; gap: 12px; }
+  .duel-params { flex: 1; justify-content: space-around; }
   .page--compact-demo .combatant-card { display: flex; flex-direction: column; }
   .page--compact-demo .combatant-card__summary { flex: 1; }
 }
@@ -63,16 +70,16 @@
   display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 6px;
   border-top: 1px solid var(--border-neutral); border-radius: 0; font-size: 13px; color: var(--result);
 }
-.result-sheet__denominator { display: block; color: var(--text-secondary); font-size: 13px; }
+.result-sheet__denominator { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; color: var(--text-secondary); font-size: 13px; }
 .result-bar__unknown { color: var(--text-secondary); font-weight: 650; font-size: 15px; }
 .result-bar__remaining.is-lethal { color: var(--attacker); }
 .result-sheet .result-sheet__summary + .result-sheet__comparison { padding-top: 0; margin-top: 10px; border: 0; }
-.result-sheet .result-sheet__primary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.result-sheet .result-sheet__health-value { display: none; }
+.result-sheet .result-sheet__primary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .result-sheet .result-sheet__health { grid-template-columns: 1fr; }
 .result-sheet .result-sheet__damage { font-size: 40px; }
-.result-sheet .result-sheet__damage-percent { font-size: 20px; }
-.result-sheet .result-sheet__remaining { font-size: 15px; }
+.result-sheet__metric { display: grid; font-size: 12px; color: var(--text-secondary); }
+.result-sheet .result-sheet__damage-percent { font-size: 16px; margin: 0; }
+.result-sheet .result-sheet__remaining { margin-left: auto; font-size: 16px; color: var(--text-primary); }
 
 .conditions-ribbon.conditions-ribbon--inline { display: block; }
 .conditions-ribbon--inline .conditions-ribbon__main {
@@ -85,26 +92,33 @@
 @media (max-width: 767px) {
   .page--compact-demo { --result-bar-height: 91px; padding-right: 9px; padding-left: 9px; }
   .page--compact-demo .workspace-layout__main { gap: 8px; }
-  /* 交换只占双方头像中间的位置，生命和参数两行共用整屏宽度。 */
   .page--compact-demo .battle-workspace__duel {
-    position: relative; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; align-items: stretch;
+    position: relative; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; align-items: stretch;
+    background: var(--surface-card); border-radius: 15px;
   }
   .page--compact-demo .combatant-card {
     display: flex; flex-direction: column; border: 0;
-    border-radius: 13px; background: var(--surface-card); box-shadow: none;
+    border-radius: 15px 0 0 15px; background: transparent; box-shadow: none;
   }
-  .page--compact-demo .combatant-card__summary { position: relative; flex: 1; min-height: 62px; gap: 5px; padding: 6px 26px 6px 10px; background: var(--side-soft); border-radius: 13px 13px 0 0; }
-  .page--compact-demo .combatant-card--defender .combatant-card__summary { flex-direction: row-reverse; padding-right: 10px; padding-left: 26px; }
+  .page--compact-demo .combatant-card--defender { border-left: 1px solid var(--border-neutral); border-radius: 0 15px 15px 0; }
+  .page--compact-demo .combatant-card__summary { position: relative; flex: 1; min-height: 62px; gap: 7px; padding: 8px 9px; }
   .page--compact-demo .combatant-card__identity { flex: 1; }
-  .page--compact-demo .combatant-card__name-row { justify-content: space-between; }
-  .page--compact-demo .combatant-card--defender .combatant-card__name-row { flex-direction: row-reverse; }
-  .page--compact-demo .combatant-card--defender .combatant-card__types { justify-content: flex-end; }
-  .page--compact-demo .combatant-card__image { width: 44px; height: 44px; flex-basis: 44px; }
-  .page--compact-demo .combatant-card__name { font-size: 16px; -webkit-line-clamp: unset; line-height: 19px; line-break: strict; }
-  .page--compact-demo .combatant-card__types, .page--compact-demo .combatant-card__label { font-size: 12px; line-height: 16px; }
-  .page--compact-demo .combatant-card__name-row > .entity-change-hint { position: static; }
-  .page--compact-demo .direction-switch { position: absolute; z-index: 1; top: 9px; left: 50%; margin-left: -22px; padding-top: 0; }
-  .page--compact-demo .direction-switch__button { border: 1px solid var(--border-neutral); background: var(--surface-card); }
+  .page--compact-demo .combatant-card__name-row { justify-content: start; gap: 5px; }
+  .page--compact-demo .combatant-card__image { width: 40px; height: 40px; flex-basis: 40px; }
+  .page--compact-demo .combatant-card__name { display: block; color: var(--text-primary); overflow: visible; font-size: 16px; font-weight: 700; line-height: 20px; line-break: strict; }
+  .page--compact-demo .duel-long .combatant-card__name { font-size: 15px; }
+  .page--compact-demo .direction-switch { position: absolute; z-index: 2; top: 62px; left: 50%; margin-left: -22px; padding-top: 0; }
+  .page--compact-demo .direction-switch__button { border: 1px solid var(--border-neutral); background: var(--surface-card); box-shadow: 0 2px 8px rgba(42,41,77,.1); }
+  .page--compact-demo .duel-hp { justify-content: center; }
+  .page--compact-demo .duel-unit { padding-left: 5px; }
+  .page--compact-demo .duel-limit { justify-content: center; }
+  .page--compact-demo .combatant-card--attacker .duel-hp { padding-right: 15px; }
+  .page--compact-demo .combatant-card--defender .duel-hp { padding-left: 14px; }
+  .page--compact-demo .combatant-card__summary.duel-long .duel-kicker { gap: 0 3px; }
+  .page--compact-demo .duel-long .duel-form-types { display: none; }
+  .page--compact-demo .mode-switch__button--active { color: var(--season-selected-ink,#fff); background: var(--result); }
+  .page--compact-demo .active-ability-stage__value-line--percent { display: none; }
+  .header-divider { width: 1px; height: 20px; background: rgba(255,255,255,.45); }
   .duel-traits { display: contents; }
   .duel-traits__side { display: contents; }
   .page--compact-demo .workspace-layout__main > .active-ability-stage {
@@ -147,35 +161,19 @@
   .page--compact-demo .skill-context-note__description,
   .page--compact-demo .condition-editor__skill-description { font-size: 14px; line-height: 21px; }
   .page--compact-demo .condition-editor__skill-note { padding: 2px; }
-  .page--compact-demo .result-bar {
-    grid-template-areas: "matchup action" "metrics action" "health health"; gap: 3px 8px; padding: 5px 12px calc(9px + var(--safe-area-bottom)); border-top-color: var(--border-neutral); }
-  .page--compact-demo .result-bar__matchup { display: flex; align-items: center; gap: 8px; }
-  .page--compact-demo .result-bar__names { font-size: 14px; line-height: 20px; flex: 0 1 auto; max-width: 70%; }
-  .page--compact-demo .result-bar__name-short { flex-shrink: 0; }
-  .page--compact-demo .result-bar__skill-row { overflow: hidden; gap: 4px; }
-  .page--compact-demo .result-bar .dc-result-actions { align-self: center; }
-  .page--compact-demo .result-bar--compare { grid-template-areas: "matchup action" "metrics metrics" "health health"; }
-  .page--compact-demo .result-bar__skill { font-size: 14px; line-height: 17px; }
-  .page--compact-demo .result-bar__metrics { flex-wrap: wrap; gap: 3px 12px; }
-  .page--compact-demo .result-bar__primary-value { gap: 8px; }
-  .page--compact-demo .result-bar__damage { font-size: 36px; line-height: 40px; font-variant-numeric: tabular-nums; }
-  .page--compact-demo .result-bar__remaining { font-size: 17px; margin-left: auto; font-weight: 700; }
-  .page--compact-demo .result-bar__track-value { display: none; }
-  .page--compact-demo .result-bar__track { grid-template-columns: minmax(0, 1fr); }
-  .page--compact-demo .result-bar__track-line { height: 5px; }
-  .page--compact-demo .result-bar__action { background: var(--result-soft); border: 0; color: var(--result); }
 }
 
 @media (max-width: 359px) {
-  .page--compact-demo { padding-right: 6px; padding-left: 6px; }
-  .page--compact-demo .combatant-card__image { width: 32px; height: 32px; flex-basis: 32px; }
-  .page--compact-demo .combatant-card__summary { gap: 3px; min-height: 54px; padding: 4px 24px 4px 7px; }
-  .page--compact-demo .combatant-card--defender .combatant-card__summary { padding-right: 7px; padding-left: 24px; }
+  .page--compact-demo { padding-right: 8px; padding-left: 8px; }
+  .page--compact-demo .duel-avatar { width: 38px; height: 38px; }
+  .page--compact-demo .combatant-card__image { width: 34px; height: 34px; flex-basis: 34px; }
+  .page--compact-demo .combatant-card__summary { gap: 5px; min-height: 54px; padding: 6px 7px; }
   .page--compact-demo .combatant-card__name { font-size: 15px; line-height: 18px; }
-  .page--compact-demo .direction-switch { top: 5px; }
-  .page--compact-demo .duel-form { row-gap: 0; }
-  .duel-stats { padding: 4px 7px; gap: 8px; font-size: 12px; }
-  .duel-hp__input { width: 55px; }
+  .page--compact-demo .direction-switch { top: 54px; }
+  .duel-stats { padding: 0 7px 6px; gap: 3px; font-size: 12px; }
+  .duel-hp { gap: 2px; }
+  .page--compact-demo .duel-unit { padding-left: 3px; }
+  .duel-hp__input { width: 48px; }
   .page--compact-demo .mode-switch { width: 104px; }
   .page--compact-demo .mode-switch__button { font-size: 13px; white-space: nowrap; }
   .page--compact-demo .quick-undo__icon { display: none; }
@@ -187,8 +185,6 @@
   .page--compact-demo .skill-slots--matrix { gap: 4px; }
   .page--compact-demo .skill-result-row .skill-picker__name { font-size: 13px; line-height: 17px; }
   .page--compact-demo .skill-result-row .skill-picker__trigger .skill-picker__meta { font-size: 11px; }
-  .page--compact-demo .result-bar__remaining { font-size: 15px; }
-  .page--compact-demo .result-bar__metrics { gap: 2px 6px; }
 }
 
 .spirit-picker .spirit-picker__cancel, .spirit-picker .spirit-picker__preset, .spirit-picker .picker-search-clear { margin: 0; width: auto; flex: none; padding: 0 8px; display: flex; align-items: center; }
@@ -220,7 +216,5 @@
   .page--compact-demo .skill-slots--matrix .skill-picker__trigger,
   .page--compact-demo .skill-slots--matrix .skill-result-row__result { min-height: 50px; padding-top: 2px; padding-bottom: 2px; }
   .page--compact-demo .result-bar { gap: 2px 6px; padding: 4px 10px calc(6px + var(--safe-area-bottom)); }
-  .page--compact-demo .result-bar__damage { font-size: 32px; line-height: 35px; }
-  .page--compact-demo .result-bar__percent { font-size: 17px; }
   .tools-sheet .settings-sheet__body { height: 58vh; max-height: 58vh; }
 }

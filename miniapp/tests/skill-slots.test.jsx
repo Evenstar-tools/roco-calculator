@@ -620,11 +620,11 @@ describe("mini program skill workflow", () => {
     render(<SkillSlots choices={choices} label="防御方" onChange={onChange}
       onSelect={onSelect} onOpenResult={onOpenResult} selectedIndex={0}
       values={["broadcast", null, { skillId: "broadcast", fixedSlotSource: "trait" }, null]}
-      rows={[{ skillName: "广播", status: "unresolved" }, empty, { skillName: "广播", status: "exact", totalDamage: 193, hpPercent: 45.4 }, empty]} />);
+      rows={[{ skillName: "广播", status: "unresolved" }, empty, { skillName: "广播", status: "exact", totalDamage: 193, hpPercent: 45.4, defenderHp: 425, remainingHp: 232 }, empty]} />);
     expect(screen.getAllByText("＋ 选技能")).toHaveLength(2);
-    expect(screen.getAllByText("待确认")).toHaveLength(1);
+    expect(screen.getAllByText("待输入")).toHaveLength(1);
     expect(screen.getByText("193")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "查看防御方技能 3固定技能" })).toHaveTextContent("固定");
+    expect(screen.getByRole("button", { name: "查看防御方技能 3固定技能" }).closest(".slot-pair")).toHaveTextContent("固定");
     expect(screen.queryByText("仅显示可学习技能")).toBeNull();
     for (const slot of [2, 4]) {
       const label = `防御方技能 ${slot}`;
@@ -633,8 +633,9 @@ describe("mini program skill workflow", () => {
       fireEvent.click(trigger);
       expect(onSelect).not.toHaveBeenCalled();
       const dialog = screen.getByRole("dialog", { name: label + "选项" });
+      expect(within(dialog).getByText("已在第1、3格")).toBeVisible();
       if (slot === 2) {
-        fireEvent.click(within(dialog).getByText("关闭"));
+        fireEvent.click(within(dialog).getByRole("button", { name: /^关闭.+选项/ }));
         expect(onChange).not.toHaveBeenCalled();
       } else {
         fireEvent.click(within(dialog).getByRole("button", { name: /^广播/u }));
@@ -645,7 +646,8 @@ describe("mini program skill workflow", () => {
     fireEvent.click(screen.getByLabelText("查看防御方技能 3固定技能"));
     expect(onSelect).toHaveBeenLastCalledWith(2);
     fireEvent.click(screen.getByLabelText("选择防御方技能 1"));
-    expect(onSelect).toHaveBeenLastCalledWith(0);
+    expect(onSelect).toHaveBeenLastCalledWith(2);
+    expect(onSelect).toHaveBeenCalledTimes(2);
     expect(onOpenResult).not.toHaveBeenCalled();
   });
 
@@ -765,9 +767,10 @@ describe("mini program skill workflow", () => {
     const trigger = screen.getByRole("button", {
       name: "选择攻击方单技能",
     });
-    expect(trigger).toHaveTextContent("烈焰冲击");
-    expect(trigger).toHaveTextContent("物理");
-    expect(trigger).toHaveTextContent("威力 80");
+    const readout = trigger.closest(".single-pair").querySelector(".single-main");
+    expect(readout).toHaveTextContent("烈焰冲击");
+    expect(readout).toHaveTextContent("物理");
+    expect(readout).toHaveTextContent("威力 80");
     expect(within(trigger).getByAltText("火系图标")).toBeInTheDocument();
     expect(screen.queryByText("请选择技能")).not.toBeInTheDocument();
   });
@@ -992,15 +995,15 @@ describe("mini program skill workflow", () => {
     fireEvent.click(screen.getByRole("button", { name: "切换计算方向" }));
     fireEvent.click(screen.getByRole("button", { name: `选择出招方${suffix}` }));
     const dialog = screen.getByRole("dialog", { name: `出招方${suffix}选项` });
-    expect(within(dialog).getByText(`出招方${suffix}`)).toBeInTheDocument();
+    expect(within(dialog).getByText(`出招 · ${suffix}`)).toBeInTheDocument();
     expect(within(dialog).getByLabelText(`搜索出招方${suffix}`)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByText("关闭"));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^关闭.+选项/ }));
     for (const role of ["目标方", "出招方"]) {
       fireEvent.click(screen.getByLabelText(`打开${role}详细参数`));
       expect(screen.getByLabelText(`${role}参数设置`)).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(`完成${role}参数设置`));
       fireEvent.click(screen.getByLabelText(`${role}宠物摘要`));
-      expect(screen.getByPlaceholderText(`搜索${role}宠物`)).toBeInTheDocument();
+      expect(screen.getByLabelText(`搜索${role}宠物`)).toHaveAttribute("placeholder", `搜索${role.slice(0, -1)}精灵`);
       fireEvent.click(screen.getByLabelText(`关闭${role}宠物搜索`));
     }
   });

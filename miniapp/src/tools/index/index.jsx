@@ -1,7 +1,7 @@
 import "../../platform/runtime-compat.js";
 import { useEffect, useState } from "react";
 import { useNativeTitle } from "../../services/use-native-title.js";
-import { toolConnection, closeTool } from "../../services/tool-bridge.js";
+import { toolConnection, closeTool, openTool } from "../../services/tool-bridge.js";
 import Taro, { useRouter } from "@tarojs/taro";
 import { ScrollView, Text, View } from "@tarojs/components";
 import snapshot from "../../data/bundled-runtime.js";
@@ -38,25 +38,24 @@ export default function Tools() {
   const [connection] = useState(() => toolConnection(key));
   useEffect(() => () => closeTool(connection), [connection]);
   const [title, Tool] = Object.hasOwn(pages, key) ? pages[key] : ["工具", null];
-  const [detail, setDetail] = useState(null);
-  const native = useNativeTitle(key === "balance" ? "平衡回顾" : title) && !detail;
-  const inspect = (spirit, skill) => setDetail({ spirit, skill });
+  const native = useNativeTitle(key === "balance" ? "平衡回顾" : title);
+  // 技能检索使用自身的原生页面。系统返回和页内返回都只退一层，上一页保留筛选与位置。
+  const inspect = (spirit, skill) => openTool("skills", { lookup: { spirit, skill }, from: key === "balance" ? "平衡回顾" : title })
+    .catch(() => Taro.showToast({ title: "技能检索打开失败，请重试", icon: "none" }));
   return <View className={"page page--season-s6 rt-page" + (native ? " rt-native" : "")}>
     {!native && <>
     <SeasonBackdrop seasonId="s6" />
     <View className="rt-head">
-      <Action kind="back" onClick={detail ? () => setDetail(null) : () => leave(Tool)}>‹ 返回</Action>
-      <Text>{detail ? "技能检索" : title}</Text>
+      <Action kind="back" onClick={() => leave(Tool)}>‹ 返回{key === "skills" && connection?.state?.from}</Action>
+      <Text>{title}</Text>
     </View>
     </>}
     {Tool === StatusReference ? <StatusReference connection={connection} /> :
-    <ScrollView scrollY className={detail ? "rt-hidden" : "rt-scroll"}>
+    Tool === Skills ? <Skills initial={connection?.state?.lookup} loadCatalog={loadCatalog} /> :
+    <ScrollView scrollY className="rt-scroll">
       <View className="rt-body">{Tool
         ? <Tool snapshot={snapshot} inspect={inspect} connection={connection} loadCatalog={loadCatalog} />
         : <View className="rt-empty">该工具暂不可用，请返回工具箱</View>}</View>
     </ScrollView>}
-    {detail && <ScrollView scrollY className="rt-scroll"><View className="rt-body">
-      <Skills initial={detail} loadCatalog={loadCatalog} />
-    </View></ScrollView>}
   </View>;
 }

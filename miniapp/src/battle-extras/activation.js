@@ -1,4 +1,5 @@
 import { buildCalculatorViewModel, getSkill } from "../shared/domain/calculator-view-model.js";
+import { getSkillEffectInputs } from "../shared/domain/skill-effects.js";
 import { withS6BossSkills } from "../shared/domain/battle-form.js";
 import { skillEntriesForMode } from "../shared/domain/skill-result/loadout.js";
 import { applyBattleActivation } from "../shared/state/battle-activation.js";
@@ -42,7 +43,8 @@ export function activateTurnSkill({ state, snapshot, action, automatic = false }
       return base;
     }
     const energy = applied.state.sides[side].s6Turn?.energy;
-    message = [skill.name + (applied.skillUsed ? "已使用" : "已解除"),
+    message = [applied.skillUsed ? "本轮已用" + skill.name : skill.name + "已解除",
+      applied.skillUsed && getSkillEffectInputs(skill).some(input => input.contextKey === "skillUseCount") && "此前次数不变",
       applied.skillUsed && Number.isInteger(energy) && "剩余 " + energy + " 能量", applied.notice].filter(Boolean).join(" · ");
     if (!applied.skillUsed) return applied.state;
     const args = { snapshot, side, skill, result };

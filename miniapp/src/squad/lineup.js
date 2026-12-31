@@ -1,5 +1,6 @@
 // S6 Web f1ae496f. Kept in the squad subpackage, outside the generated calculator mirror.
 import { getNature, NATURES, normalizeNatureId } from "../shared/domain/natures.js";
+import { importHint } from "../state/import-hint.js";
 
 const LINEUP_IV_STATS = ["hp", "physicalAttack", "magicalAttack", "physicalDefense", "magicalDefense", "speed"];
 const valuesFor = (stats) => Object.fromEntries(LINEUP_IV_STATS.map(stat => [stat, stats.includes(stat) ? 60 : 0]));
@@ -71,8 +72,8 @@ function writeNumber(value, width, nullable = false) {
 export function decodeLineupCode(input) {
   const text = String(input ?? "").trim().replace(/\\([~_])/g, "$1");
   if (text.length > 4096) throw new Error("阵容码或分享链接过长");
-  if (text.startsWith("洛克对局码/")) throw new Error("这是计算对局码，请在千岛工具箱选「导入对局码」");
-  if (/#v\d+\.|[?&]share=|^eyJ2I/.test(text)) throw new Error("这是计算对局码，请粘贴游戏或千岛阵容码");
+  const hint = importHint(text, "squad");
+  if (hint) throw new Error(hint);
   const links = text.match(/https?:\/\/[^\s#]+/gi) ?? [];
   const shared = links.filter(link => /[?&]shareData=/.test(link));
   if (shared.some(link => !link.startsWith(OFFICIAL_URL + "?"))) throw new Error("请使用官方阵容链接或粘贴阵容码");

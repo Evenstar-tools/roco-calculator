@@ -1,11 +1,13 @@
 import SeasonAssetImage from "./SeasonAssetImage.jsx";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Input, ScrollView, Text, View } from "@tarojs/components";
 import { analyzeTeamDefensiveTypes } from "../shared/domain/team-type-analysis.js";
 import {
   createSpiritSearchIndex,
   searchSpiritsWithFavorites,
 } from "../view-models/spirit-search.js";
+import { activeSquadName } from "../state/squad-selection.js";
+import { createRuntimeTaro } from "../services/runtime-taro.js";
 import ElementIcon from "./ElementIcon.jsx";
 
 const EMPTY_MEMBERS = Object.freeze([null, null, null, null, null, null]);
@@ -37,12 +39,26 @@ export default function TeamTypeAnalysisSheet({
   open = false,
   petImages = {},
   snapshot,
+  store,
 }) {
+  const name = useMemo(() => open ? activeSquadName({ snapshot, store }, createRuntimeTaro()) : "", [open, snapshot, store]);
   const [expandedType, setExpandedType] = useState(null);
   const [mode, setMode] = useState("risk");
   const [query, setQuery] = useState("");
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const normalizedMembers = normalizeMembers(members);
+  const [draft, setDraft] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setDraft(null);
+      setFailed(false);
+      setQuery("");
+      setSelectedSlot(null);
+      setExpandedType(null);
+    }
+  }, [open]);
+  const normalizedMembers = normalizeMembers(draft ?? members);
+  const changed = draft && normalizedMembers.some((id, i) => id !== (members[i] ?? null));
   const spirits = snapshot?.spirits ?? [];
   const spiritById = useMemo(
     () => new Map(spirits.map((spirit) => [spirit.id, spirit])),
@@ -59,7 +75,7 @@ export default function TeamTypeAnalysisSheet({
       spirits,
       typeChart: snapshot?.typeChart,
     }),
-    [members, snapshot?.typeChart, spirits],
+    [members, draft, snapshot?.typeChart, spirits],
   );
   const results = query.trim()
     ? searchSpiritsWithFavorites(searchIndex, query, [])
@@ -72,7 +88,8 @@ export default function TeamTypeAnalysisSheet({
     if (selectedSlot === null) return;
     const nextMembers = [...normalizedMembers];
     nextMembers[selectedSlot] = spiritId;
-    onMembersChange?.(nextMembers);
+    setDraft(nextMembers);
+    setFailed(false);
     setQuery("");
     setSelectedSlot(null);
   }
@@ -102,24 +119,30 @@ export default function TeamTypeAnalysisSheet({
       >
         <View className="team-analysis__header">
           <View className="team-analysis__heading">
-            <Text className="team-analysis__title">队伍防守面</Text>
+            <Text className="team-analysis__title">{changed && name ? name : "队伍防守面"}</Text>
             <Text className="team-analysis__subtitle">
-              已配置 {analysis.configuredCount}/6
+              {`${failed ? "保存失败 · 请重试" : changed ? "试排 · 未写入" : "已配置"} ${analysis.configuredCount}/6`}
             </Text>
           </View>
+          {changed && <Button className="team-apply" onClick={() => {
+            const saved = onMembersChange?.(normalizedMembers);
+            if (saved === null || saved === false) { setFailed(true); return; }
+            onClose();
+          }}>{failed ? "重试写入" : name ? "应用试排" : "应用到当前队伍"}</Button>}
           <Button
             aria-label="关闭队伍防守面分析"
             className="team-analysis__close"
             hoverClass="button-hover"
             onClick={onClose}
           >
-            完成
+            {changed ? "取消" : "×"}
           </Button>
         </View>
 
-        <ScrollView className="team-analysis__scroll" scrollY>
+        <ScrollView className="team-analysis__scroll" scrollY
+          scrollIntoView={selectedSlot === null ? "defense-members" : "defense-search"}>
           <View className="team-analysis__content">
-            <View aria-label="队伍成员" className="team-analysis__slots">
+            <View id="defense-members" aria-label="队伍成员" className="team-analysis__slots">
               {normalizedMembers.map((spiritId, index) => {
                 const spirit = spiritById.get(spiritId);
                 const imageUrl = memberImageUrl(spirit, petImages);
@@ -154,7 +177,7 @@ export default function TeamTypeAnalysisSheet({
             </View>
 
             {selectedSlot !== null ? (
-              <View aria-label={`选择成员 ${selectedSlot + 1}`} className="team-analysis__picker">
+              <View id="defense-search" aria-label={`选择成员 ${selectedSlot + 1}`} className="team-analysis__picker">
                 <View className="team-analysis__picker-heading">
                   <Text className="team-analysis__section-title">
                     选择成员 {selectedSlot + 1}

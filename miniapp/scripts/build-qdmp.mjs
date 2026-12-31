@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { bundleImages } from "../qdmp/assets.mjs";
 import { packageDevelopment } from "../qdmp/package.mjs";
 import { adaptControls, adaptShare } from "../qdmp/controls.mjs";
+import { adaptTouchFeedback } from "../qdmp/feedback.mjs";
 import { fileURLToPath } from "node:url";
 
 const mini = fileURLToPath(new URL("../", import.meta.url));
@@ -92,6 +93,7 @@ writeFileSync(homeConfig, "export default definePageConfig(" + JSON.stringify(ho
 await bundleImages(path.join(mini, ".."), path.join(frontend, "src"));
 adaptControls(path.join(frontend, "src"));
 adaptShare(path.join(frontend, "src"));
+adaptTouchFeedback(path.join(frontend, "src"));
 json(path.join(project, "qdmp-config.json"), {appId: "", loader: "EMP"});
 json(path.join(frontend, "qdmp.json"), {appId: "", loader: "EMP"});
 json(path.join(frontend, "project.config.json"), {projectname: "roco-calculator-qdmp", miniprogramRoot: "dist/"});

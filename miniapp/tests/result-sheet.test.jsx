@@ -33,7 +33,9 @@ test("冻结百分比不用含义不明的覆盖标签，混合异常摘要保�
     ...result, skillName: "无异常技能", negativeStatusSettlement: null,
   }], defenderHp: 1000, defenderMaxHp: 1000 };
   const { container } = render(<><ResultBar view={view} /><ResultSheet view={view} open /></>);
-  expect(container.querySelector(".result-sheet__damage-percent").textContent).toBe("含冻结 74.0%");
+  expect(container.querySelector(".result-sheet__damage-percent").textContent).toBe("59.0%");
+  expect(container.querySelector(".result-sheet__summary")).toHaveTextContent("冻结斩杀线 15% · 含冻结 74.0%");
+  expect(container.querySelector(".result-row__damage")).toHaveTextContent("59.0%");
   const summary = container.querySelector(".result-row__status");
   expect([...summary.children].map((entry) => entry.textContent)).toEqual([
     "灼烧×2", "中毒×2", "寄生×2", "引电×2", "冻结斩杀线15%",
@@ -748,6 +750,9 @@ describe("result bar and sheet", () => {
     expect(within(process).getByText("总伤害")).toBeInTheDocument();
     expect(within(process).getByText("37/41")).toBeInTheDocument();
     expect(within(process).getByText("伤害分子")).toBeInTheDocument();
+    expect(within(process).getByText("伤害分子").parentElement).toHaveTextContent("→四舍五入伤害分子");
+    expect([...process.querySelectorAll(".result-formula__operator")].every(op =>
+      op.parentElement.querySelector(".result-formula__chip-value"))).toBe(true);
     expect(within(process).getByText("37/41")).toBeInTheDocument();
     expect(within(process).queryByText("0.902439")).not.toBeInTheDocument();
     expect(within(process).getByText("段数")).toBeInTheDocument();

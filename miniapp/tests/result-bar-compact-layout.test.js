@@ -10,13 +10,12 @@ const rule = (css, selector) => {
 };
 
 describe("手机结果栏与小字", () => {
-  it("操作保持在右上角，不单独占一行", () => {
-    const css = styles("responsive");
-    expect(css).toContain('"matchup action"');
-    const actions = rule(css, ".result-bar .dc-result-actions");
-    expect(actions).toContain("grid-area: action");
-    expect(actions).toContain("grid-column: auto");
-    expect(rule(css, ".result-bar .dc-result-actions .result-bar__action")).toContain("flex: 0 0 auto");
+  it("详情靠右跨两行，开启承伤时两键移到右上，结算独占下一行", () => {
+    const css = styles("blind");
+    expect(rule(css, ".page--compact-demo .result-bar")).toContain('"matchup action" "metrics action"');
+    expect(rule(css, ".page--compact-demo .result-bar--compare")).toContain('"matchup action" "metrics metrics"');
+    expect(rule(css, ".result-bar .dc-result-actions")).toContain("grid-area: action");
+    expect(rule(styles("responsive"), ".result-bar .dc-result-actions .dc-entry")).toContain("flex: 0 0 auto");
   });
 
   it("手机计算区不再使用 10px 以下的文字", () => {

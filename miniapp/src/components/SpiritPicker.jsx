@@ -8,7 +8,8 @@ import {
 } from "../view-models/spirit-search.js";
 import ElementIcon from "./ElementIcon.jsx";
 import EntityChangeHint from "./EntityChangeHint.jsx";
-import { getBattleFormChoices } from "../shared/domain/battle-form.js";
+import { getBattleFormChoices, moeRoute } from "../shared/domain/battle-form.js";
+import { isSpiritDiscoveryHidden } from "../shared/domain/spirit-discovery.js";
 
 const SIDE_LABELS = {
   attacker: "攻击方",
@@ -36,9 +37,10 @@ export default function SpiritPicker({
   const formMemory = useFormPreferences();
   const [temporaryPreset, setTemporaryPreset] = useState(null);
   const loadPreset = temporaryPreset ?? formMemory?.preferences?.[side] ?? false;
-  function togglePreset() {
-    setTemporaryPreset(!loadPreset);
-    formMemory?.remember(side, !loadPreset);
+  function choosePreset(next) {
+    if (next === loadPreset) return;
+    setTemporaryPreset(next);
+    formMemory?.remember(side, next);
   }
   const [query, setQuery] = useState("");
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -52,12 +54,17 @@ export default function SpiritPicker({
     [spirits],
   );
   const selected = spirits.find((spirit) => spirit.id === value);
-  const family = onFormChange ? getBattleFormChoices(spirits, formSide) : [];
+  const family = onFormChange ? getBattleFormChoices(spirits, formSide)
+    .filter(spirit => !isSpiritDiscoveryHidden(spirit)) : [];
   const choosingForm = !query.trim() && family.length > 1;
+  // 只允许本人和本分支真实退阶沿用本场配置。升阶、同阶替换走常规选宠，
+  // 读取所选精灵自己的特性、属性和个人/内置预设，不改写已有存档的身份。
+  const route = open && choosingForm ? moeRoute({ spirits }, formSide) : [];
+  const preserve = id => !loadPreset && route.some(spirit => spirit.id === id);
   const favorites = useMemo(() => {
     if (!open || !favoriteIds.length) return [];
     const ids = new Set(favoriteIds);
-    return spirits.filter((spirit) => ids.has(spirit.id));
+    return spirits.filter((spirit) => ids.has(spirit.id) && !isSpiritDiscoveryHidden(spirit));
   }, [favoriteIds, open, spirits]);
   const results = choosingForm ? family : query.trim()
     ? searchSpiritsWithFavorites(index, query, favoriteIds)
@@ -78,7 +85,7 @@ export default function SpiritPicker({
   }
 
   function selectSpirit(spiritId) {
-    if (choosingForm && !loadPreset) onFormChange(spiritId);
+    if (preserve(spiritId)) onFormChange(spiritId);
     else onChange(spiritId);
     setQuery("");
     setSearchFocused(false);
@@ -127,7 +134,7 @@ export default function SpiritPicker({
           focus={searchFocused}
           onBlur={() => setSearchFocused(false)}
           onFocus={() => setSearchFocused(true)}
-          placeholder={`搜索${sideLabel}宠物`}
+          placeholder={`搜索${sideLabel === "攻击方" || sideLabel === "出招方" ? "出招" : sideLabel === "防守方" || sideLabel === "目标方" ? "目标" : ""}精灵`}
           type="text"
           value={query}
           onInput={(event) => {
@@ -145,7 +152,7 @@ export default function SpiritPicker({
               setSearchFocused(true);
             }}
           >
-            清空
+            ×
           </Button>
         ) : null}
         {open ? (
@@ -171,19 +178,20 @@ export default function SpiritPicker({
           {!query.trim() && favorites.length > 0 && !choosingForm ? (
             <Text className="spirit-picker__form-heading">我的收藏</Text>
           ) : null}
-          {choosingForm ? (
-            <View className="spirit-picker__form-heading">
-              <Text>同族形态</Text>
-              <Button className="spirit-picker__preset" aria-pressed={loadPreset} onClick={togglePreset}>
-                <Text>{loadPreset ? "载入目标预设" : "保留本场配置"}</Text> ⇄
-              </Button>
+          {route.length > 1 ? (
+            <View className="form-choices" aria-label="同族形态">
+              {["萌化保留配置", "载入目标预设"].map((name, i) => (
+                <Button key={name} aria-pressed={loadPreset === Boolean(i)}
+                  className={loadPreset === Boolean(i) ? "spirit-picker__preset preset-on" : "spirit-picker__preset"}
+                  onClick={() => choosePreset(Boolean(i))}>{name}</Button>
+              ))}
             </View>
           ) : null}
           {results.length ? results.map((spirit) => {
             const imageUrl = imageUrls[spirit.id] ?? spirit.imageUrl;
             return (
               <Button
-                aria-label={`${choosingForm && !loadPreset ? "切换形态" : "选择"}${spirit.fullName ?? spirit.name}`}
+                aria-label={`${preserve(spirit.id) ? "切换形态" : "选择"}${spirit.fullName ?? spirit.name}`}
                 className={[
                   "spirit-picker__result",
                   spirit.id === value

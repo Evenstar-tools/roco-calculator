@@ -9,21 +9,38 @@ export default function Types({ snapshot, inspect }) {
   const [types, setTypes] = useState(["火"]);
   const [direction, setDirection] = useState("defense");
   const [detail, setDetail] = useState("");
+  const [pending, setPending] = useState("");
   const result = buildTypeQuery(types, snapshot.typeChart)[direction];
   const entries = [...new Set(result.map(entry => entry.multiplier))].sort((a, b) => b - a);
   const matches = findFinalDualTypeSpirits(snapshot.spirits, types, snapshot.meta);
   return <>
     <View className="rt-row"><Text className="rt-title">{types.join(" / ") || "选择属性"}</Text>
-      <Action kind="link" onClick={() => setTypes([])}>清空</Action></View>
+      <Action label="清空属性" disabled={!types.length}
+        onClick={() => { setPending(""); setTypes([]); setDetail(""); }}>清空</Action></View>
     <View className="rt-elements">
       {ELEMENT_TYPES.map(type => <Action key={type} active={types.includes(type)}
         onClick={() => {
-          setTypes(types.length === 2 && !types.includes(type) ? [types[1], type] : toggleQueryType(types, type));
+          if (types.length === 2 && !types.includes(type)) {
+            setPending(type === pending ? "" : type);
+            return;
+          }
+          setPending("");
+          setTypes(toggleQueryType(types, type));
           setDetail("");
         }}><ElementIcon type={type} /><Text>{type}</Text></Action>)}
     </View>
-    <Tabs label="方向" value={direction} onChange={setDirection}
-      options={[["defense", "防守承伤"], ["offense", "进攻克制"]]} />
+    {pending && <View className="rt-swap" role="group" aria-label="选择替换的属性">
+      <View className="rt-row"><Text className="rt-name">{pending}系替换哪一项？</Text>
+        <Action kind="link" onClick={() => setPending("")}>取消</Action></View>
+      <View className="rt-grid">{types.map((type, i) => <Action key={type} onClick={() => {
+        setTypes(types.map((old, index) => index === i ? pending : old));
+        setPending(""); setDetail("");
+      }}>替换{type}系</Action>)}</View>
+    </View>}
+    <View className="rt-row">
+      <Tabs label="方向" value={direction} onChange={setDirection}
+        options={[["defense", "防守承伤"], ["offense", "进攻克制"]]} />
+    </View>
     {!types.length && <Text className="rt-hint">选一到两种属性，查看克制倍率</Text>}
     {types.length === 2 && <Text className="rt-hint">{direction === "defense" ? "双属性承伤相乘" : "取两种攻击中倍率较高的一个"}</Text>}
     {entries.map(multiplier => <View className="rt-effect" key={multiplier}>

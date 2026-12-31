@@ -5,6 +5,7 @@ import game from "../../tests/fixtures/qiandao-lineup.json";
 import official from "../../tests/fixtures/game-lineup-share.txt?raw";
 import snapshot from "../src/data/bundled-runtime.js";
 import { createCalculatorStore } from "../src/state/calculator-store.js";
+import { createUndoHistory } from "../src/state/undo-history.js";
 import { MINIAPP_TEAM_ANALYSIS_MEMBERS_KEY } from "../src/state/persistence.js";
 import * as runtime from "../src/services/runtime-taro.js";
 import { createCalculationView } from "../src/view-models/calculation.js";
@@ -96,6 +97,10 @@ test("连续添加跳过已填槽并绕回空位，满员结束，可逐只撤�
   await openSquad(c);
   render(<SquadPage />);
   click("第5位 添加精灵");
+  expect(screen.getByText("第 5 位")).toBeVisible();
+  expect(screen.queryByLabelText("搜索精灵")).toBeNull();
+  expect(c.onTeamAnalysisMembersChange).not.toHaveBeenCalled();
+  click("从图鉴选择");
   click("连续添加");
   queryPet("水灵");
   click("选择水灵");
@@ -111,11 +116,99 @@ test("连续添加跳过已填槽并绕回空位，满员结束，可逐只撤�
   expect(c.onTeamAnalysisMembersChange.mock.lastCall[0][4]).toBe(id("水灵"));
 });
 
+test("图鉴与对局复制都禁止跨位重复，原位仍可对比配置，撤回后可再添加", async () => {
+  const c = ctx();
+  await openSquad(c);
+  render(<SquadPage />);
+  click("复制出招 · 左侧迪莫");
+  click("复制出招 · 左侧迪莫");
+  expect(screen.getByText("确认替换")).toBeVisible();
+  click("取消");
+  click("第2位 添加精灵");
+  const copy = screen.getByRole("button", { name: /复制出招 · 左侧迪莫已在1位/ });
+  expect(copy).toBeDisabled();
+  fireEvent.click(copy);
+  expect(c.onTeamAnalysisMembersChange).toHaveBeenCalledTimes(1);
+  click("从图鉴选择");
+  queryPet("迪莫");
+  expect(screen.getByRole("button", { name: "选择迪莫" })).toBeDisabled();
+  click("返回");
+  click("撤回");
+  click("第2位 添加精灵");
+  click("复制出招 · 左侧迪莫");
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([null, id("迪莫"), null, null, null, null]);
+});
+
+test("调位显示棋色与分支，同名旧队保留序号、人数和原有重复成员，预览不写入", async () => {
+  const c = ctx();
+  const names = ["棋契陛下（白棋棋骑士分支）", "棋契陛下（白棋棋绮后分支）"];
+  const team = { ...emptyTeam("同名"), members: [...names.map(name => pickMember(c, id(name))), null, null, null, null] };
+  const other = { ...team, members: [...team.members.slice(0, 2), team.members[0], null, null, null] };
+  const raw = JSON.stringify({ teams: [team, emptyTeam("空队"), other], active: 0 });
+  Taro.setStorageSync(key, raw);
+  await openSquad(c);
+  render(<SquadPage />);
+  click("调位");
+  expect(screen.getByLabelText("第1位 " + names[0])).toHaveTextContent("白棋·骑士");
+  expect(screen.getByLabelText("第2位 " + names[1])).toHaveTextContent("白棋·绮后");
+  click("取消");
+  expect(screen.getByRole("option", { name: "#1 · 2人 · 同名" })).toBeInTheDocument();
+  click("对位");
+  const picker = screen.getByLabelText("导入现有队伍");
+  expect([...picker.options].map(o => o.text)).toEqual(["#1 · 2人 · 同名", "#3 · 3人 · 同名"]);
+  click("导入为对手");
+  expect(screen.getByLabelText("编辑现场" + names[0] + " 3")).toHaveTextContent("白骑士");
+  expect(Taro.getStorageSync(key)).toBe(raw);
+});
+
+test("右侧出招时复制和代入都定位到对应实体", async () => {
+  const c = ctx();
+  c.store.dispatch({ type: "direction/activate", value: "reverse" });
+  await openSquad(c);
+  render(<SquadPage />);
+  const [first, second] = screen.getAllByRole("button", { name: /^复制(目标|出招)/ });
+  expect(first).toHaveAccessibleName("复制出招 · 右侧圣光迪莫");
+  expect(second).toHaveAccessibleName("复制目标 · 左侧迪莫");
+  fireEvent.click(first);
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0][0]).toBe(id("圣光迪莫"));
+  click("代入左侧 · 目标");
+  expect(c.store.getState().sides.attacker.spiritId).toBe(id("圣光迪莫"));
+  expect(c.store.getState().activeDirection).toBe("reverse");
+});
+
+test("配队与工作台只撤回同一次代入，保留之前的换向、技能槽和手调", () => {
+  const c = ctx(), { store } = c;
+  const history = createUndoHistory();
+  const stop = store.subscribeApplication(history.syncApplication);
+  store.dispatch({ type: "mode/set", value: "four" });
+  store.dispatch({ type: "direction/update", direction: "reverse",
+    value: { selectedSkillIndex: 2, hitCount: 3, currentHp: 50 } });
+  history.record(store.getState(), { label: "换向" });
+  store.dispatch({ type: "direction/activate", value: "reverse" });
+  const before = store.getState();
+  const member = pickMember(c, id("火神"));
+  applyMember(c, member, "attacker");
+  expect(history.peekLabel()).toBe("代入");
+  expect(restoreBattle(store)).toBe(true);
+  expect(store.getState()).toEqual(before);
+  expect(restoreBattle(store)).toBe(false);
+  expect(history.peekLabel()).toBe("换向");
+
+  applyMember(c, member, "attacker");
+  store.dispatch({ type: "state/replace", value: { ...history.undo().state } });
+  expect(restoreBattle(store)).toBe(false);
+  expect(store.getState()).toEqual(before);
+  expect(history.peekLabel()).toBe("换向");
+  stop();
+  applyMember(c, member, "attacker");
+  expect(history.size()).toBe(1);
+});
+
 test("复制六满圣光迪莫不截断，培养只回填性格个体，失效回调拒绝写入", async () => {
   const c = ctx();
   await openSquad(c);
   const page = render(<SquadPage />);
-  click("复制防御方");
+  click("复制目标 · 右侧圣光迪莫");
   expect(screen.getByText(/试算个体 6 项/)).toBeInTheDocument();
   expect(screen.getByText("培养和阵容码最多 3 项")).toBeInTheDocument();
   expect(screen.queryByText(/6\/3/)).not.toBeInTheDocument();
@@ -211,9 +304,18 @@ test("未满编也可从无人抵抗直达查询，换人预览使用列表所�
   click("队伍分析 · 3/6");
   click("抗毒候选");
   expect(screen.getByLabelText("抗性筛选").selectedOptions[0].textContent).toBe("毒");
-  click("返回");
+  const target = "选择补入或换下位置";
+  expect(screen.getByLabelText(target).selectedOptions[0].textContent).toBe("4位 · 空位");
+  choose(target, "6位 · 空位");
+  queryPet("罗隐");
+  click("选择罗隐");
+  expect(screen.getByLabelText("队伍分析 · 4/6")).toBeVisible();
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([id("火神"), id("水灵"), id("魔力猫"), null, null, id("罗隐")]);
+  click("撤回");
+  expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual(c.teamAnalysisMembers);
+  c.onTeamAnalysisMembersChange.mockClear();
   click("换人候选 · 0");
-  choose("选择换下队员", "2位 · 水灵");
+  choose(target, "2位 · 水灵");
   queryPet("罗");
   click("选择罗隐");
   expect(screen.getByText("第 2 位")).toBeInTheDocument();
@@ -221,7 +323,7 @@ test("未满编也可从无人抵抗直达查询，换人预览使用列表所�
   expect(c.onTeamAnalysisMembersChange).not.toHaveBeenCalled();
   click("取消");
   expect(screen.getByLabelText("搜索精灵")).toHaveValue("罗");
-  expect(screen.getByLabelText("选择换下队员").selectedOptions[0].textContent).toBe("2位 · 水灵");
+  expect(screen.getByLabelText(target).selectedOptions[0].textContent).toBe("2位 · 水灵");
   click("选择罗隐");
   click("确认替换");
   expect(c.onTeamAnalysisMembersChange.mock.lastCall[0]).toEqual([id("火神"), id("罗隐"), id("魔力猫"), null, null, null]);
@@ -337,6 +439,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(Taro.navigateTo).toHaveBeenCalledWith({ url: "/squad/index" });
   const view = render(<SquadPage />);
   click("第1位 添加精灵");
+  click("从图鉴选择");
   click("下一页");
   click("上一页");
   const search = text => fireEvent.input(screen.getByLabelText("搜索精灵"), { target: { value: text } });
@@ -347,6 +450,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(c.onTeamAnalysisMembersChange).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByLabelText("性格"), { target: { value: "1" } });
   click("第2位 添加精灵");
+  click("从图鉴选择");
   search("水灵");
   click("选择水灵");
   click("第1位 火神");
@@ -370,7 +474,7 @@ test("分包从图鉴选人、编辑、换人预览、取消和撤回，旧防�
   expect(screen.getByText(/已带技能克制/)).toBeInTheDocument();
   click("能力");
   click("队员配置");
-  click("设为攻击方");
+  click("代入左侧 · 出招");
   expect(c.store.getState().sides.attacker.spiritId).toBe(id("火神"));
   expect(Taro.navigateBack).toHaveBeenCalledTimes(1);
   view.unmount();

@@ -43,6 +43,16 @@ async function run(width, height) {
     await page.waitForSelector('body[data-ready="yes"]');
     await find("工具").waitFor();
   }
+  async function showStages() {
+    const plus = active().locator(".active-ability-stage__button:visible").filter({hasText: "＋"}).first();
+    if (!await plus.isVisible()) await active().locator(".rail-stage:visible").tap();
+    await plus.waitFor();
+    return plus;
+  }
+  async function incrementAttack() {
+    await (await showStages()).tap();
+    await page.waitForTimeout(350);
+  }
   async function snapshot(name) {
     await page.waitForTimeout(430);
     const metrics = await active().evaluate(() => ({
@@ -96,13 +106,15 @@ async function run(width, height) {
     assert.equal(await active().locator(".qd-recovery,.qd-notice,.qd-temporary").count(), 0);
     await inject("");
     await open();
+    await showStages();
     await find("+1层").waitFor();
     await inject("setItem");
-    await tap("＋");
+    await incrementAttack();
     await find("+2层").waitFor();
     assert.equal(await active().locator(".qd-notice").count(), 0);
     await inject("");
     await open();
+    await showStages();
     await find("+1层").waitFor();
   }
   try {
@@ -117,53 +129,63 @@ async function run(width, height) {
       await open();
       await tap("四技能");
       await snapshot("02-skills");
-      const row = await find("扫尾").boundingBox();
-      const footer = await find("详情").boundingBox();
-      assert.ok(row && footer && row.y + row.height < footer.y, "四招被底栏遮挡");
+      const rows = active().locator(".skill-slots--matrix .skill-result-row:visible");
+      assert.equal(await rows.count(), 4, "四招应全部出现");
+      const footer = await active().locator(".result-bar:visible").boundingBox();
+      for (let i = 0; i < 4; i++) {
+        const row = await rows.nth(i).boundingBox();
+        assert.ok(row && footer && row.y >= 0 && row.y + row.height <= footer.y, "四招被底栏遮挡");
+        const card = rows.nth(i);
+        assert.doesNotMatch(await card.innerText(), /余\s*\d|击倒|已倒地/, "逐招结论只在底栏和详情出现");
+        const fields = [".skill-picker__name", ".skill-result-row__damage", ".skill-picker__meta", ".skill-result-row__percent"];
+        const [title, amount, meta, percent] = await Promise.all(fields.map(s => card.locator(s).boundingBox()));
+        assert.ok(title.x + title.width <= amount.x && meta.x + meta.width <= percent.x, "招名或威力与读数重叠");
+        assert.ok(title.y < amount.y + amount.height && amount.y < title.y + title.height &&
+          meta.y < percent.y + percent.height && percent.y < meta.y + meta.height &&
+          Math.max(title.y + title.height, amount.y + amount.height) < Math.min(meta.y, percent.y), "四招须分为两排");
+      }
       await tap("单技能");
       await tap("详情");
       await tap("预览并分享");
+      const sheet = active().locator(".share-preview");
+      assert.match(await sheet.innerText(), /本次配置/);
+      assert.doesNotMatch(await sheet.innerText(), /对局码|对战码/);
+      if (!await find("分享配置").count()) {
+        assert.doesNotMatch(await sheet.innerText(), /完整配置|核心配置|基础配置|配置未完整携带|好友|载入配置/);
+        const bar = await sheet.locator(".share-preview__actions").boundingBox();
+        const copy = await sheet.locator(".share-preview__primary").boundingBox();
+        assert.ok(bar && copy && copy.width >= bar.width - 1, "单个复制按钮应占满操作行");
+      }
       await tap("复制战果");
       await find(/未能自动复制/).waitFor();
       const text = active().locator(".qd-fallback textarea");
-      assert.match(await text.inputValue(), /抓挠 · 27 伤害.*6\.3% HP.*剩余 401 HP/);
+      assert.match(await text.inputValue(), /抓挠 · 27 伤害 · 满血 6\.3% · 428 → 401 HP · 余 401 HP/);
       assert.equal(await text.evaluate((el) => getComputedStyle(el).userSelect), "text");
       await snapshot("03-manual-copy");
-      await tap("复制对局码");
-      await active().waitForFunction(() =>
-        document.querySelector(".qd-fallback textarea")?.value.startsWith("洛克对局码/S6/"));
-      const code = await text.inputValue();
       await open();
-      await tap("＋");
-      await tap("工具");
-      await tap("导入对局码");
-      const input = active().locator(".qd-sheet textarea");
-      await input.fill("https://example.invalid");
-      await tap("预览对局");
-      await find(/不支持阵容码或链接/).waitFor();
-      await input.fill(code);
-      await tap("预览对局");
-      await find("用此配置继续计算").waitFor();
-      await snapshot("03-code-preview");
-      await tap("用此配置继续计算");
-      assert.ok(await active().locator(".shared-session-strip").evaluate((el) =>
-        el.getBoundingClientRect().top >= 0), "预览滚动位置遮住了分享操作");
-      await tap("返回我的配置");
+      await incrementAttack();
       await find("+1层").waitFor();
+      await tap("工具");
+      await find("工具箱").waitFor();
+      assert.doesNotMatch(await active().locator(".tools-sheet").innerText(), /对局码|对战码/);
+      await snapshot("03-tools");
       await storageNotice();
     } else {
-      await tap("＋");
+      await incrementAttack();
       await snapshot("04-stage");
       for (let i = 0; i < 3; i++) {
         await open();
+        await showStages();
         await find("+1层").waitFor();
       }
       await snapshot("05-restart");
       await tool("队伍");
-      await tap("攻击方 · 迪莫");
+      const copy = active().locator(".sq-import .sq-btn").filter({ hasText:"出招 · 左侧" });
+      assert.match(await copy.innerText(), /迪莫/);
+      await copy.tap();
       await find("移出队伍").waitFor();
       await snapshot("05-member");
-      await tap("管理");
+      await active().locator(".sq-head.sq-actions .sq-btn").filter({ hasText: "管理" }).tap();
       const menu = page.locator(".dimina-action-sheet.show");
       await menu.waitFor();
       await snapshot("05-menu");
@@ -198,14 +220,14 @@ async function run(width, height) {
       await snapshot("11-balance");
       await back();
       await tool("速度线排行");
-      await find("试算").waitFor();
+      await find("查档位").waitFor();
       await snapshot("12-ranking");
-      await tap("试算");
+      await tap("查档位");
       await find("种族速度档位").waitFor();
       await checkTitle("速度总览", ".ab-head");
       await snapshot("13-speed");
       await backToCalculator();
-      await tap("参数 ›");
+      await active().locator(".rail-side:visible").first().tap();
       await tap("培养分析 ›");
       // The default matchup has six maxed stats. Enter the three-slot
       // allocation draft before asking for legal durability builds.
@@ -234,7 +256,7 @@ async function run(width, height) {
       await page.waitForTimeout(650);
     }
     await find("工具").waitFor();
-    if (await active().locator(".parameter-sheet__done:visible").count()) await tap("完成");
+    if (await active().locator(".parameter-sheet__done:visible").count()) await tap("应用到本场");
     if (await active().getByText("关闭", {exact:true}).first().isVisible()) await tap("关闭");
   }
 }

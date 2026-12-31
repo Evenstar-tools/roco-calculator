@@ -1,5 +1,5 @@
 import { normalizeNatureId } from "../shared/domain/natures.js";
-import { damagePresentation } from "../shared/domain/result-presentation.js";
+import { battleReport, shortForm } from "../view-models/result-presentation.js";
 import { isValidBattleForm } from "../shared/domain/battle-form.js";
 import { isValidS6Turn } from "../shared/state/s6-turn-storage.js";
 import { normalizeMarksState } from "../shared/domain/marks.js";
@@ -1059,25 +1059,21 @@ function titleText(value, fallback) {
 
 export function createShareMessage(view, state, direction = "forward") {
   const encoded = encodeSharePayload(state, { direction });
-  const attacker = titleText(view?.attackerName, "攻击方");
-  const defender = titleText(view?.defenderName, "防守方");
+  const attacker = titleText(shortForm(view?.attackerName), "出招");
+  const defender = titleText(shortForm(view?.defenderName), "目标");
   const result = view?.selectedResult;
-  const presentation = damagePresentation(result);
-  const damageLabel = result?.statusOnly && presentation.damage === null
-    ? presentation.freezePercent > 0 ? presentation.freezeLethal ? "冻结击倒" : "冻结斩杀线" : "无扣血"
-    : `${presentation.damage ?? 0}伤害`;
-  const detail =
-    view?.status === "exact" &&
-    Number.isFinite(result?.totalDamage)
-      ? `${titleText(result.skillName, "当前技能")} ${damageLabel}${
-          Number.isFinite(result?.hpPercent)
-            ? `（${presentation.percent.toFixed(1)}%${presentation.freezePercent > 0 ? "" : " HP"}）`
-            : ""
-        }`
-      : "计算配置";
-
+  const report = battleReport(view);
+  const amount = Number.isFinite(report.damage) ? `${report.damage}${report.fallen ? "理论伤害" : "伤害"}` : "";
+  const detail = report.exact
+    ? [`${titleText(result.skillName, "当前技能")} ${amount}`.trim(), report.outcome, report.split,
+      report.freezeText, report.percentText && "满血 " + report.percentText, report.hpChange]
+    : ["计算配置"];
+  let title = `${attacker} → ${defender}｜${detail[0]}`.slice(0, 60);
+  for (const part of detail.slice(1)) {
+    if (part && title.length + 3 + part.length <= 60) title += " · " + part;
+  }
   return {
-    title: `${attacker} → ${defender}｜${detail}`.slice(0, 60),
+    title,
     path: `/pages/index/index?share=${encoded}`,
   };
 }
