@@ -1,12 +1,14 @@
 {
   "name": "rock-calculator-miniapp",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.1",
   "scripts": {
+    "build:qdmp": "node ./scripts/build-qdmp.mjs",
     "build:h5": "node --no-deprecation ./scripts/run-taro.cjs build --type h5",
     "build:weapp": "node --no-deprecation ./scripts/run-taro.cjs build --type weapp",
     "dev:h5": "node --no-deprecation ./scripts/run-taro.cjs build --type h5 --watch",
     "prebuild:h5": "node ../scripts/miniapp/build-bundled-runtime.mjs && node ../scripts/miniapp/sync-core.mjs",
+    "prebuild:qdmp": "node ../scripts/miniapp/build-bundled-runtime.mjs && node ../scripts/miniapp/sync-core.mjs",
     "prebuild:weapp": "node ../scripts/miniapp/build-bundled-runtime.mjs && node ../scripts/miniapp/sync-core.mjs",
     "postbuild:weapp": "node ../scripts/miniapp/build-ai-skills.mjs && node ../scripts/miniapp/minify-weapp-assets.mjs",
     "predev:h5": "node ../scripts/miniapp/build-bundled-runtime.mjs && node ../scripts/miniapp/sync-core.mjs",
@@ -31,6 +33,7 @@
     "@babel/core": "7.29.7",
     "@babel/plugin-proposal-decorators": "7.25.9",
     "@babel/plugin-transform-class-properties": "7.25.9",
+    "@babel/preset-env": "7.29.7",
     "@tarojs/cli": "4.2.1",
     "@tarojs/vite-runner": "4.2.1",
     "@testing-library/jest-dom": "6.6.3",

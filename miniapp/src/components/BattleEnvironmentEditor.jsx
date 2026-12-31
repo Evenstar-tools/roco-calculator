@@ -1,4 +1,6 @@
 import { Button, Input, Text, View } from "@tarojs/components";
+import { currentWeather } from "../shared/state/weather.js";
+import { WEATHER_LABELS } from "../view-models/condition-summary.js";
 import CurrentHpInput from "./CurrentHpInput.jsx";
 
 function readNumber(event, fallback = 0) {
@@ -38,23 +40,20 @@ export default function BattleEnvironmentEditor({
   onCurrentHpChange,
   onRainChange,
   onWeatherChange,
-  showThunder = false,
+  negativeStatusEnabled = false,
 }) {
   const rainTurns = Math.max(
     0,
     Math.floor(Number(direction.context?.weatherRainTurns) || 0),
   );
-  const thunder = direction.context?.weatherThunder === true;
-  const weather = thunder ? "thunder" : rainTurns > 0 ? "rain"
-    : direction.context?.weatherSandstorm === true ? "sandstorm"
-    : direction.context?.weatherBlizzard === true ? "blizzard" : "none";
+  const weather = currentWeather(direction.context);
+  const selectWeather = (value) => {
+    if (onWeatherChange) onWeatherChange(value);
+    else if (value === "none" || value === "rain") onRainChange(value === "none" ? 0 : rainTurns || 8);
+  };
 
   return (
     <View aria-label="常用条件" className="battle-environment">
-      <View className="battle-environment__heading">
-        <Text className="battle-environment__title">常用条件</Text>
-        <Text className="battle-environment__hint">影响当前计算</Text>
-      </View>
       <View className="battle-environment__grid">
         <View className="battle-environment__field">
           <Text className="battle-environment__label">目标当前生命</Text>
@@ -68,68 +67,44 @@ export default function BattleEnvironmentEditor({
         <View className="battle-environment__weather">
           <Text className="battle-environment__label">天气</Text>
           <View className="battle-environment__weather-choices">
-            <Button
-              aria-label="无天气"
-              aria-pressed={weather === "none"}
-              className={weather === "none"
-                ? "battle-environment__weather-button battle-environment__weather-button--active"
-                : "battle-environment__weather-button"}
-              onClick={() => onWeatherChange
-                ? onWeatherChange("none")
-                : onRainChange(0)}
-            >
-              无
-            </Button>
-            <Button
-              aria-label="雨天"
-              aria-pressed={weather === "rain"}
-              className={weather === "rain"
-                ? "battle-environment__weather-button battle-environment__weather-button--active"
-                : "battle-environment__weather-button"}
-              onClick={() => onWeatherChange
-                ? onWeatherChange("rain")
-                : onRainChange(rainTurns > 0 ? rainTurns : 8)}
-            >
-              雨天
-            </Button>
-            {showThunder || weather === "thunder" ? (
-              <Button
-                aria-label="雷暴"
-                aria-pressed={weather === "thunder"}
-                className={weather === "thunder"
-                  ? "battle-environment__weather-button battle-environment__weather-button--active"
-                  : "battle-environment__weather-button"}
-                onClick={() => onWeatherChange?.("thunder")}
-              >
-                雷暴
-              </Button>
-            ) : null}
-            {[['sandstorm', '沙暴'], ['blizzard', '暴风雪']].map(([value, label]) => (
+            {Object.entries(WEATHER_LABELS).map(([value, label]) => (
               <Button
                 key={value}
                 aria-label={label}
                 aria-pressed={weather === value}
-                className={`battle-environment__weather-button${weather === value ? ' battle-environment__weather-button--active' : ''}`}
-                onClick={() => onWeatherChange?.(value)}
-              >{label}</Button>
+                className={weather === value
+                  ? "battle-environment__weather-button battle-environment__weather-button--active"
+                  : "battle-environment__weather-button"}
+                onClick={() => selectWeather(value)}
+              >
+                {value === "none" ? "无" : label}
+              </Button>
             ))}
           </View>
-          {["sandstorm", "blizzard"].includes(weather) ? (
-            <Text className="battle-environment__hint">自动联动相关技能与特性，无通用伤害加成</Text>
+          {weather === "dream" ? (
+            <View className="battle-environment__hint">
+              <Text>持续 {direction.context.weatherTurns || 8} 回合</Text>
+              <Text>先手度相同，慢者先动</Text>
+            </View>
+          ) : weather === "thunder" ? (
+            <Text className="battle-environment__hint">
+              {negativeStatusEnabled ? "结算时引电 +1 层" : "开启负面状态结算后，引电 +1 层"}
+            </Text>
+          ) : weather === "sandstorm" || weather === "blizzard" ? (
+            <Text className="battle-environment__hint">仅作用于相关技能和特性，无通用伤害加成</Text>
+          ) : weather === "rain" ? (
+            <NumericField
+              label="雨天回合"
+              max={8}
+              onChange={(value) => onRainChange(Math.min(
+                8,
+                Math.max(0, Math.floor(value)),
+              ))}
+              suffix="回合"
+              value={rainTurns}
+            />
           ) : null}
         </View>
-        {weather === "rain" ? (
-          <NumericField
-            label="雨天回合"
-            max={8}
-            onChange={(value) => onRainChange(Math.min(
-              8,
-              Math.max(0, Math.floor(value)),
-            ))}
-            suffix="回合"
-            value={rainTurns}
-          />
-        ) : null}
       </View>
     </View>
   );

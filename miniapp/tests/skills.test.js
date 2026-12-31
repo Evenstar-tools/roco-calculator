@@ -119,3 +119,13 @@ describe("dynamic skill inputs", () => {
     ).toEqual(["mode", "count"]);
   });
 });
+
+test("未解析行补充的敌方能量不重复渲染，不合并带有不同作用域的控件", () => {
+  const skill = { name: "未竟之念", inputs: [] };
+  const fallback = { key: "enemyEnergy", label: "敌方能量", type: "number" };
+  const independent = { ...fallback, id: "trait.energy", scope: "trait" };
+  const controls = getVisibleSkillInputs(skill, {}, [fallback, independent]);
+  expect(controls).toHaveLength(2);
+  expect(controls[0]).toMatchObject({ contextKey: "enemyEnergy", min: 0, max: 10 });
+  expect(controls[1]).toBe(independent);
+});

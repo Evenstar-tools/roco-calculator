@@ -1,6 +1,9 @@
 import { Buffer } from "node:buffer";
 import { describe, expect, test } from "vitest";
+import runtime from "../src/data/bundled-runtime.js";
+import { createCalculationView } from "../src/view-models/calculation.js";
 import { createInitialState } from "../src/shared/state/defaults.js";
+import { selectSpirit } from "../src/shared/state/calculator-session.js";
 import {
   createShareMessage,
   decodeSharePayload,
@@ -166,6 +169,176 @@ function encodeFixture(value) {
 }
 
 describe("mini program share payload", () => {
+  test.each(["forward", "reverse"])("四技能分享按原来源复算刺肤和戏耍 · %s", (direction) => {
+    const side = direction === "forward" ? "attacker" : "defender";
+    const other = direction === "forward" ? "reverse" : "forward";
+    for (const [name, source, move, damage] of [
+      ["石肤蜥", "trait", "刺肤", 102],
+      ["小丑豆豆", "bloodline", "戏耍·光合治愈", 42],
+    ]) {
+      const state = selectSpirit(createInitialState(runtime), {
+        snapshot: runtime, initialState: createInitialState(runtime), side,
+        spiritId: runtime.spirits.find(spirit => spirit.fullName === name).id,
+      }).state;
+      state.mode = "four";
+      const input = state.directions[direction];
+      input.selectedDamageSource = source;
+      if (source === "trait") input.traitDamageHitCount = 3;
+      else {
+        input.context = {bloodlineMagicId:"photosynthetic-healing", bloodlineMagicTriggered:true};
+        state.directions[other].currentHp = 100;
+      }
+      const before = createCalculationView(runtime, state, direction);
+      const message = createShareMessage(before, state, direction);
+      const share = encodeSharePayloadWithMeta(state, {direction});
+      expect(share).toMatchObject({completeness:"full", requiresLatestClient:true});
+      expect(message.path).toBe("/pages/index/index?share=" + share.encoded);
+      expect(message.title).toContain(move + " " + damage + "伤害");
+      const decoded = decodeSharePayloadResult(share.encoded, runtime);
+      expect(decoded).toMatchObject({status:"valid", completeness:"full", direction});
+      const after = createCalculationView(runtime, decoded.state, direction);
+      expect(after).toMatchObject({
+        selectedDamageSource: source,
+        selectedResult: {skillName:move, totalDamage:damage, hpPercent:before.selectedResult.hpPercent},
+      });
+    }
+  });
+
+  test("普通技能保留旧格式，旧链接不会误读特性连击或伤害来源", () => {
+    const state = createInitialState(runtime);
+    const normal = encodeSharePayloadWithMeta(state);
+    expect(normal.requiresLatestClient).toBe(false);
+    const legacy = JSON.parse(Buffer.from(normal.encoded, "base64url").toString());
+    expect(legacy.v).toBe(2);
+    expect(legacy.f).not.toHaveProperty("d");
+    expect(legacy.f).not.toHaveProperty("i");
+    for (const v of [1, 2, 3, 4, 5]) {
+      const link = encodeFixture({...legacy, v, f:{d:1, i:8}});
+      expect(decodeSharePayload(link, runtime).directions.forward)
+        .toMatchObject({selectedDamageSource:"skill", traitDamageHitCount:1});
+    }
+    const invalid = encodeFixture({...legacy, v:6, f:{d:3, i:100}});
+    expect(decodeSharePayload(invalid, runtime).directions.forward)
+      .toMatchObject({selectedDamageSource:"skill", traitDamageHitCount:1});
+  });
+
+  test("双侧龙噬在 v5 往返，真实招式的正反向伤害不变", () => {
+    const state = createInitialState(runtime);
+    for (const [side, name, move, triggerCount] of [
+      ["attacker", "火神", "火焰切割", 3],
+      ["defender", "水灵", "气泡", 5],
+    ]) {
+      const skillId = runtime.skills.find(skill => skill.name === move).id;
+      state.sides[side].spiritId = runtime.spirits.find(spirit => spirit.fullName === name).id;
+      state.sides[side].skills = { single: skillId, four: [skillId, null, null, null] };
+      state.marks[side].positive = { id: "dragon-bite", stacks: 2, triggerCount };
+    }
+    const share = encodeSharePayloadWithMeta(state, { direction: "reverse" });
+    expect(share).toMatchObject({ completeness: "full", requiresLatestClient: true });
+    const raw = JSON.parse(Buffer.from(share.encoded, "base64url").toString());
+    expect(raw.v).toBe(5);
+    const decoded = decodeSharePayloadResult(share.encoded, runtime);
+    expect(decoded).toMatchObject({ direction: "reverse", status: "valid", state: { marks: state.marks } });
+    state.sides.attacker.skills.four = Array(7).fill({
+      skillId: state.sides.attacker.skills.single, hitCount: 99,
+      context: { enemyEnergy: 10, skillUseCount: 5 },
+    });
+    const reduced = encodeSharePayloadWithMeta(state);
+    expect(reduced).toMatchObject({ completeness: "reduced", requiresLatestClient: true });
+    const reducedState = decodeSharePayload(reduced.encoded, runtime);
+    expect(reducedState.marks).toEqual(state.marks);
+    for (const direction of ["forward", "reverse"]) {
+      const damage = input => createCalculationView(runtime, input, direction).selectedResult?.totalDamage;
+      const expected = damage(state);
+      expect(expected).toBeGreaterThan(0);
+      expect(damage(decoded.state)).toBe(expected);
+      expect(damage(reducedState)).toBe(expected);
+      const legacy = decodeSharePayload(encodeFixture({ ...raw, v: 4 }), runtime);
+      expect(damage(legacy)).toBeLessThan(expected);
+    }
+  });
+
+  test("仅非零龙噬次数升级版本，旧版不读取额外槽，次数按模型约束", () => {
+    const snapshot = createSnapshot();
+    const state = createInitialState(snapshot);
+    state.marks.attacker.positive = { id: "dragon-bite", stacks: 2, triggerCount: -1 };
+    state.marks.defender.positive = { id: "sprout", stacks: 3, triggerCount: 7 };
+    const legacy = encodeSharePayloadWithMeta(state);
+    expect(legacy.requiresLatestClient).toBe(false);
+    const raw = JSON.parse(Buffer.from(legacy.encoded, "base64url").toString());
+    expect(raw.v).toBe(2);
+    expect(raw.z).toEqual([["dragon-bite", 2, null, 0], ["sprout", 3, null, 0]]);
+    state.marks.defender.positive = { id: "dragon-bite", stacks: 1, triggerCount: 123 };
+    const onlyDefender = encodeSharePayloadWithMeta(state);
+    expect(onlyDefender.requiresLatestClient).toBe(true);
+    const data = JSON.parse(Buffer.from(onlyDefender.encoded, "base64url").toString());
+    expect(data.z).toEqual([["dragon-bite", 2, null, 0], ["dragon-bite", 1, null, 0, 99]]);
+    data.z[0][4] = 5;
+    for (const v of [2, 3, 4]) {
+      const marks = decodeSharePayload(encodeFixture({ ...data, v }), snapshot).marks;
+      expect(marks.attacker.positive.triggerCount).toBe(0);
+      expect(marks.defender.positive.triggerCount).toBe(0);
+    }
+    data.z[0][4] = -7;
+    data.z[1][4] = 200;
+    const received = decodeSharePayload(encodeFixture(data), snapshot);
+    expect(received.marks.attacker.positive.triggerCount).toBe(0);
+    expect(received.marks.defender.positive.triggerCount).toBe(99);
+  });
+
+  test("只允许当前冷启动精灵原槽位的内置招式超出可学表", () => {
+    const initial = createInitialState(runtime);
+    const back = decodeSharePayload(encodeSharePayload(initial), runtime);
+    for (const side of ["attacker", "defender"]) {
+      expect(back.sides[side].skills).toEqual(initial.sides[side].skills);
+    }
+    const damage = input => createCalculationView(runtime, input, "forward").selectedResult?.totalDamage;
+    expect(damage(initial)).toBeGreaterThan(0);
+    expect(damage(back)).toBe(damage(initial));
+    const snapshot = createSnapshot();
+    const received = decodeSharePayload(encodeFixture({
+      v: 2,
+      a: { s: "spirit-b", k: ["skill-a", "skill-b", "skill-c"] },
+      d: { s: "spirit-b", u: "skill-b", k: ["skill-a", "skill-a", "unknown-skill"] },
+    }), snapshot);
+    expect(received.sides.attacker.skills.four.slice(0, 3)).toEqual([null, null, "skill-c"]);
+    expect(received.sides.defender.skills.single).toBeNull();
+    expect(received.sides.defender.skills.four.slice(0, 3)).toEqual(["skill-a", null, null]);
+  });
+
+  test("超长异常来源降至最小分享仍保留双侧龙噬、当前 HP 与方向", () => {
+    const snapshot = createSnapshot();
+    const state = createInitialState(snapshot);
+    const long = "x".repeat(64);
+    state.calculationOptions.includeNegativeStatusSettlement = true;
+    for (const side of ["attacker", "defender"]) {
+      state.marks[side].positive = { id: "dragon-bite", stacks: 10, triggerCount: 99 };
+      state.sides[side].spiritId = long;
+    }
+    for (const direction of Object.values(state.directions)) {
+      direction.currentHp = 101;
+      direction.traitDamageHitCount = 99;
+      direction.selectedDamageSource = "trait";
+      direction.context = {
+        negativeStatusRepeatSkillsBySlot: Object.fromEntries(
+          ["single", 1, 2, 3, 4, 5, 6, 7].map(slot => [slot, long]),
+        ),
+        negativeStatusUseCountsBySlot: { single: 2, 1: 2 },
+        weatherRainTurns: 3,
+      };
+    }
+    const share = encodeSharePayloadWithMeta(state, { direction: "reverse" });
+    expect(share).toMatchObject({ completeness: "minimal", requiresLatestClient: true });
+    expect(share.encoded.length).toBeLessThanOrEqual(899);
+    expect(decodeSharePayloadResult(share.encoded, snapshot)).toMatchObject({
+      direction: "reverse", completeness: "minimal", status: "valid",
+      state: { marks: state.marks, directions: {
+        forward: { currentHp: 101, selectedDamageSource:"trait", traitDamageHitCount:99, context: { weatherRainTurns: 3 } },
+        reverse: { currentHp: 101, selectedDamageSource:"trait", traitDamageHitCount:99, context: { weatherRainTurns: 3 } },
+      } },
+    });
+  });
+
   test("显式手动连击在方向与技能分享中保留", () => {
     const snapshot = createSnapshot();
     const state = createState(snapshot);
@@ -753,6 +926,7 @@ describe("mini program share payload", () => {
     { weatherThunder: true },
     { weatherSandstorm: true },
     { weatherBlizzard: true },
+    { weatherDream: true, weatherTurns: 3 },
     { bloodlineMagicId: "photosynthetic-healing", bloodlineMagicTriggered: true },
   ])("关键新参数采用 v3，当前接收端保持完整参数 (%j)", (context) => {
     const snapshot = createSnapshot();
@@ -770,7 +944,7 @@ describe("mini program share payload", () => {
     const state = createInitialState(createSnapshot());
     state.directions.forward.context = {
       negativeStatusUseCountsBySlot: { 3: 0 }, weatherRainTurns: 0, weatherTurns: 0,
-      weatherThunder: false, weatherSandstorm: false, weatherBlizzard: false,
+      weatherThunder: false, weatherSandstorm: false, weatherBlizzard: false, weatherDream: false,
       bloodlineMagicId: "none", bloodlineMagicTriggered: false,
     };
     const shared = encodeSharePayloadWithMeta(state);
@@ -893,7 +1067,7 @@ describe("mini program share payload", () => {
     );
 
     expect(message.title).toBe(
-      "烈焰兽 → 潮汐兽｜连环火花 188伤害（44.7% HP）",
+      "烈焰兽 → 潮汐兽｜连环火花 188伤害 · 满血 44.7%",
     );
     expect(message.path).toMatch(
       /^\/pages\/index\/index\?share=[A-Za-z0-9_-]+$/u,
@@ -918,7 +1092,7 @@ describe("mini program share payload", () => {
         negativeStatusSettlement: { maxHp: 1000, actualStatusDamage: 40, totalHealing: 10, freeze: { thresholdPercent: 5 } },
       },
     }, state);
-    expect(message.title).toBe("烈焰兽 → 潮汐兽｜连环火花 240伤害（29.0%）");
+    expect(message.title).toBe("烈焰兽 → 潮汐兽｜连环火花 240伤害 · 直伤 200 + 异常 40 · 冻结斩杀线 5% · 满血 24.0%");
     expect(decodeSharePayload(message.path.split("?share=")[1], snapshot).directions.forward.context.negativeStatusUseCountsBySlot).toEqual({ 3: 1 });
   });
 

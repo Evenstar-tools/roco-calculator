@@ -1,5 +1,8 @@
+import { isRandomPower, requiresSkillPower } from "../view-models/skill-filters.js";
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
 import { useEffect, useState } from "react";
+import Taro from "@tarojs/taro";
+import { revealAboveResultBar } from "../platform/result-interaction.js";
 import { Button, Input, Text, View } from "@tarojs/components";
 import { ConditionField } from "./ConditionField.jsx";
 import {
@@ -12,6 +15,7 @@ import {
   getEditableHitCountInput,
 } from "../shared/domain/skill-effects.js";
 import { getVisibleSkillInputs } from "../view-models/skills.js";
+import { skillInputValue } from "../view-models/condition-summary.js";
 
 function eventValue(event) {
   return event?.detail?.value ?? event?.target?.value ?? "";
@@ -85,7 +89,7 @@ function BurstSourceSelector({ context, inputs, onChange }) {
   const [open, setOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState(BURST_GROUPS[0]);
   const selectedCount = inputs.filter((input) =>
-    (context[input.contextKey ?? input.key] ?? input.defaultValue) === true
+    skillInputValue(context, input) === true
   ).length;
   const groups = BURST_GROUPS.map((group) => ({
     inputs: inputs.filter((input) => input.burstGroup === group),
@@ -115,7 +119,7 @@ function BurstSourceSelector({ context, inputs, onChange }) {
           <View aria-label="迸发来源分类" className="condition-editor__burst-tabs">
             {groups.map((group) => {
               const groupSelectedCount = group.inputs.filter((input) =>
-                (context[input.contextKey ?? input.key] ?? input.defaultValue) === true
+                skillInputValue(context, input) === true
               ).length;
               const active = visibleGroup?.label === group.label;
               return (
@@ -139,7 +143,7 @@ function BurstSourceSelector({ context, inputs, onChange }) {
               <View className="condition-editor__burst-list">
                   {visibleGroup.inputs.map((input) => {
                     const key = input.contextKey ?? input.key;
-                    const active = (context[key] ?? input.defaultValue) === true;
+                    const active = skillInputValue(context, input) === true;
                     return (
                       <Button
                         aria-label={input.label}
@@ -148,7 +152,7 @@ function BurstSourceSelector({ context, inputs, onChange }) {
                           ? "condition-editor__burst-source condition-editor__burst-source--active"
                           : "condition-editor__burst-source"}
                         key={key}
-                        onClick={() => onChange({ ...context, [key]: !active })}
+                        onClick={() => onChange(input, !active)}
                       >
                         <View className="condition-editor__burst-source-copy">
                           <Text className="condition-editor__burst-source-name">
@@ -173,10 +177,32 @@ function BurstSourceSelector({ context, inputs, onChange }) {
   );
 }
 
+function ChargeField({ charge, equation, manual }) {
+  return <View className="charge-panel">
+    <View className="charge-setting">
+      <View>
+        <Text className="charge-title">储备金 · 聚能</Text>
+        <Text className="charge-caption">{manual ? "过充电已手动设威力" : "计入「过充电」"}</Text>
+      </View>
+      <View className={charge.value < 100 ? "charge-step has-unit" : "charge-step"}>
+        <ConditionField input={{ ...charge.control, label: "储备金 · 聚能次数" }}
+          value={charge.value} onChange={charge.onChange} />
+        {charge.value < 100 ? <Text className="charge-unit" aria-hidden="true">次</Text> : null}
+      </View>
+    </View>
+    {equation ? <View className="charge-power" aria-label={`本次威力 ${equation[0]}`}>
+      <Text>本次威力</Text>
+      <Text className="charge-base">{equation[1]} <Text className="charge-add">+ {equation[2]}</Text> = <Text className="charge-total">{equation[3]}</Text></Text>
+    </View> : null}
+  </View>;
+}
+
 export default function SkillConditionEditor({
+  collapsible = false,
   context,
   direction,
   feedback,
+  linkedCharge,
   onApply,
   onContextChange,
   onDirectionChange,
@@ -187,23 +213,37 @@ export default function SkillConditionEditor({
 }) {
   const inputs = presentation?.inputs ?? getVisibleSkillInputs(skill, context);
   const burstInputs = inputs.filter((input) => input.burstSource === true);
-  const regularInputs = inputs.filter((input) => input.burstSource !== true);
+  const linkedEnergy = Number.isInteger(presentation?.linkedEnemyEnergy)
+    && inputs.some((input) => (input.contextKey ?? input.key) === "enemyEnergy");
+  const charge = skill?.name === "过充电" && linkedCharge;
+  const regularInputs = inputs.filter((input) => input.burstSource !== true
+    && !(charge && input.contextKey === "s5OverchargeChargeCount")
+    && !(linkedEnergy && (input.contextKey ?? input.key) === "enemyEnergy"));
   const pureStatusSkill = isPureStatusSkill(skill);
-  const pendingSkillData = skill?.calculationStatus === "pending-skill-data";
+  const randomPower = isRandomPower(skill);
+  const staticOnly = requiresSkillPower(skill) && !randomPower;
   const powerOverride = result?.powerSource === "legacy-displayed"
     ? { mode: "panel", value: result.panelPower }
     : direction.overrides?.powerOverride;
+  // 只突出正式结算已给出的等式。手调或另有加成时不能把技能威力当成本次最终值。
+  const formula = charge && !powerOverride && result?.powerSource === "automatic"
+    ? presentation?.effectHint?.match(/^(\d+) \+ (\d+) = (\d+)$/u) : null;
+  const equation = formula && Number(formula[3]) === result.actualPower ? formula : null;
   const savedMode = powerOverride?.mode;
   const resetLegacy = result?.powerSource === "legacy-displayed" || direction.overrides?.powerMode === "displayed"
     ? { powerMode: "base", displayedPower: null }
     : null;
-  const [powerMode, setPowerMode] = useState(
-    savedMode === "panel" ? "panel" : "static",
-  );
+  const defaultMode = !staticOnly && savedMode === "panel" ? "panel" : "static";
+  const [manualOpen, setManualOpen] = useState(false);
+  const [powerMode, setPowerMode] = useState(defaultMode);
 
   useEffect(() => {
-    setPowerMode(!pendingSkillData && savedMode === "panel" ? "panel" : "static");
-  }, [pendingSkillData, savedMode, skill?.id]);
+    if (collapsible && manualOpen) return revealAboveResultBar(Taro);
+  }, [collapsible, manualOpen]);
+
+  useEffect(() => {
+    setPowerMode(defaultMode);
+  }, [defaultMode, savedMode, skill?.id]);
 
   const manualPower = powerOverride?.mode === powerMode
     ? powerOverride.value
@@ -290,40 +330,41 @@ export default function SkillConditionEditor({
       editableHitCountInput.min ?? 1,
       normalized - automaticHitCountAdd,
     );
-    onContextChange({
-      ...context,
-      [editableHitCountInput.contextKey]: baseHitCount,
-    });
+    updateInput(editableHitCountInput, baseHitCount);
   };
 
   function updateInput(input, value) {
     const key = input.contextKey ?? input.key ?? input.id;
     const next = { ...context, [key]: value };
-    if (key === "betMode") {
-      next[input.id] = value;
-      onContextChange(next, key);
-    } else {
-      onContextChange(next);
-    }
+    // 计算和技能记忆优先取已存的稳定键，不能只更新界面用的短键。
+    if (input.id && (key === "betMode" || Object.hasOwn(context, input.id))) next[input.id] = value;
+    const legacy = `${input.source}.${key}`;
+    if (Object.hasOwn(context, legacy)) next[legacy] = value;
+    if (key === "betMode") onContextChange(next, key);
+    else onContextChange(next);
   }
 
   return (
-    <View aria-label="技能条件" className="condition-editor">
+    <View aria-label="技能条件" className={charge ? "condition-editor charge-editor" : "condition-editor"}>
       {presentation?.description || presentation?.effectHint || presentation?.usageSummary ? (
         <View className="condition-editor__skill-note">
           {presentation.description ? (
             <Text className="condition-editor__skill-description">
-              {presentation.description}
+              {charge ? presentation.description.replace(/，聚能至少1次后，本技能威力永久\+(\d+)。$/u, "。聚能后，威力永久 +$1。") : presentation.description}
             </Text>
           ) : null}
           <SkillUsageSummary summary={presentation.usageSummary} usage={presentation.usage} nextHint={presentation.effectHint} details={presentation.usageDetails} />
-          {presentation.effectHint && !presentation.usageSummary ? (
+          {presentation.effectHint && !presentation.usageSummary && !equation ? (
             <Text className={presentation.usageSummary ? "skill-usage__next" : "condition-editor__skill-effect"}>
               {presentation.effectHint}
             </Text>
           ) : null}
         </View>
       ) : null}
+      {linkedEnergy ? (
+        <Text className="condition-editor__skill-effect">敌方能量 {presentation.linkedEnemyEnergy} · 回合联动</Text>
+      ) : null}
+      {charge ? <ChargeField charge={charge} equation={equation} manual={powerOverride} /> : null}
       {regularInputs.map((input, index) => (
         <View key={input.id ?? input.contextKey ?? input.key}>
         <ConditionField
@@ -331,16 +372,14 @@ export default function SkillConditionEditor({
           onChange={(value) => updateInput(input, value)}
           value={
             ((input.contextKey ?? input.key) === "actualSkillCost" ? result?.effectiveCostInput : undefined) ??
-            context[input.contextKey ?? input.key ?? input.id] ??
-            context[input.id] ??
-            input.defaultValue
+            skillInputValue(context, input)
           }
         />
           {burstInputs.length > 0 && index === 0 ? (
             <BurstSourceSelector
               context={context}
               inputs={burstInputs}
-              onChange={onContextChange}
+              onChange={updateInput}
             />
           ) : null}
         </View>
@@ -351,7 +390,7 @@ export default function SkillConditionEditor({
             <View className="condition-editor__status-copy">
               <Text className="condition-editor__label">状态效果</Text>
               <Text className="condition-editor__status-help">
-                状态技能不直接参与伤害威力计算
+                不直接造成伤害
               </Text>
             </View>
             {statusActivation?.available ? (
@@ -425,9 +464,20 @@ export default function SkillConditionEditor({
           ) : null}
         </View>
       ) : (
+      <>
+        {collapsible ? (
+          <Button className="power-summary" aria-expanded={manualOpen} hoverClass="button-hover"
+            onClick={() => setManualOpen(!manualOpen)}>
+            <Text className="power-title">威力与连击</Text>
+            <Text>{randomPower && !powerOverride ? "本次威力待填" : !powerOverride && result?.discSwapSummary
+              ? result.discSwapSummary
+              : `${powerOverride ? powerLabel : charge ? "自动" : "威力自动"} ${powerValue === "" ? "—" : powerValue}`} · {hitCount} {charge ? "连" : "连击"} {manualOpen ? "⌃" : "⌄"}</Text>
+          </Button>
+        ) : null}
+        {!collapsible || manualOpen ? (
       <View className="condition-editor__manual">
         <View aria-label="威力口径" className="condition-editor__power-modes">
-          {(pendingSkillData
+          {(staticOnly
             ? [["static", "静态威力"]]
             : [["static", "静态威力"], ["panel", "显示威力"]]
           ).map(([mode, label]) => (
@@ -444,7 +494,7 @@ export default function SkillConditionEditor({
           ))}
         </View>
         <View aria-label="基础技能参数" className="condition-editor__base-reference">
-          <Text>{result?.discSwapSummary ?? `基础威力 ${basePower ?? "待补"}`}</Text>
+          <Text>基础威力 {randomPower ? "随机" : basePower ?? "待补"}</Text>
           <Text>技能默认 {defaultHitCount} 连击</Text>
         </View>
         <View aria-label="威力与连击参数" className="condition-editor__manual-fields">
@@ -518,6 +568,8 @@ export default function SkillConditionEditor({
           </View>
         </View>
       </View>
+        ) : null}
+      </>
       )}
       {onApply ? (
         <View className="condition-editor__activation">

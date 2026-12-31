@@ -65,8 +65,17 @@ export function getSkillInputs(skill, extraInputs = []) {
     ...getSkillEffectInputs(skill),
     ...getSkillStatusEffectInputs(skill),
     ...getNegativeStatusInputs(skill),
-    ...extraInputs,
   ];
+  // An unresolved calculation can request the same input as the richer
+  // skill control. Only discard the unscoped fallback, never sibling controls.
+  for (const input of extraInputs) {
+    const key = input.contextKey ?? input.key;
+    if (key && !input.id && !input.scope && inputs.some((defined) =>
+      (defined.contextKey ?? defined.key) === key && defined.type === input.type &&
+      defined.label === input.label
+    )) continue;
+    inputs.push(input);
+  }
   const seen = new Set();
   return inputs.filter((input) => {
     const id = input.id ?? input.contextKey ?? input.key;

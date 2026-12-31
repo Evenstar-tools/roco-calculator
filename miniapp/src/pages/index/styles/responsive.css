@@ -230,7 +230,6 @@
   .skill-slots--matrix .skill-picker__name {
     font-size: 13px;
     line-height: 17px;
-    -webkit-line-clamp: 1;
   }
 
   .skill-slots--matrix .skill-picker__trigger .skill-picker__meta {
@@ -336,173 +335,67 @@
     right: 0;
     bottom: 0;
     left: 0;
-    display: grid;
-    min-height: calc(var(--result-bar-height) + var(--safe-area-bottom));
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "matchup action"
-      "metrics metrics"
-      "health health";
-    align-content: center;
+    grid-template-areas: "matchup matchup" "metrics action" "health health";
     align-items: center;
-    gap: 4px 10px;
+    gap: 4px 8px;
     padding: 8px 10px calc(7px + var(--safe-area-bottom));
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
-    border-top-width: 1px;
+    border: 0;
+    border-top: 1px solid var(--border-neutral);
     border-radius: 0;
     box-shadow: 0 -4px 18px rgba(30, 37, 55, 0.1);
   }
-
   .result-bar__matchup {
     grid-area: matchup;
-    overflow: hidden;
-  }
-
-  .result-bar__names {
-    overflow: hidden;
-    gap: 4px;
-    font-size: 16px;
-    font-weight: var(--weight-title);
-    line-height: 23px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .result-bar__attacker-name,
-  .result-bar__defender-name {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .result-bar__skill-row {
-    margin-top: 1px;
-    gap: 10px;
-  }
-
-  .result-bar__skill {
-    display: block;
-    overflow: hidden;
-    font-size: 15px;
-    font-weight: var(--weight-emphasis);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
     line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
-
-  .result-bar__skill-position {
-    font-size: 12px;
-    line-height: 18px;
-  }
-
-  .result-bar__metrics {
+  .result-bar__names { gap: 3px; font-size: inherit; }
+  .result-bar__arrow { flex: none; }
+  .result-bar__skill-row { flex: none; max-width: 43%; gap: 4px; }
+  .result-bar__skill { min-width: 0; font-weight: var(--weight-emphasis); font-size: inherit; }
+  .result-bar__metrics { display: flex; grid-area: metrics; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .result-bar__primary-value { align-items: center; gap: 5px; }
+  .result-bar__damage { font-size: 34px; font-weight: var(--weight-result); }
+  .result-bar__metric-copy { padding-bottom: 0; line-height: 16px; }
+  .result-bar__metric-label { color: var(--text-secondary); }
+  .result-bar__gains, .result-bar__rows, .result-bar__target-hp, .result-bar__track-value { display: none; }
+  .result-bar__ratio { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .result-bar__percent { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .result-bar__verdict { display: grid; justify-items: end; gap: 2px; margin-left: auto; }
+  .result-bar__remaining { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+  .result-bar__detail { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .result-bar__health { grid-area: health; }
+  .result-bar__track { grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .result-bar__track-line { height: 4px; }
+  .result-bar .dc-result-actions { grid-area: action; grid-column: auto; gap: 5px; }
+  .result-bar .dc-result-actions .result-bar__action,
+  .result-bar .dc-result-actions .dc-entry {
     display: flex;
-    grid-area: metrics;
-    align-items: baseline;
-    gap: 18px;
-  }
-
-  .result-bar__primary-value {
-    align-items: baseline;
-    gap: 18px;
-  }
-
-  .result-bar__damage {
-    font-size: 48px;
-    font-weight: var(--weight-result);
-  }
-
-  .result-bar__metric-copy {
-    padding-bottom: 0;
-  }
-
-  .result-bar__metric-label,
-  .result-bar__gains,
-  .result-bar__rows,
-  .result-bar__target-hp {
-    display: none;
-  }
-
-  .result-bar__percent {
-    font-size: 18px;
-    font-weight: var(--weight-result);
-    white-space: nowrap;
-  }
-
-  .result-bar__remaining {
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .result-bar__health {
-    grid-area: health;
-  }
-
-  .result-bar__track {
-    gap: 10px;
-    margin: 0;
-  }
-
-  .result-bar__track-line {
-    height: 7px;
-  }
-
-  .result-bar__action {
-    display: flex;
-    width: 44px;
+    width: auto;
     min-width: 44px;
-    height: 44px;
     min-height: 44px;
-    grid-area: action;
-    align-self: start;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    padding: 0;
-    border: 1px solid var(--border-strong);
+    padding: 0 6px;
+    margin: 0;
+    border: 0;
     border-radius: 9px;
-    background: transparent;
-    color: var(--text-primary);
-    transition: background-color 120ms ease, transform 120ms ease;
-  }
-
-  .result-bar__action:active {
-    background: var(--surface-muted);
-    transform: scale(0.96);
-  }
-
-  .result-bar__action-label {
-    display: inline;
+    background: var(--result-soft);
+    color: var(--result);
     font-size: 13px;
-    font-weight: var(--weight-emphasis);
-  }
-
-  /* 操作留在右上角，不单独占一行挤压计算区。 */
-  .result-bar .dc-result-actions {
-    grid-area: action;
-    grid-column: auto;
-    align-self: start;
-    gap: 6px;
-  }
-
-  .result-bar .dc-result-actions .result-bar__action {
-    width: auto;
-    flex: 0 0 auto;
-    padding: 0 8px;
+    line-height: 20px;
     white-space: nowrap;
   }
-
-  .result-bar .dc-result-actions .dc-entry {
-    width: auto;
-    flex: 0 0 auto;
-    padding: 0 8px;
-    font-size: 13px;
-    line-height: 42px;
-    white-space: nowrap;
-  }
+  .result-bar .dc-result-actions .dc-entry { background: var(--surface-muted); color: var(--text-primary); }
+  .result-bar__action-label { font-size: 13px; font-weight: var(--weight-emphasis); }
+  .result-bar__action:active { transform: scale(.96); }
 
   .parameter-sheet,
   .conditions-sheet,
@@ -515,7 +408,7 @@
 
   .skill-picker__sheet {
     position: absolute;
-    top: calc(env(safe-area-inset-top, 0px) + 12vh);
+    top: calc(env(safe-area-inset-top, 0px) + max(0px, min(8vh, 100vh - 420px - var(--skill-picker-keyboard-height, 0px))));
     right: 0;
     bottom: var(--skill-picker-keyboard-height, 0px);
     left: 0;
@@ -559,18 +452,6 @@
     font-size: 11px;
     line-height: 16px;
   }
-
-  .parameter-sheet .iv-editor__stat {
-    padding: 9px;
-  }
-
-  .parameter-sheet .iv-editor__stat-heading {
-    gap: 4px;
-  }
-
-  .parameter-sheet .iv-editor__panel {
-    font-size: 16px;
-  }
 }
 
 @media (max-width: 479px) {
@@ -592,9 +473,7 @@
     right: 6px;
   }
 
-  .result-bar__names {
-    font-size: 15px;
-  }
+  .result-bar__matchup { gap: 4px; font-size: 13px; }
 
   .skill-slots--matrix .skill-picker__trigger .skill-picker__meta {
     font-size: 10px;
@@ -710,16 +589,12 @@
     width: 58px;
   }
 
-  .result-bar {
-    gap: 4px 8px;
-    padding-right: 8px;
-    padding-left: 8px;
-  }
-
-  .result-bar__metrics,
-  .result-bar__primary-value {
-    gap: 10px;
-  }
+  .result-bar { gap: 2px 5px; padding-right: 8px; padding-left: 8px; }
+  .result-bar__damage { font-size: 28px; }
+  .result-bar__remaining { font-size: 14px; }
+  .result-bar__primary-value { gap: 3px; }
+  .result-bar__metrics.has-detail .result-bar__primary-value { flex-direction: column; gap: 0; align-items: flex-start; }
+  .result-bar__metrics.has-detail .result-bar__metric-label { display: none; }
 
   .result-row {
     grid-template-columns: 16px minmax(68px, 1fr) minmax(52px, 0.85fr) 46px;

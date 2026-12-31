@@ -12,7 +12,7 @@ const patch = {
 };
 
 describe("移动端实体改动提示", () => {
-  test("点击精灵叹号打开底部详情，且不触发卡片切换", () => {
+  test("点击精灵历史入口打开底部详情，且不触发卡片切换", () => {
     const onActivate = vi.fn();
     const spirit = {
       id: "cheer-crab",
@@ -40,7 +40,7 @@ describe("移动端实体改动提示", () => {
     fireEvent.click(screen.getByRole("button", { name: "查看加油蟹本期改动" }));
     expect(screen.getByRole("dialog", { name: "加油蟹本期改动" })).toBeVisible();
     expect(screen.getByText("108 → 92")).toBeVisible();
-    expect(screen.getByText("更新")).toBeVisible();
+    expect(screen.getByText("版本改动")).toBeVisible();
     expect(screen.queryByText(/前瞻/u)).not.toBeInTheDocument();
     expect(onActivate).not.toHaveBeenCalled();
   });
@@ -116,7 +116,7 @@ describe("移动端实体改动提示", () => {
         target: { value: "摇铃" },
       });
     }
-    expect(screen.queryByText("NEW")).not.toBeInTheDocument();
+    expect(screen.queryByText("新增")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "查看摇铃魔偶本期改动" }));
     expect(screen.getByRole("dialog", { name: "摇铃魔偶本期改动" })).toBeVisible();
     expect(screen.getByText("123 → 141")).toBeVisible();
@@ -151,7 +151,7 @@ describe("移动端实体改动提示", () => {
         value={skill.id}
       />,
     );
-    expect(screen.queryByText("NEW")).not.toBeInTheDocument();
+    expect(screen.queryByText("新增")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "查看调整后的新技能本期改动" }));
     expect(screen.getByText("2 → 1")).toBeVisible();
     fireEvent.click(within(screen.getByRole("dialog", { name: "调整后的新技能本期改动" }))
@@ -164,7 +164,7 @@ describe("移动端实体改动提示", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test("S4 全新精灵与首领显示 NEW 标识，技能仍不显示改动叹号", () => {
+  test("S4 全新精灵与首领显示新增标识，技能仍不显示版本入口", () => {
     const newSpirit = {
       id: "silver-moon-wolf-king",
       fullName: "银月狼王",
@@ -219,7 +219,7 @@ describe("移动端实体改动提示", () => {
       screen.queryByRole("button", { name: "查看银月狼王本期改动" }),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("银月狼王为本期新增精灵"))
-      .toHaveTextContent("NEW");
+      .toHaveTextContent("新增");
     newSpiritView.unmount();
 
     const newBossView = render(
@@ -233,7 +233,7 @@ describe("移动端实体改动提示", () => {
       />,
     );
     expect(screen.getByLabelText("烈焰狂战士为本期新增首领"))
-      .toHaveTextContent("NEW");
+      .toHaveTextContent("新增");
     newBossView.unmount();
 
     const newBossPickerView = render(
@@ -250,7 +250,7 @@ describe("移动端实体改动提示", () => {
     expect(
       within(screen.getByRole("button", { name: "选择烈焰狂战士" }))
         .getByLabelText("烈焰狂战士为本期新增首领"),
-    ).toHaveTextContent("NEW");
+    ).toHaveTextContent("新增");
     newBossPickerView.unmount();
 
     render(
@@ -264,6 +264,6 @@ describe("移动端实体改动提示", () => {
     expect(
       screen.queryByRole("button", { name: "查看S4 新技能本期改动" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("NEW")).not.toBeInTheDocument();
+    expect(screen.queryByText("新增")).not.toBeInTheDocument();
   });
 });

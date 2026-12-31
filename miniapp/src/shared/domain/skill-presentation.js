@@ -1,10 +1,10 @@
 export function describeSkillResolution(result) {
   const steps = result?.formulaSteps ?? [];
-  const basePowerIndex = steps.findIndex(
-    ({ label }) => label === "\u57fa\u7840\u5a01\u529b",
+  // 手动威力会跳过基础威力步骤。结算后的星陨等追加段记录各自伤害，不能当作威力差值。
+  const end = steps.findIndex(
+    ({ label, source }) => String(label).endsWith("\u57fa\u7840\u5a01\u529b") || source === "damage-formula-v1",
   );
-  const skillRuleSteps =
-    basePowerIndex >= 0 ? steps.slice(0, basePowerIndex) : steps;
+  const skillRuleSteps = end >= 0 ? steps.slice(0, end) : steps;
   const step = skillRuleSteps.find(
     ({ before, after, source }) =>
       String(source).startsWith("reviewed-rule:") &&

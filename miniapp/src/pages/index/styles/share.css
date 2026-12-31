@@ -70,6 +70,7 @@
 
 .shared-result__matchup {
   display: block;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
   font-size: 23px;
   font-weight: var(--weight-title);
@@ -86,6 +87,7 @@
 
 .shared-result__damage-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 14px;
   margin-top: 14px;
@@ -520,7 +522,7 @@
 .share-preview__subtitle,
 .share-preview__remaining,
 .share-preview__completeness {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -587,14 +589,17 @@
   line-height: 1;
 }
 
+.share-preview__metric { display: grid; color: var(--text-secondary); font-size: 13px; line-height: 20px; }
+.share-preview__note { display: block; margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.share-preview__damage-row .share-preview__remaining { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--text-primary); }
 .share-preview__percent {
   min-width: 0;
-  font-size: 20px;
+  font-size: 15px;
   font-weight: var(--weight-title);
 }
 
-.share-preview__percent--safe {
-  color: var(--result-success);
+.share-preview__percent--success {
+  color: var(--success-ink);
 }
 
 .share-preview__percent--warning {
@@ -625,7 +630,7 @@
   border-radius: inherit;
 }
 
-.share-preview__health-fill--safe {
+.share-preview__health-fill--success {
   background: var(--result-success);
 }
 
@@ -678,7 +683,7 @@
 .share-preview__configuration-label {
   min-width: 68px;
   flex: 0 0 68px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 17px;
 }
@@ -695,13 +700,13 @@
 }
 
 .share-preview__configuration-secondary {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .share-preview__load-note {
   display: block;
   margin-top: 9px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 17px;
   overflow-wrap: anywhere;

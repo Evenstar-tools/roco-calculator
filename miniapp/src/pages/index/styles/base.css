@@ -156,7 +156,8 @@ textarea:focus-visible,
   box-shadow: var(--shadow-card);
 }
 
-.calculation-direction--a11y {
+.calculation-direction--a11y,
+.skill-picker__a11y {
   position: absolute;
   width: 1px;
   height: 1px;

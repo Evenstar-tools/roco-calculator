@@ -36,5 +36,12 @@ function decodeBase64(value) {
 export function decodeCompressedJson(payload, label) {
   const text = inflateRaw(decodeBase64(payload), { to: "string" });
   if (!text) throw new Error(`${label}解压失败`);
+  if (text[0] === "\x01") {
+    // Only the bundled runtime uses a string table. Other payloads are plain JSON.
+    const start = text.indexOf("\n\n");
+    if (start < 1) throw new Error(`${label}数据异常`);
+    const strings = text.slice(1, start).split("\n");
+    return JSON.parse(text.slice(start + 2).replace(/\x01([0-9a-z]+);/g, (_, key) => strings[parseInt(key, 36)]));
+  }
   return JSON.parse(text);
 }

@@ -27,33 +27,10 @@
   }
 
   .battle-workspace--compact-demo .battle-workspace__duel {
-    gap: 3px;
     padding: 0;
     border: 0;
     background: transparent;
     box-shadow: none;
-  }
-
-  .battle-workspace--compact-demo .combatant-card__summary {
-    min-height: 64px;
-    gap: 5px;
-    padding: 5px;
-  }
-
-  .battle-workspace--compact-demo .combatant-card__image {
-    width: 40px;
-    height: 40px;
-    flex-basis: 40px;
-  }
-
-  .battle-workspace--compact-demo .combatant-card__label,
-  .battle-workspace--compact-demo .combatant-card__types {
-    font-size: 10px;
-  }
-
-  .battle-workspace--compact-demo .combatant-card__name {
-    font-size: 14px;
-    -webkit-line-clamp: 1;
   }
 
   .battle-workspace--compact-demo .direction-switch__button {

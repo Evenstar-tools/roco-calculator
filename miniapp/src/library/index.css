@@ -1,0 +1,100 @@
+/*postcss-pxtransform disable*/
+.page.lib {
+  --result: #60519a; --result-soft: #f2edff; --danger: #b6362d;
+  box-sizing: border-box; min-height: 100vh; padding: 0 12px; background: var(--surface-page);
+  color: var(--text-primary); font-size: var(--font-body); line-height: 1.55; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.lib-layout, .lib-stack { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+.lib-layout { flex: 1; }
+.lib-layout.lib-directory { gap: 4px; }
+.lib-toolbar .lib-row { gap: 4px; }
+.lib-toolbar .lib-note { font-weight: 600; }
+.lib .lib-toolbar .lib-btn { padding: 0 9px; font-weight: 650; min-width: 44px; }
+.lib-toolbar { flex-wrap: nowrap; }
+.lib > .lib-layout, .lib > .lib-stack {
+  box-sizing: border-box; padding: 4px 0 calc(12px + var(--safe-area-bottom)); max-width: 680px; margin: 0 auto;
+}
+.lib > .lib-layout { height: 100vh; }
+.lib-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lib-between { justify-content: space-between; }
+.lib-title { font-weight: 700; font-size: 20px; }
+.lib-name { font-weight: 600; font-size: 15px; }
+.lib-note { display: block; font-size: 13px; font-weight: 400; color: var(--text-secondary); white-space: pre-line; }
+.lib-message { padding: 8px 10px; color: var(--result); background: var(--result-soft); border-radius: 8px; }
+.lib-flash {
+  position: fixed; bottom: calc(12px + var(--safe-area-bottom)); left: 12px; right: 12px;
+  z-index: 2; justify-content: center; pointer-events: none;
+}
+.lib-card, .lib-query, .lib-paste, .lib .lib-btn {
+  background: var(--surface-card); color: var(--text-primary); border-radius: var(--radius-control);
+  box-sizing: border-box; min-width: 0; padding: 10px;
+}
+.lib-card { border-radius: var(--radius-card); }
+.lib .lib-btn {
+  display: flex; justify-content: center; align-items: center; gap: 8px; width: auto; max-width: 100%;
+  min-height: 44px; margin: 0; font-size: 14px; line-height: 1.4; font-weight: 500;
+  border: 1px solid var(--border-neutral); white-space: normal;
+}
+.lib .lib-btn::after { border: 0; }
+.lib .lib-save { flex: 1; align-self: stretch; gap: 4px; padding: 7px; text-align: left; font-weight: 600; border: 0; }
+.lib-save .lib-pet { width: 30px; height: 30px; }
+.lib-item-heading { flex-wrap: nowrap; gap: 0; }
+.lib .lib-more,.lib .lib-expand { width: 44px; flex: none; border: 0; padding: 0; color: var(--text-secondary); font-weight: 700; }
+.lib-caret { width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.lib-caret.lib-up { margin-top: 4px; transform: rotate(225deg); }
+.lib-meta { display: flex; align-items: center; gap: 4px; }
+.lib .lib-status { flex: none; color: var(--success-ink); white-space: nowrap; }
+.lib .lib-failed { color: var(--danger); }
+@media (max-width: 359px) {
+  .lib-meta--status .lib-type { display: none; }
+}
+.lib .lib-divider .lib-flex { padding: 5px; }
+.lib .lib-on { background: var(--result-soft); color: var(--result); border-color: transparent; font-weight: 600; }
+.lib .lib-primary { background: var(--result); color: var(--surface-card); border-color: transparent; }
+.lib .lib-danger { color: var(--danger); margin-left: auto; }
+.lib .lib-btn:active, .lib .lib-btn[disabled="false"]:active { opacity: .72; }
+.lib .lib-btn[disabled] { opacity: .52; pointer-events: none; }
+/* Taro H5 启用按钮后会保留 disabled="false"。 */
+.lib .lib-btn[disabled="false"] { opacity: 1; pointer-events: auto; }
+.lib .lib-summary { flex: 1; border: 0; gap: 6px; padding: 0; text-align: left; }
+.lib .lib-summary .lib-name { display: block; line-height: 1.4; }
+.lib-search { gap: 4px; background: var(--surface-card); border-radius: var(--radius-card); }
+.lib-lens { width: 11px; height: 11px; margin-left: 14px; border: 1.5px solid var(--text-secondary); border-radius: 50%; position: relative; }
+.lib-lens::after { content: ""; width: 7px; height: 1.5px; position: absolute; bottom: -2px; right: -5px; background: var(--text-secondary); transform: rotate(45deg); }
+.lib .lib-search .lib-btn { width: 44px; padding: 0; border: 0; font-size: 20px; }
+.lib .lib-star { width: 44px; flex: none; font-size: 23px; padding: 0; border: 0; color: var(--result); }
+.lib-flex { flex: 1; min-width: 0; }
+.lib-pet { width: 38px; height: 38px; flex: none; }
+.lib-query { flex: 1; height: 44px; }
+.lib-paste { width: 100%; height: 148px; background: var(--surface-muted); border: 1px solid var(--border-strong); }
+/* H5 内层默认继承外框高度，改为填充扣除边框和内边距后的空间。 */
+.lib-paste .taro-textarea {
+  box-sizing: border-box; height: 100%; padding: 0; resize: none;
+  background: transparent; color: inherit; font: inherit;
+}
+.lib-query .weui-input::placeholder, .lib-paste .taro-textarea::placeholder {
+  color: var(--text-secondary); opacity: 1;
+}
+.lib-code { display: block; word-break: break-all; white-space: pre-wrap; font-size: 13px; }
+.lib-tabs { gap: 0; padding: 2px; background: var(--surface-card); border-radius: var(--radius-card); }
+.lib .lib-tabs .lib-btn { padding: 0 1px; flex: 1; border: none; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lib .lib-tabs .lib-on { background: var(--result); color: var(--surface-card); font-weight: 650; }
+.lib-scroll { flex: 1; height: 0; min-height: 0; }
+.lib-item { margin-bottom: 6px; padding: 7px 10px; }
+.lib-item .lib-pet { width: 34px; height: 34px; }
+.lib-item .lib-stack.lib-divider { margin-top: 5px; padding-top: 0; border: none; gap: 7px; }
+.lib-skills { color: var(--text-primary); line-height: 1.45; }
+.lib-divider { border-top: 1px solid var(--border-neutral); margin-top: 8px; padding-top: 8px; }
+@media (prefers-color-scheme: dark) {
+  .page.lib {
+    --surface-page: #101722; --surface-card: #1b2636; --surface-muted: #152030;
+    --text-primary: #edf1f8; --text-secondary: #bdcadc; --border-neutral: #34445b;
+    --border-strong: #536680; --result: #d3c2ff; --result-soft: #37334e; --danger: #ffb4af; --success-ink: #94dec3;
+  }
+}
+.lib-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 14px;
+  background: var(--surface-muted); padding: 8px; border-radius: var(--radius-control);
+}
+.lib-stat { display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; }
+.lib-stat-value { min-width: 2ch; font-weight: 700; text-align: right; }

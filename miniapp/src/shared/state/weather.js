@@ -15,14 +15,15 @@ const CONTROL_IDS = ["rainWeather", "blizzardWeather", "sandstormWeather", "drea
     return [control.id, CONDITIONS[key]];
   }),
 );
-for (const source of ["attackerTrait", "defenderTrait"]) {
+// 微信二次编译会提升顶层循环的解构变量，用回调作用域隔离。
+["attackerTrait", "defenderTrait"].forEach((source) => {
   const [control] = normalizeTriggerControls([{ key: `${source}S5DreamActive`,
     label: "霞光梦境", type: "boolean", defaultValue: false, scope: "battle" }], { source });
   CONTROL_IDS.push([control.id, "dream"]);
   const [snowControl] = normalizeTriggerControls([{ key: `${source}S5SnowActive`,
     label: "暴风雪天气", type: "boolean", defaultValue: false, scope: "battle" }], { source });
   CONTROL_IDS.push([snowControl.id, "blizzard"]);
-}
+});
 
 function conditionWeather(key) {
   return CONDITIONS[key.split(".").find((part) => Object.hasOwn(CONDITIONS, part))];

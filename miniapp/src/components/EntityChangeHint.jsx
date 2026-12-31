@@ -10,6 +10,18 @@ function hasEntityChanges(changeInfo) {
     changeInfo.items.some((item) => item?.kind && item.kind !== "new");
 }
 
+function versionChanges(items) {
+  // 部分技能同时收录文案差异与机制差异。只有两端文本完全相同才折叠。
+  const seen = new Set();
+  return items.filter(item => {
+    if (item.field !== "description") return true;
+    const key = JSON.stringify([item.before, item.after, item.note]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function ChangeItem({ item }) {
   if (isCompactChange(item)) {
     const delta = Number(item.after) - Number(item.before);
@@ -63,7 +75,7 @@ export default function EntityChangeHint({ changeInfo, className = "" }) {
         aria-label={`${entityName}为本期新增${newEntityKind}`}
         className={`entity-new-badge ${className}`.trim()}
       >
-        NEW
+        新增
       </Text>
     ) : null;
   }
@@ -87,7 +99,7 @@ export default function EntityChangeHint({ changeInfo, className = "" }) {
         role="button"
         tabIndex={0}
       >
-        <Text aria-hidden="true">!</Text>
+        <View className="change-clock" aria-hidden="true" />
       </View>
       {open ? (
         <View className="entity-change-sheet-layer" catchMove>
@@ -107,12 +119,12 @@ export default function EntityChangeHint({ changeInfo, className = "" }) {
             <View className="entity-change-sheet__header">
               <View className="entity-change-sheet__patch">
                 <Text className="entity-change-sheet__status">
-                  更新
+                  版本改动
                 </Text>
                 <Text className="entity-change-sheet__label">
                   {changeInfo.patch?.label?.replace(/前瞻/g, "").replace(/S3[\s-]*季中/g, "赛季平衡") ?? "本期改动"}
                 </Text>
-                <Text className="entity-change-sheet__date">{changeInfo.patch?.date}</Text>
+                <Text className="entity-change-sheet__date">{changeInfo.patch?.displayDate ?? changeInfo.patch?.date}</Text>
               </View>
               <View
                 aria-label="关闭改动详情"
@@ -125,7 +137,7 @@ export default function EntityChangeHint({ changeInfo, className = "" }) {
             </View>
             <Text className="entity-change-sheet__title">{entityName}</Text>
             <View className="entity-change-sheet__items">
-              {changeInfo.items.map((item, index) => (
+              {versionChanges(changeInfo.items).map((item, index) => (
                 <ChangeItem item={item} key={`${item.kind}-${item.label}-${index}`} />
               ))}
             </View>
