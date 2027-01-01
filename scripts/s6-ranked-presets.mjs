@@ -1,5 +1,5 @@
 import { getSnapshotIndexes } from "../src/domain/snapshot-indexes.js";
-import { chooseDefaultSkillIds, getRankedExcludedSkillIds, getRankedSkillIds } from "../src/domain/skill-loadout.js";
+import { getRankedExcludedSkillIds, getRankedSkillIds } from "../src/domain/skill-loadout.js";
 import { canRecommendSpirit } from "../src/domain/spirit-discovery.js";
 import { NATURES, QUICK_STATS } from "../src/domain/natures.js";
 
@@ -43,6 +43,7 @@ export function s6RankedPreset(snapshot, entry) {
 
 // Apply after ranked replacements. Keep the original cards, learnsets and older seasons intact.
 export function withS6Recommendations(snapshot, library, updates) {
+  const { learnsets } = getSnapshotIndexes(snapshot);
   const byId = new Map(library.entries.map(entry => [entry.spiritId, entry]));
   const seen = new Set();
   for (const { name, natureId, maxIvs, skills: moves } of updates.entries) {
@@ -56,9 +57,10 @@ export function withS6Recommendations(snapshot, library, updates) {
       throw new Error("S6 推荐性格或个体无效：" + name);
     }
     const legal = getRankedSkillIds(snapshot, spiritId);
+    // A missing card must never turn the picker's automatic skill choices into a recommendation.
     const four = moves?.map(rankedSkillResolver(snapshot, spiritId, legal))
-      ?? old?.skills ?? chooseDefaultSkillIds(snapshot, spiritId);
-    if (four.length !== 4 || new Set(four).size !== 4 || !four.every(id => legal.includes(id))) {
+      ?? old?.skills ?? learnsets[spiritId]?.defaultSkillIds;
+    if (four?.length !== 4 || new Set(four).size !== 4 || !four.every(id => legal.includes(id))) {
       throw new Error("S6 推荐配招无效：" + name);
     }
     const displayIvs = Object.fromEntries(QUICK_STATS.map(stat => [stat, maxIvs.includes(stat) ? 60 : 0]));

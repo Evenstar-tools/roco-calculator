@@ -233,6 +233,9 @@ it("uses the S6 training picks over cards and older presets without rewriting ei
   const examples = [
     ["彩尖猬", "adamant", ["hp", "physicalAttack", "physicalDefense"], ["力量增效", "先发制人", "重击", "复写"]],
     ["轮滑豆", "timid", ["hp", "magicalAttack", "speed"], ["棘突", "能量轮", "魔法增效", "远行"]],
+    ["光怪鹭", "smart", ["hp", "magicalAttack", "physicalDefense"], ["高能脉冲", "扫描", "分光", "折射"]],
+    ["霹雳旋风鼠", "cheerful", ["hp", "physicalAttack", "speed"], ["投石", "土壤液化", "泥浆铠甲", "地刺"]],
+    ["紫花雀", "timid", ["hp", "magicalAttack", "speed"], ["空气弹", "坏死", "以毒攻毒", "飞羽"]],
     ["雷神之子", "peaceful", ["hp", "physicalDefense", "magicalDefense"]],
     ["音速犬", "adamant", ["hp", "physicalAttack", "speed"]],
   ];
@@ -248,6 +251,12 @@ it("uses the S6 training picks over cards and older presets without rewriting ei
   expect(owner("彩尖猬").previewDefaults.natureId).toBe("cheerful");
   expect(old.find(entry => entry.spiritId === owner("雷神之子").id).natureId).toBe("grounded");
   expect(old.some(entry => entry.spiritId === owner("轮滑豆").id)).toBe(false);
+});
+
+it("does not fill missing S6 card recommendations from the general skill pool", () => {
+  const id = owner("光怪鹭").id;
+  const learnsets = runtime.learnsets.map(row => row.spiritId === id ? { ...row, defaultSkillIds: undefined } : row);
+  expect(() => buildS5PopularConfigLibrary({ ...runtime, learnsets })).toThrow(/S6 推荐配招无效：光怪鹭/);
 });
 
 it("uses reviewed S6 builds on both fresh picks and team slots, never over a personal build", () => {

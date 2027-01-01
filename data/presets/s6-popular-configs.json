@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2027-01-01T19:00:00+08:00",
+  "exportedAt": "2027-01-01T20:14:21+08:00",
   "entries": [
     {"name": "不倒奇驹", "natureId": "grounded", "maxIvs": ["hp", "physicalDefense", "magicalDefense"]},
     {"name": "七珠猪", "natureId": "peaceful", "maxIvs": ["hp", "physicalDefense", "magicalDefense"], "skills": ["玻璃珠", "巴掌", "甜心续航", "地刺"]},
@@ -10,8 +10,11 @@
     {"name": "针织哼哼", "natureId": "peaceful", "maxIvs": ["hp", "physicalAttack", "physicalDefense"]},
     {"name": "梭织团团", "natureId": "peaceful", "maxIvs": ["hp", "physicalAttack", "physicalDefense"]},
     {"name": "蜜糖砂翁", "natureId": "silent", "maxIvs": ["hp", "physicalDefense", "magicalDefense"]},
+    {"name": "光怪鹭", "natureId": "smart", "maxIvs": ["hp", "magicalAttack", "physicalDefense"]},
     {"name": "雷神之子", "natureId": "peaceful", "maxIvs": ["hp", "physicalDefense", "magicalDefense"]},
     {"name": "音速犬", "natureId": "adamant", "maxIvs": ["hp", "physicalAttack", "speed"]},
+    {"name": "霹雳旋风鼠", "natureId": "cheerful", "maxIvs": ["hp", "physicalAttack", "speed"]},
+    {"name": "紫花雀", "natureId": "timid", "maxIvs": ["hp", "magicalAttack", "speed"]},
     {"name": "抹抹擦", "natureId": "peaceful", "maxIvs": ["hp", "physicalDefense", "magicalDefense"], "skills": ["测不准原理", "挠场", "量子涨落", "引力偏转"]},
     {"name": "彩尖猬", "natureId": "adamant", "maxIvs": ["hp", "physicalAttack", "physicalDefense"], "skills": ["力量增效", "先发制人", "重击", "复写"]}
   ]
