@@ -1,4 +1,4 @@
-import { s6RankedPreset } from "./s6-ranked-presets.mjs";
+import { s6RankedPreset, withS6Recommendations } from "./s6-ranked-presets.mjs";
 import { readFileSync } from "node:fs";
 import { chooseDefaultSkillIds, getLegalSkillIds, reconcileSkillLoadout } from "../src/domain/skill-loadout.js";
 import { canRecommendSpirit } from "../src/domain/spirit-discovery.js";
@@ -23,7 +23,8 @@ export function buildS5PopularConfigLibrary(snapshot) {
     const skills = reconcileSkillLoadout({ four: entry.skills }, legal, entry.skills.length).four;
     return s6RankedPreset(snapshot, { ...entry, skills });
   });
-  return { ...base, exportedAt: additions.exportedAt, entryCount: entries.length, entries };
+  const library = { ...base, exportedAt: additions.exportedAt, entryCount: entries.length, entries };
+  return available ? withS6Recommendations(snapshot, library, readJson("../data/presets/s6-popular-configs.json")) : library;
 }
 
 export function s5PreviewPresetsPlugin({ snapshotLoader } = {}) {
