@@ -26,6 +26,18 @@ function run(args, input) {
 }
 
 describe("default CLI follows the pinned CN Web release", () => {
+  test("流火默认三连，罗卡德逐段保护，手填一段仍按一段算", () => {
+    const battle = {
+      attacker: { spirit: "长尾火鸟", skill: "流火" },
+      defender: { spirit: "罗卡德", skill: "抓挠" },
+    };
+    const args = ["explain", "--input", "-", "--direction", "forward"];
+    const { result } = run(args, battle);
+    expect(result).toMatchObject({ hitCount: 3, totalDamage: 62 });
+    expect(result.formulaSteps.find(s => s.label === "减伤、连击与最终倍率").input.hitDamages).toEqual([26, 21, 15]);
+    expect(run(args, { ...battle, forward: { hitCount: 1 } }).result).toMatchObject({ hitCount: 1, totalDamage: 26 });
+  }, 120_000);
+
   test.each([0, 1, 2, 1000])("current CN overcharge strengthens once with %s charges", (count) => {
     const explained = run(["explain", "--input", "-", "--direction", "forward"], {
       attacker: { spirit: "波普鹿", skill: { name: "过充电", context: { s5OverchargeChargeCount: count } } },
