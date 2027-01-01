@@ -56,6 +56,10 @@ export async function executeCurrentCli(argv, { cwd, projectRoot }) {
       if (typeof builders[adapter.snapshot] !== "function") throw new Error("当前国服源码没有 " + adapter.seasonId + " 入口");
       snapshotOverride = await builders[adapter.snapshot]({ root: source, previewLoader: server });
       assertCnSeason(snapshotOverride, adapter);
+      if (["calculate", "explain"].includes(invocation.command)) {
+        const { getDefaultHitCount } = await server.ssrLoadModule(path.join(source, "src/domain/skill-effects.js"));
+        environmentOverride = { ...environmentOverride, getDefaultHitCount };
+      }
     }
     const calculateOverride = await loadWebCalculator(server, source);
     const discoveryPath = path.join(source, "src/domain/spirit-discovery.js");

@@ -605,14 +605,14 @@ function compileSide(context, sideInput, field, mode) {
   };
 }
 
-function compileDirection(raw = {}, currentHp = null) {
+function compileDirection(raw = {}, currentHp = null, defaultHitCount = 1) {
   const selectedSkillIndex = raw.skill === undefined
     ? raw.selectedSkillIndex ?? 0
     : Math.max(0, Math.floor(Number(raw.skill) || 1) - 1);
   const { skill: _skill, ...rest } = raw;
   return {
     reduction: 1,
-    hitCount: 1,
+    hitCount: defaultHitCount,
     traitDamageHitCount: 1,
     starfallStacks: 0,
     finalDamageMultiplier: 1,
@@ -641,6 +641,13 @@ function compileInput(context, input) {
   const mode = input.mode === "four" ? "four" : "single";
   const attacker = compileSide(context, input.attacker, "attacker", mode);
   const defender = compileSide(context, input.defender, "defender", mode);
+  // 与网页选招一致，连击数只在未手填时采用对应版本的技能默认值。
+  function defaultHits({ side }) {
+    if (mode !== "single") return 1;
+    const entry = side.skills.single;
+    const skill = context.indexes.skills.get(entry?.skillId ?? entry);
+    return context.environmentOverride?.getDefaultHitCount?.(skill) ?? 1;
+  }
   if (input.weather !== undefined && !["none", "rain", "thunder", "sandstorm", "blizzard", "dream"].includes(input.weather)) {
     throw new CliError("INPUT_VALIDATION_FAILED", "weather 必须是 none、rain、thunder、sandstorm、blizzard 或 dream", { field: "weather" });
   }
@@ -663,8 +670,8 @@ function compileInput(context, input) {
       defender: defender.side,
     },
     directions: {
-      forward: compileDirection(input.forward ?? input.directions?.forward, input.defender.currentHp),
-      reverse: compileDirection(input.reverse ?? input.directions?.reverse, input.attacker.currentHp),
+      forward: compileDirection(input.forward ?? input.directions?.forward, input.defender.currentHp, defaultHits(attacker)),
+      reverse: compileDirection(input.reverse ?? input.directions?.reverse, input.attacker.currentHp, defaultHits(defender)),
     },
   };
   return {
