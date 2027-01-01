@@ -75,17 +75,42 @@ it("火火水水火按受击结束重置，不同槽预览互不改写；追加�
   expect(results(back).slice(0, 2).map(x => x.damageReductionMultiplier)).toEqual([0.8, 1]);
 });
 
+it("流火逐击叠保护，护盾单独乘算，零伤害不叠层", () => {
+  const state = battle("长尾火鸟", "罗卡德", [entry("流火")], [entry("力场护盾")]);
+  const seq = s => results(s)[0];
+  expect(seq(state).hitDamages).toEqual([26, 21, 15]);
+  expect(seq(use(state)).hitDamages).toEqual([10, 5, 5]);
+  const shielded = use(state, 0, "defender");
+  expect(seq(shielded).hitDamages).toEqual([10, 8, 6]);
+  expect(seq(use(shielded)).damageReductionMultiplier).toBeCloseTo(0.16);
+  state.directions.forward.reduction = 0;
+  const immune = use(state);
+  immune.directions.forward.reduction = 1;
+  expect(seq(immune).hitDamages).toEqual([26, 21, 15]);
+  state.directions.forward.reduction = 0.04;
+  expect(seq(state).hitDamages).toEqual([1, 0, 0]);
+  const partial = use(state);
+  partial.directions.forward.reduction = 1;
+  expect(seq(partial).hitDamages).toEqual([21, 15, 10]);
+});
+
 it("反向以实际伤害系别记录魔法彩铅，免伤和忽略特性不叠层", () => {
-  const state = battle("罗卡德", "彩尖猬", [], ["火", "水"].map(type =>
-    entry("先发制人", { s6PencilDamageType: type })));
+  const state = battle("罗卡德", "彩尖猬", [], [
+    ...["火", "水"].map(type => entry("先发制人", { s6PencilDamageType: type })),
+    entry("乘胜追击", { s6PencilDamageType: "火", skillUseCount: 2 }),
+  ]);
   const check = s => view(s).calculation.reverse.results.slice(0, 2).map(x => x.damageReductionMultiplier);
+  const combo = s => view(s).calculation.reverse.results[2];
   expect(check(use(state, 0, "defender"))).toEqual([0.8, 1]);
+  expect(combo(state).hitDamages).toEqual([98, 79, 59]);
+  expect(check(use(state, 2, "defender"))).toEqual([0.4, 1]);
   state.directions.reverse.reduction = 0;
   const zero = use(state, 0, "defender");
   zero.directions.reverse.reduction = 1;
   expect(check(zero)).toEqual([1, 1]);
   zero.sides.attacker.ignoreTraits = true;
-  const ignored = use(zero, 1, "defender");
+  expect(combo(zero).hitDamages).toEqual([98, 98, 98]);
+  const ignored = use(zero, 2, "defender");
   ignored.sides.attacker.ignoreTraits = false;
   expect(check(ignored)).toEqual([1, 1]);
 });
@@ -511,8 +536,13 @@ it("伏击按最终能耗自动使用两次，保留每次威力和连击，双�
   expect(view(state).calculation.forward.selectedResult.lethal).toBe(true);
   const reverse = battle("水灵", "飞天刀螂", [], [entry("球状闪电")]);
   expect(view(reverse).calculation.reverse.results[0].totalDamage).toBe(248);
-  const guard = battle("飞天刀螂", "罗卡德", [entry("球状闪电")]);
+  const guard = battle("飞天刀螂", "罗卡德", [entry("球状闪电"), entry("缠丝劲")]);
   expect(results(guard)[0].hitDamages).toEqual([49, 39]);
+  const repeated = results(guard)[1];
+  expect(repeated.casts.map(cast => cast.hitReductionMultipliers)).toEqual([[1, 0.8], [0.6, 0.4]]);
+  expect(repeated.hitReductionMultipliers).toEqual([1, 0.8, 0.6, 0.4]);
+  expect(repeated.hitDamages).toEqual(repeated.casts.flatMap(cast => cast.hitDamages));
+  expect(results(use(guard, 1))[1].damageReductionMultiplier).toBeCloseTo(0.2);
   const ice = battle("飞天刀螂", "雪灵", [entry("球状闪电"), entry("捕捉足")]);
   expect(results(ice)[0].skillCost).toBe(2);
   expect(results(ice)[0].casts).toBeUndefined();

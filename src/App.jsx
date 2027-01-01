@@ -379,13 +379,14 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const guard = resultModel?.selectedResult?.gainSources?.reduction?.find(source => source.name === "定向保护");
   const guardPercent = guard ? Math.round(-100 * guard.amount) : 0;
   const combinedReduction = resultModel?.selectedResult?.damageReductionMultiplier;
+  const changingReduction = resultModel?.selectedResult?.hitReductionMultipliers?.some(value => value !== combinedReduction);
   const activeAdvancedConditions = [
     getAppliedWeatherLabel(activeWeather, resultModel?.selectedResult),
     activeReductionPercent > 0 ? `${fieldShield ? "手动减伤" : guardPercent ? "防御减伤" : "减伤"} ${activeReductionPercent}%` : null,
     fieldShield ? `力场护盾 ${fieldShieldPercent}%` : null,
     guardPercent > 0 ? `定向保护 ${guardPercent}%` : null,
     [guardPercent, activeReductionPercent, fieldShield].filter(Boolean).length > 1 && Number.isFinite(combinedReduction)
-      ? `合计减伤 ${Math.round((1 - combinedReduction) * 10000) / 100}%` : null,
+      ? `${changingReduction ? "首段" : "合计"}减伤 ${Math.round((1 - combinedReduction) * 10000) / 100}%` : null,
     activeFinalMultiplier !== 1
       ? `最终倍率 ×${Number(activeFinalMultiplier.toFixed(4))}`
       : null,

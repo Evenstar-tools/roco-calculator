@@ -21,21 +21,46 @@ export function tigerInputs(trait) {
   return trait.name === "骑士誓言" ? bossInputs : costInputs;
 }
 
-// 仅在整次攻击结算后写入。多段仍算一次，换系首击不吃旧减伤。
+// 每段主攻结算后叠层，换系首段不吃旧减伤。预览期间只推进局部层数。
+export const guardStepPercent = 20;
 export const guardInputs = normalizeTriggerControls([{
   key: "s6GuardHits", type: "number", label: "减伤比例", min: 0, max: 4, defaultValue: 0,
-  selectOptions: [0, 1, 2, 3, 4].map(value => ({ value, label: value * 20 + "%" })),
+  selectOptions: [0, 1, 2, 3, 4].map(value => ({ value, label: value * guardStepPercent + "%" })),
 }, {
   key: "s6GuardType", type: "choice", label: "保护系别",
   options: [{ value: "", label: "未记录" }, ...ELEMENT_TYPES.map(value => ({ value, label: value + "系" }))],
 }], { source: "defenderTrait" });
 
-export function nextGuard(context, type) {
+function guardHits(context, type, trait) {
+  const { s6GuardHits, s6GuardType } = projectTraitRuntimeContext(context, trait, guardInputs);
+  return s6GuardType === type ? s6GuardHits ?? 0 : 0;
+}
+
+export function nextGuard(context, type, count = 1) {
   if (!ELEMENT_TYPES.includes(type)) return [];
   const [hits, element] = guardInputs;
-  const { s6GuardHits, s6GuardType } = projectTraitRuntimeContext(context, {}, guardInputs);
-  const previous = s6GuardType === type ? s6GuardHits : 0;
-  return [{ key: hits.id, value: Math.min(hits.max, previous + 1) }, { key: element.id, value: type }];
+  const value = Math.min(hits.max, guardHits(context, type) + count);
+  return [{ key: hits.id, value }, { key: element.id, value: type }];
+}
+
+export function guardSequence(context, traits, type, firstReduction) {
+  const trait = traits.find(t => t.name === "定向保护");
+  if (!trait || !ELEMENT_TYPES.includes(type)) return null;
+  let hits = guardHits(context, type, trait);
+  // 首段已含定向保护，只替换这一项，保留护盾和其他乘区。
+  const remaining = () => 1 - hits * guardStepPercent / 100;
+  const otherReduction = firstReduction / remaining();
+  const hitReductionMultipliers = [];
+  return {
+    hitReductionMultipliers,
+    calculate(input) {
+      const damageReductionMultiplier = otherReduction * remaining();
+      const hit = calculateDamage({ ...input, damageReductionMultiplier });
+      hitReductionMultipliers.push(damageReductionMultiplier);
+      if (hit.total > 0 && hits < guardInputs[0].max) hits++;
+      return hit;
+    },
+  };
 }
 
 export function tigerAttack(attacker, defender, context, skill, momentumPercent = 0) {

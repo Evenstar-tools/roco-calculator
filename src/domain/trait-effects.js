@@ -1,5 +1,5 @@
 import { getS6CardInputs, isPencilAttack } from "./s6-card-traits.js";
-import { guardInputs, isTigerTrait, tigerInputs } from "./s6-tiger.js";
+import { guardInputs, guardStepPercent, isTigerTrait, tigerInputs } from "./s6-tiger.js";
 import { usesS3MidseasonRules } from "./season-rules.js";
 import { getS5PreviewTraitInputs, resolveS5PreviewTraitEffect } from "./s5-preview-traits.js";
 
@@ -114,8 +114,8 @@ const automatic = (kind, effect, effectLabel, extra = {}) => ({
 const matchingRule = { 骑士誓言: "虎啸", 同调拟态: "共鸣拟态", 向心加速度: "向心力" };
 const RULES = Object.freeze({
   虎啸: automatic("power_percent", -30, "携带技能威力", { editableEffect: false }),
-  定向保护: stack("damage_reduction_percent", 20, "减伤比例", "每次减伤", {
-    role: "defender", editableEffect: false, stackKey: "s6GuardHits", max: 4,
+  定向保护: stack("damage_reduction_percent", guardStepPercent, "减伤比例", "每次减伤", {
+    role: "defender", editableEffect: false, stackKey: "s6GuardHits", max: guardInputs[0].max,
     applies: ({ context, skill }) => context.s6GuardType === (skill.damageType ?? skill.type),
   }),
   交叉步法: trigger("speed_flat", 50, "已使用两个不同的本系技能", "速度加成", {

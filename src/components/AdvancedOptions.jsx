@@ -2,6 +2,7 @@ import { useCalculatorLocale } from "../i18n/calculator-text.js";
 import { DamageSourceTable } from "./DamageSourceTable.jsx";
 import { displayLevelCoefficient, displayNumber } from "./formula-format.js";
 import { isTigerTrait } from "../domain/s6-tiger.js";
+import { variableHitGroups } from "../domain/result-presentation.js";
 import { snapToInteger } from "../domain/damage.js";
 import { gainLabels, gainTermLabel, sourceLabel } from "../domain/gain-provenance.js";
 import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
@@ -414,10 +415,11 @@ export function FormulaAudit({ result, bySource = false }) {
     step.input?.hitFormula);
   const counter = stepByLabel(firstCast, "引力偏转 · 星陨魔伤");
   const sequence = firstCast.choiceTraitSequence;
+  const hitGroups = variableHitGroups(firstCast);
   const tiger = firstCast.traitSettlements?.find(isTigerTrait);
   const otherTraitDamage = total.traitDamage - (tiger?.damage ?? 0);
   // 只合并能与记录逐段对齐的伤害。变攻连击和特殊真伤保留原有结算说明。
-  const showTable = bySource && !sequence && !otherTraitDamage && (!tiger || tiger.hitFormula) &&
+  const showTable = bySource && !hitGroups && !sequence && !otherTraitDamage && (!tiger || tiger.hitFormula) &&
     (counter ? phantomSteps.length > 0 :
       Number.isFinite(numerator.afterRound) && Number.isFinite(firstCast.mainDamage) &&
       firstCast.hitDamages?.every(value => value === total.oneHitAfterFinal)) &&
@@ -530,7 +532,9 @@ export function FormulaAudit({ result, bySource = false }) {
       {showTable ? <DamageSourceTable result={firstCast} audit={audit} steps={phantomSteps}
         expanded={expandPower} counter={counter} casts={casts} /> : <>
       <HitFormula
-        title={tiger || phantomSteps.length ? "本招每段" : "每段伤害"}
+        title={hitGroups ? "首段伤害" : tiger || phantomSteps.length ? "本招每段" : "每段伤害"}
+        finalMultiplier={hitGroups ? total.finalMultiplier : 1}
+        result={hitGroups ? total.oneHitAfterFinal : oneHit.afterFloor}
         attackLabel={gainTermLabel(audit.attackLabel, gains.attack, "层")}
         defenseLabel={gainTermLabel(audit.defenseLabel, gains.defense, "层")}
         reductionLabel={gainLabels(gains.reduction)}
@@ -542,6 +546,12 @@ export function FormulaAudit({ result, bySource = false }) {
       {tiger && <TigerFormula strike={tiger} />}
 
       {!redundantTotal && <FormulaRow title={tc(casts ? "首次伤害" : "总伤害")} tone="total">
+        {hitGroups ? hitGroups.map(({ label, value }, index) => (
+          <span key={label} className="formula-audit__term">
+            {index > 0 && <Operator>+</Operator>}
+            <AuditChip label={label} tone="total" value={value} />
+          </span>
+        )) : <>
         <AuditChip label={tiger || phantomSteps.length ? (total.hitCount > 1 ? "本招每段" : "本招") : "每段"} tone="total" value={displayNumber(oneHit.afterFloor)} />
         {Number(total.finalMultiplier) !== 1 ? (
           <>
@@ -558,6 +568,7 @@ export function FormulaAudit({ result, bySource = false }) {
             <AuditChip label={gainTermLabel(gainTermLabel("段数", gains.hits), (gains.hitPercent ?? []).map((source) => ({ ...source, amount: source.amount * 100 })), "%")} tone="total" value={total.hitCount} />
           </>
         ) : null}
+        </>}
         {total.additionalDamage > 0 ? (
           <>
             <Operator>+</Operator>

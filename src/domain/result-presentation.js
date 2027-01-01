@@ -1,5 +1,28 @@
 const STATUS_LABELS = { burn: "灼烧", poison: "中毒", parasitism: "寄生", electrified: "引电" };
 
+// 只合并相邻且同倍率、同伤害的段。不能把首段取整后的数再乘连击数。
+export function variableHitGroups(result) {
+  const hits = result?.hitDamages;
+  if (!hits || hits.length < 2) return null;
+  const rates = result.hitReductionMultipliers;
+  const groups = [];
+  for (const [index, damage] of hits.entries()) {
+    const rate = rates?.[index];
+    const last = groups.at(-1);
+    if (last && damage === last.damage && rate === last.rate) {
+      last.count++;
+    } else {
+      groups.push({ start: index + 1, count: 1, damage, rate });
+    }
+  }
+  if (groups.length < 2) return null;
+  return groups.map(({ start, count, damage, rate }) => {
+    const range = count === 1 ? start : `${start}–${start + count - 1}`;
+    const reduction = rate < 1 ? ` · 减伤${Math.round((1 - rate) * 10000) / 100}%` : "";
+    return { label: `第${range}段${reduction}`, value: count === 1 ? damage : `${damage} × ${count}` };
+  });
+}
+
 export function compactStatusSummary(settlement) {
   if (!settlement || settlement.skipped) return null;
   const breakdown = (settlement.breakdown ?? [])

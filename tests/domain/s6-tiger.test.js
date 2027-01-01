@@ -13,6 +13,7 @@ const snapshot = {
     { id: "ice", fullName: "测试冰系", types: ["冰"], traitName: "虎啸", introducedSeason: "S6", raceStats },
     { id: "dragon", fullName: "测试龙系", types: ["龙"], traitName: "定向保护", introducedSeason: "S6", raceStats },
     { id: "boss", fullName: "测试首领", types: ["冰"], traitName: "骑士誓言", introducedSeason: "S6", raceStats },
+    { id: "baron", fullName: "测试男爵", types: ["冰"], traitName: "贪得无厌", raceStats },
   ],
   skills: [
     { id: "fire", name: "火物伤", type: "火", category: "physical", cost: 1, basePower: 100 },
@@ -125,16 +126,21 @@ it("能耗缺失不当零；可手动指定敌方总能耗，零耗不追伤", (
   expect(results(state)[0].traitDamage).toBe(0);
 });
 
-it("定向保护只减同系，连击只记一次，最高 80%，换系首招重计", () => {
+it("定向保护逐段叠加，续招从上次层数开始，换系首段重计，最高 80%", () => {
   let state = battle();
   state.sides.attacker.ignoreTraits = true;
   state.sides.attacker.skills.four[0] = { skillId: "fire", overrides: { hitCount: 3 } };
-  for (const prior of [0, 1, 2, 3, 4, 4]) {
+  for (const prior of [0, 3, 4]) {
     const [fire, water] = results(state);
-    const multiplier = 1 - prior * 20 / 100;
-    const damage = calculateDamage({ attackerStat: 200, defenderDefense: 100, displayedPower: 50, hitCount: 3,
-      damageReductionMultiplier: multiplier }).total;
-    expect(fire.mainDamage).toBe(damage);
+    const reductions = [0, 1, 2].map(i => 1 - Math.min(4, prior + i) * 20 / 100);
+    const hits = reductions.map(damageReductionMultiplier => calculateDamage({
+      attackerStat: 200, defenderDefense: 100, displayedPower: 50, damageReductionMultiplier,
+    }).total);
+    expect(fire.hitDamages).toEqual(hits);
+    expect(fire.mainDamage).toBe(hits.reduce((a, b) => a + b));
+    expect(fire.hitReductionMultipliers).toEqual(reductions);
+    expect(fire.formulaSteps.find(step => step.label === "减伤、连击与最终倍率").input)
+      .toMatchObject({ hitDamages: hits, hitReductionMultipliers: reductions });
     expect(water.damageReductionMultiplier).toBe(1);
     state = use(state, 0);
   }
@@ -143,7 +149,17 @@ it("定向保护只减同系，连击只记一次，最高 80%，换系首招重
   state = use(state, 3);
   expect(results(state)[1].damageReductionMultiplier).toBe(0.8);
   state = use(state, 0);
-  expect(results(state).slice(0, 2).map(r => r.damageReductionMultiplier)).toEqual([0.8, 1]);
+  expect(results(state).slice(0, 2).map(r => r.damageReductionMultiplier)).toEqual([0.4, 1]);
+});
+
+it("男爵吸血溢出和定向保护同场，前一段的增攻与减伤都作用于下一段", () => {
+  const state = battle();
+  state.sides.attacker.spiritId = "baron";
+  state.sides.attacker.skills.four[0] = { skillId: "fire", overrides: { hitCount: 3 } };
+  const [fire] = results(state);
+  expect(fire.hitDamages).toEqual([90, 79, 70]);
+  expect(fire.postAttackEffects.attackLevelStageAdd).toBe(4);
+  expect(results(use(state, 0))[0].damageReductionMultiplier).toBeCloseTo(0.4);
 });
 
 it("定向保护按主招和冰系虎啸各自判定，与防御减伤叠乘，手动可清零", () => {
@@ -171,6 +187,7 @@ it("定向保护按主招和冰系虎啸各自判定，与防御减伤叠乘，�
 
 it("星陨和重组单独吃幻系保护，附伤不会改写主招系别", () => {
   const state = battle();
+  state.sides.attacker.skills.four[0] = { skillId: "fire", overrides: { hitCount: 3 } };
   state.marks.attacker.positive = { id: "reassembly", stacks: 2 };
   state.marks.defender.negative = { id: "starfall", stacks: 5 };
   const [guard, element] = getTraitEffectInputs({ name: "定向保护" }, "defender");
@@ -181,6 +198,6 @@ it("星陨和重组单独吃幻系保护，附伤不会改写主招系别", () =
   expect(guarded.additionalDamage).toBeLessThan(base.additionalDamage);
   expect(guarded.reassemblyDamage).toBeLessThan(base.reassemblyDamage);
   const after = use(state, 0);
-  expect(after.directions.forward.context).toMatchObject({ [guard.id]: 1, [element.id]: "火" });
+  expect(after.directions.forward.context).toMatchObject({ [guard.id]: 3, [element.id]: "火" });
   expect(results(after)[0].additionalDamage).toBe(base.additionalDamage);
 });

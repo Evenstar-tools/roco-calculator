@@ -294,7 +294,8 @@ export function afterS6Action(state, { snapshot, calculation, side, skill, conte
   if (turn.tailwind) next = change(next, side, { tailwind: false });
   if (isAttack && opposed.includes("定向保护") && result?.mainDamage > 0) {
     const direction = outgoing(side);
-    for (const guard of nextGuard(state.directions[direction].context, result.typeLabel ?? skill.type)) {
+    const hits = result.hitDamages?.filter(amount => amount > 0).length ?? 1;
+    for (const guard of nextGuard(state.directions[direction].context, result.typeLabel ?? skill.type, hits)) {
       next = updateMirroredTraitContext(next, { direction, ...guard }).state;
     }
   }

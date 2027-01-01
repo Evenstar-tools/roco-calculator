@@ -223,6 +223,9 @@ function calculatePass(snapshot, battleInput, allowRepeats) {
         return {
           ...mergeSkillUses(casts, target, currentHp),
           hitDamages: casts.flatMap(use => use.hitDamages ?? []),
+          ...(casts.some(use => use.hitReductionMultipliers) ? {
+            hitReductionMultipliers: casts.flatMap(use => use.hitReductionMultipliers ?? [use.damageReductionMultiplier]),
+          } : {}),
           casts, castLabel: extra.label,
         };
       });

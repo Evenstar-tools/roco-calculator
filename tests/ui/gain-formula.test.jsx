@@ -3,6 +3,21 @@ import { expect, test } from "vitest";
 import { FormulaAudit, buildFormulaAudit } from "../../src/components/AdvancedOptions.jsx";
 import { displayedSkillPower } from "../../src/components/SingleSkillEditor.jsx";
 
+test("逐段减伤显示实际各段，满层后只合并等伤害的相邻段", () => {
+  const result = {
+    status: "exact", skillName: "流火", mainDamage: 20, totalDamage: 20,
+    hitDamages: [10, 5, 5], hitReductionMultipliers: [0.4, 0.2, 0.2],
+    formulaSteps: [
+      { label: "等级系数与攻防比", input: { damageReductionMultiplier: 0.4 }, after: 10 },
+      { label: "减伤、连击与最终倍率", input: { hitCount: 3, oneHitAfterFinal: 10 } },
+    ],
+  };
+  const { container } = render(<FormulaAudit result={result} bySource />);
+  expect(screen.getByText("首段伤害")).toBeVisible();
+  expect(container).toHaveTextContent("第1段 · 减伤60%10+第2–3段 · 减伤80%5 × 2=结果20");
+  expect(screen.queryByText("段数")).toBeNull();
+});
+
 test("威力和魔攻原位标来源，去掉公式顶部的使用摘要", () => {
   const source = { kind: "skill", id: "coax", name: "撒娇", count: 1, amount: 10 };
   const result = { status: "exact", skillName: "折射", totalDamage: 100, staticPower: 60,

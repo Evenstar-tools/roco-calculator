@@ -1,7 +1,7 @@
 import { flashFor, s6BlockedReason, s6CostReduction, s6GateIssue, s6LinkedConditions, s6TrackedCost } from "../s6-turn.js";
 import { resolveS6DamageType, resolveS6Memory, s6SlotCost } from "../s6-card-traits.js";
 import { poisonCastReady, venomFeathers } from "../s6-poison.js";
-import { tigerAttack, tigerStrike } from "../s6-tiger.js";
+import { guardSequence, tigerAttack, tigerStrike } from "../s6-tiger.js";
 import {
   resolveBaronGreed,
   resolveBaronGreedHitSequence,
@@ -1094,7 +1094,7 @@ export function calculateSkillResult({
       0,
       finiteNumber(powerResolution.finalDamageMultiplier) ?? 1,
     );
-  const baseMainDamage = calculateDamage({
+  const mainInput = {
     attackerStat: mainAttackerStat,
     displayedPower: calculationPower,
     defenderDefense: mainDefenderDefense,
@@ -1102,7 +1102,9 @@ export function calculateSkillResult({
     hitCount,
     finalDamageMultiplier,
     level,
-  });
+  };
+  const guard = hitCount > 1 && guardSequence(context, defender.traits, damageType.type, damageReductionMultiplier);
+  const calculateHit = guard?.calculate ?? calculateDamage;
   const hitArithmetic = [];
   const baronGreedSequence = hitCount > 1
     ? resolveBaronGreedHitSequence({
@@ -1149,7 +1151,7 @@ export function calculateSkillResult({
               : calculationPower *
                 sequentialLevelMultiplier /
                 Math.max(Number.EPSILON, attackDefenseLevelMultiplier);
-          const arithmetic = calculateDamage({
+          const arithmetic = calculateHit({
             attackerStat: sequentialAttackerStat,
             displayedPower: sequentialPower,
             defenderDefense: mainDefenderDefense,
@@ -1170,13 +1172,19 @@ export function calculateSkillResult({
     : null;
   const hasSequentialBaronSettlement =
     baronGreedSequence?.hitDamages?.length === hitCount;
-  const mainDamage = hasSequentialBaronSettlement
+  if (guard && !hasSequentialBaronSettlement) {
+    for (let i = 0; i < hitCount; i++) hitArithmetic.push(calculateHit({ ...mainInput, hitCount: 1 }));
+  }
+  const mainDamage = hitArithmetic.length
     ? {
         ...hitArithmetic[0],
-        multiHit: baronGreedSequence.totalDamage,
-        total: baronGreedSequence.totalDamage,
+        multiHit: hitArithmetic.reduce((sum, hit) => sum + hit.oneHit, 0),
+        total: hitArithmetic.reduce((sum, hit) => sum + hit.total, 0),
       }
-    : baseMainDamage;
+    : calculateDamage(mainInput);
+  const hitDamages = hitArithmetic.length
+    ? hitArithmetic.map(hit => hit.total)
+    : Array(normalizeDamageHitCount(hitCount)).fill(mainDamage.finalOneHit);
   const targetNegativeMark = normalizeMarkSlot(
     targetMarks?.negative,
     "negative",
@@ -1580,6 +1588,7 @@ export function calculateSkillResult({
         hitCount: normalizeDamageHitCount(hitCount),
         finalDamageMultiplier,
         oneHitAfterFinal: mainDamage.finalOneHit,
+        ...(guard ? { hitDamages, hitReductionMultipliers: guard.hitReductionMultipliers } : {}),
       },
       mainDamage.oneHit,
       mainDamage.total,
@@ -1875,12 +1884,8 @@ export function calculateSkillResult({
     effectivePower: panelPower,
     automaticHitCountAdd,
     hitCount: normalizeDamageHitCount(hitCount),
-    hitDamages: hasSequentialBaronSettlement
-      ? baronGreed.hitDamages
-      : Array.from(
-          { length: normalizeDamageHitCount(hitCount) },
-          () => mainDamage.finalOneHit,
-        ),
+    hitDamages,
+    ...(guard ? { hitReductionMultipliers: guard.hitReductionMultipliers } : {}),
     totalDamage,
     mainDamage: mainDamage.total,
     damageReductionMultiplier,
