@@ -227,6 +227,29 @@ it("defaults 幻晶龙炎 to a defensive build for fresh picks and keeps persona
     .toMatchObject({ nature: "timid", displayIvs: personalIvs });
 });
 
+it("uses the S6 training picks over cards and older presets without rewriting either source", () => {
+  const library = buildS5PopularConfigLibrary(runtime);
+  const old = buildS5PopularConfigLibrary().entries;
+  const examples = [
+    ["彩尖猬", "adamant", ["hp", "physicalAttack", "physicalDefense"], ["力量增效", "先发制人", "重击", "复写"]],
+    ["轮滑豆", "timid", ["hp", "magicalAttack", "speed"], ["棘突", "能量轮", "魔法增效", "远行"]],
+    ["雷神之子", "peaceful", ["hp", "physicalDefense", "magicalDefense"]],
+    ["音速犬", "adamant", ["hp", "physicalAttack", "speed"]],
+  ];
+  for (const [name, natureId, stats, moves] of examples) {
+    const spiritId = owner(name).id;
+    const expected = moves?.map(title => skill(title).id) ?? old.find(row => row.spiritId === spiritId).skills;
+    const rows = library.entries.filter(row => row.spiritId === spiritId);
+    expect(rows, name).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ natureId, skills: expected });
+    const selected = Object.keys(rows[0].displayIvs).filter(key => rows[0].displayIvs[key] === 60);
+    expect(new Set(selected), name).toEqual(new Set(stats));
+  }
+  expect(owner("彩尖猬").previewDefaults.natureId).toBe("cheerful");
+  expect(old.find(entry => entry.spiritId === owner("雷神之子").id).natureId).toBe("grounded");
+  expect(old.some(entry => entry.spiritId === owner("轮滑豆").id)).toBe(false);
+});
+
 it("uses reviewed S6 builds on both fresh picks and team slots, never over a personal build", () => {
   const initialState = createInitialState(runtime);
   const presets = buildS5PopularConfigLibrary(runtime).entries;
