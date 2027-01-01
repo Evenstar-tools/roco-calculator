@@ -537,7 +537,7 @@ export function FormulaAudit({ result, bySource = false }) {
         result={hitGroups ? total.oneHitAfterFinal : oneHit.afterFloor}
         attackLabel={gainTermLabel(audit.attackLabel, gains.attack, "层")}
         defenseLabel={gainTermLabel(audit.defenseLabel, gains.defense, "层")}
-        reductionLabel={gainLabels(gains.reduction)}
+        reductionLabel={gains.reduction?.some(g => g.name === "定向保护") ? "承伤倍率" : gainLabels(gains.reduction)}
         attack={numerator.attack} power={numerator.power}
         coefficient={numerator.coefficient} level={numerator.level} numerator={numerator.afterRound}
         defense={oneHit.defense} reduction={oneHit.reduction} oneHit={oneHit.afterFloor}

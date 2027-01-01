@@ -81,7 +81,8 @@ export function DamageSourceTable({ result, audit, steps, expanded, counter, cas
   const labels = {
     attack: gainTermLabel(audit.attackLabel, gains.attack, "层"),
     defense: gainTermLabel(audit.defenseLabel, gains.defense, "层"),
-    reduction: gainLabels(gains.reduction), final: gainLabels(gains.final),
+    reduction: gains.reduction?.some(g => g.name === "定向保护") ? "实际承伤" : gainLabels(gains.reduction),
+    final: gainLabels(gains.final),
   };
   const parts = counter ? [] : [result.mainDamage];
   parts.push(...steps.map(step => step.after));

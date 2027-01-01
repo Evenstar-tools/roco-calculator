@@ -218,6 +218,7 @@ function skillOutcome(result, index) {
 
 export function ResultRail({
   hasCustomRaceStats = false,
+  changingGuard = false,
   activeAdvancedConditions = [],
   onBloodlineResultFocus,
   onAdvancedOptionsOpen,
@@ -246,7 +247,7 @@ export function ResultRail({
       : `剩余 ${presentation.remainingHp} HP`
     : primary.reason ?? (primary.status === "unsupported" ? "该规则暂未验证" : "需要更多输入");
   // 重组只作用于下一次攻击。多次施放和出招后改面板的结果也不宜当作固定单次伤害外推。
-  const canRepeat = !primary.reassemblyDamage &&
+  const canRepeat = !changingGuard && !primary.reassemblyDamage &&
     !usedReassembly(primary) &&
     !primary.postAttackEffects && !primary.choiceTraitSequence && !(primary.casts?.length > 1);
   const koHits =

@@ -380,6 +380,8 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
   const guardPercent = guard ? Math.round(-100 * guard.amount) : 0;
   const combinedReduction = resultModel?.selectedResult?.damageReductionMultiplier;
   const changingReduction = resultModel?.selectedResult?.hitReductionMultipliers?.some(value => value !== combinedReduction);
+  const guarded = (activeAttackSideKey === "attacker" ? defenderTraits : attackerTraits)
+    .some(trait => trait.name === "定向保护");
   const activeAdvancedConditions = [
     getAppliedWeatherLabel(activeWeather, resultModel?.selectedResult),
     activeReductionPercent > 0 ? `${fieldShield ? "手动减伤" : guardPercent ? "防御减伤" : "减伤"} ${activeReductionPercent}%` : null,
@@ -2967,6 +2969,7 @@ function CalculatorWorkspace({ snapshot, initialWorkspace, onOpenDeer, onOpenGlo
               onOpenComparison={damageComparisonEnabled ? openDamageComparison : undefined}
               onOpenStarfall={starfallEntryEnabled ? openStarfallThreshold : undefined}
               activeAdvancedConditions={activeAdvancedConditions}
+              changingGuard={guarded && (guardPercent < 80 || Boolean(fieldShield))}
               onBloodlineResultFocus={() =>
                 updateDirection({ selectedDamageSource: "bloodline" })
               }

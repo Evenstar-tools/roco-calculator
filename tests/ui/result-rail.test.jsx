@@ -33,7 +33,7 @@ const result = {
 };
 
 test("击倒次数只按可重复的单次伤害推算，不重复计算重组", () => {
-  const view = (bonus) => <ResultRail result={{ ...result, defenderHp: 200, selectedResult: {
+  const view = (bonus, changingGuard = false) => <ResultRail changingGuard={changingGuard} result={{ ...result, defenderHp: 200, selectedResult: {
     ...result.selectedResult, totalDamage: 73 + bonus, hpPercent: (73 + bonus) / 4.34,
     reassemblyDamage: bonus,
   } }} />;
@@ -42,6 +42,9 @@ test("击倒次数只按可重复的单次伤害推算，不重复计算重组",
   expect(container.querySelector(".result-rail__ko-hint")).toBeNull();
   rerender(view(0));
   expect(container.querySelector(".result-rail__ko-hint")).toHaveTextContent("3 次可击倒");
+  rerender(view(0, true));
+  expect(container.querySelector(".result-rail__lethal")).toHaveTextContent("剩余 127 HP");
+  expect(container.querySelector(".result-rail__ko-hint")).toBeNull();
 });
 
 test("虎啸标记为合计伤害，区分本招与每次附伤，只有相同的附伤才折叠次数", () => {
