@@ -1,12 +1,21 @@
 import { getSnapshotIndexes } from "../src/domain/snapshot-indexes.js";
-import { getRankedExcludedSkillIds, getRankedSkillIds } from "../src/domain/skill-loadout.js";
+import { chooseDefaultSkillIds, getRankedExcludedSkillIds, getRankedSkillIds } from "../src/domain/skill-loadout.js";
 import { canRecommendSpirit } from "../src/domain/spirit-discovery.js";
-import { QUICK_STATS } from "../src/domain/natures.js";
+import { NATURES, QUICK_STATS } from "../src/domain/natures.js";
 
 const replacements = new Map([
   ["先发制人", "全力撞击"], ["润泽", "落雨"], ["幽灵爆发", "虹光冲击"],
   ["火焰切割", "光之矛"], ["纤维化", "防御"],
 ]);
+
+function rankedSkillResolver(snapshot, spiritId, legal) {
+  const { spirits, skills } = getSnapshotIndexes(snapshot);
+  return name => {
+    const ids = legal.filter(id => skills[id]?.name === name);
+    if (ids.length !== 1) throw new Error(spirits[spiritId].fullName + " 排位推荐技能不可用或不唯一：" + name);
+    return ids[0];
+  };
+}
 
 // Only system recommendations use these substitutions. Keep the full learnset for manual picks.
 export function s6RankedPreset(snapshot, entry) {
@@ -16,12 +25,7 @@ export function s6RankedPreset(snapshot, entry) {
   const banned = getRankedExcludedSkillIds(snapshot, entry.spiritId);
   if (!entry.skills.some(id => banned.has(id))) return entry;
 
-  const legal = getRankedSkillIds(snapshot, owner.id);
-  const resolve = name => {
-    const ids = legal.filter(id => skills[id]?.name === name);
-    if (ids.length !== 1) throw new Error(owner.fullName + " 排位推荐技能不可用或不唯一：" + name);
-    return ids[0];
-  };
+  const resolve = rankedSkillResolver(snapshot, owner.id, getRankedSkillIds(snapshot, owner.id));
   if (["恶魔狼", "恶魔狼王"].includes(owner.fullName)) {
     return { ...entry, natureId: "adamant", skills: ["火焰切割", "蝙蝠", "全力撞击", "吞噬"].map(resolve) };
   }
@@ -35,6 +39,32 @@ export function s6RankedPreset(snapshot, entry) {
   const selected = revised.filter(Boolean);
   if (new Set(selected).size !== selected.length) throw new Error(owner.fullName + " 排位推荐技能重复");
   return { ...entry, skills: revised };
+}
+
+// Apply after ranked replacements. Keep the original cards, learnsets and older seasons intact.
+export function withS6Recommendations(snapshot, library, updates) {
+  const byId = new Map(library.entries.map(entry => [entry.spiritId, entry]));
+  const seen = new Set();
+  for (const { name, natureId, maxIvs, skills: moves } of updates.entries) {
+    const matches = snapshot.spirits.filter(row => row.fullName === name && canRecommendSpirit(row));
+    if (matches.length !== 1 || seen.has(name)) throw new Error("S6 推荐形态缺失或重复：" + name);
+    seen.add(name);
+    const spiritId = matches[0].id;
+    const old = byId.get(spiritId);
+    if (!NATURES.some(nature => nature.id === natureId) || maxIvs.length !== 3 ||
+        new Set(maxIvs).size !== 3 || !maxIvs.every(stat => QUICK_STATS.includes(stat))) {
+      throw new Error("S6 推荐性格或个体无效：" + name);
+    }
+    const legal = getRankedSkillIds(snapshot, spiritId);
+    const four = moves?.map(rankedSkillResolver(snapshot, spiritId, legal))
+      ?? old?.skills ?? chooseDefaultSkillIds(snapshot, spiritId);
+    if (four.length !== 4 || new Set(four).size !== 4 || !four.every(id => legal.includes(id))) {
+      throw new Error("S6 推荐配招无效：" + name);
+    }
+    const displayIvs = Object.fromEntries(QUICK_STATS.map(stat => [stat, maxIvs.includes(stat) ? 60 : 0]));
+    byId.set(spiritId, { ...old, spiritId, natureId, displayIvs, skills: four, traitValues: old?.traitValues ?? {} });
+  }
+  return { ...library, entries: [...byId.values()], entryCount: byId.size, exportedAt: updates.exportedAt };
 }
 
 // An alternate look may borrow a build only if the mechanics agree and the
