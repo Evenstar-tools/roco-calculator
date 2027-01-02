@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { compactPng } from "./compact-weapp-png.mjs";
-import { compactWxPalette, nativeButtonTiming, stationarySheets } from "./weapp-feedback.mjs";
+import { compactWxPalette, nativeButtonBorder, nativeButtonTiming, stationarySheets } from "./weapp-feedback.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptRoot, "..", "..");
@@ -43,7 +43,7 @@ for (const file of walkFiles(distRoot)) {
       styles = original.replace(/(\.sq (?:\.sq-footer )?)\.h5-button\b/g, "$1button");
     } else if (file === path.join(distRoot, "pages", "index", "index.wxss")) {
       const conditions = fs.readFileSync(path.join(miniappRoot, "config", "weapp-conditions.css"), "utf8");
-      styles = stationarySheets(original, conditions);
+      styles = nativeButtonBorder(stationarySheets(original, conditions));
     }
     // Keep the tiny app.wxss import manifest intact. common.wxss still needs
     // the same palette names as every page that imports it.

@@ -213,7 +213,7 @@ export default function BattleWorkspace({
   const [comparisonPreferences, setComparisonPreferences] = useState(null);
   const [comparisonUndo, setComparisonUndo] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null);
-  const [swapping, setSwapping] = useState(false);
+  const [skillDraft, setSkillDraft] = useState(null);
   const [openRail, setOpenRail] = useState(null);
   const stagesOpen = openRail === "stages";
   const quickOpen = openRail === "quick";
@@ -253,6 +253,7 @@ export default function BattleWorkspace({
   const combatSides = withS6BossSkills(snapshot, state).sides;
   const activeConfiguration = combatSides[activeSide];
   const activeDirectionState = state.directions[direction];
+  const editingSkills = skillDraft?.base === state && skillDraft.direction === direction && !activeLayer;
   const activeSelectedEntry = selectedSlot(
     activeConfiguration,
     activeDirectionState,
@@ -407,6 +408,8 @@ export default function BattleWorkspace({
     );
     return {
       calculation: calculations[panelDirection],
+      edit: editingSkills && panelDirection === direction,
+      slots: editingSkills && panelDirection === direction ? skillDraft.four : configuration.skills.four,
       choices: getSkillChoices(snapshot, configuration.spiritId),
       configuration,
       direction: panelDirection,
@@ -706,42 +709,76 @@ export default function BattleWorkspace({
     dispatchWithUndo({ type: "state/replace", value: { ...focused, activeDirection } }, undo);
   }
 
-  // Transfer the whole slot (including overrides) and keep the same skill selected.
-  // One replacement keeps the transition atomic and one undo restores both positions.
-  function swapSlots(to) {
-    setSwapping(false);
-    const current = store.getState();
-    const side = current.sides[activeSide];
-    const selected = current.directions[direction];
-    const from = selected.selectedSkillIndex;
-    const four = [...side.skills.four];
-    const slots = withS6BossSkills(snapshot, current).sides[activeSide].skills.four;
-    if (slots[from]?.fixedSlotSource || slots[to]?.fixedSlotSource) return;
-    if (current.mode !== "four" || from === to || !four[from] || to < 0 || to >= four.length) return;
-    clearReplacedSkillAction(activeSide, "four", from, four[from], four[to]);
-    clearReplacedSkillAction(activeSide, "four", to, four[to], four[from]);
-    [four[from], four[to]] = [four[to], four[from]];
+  function startSkillEdit() {
+    const four = activeConfiguration.skills.four;
+    setSkillDraft({ base: state, direction, four, origins: four.map((_, i) => i),
+      selected: activeDirectionState.selectedSkillIndex });
+  }
+
+  // Track the source slot, since duplicate skills can have different counters and overrides.
+  function editSlot(index, value, from) {
+    setSkillDraft(draft => {
+      if (draft?.base !== state || draft.four[index]?.fixedSlotSource) return draft;
+      const four = [...draft.four];
+      const origins = [...draft.origins];
+      let selected = draft.selected;
+      if (from == null) {
+        if (getSkill(snapshot, four[index])?.id === value) return draft;
+        four[index] = value;
+        origins[index] = null;
+        selected = index;
+      } else {
+        if (from === index || four[from]?.fixedSlotSource) return draft;
+        [four[index], four[from]] = [four[from], four[index]];
+        [origins[index], origins[from]] = [origins[from], origins[index]];
+        if (selected === from) selected = index;
+        else if (selected === index) selected = from;
+      }
+      return { ...draft, four, origins, selected };
+    });
+  }
+
+  function finishSkillEdit() {
+    setSkillDraft(null);
+    if (!editingSkills || skillDraft.base !== store.getState()) return;
+    const side = state.sides[activeSide];
+    // A forced boss skill only exists in battle. Keep the saved skill underneath it.
+    const four = skillDraft.four.map((v, i) => v?.fixedSlotSource ? side.skills.four[i] : v);
+    if (four.every((v, i) => v === side.skills.four[i])) return;
+    four.forEach((v, i) => clearReplacedSkillAction(activeSide, "four", i, side.skills.four[i], v));
+    const context = { ...activeDirectionState.context };
+    for (const key of ["negativeStatusUseCountsBySlot", "negativeStatusRepeatSkillsBySlot"]) {
+      const previous = context[key];
+      if (!previous) continue;
+      const next = { ...previous };
+      skillDraft.origins.forEach((origin, i) => {
+        if (origin == null || previous[origin + 1] == null) delete next[i + 1];
+        else next[i + 1] = previous[origin + 1];
+      });
+      context[key] = next;
+    }
     dispatchWithUndo({
       type: "state/replace",
       value: {
-        ...current,
-        sides: { ...current.sides, [activeSide]: { ...side, skills: { ...side.skills, four } } },
-        directions: { ...current.directions, [direction]: { ...selected, selectedSkillIndex: to } },
+        ...state,
+        sides: { ...state.sides, [activeSide]: { ...side, skills: { ...side.skills, four } } },
+        directions: { ...state.directions, [direction]: { ...activeDirectionState, context,
+          selectedSkillIndex: skillDraft.selected, selectedDamageSource: "skill" } },
       },
-    }, { label: "排序" });
+    }, { label: "编辑" });
   }
 
-  useEffect(() => setSwapping(false), [direction, state, activeLayer]);
+  useEffect(() => setSkillDraft(null), [direction, state, activeLayer]);
   const leftLevel = homeLevelControl("attacker");
   const rightLevel = homeLevelControl("defender");
   const levelRow = Boolean(leftLevel || rightLevel);
   const formRow = showsMoeTrait(state.sides.attacker, attacker) || showsMoeTrait(state.sides.defender, defender);
   useEffect(() => {
-    if (compactDemo && (openRail || levelRow || formRow) && state.mode === "four") {
+    if (compactDemo && (openRail || levelRow || formRow || editingSkills) && state.mode === "four") {
       return revealAboveResultBar(Taro, stageScroll);
     }
     stageScroll.current = null;
-  }, [compactDemo, openRail, direction, state.mode, levelRow, formRow, swapping]);
+  }, [compactDemo, openRail, direction, state.mode, levelRow, formRow, editingSkills]);
 
   function toggleRail(section) {
     const change = () => setOpenRail(openRail === section ? null : section);
@@ -1459,15 +1496,21 @@ export default function BattleWorkspace({
             </Button>
           ) : null}
 
-          <View className="workspace-section workspace-section--skills">
-            <View aria-label="技能操作" className="skills-toolbar">
+          {editingSkills && <View aria-hidden="true" className="se-mask" />}
+          <View className={"workspace-section workspace-section--skills" + (editingSkills ? " se-active" : "")}>
+            {editingSkills ? (
+              <View aria-label="编辑技能" className="skills-toolbar se-actions">
+                <Button className="slot-exchange" hoverClass="button-hover" onClick={() => setSkillDraft(null)}>取消</Button>
+                <Text>点选换招 · 拖动换位</Text>
+                <Button className="slot-exchange se-done" hoverClass="button-hover" onClick={finishSkillEdit}>完成</Button>
+              </View>
+            ) : <View aria-label="技能操作" className="skills-toolbar">
               <ModeSwitch
                 onChange={(value) => value !== state.mode && store.dispatch({ type: "mode/set", value })}
                 value={state.mode}
               />
-              {state.mode === "four" && selectedSkill && !activeSelectedEntry?.fixedSlotSource ? (
-                <Button className="slot-exchange" aria-pressed={swapping} hoverClass="button-hover"
-                  onClick={() => setSwapping((value) => !value)}>{swapping ? "取消" : "技能排序"}</Button>
+              {state.mode === "four" && activeConfiguration.spiritId ? (
+                <Button className="slot-exchange" hoverClass="button-hover" onClick={startSkillEdit}>编辑技能</Button>
               ) : null}
               {teamAnalysisEnabled || quickUndoEnabled ? (
                 <View aria-label="技能辅助操作" className="skills-toolbar__actions">
@@ -1503,7 +1546,7 @@ export default function BattleWorkspace({
                   ) : null}
                 </View>
               ) : null}
-            </View>
+            </View>}
             <View className="skills-grid">
               {panels.map((panel) => (
                 <View
@@ -1522,15 +1565,13 @@ export default function BattleWorkspace({
                   {state.mode === "four" ? (
                     <SkillSlots
                       avoidFooter={compactDemo && panel.direction === direction}
-                      onSwap={swapping && panel.direction === direction ? swapSlots : undefined}
+                      onSwap={panel.edit ? (from, to) => editSlot(to, null, from) : undefined}
                       choices={panel.choices}
-                      fallbackSkills={panel.configuration.skills.four.map(
+                      fallbackSkills={panel.slots.map(
                         (entry) => getSkill(snapshot, entry),
                       )}
                       label={panel.label}
-                      onChange={(index, value) =>
-                        setFourSkill(panel.side, index, value)
-                      }
+                      onChange={panel.edit ? editSlot : (index, value) => setFourSkill(panel.side, index, value)}
                       onSelect={(selectedSkillIndex) => {
                         setDirection(panel.direction);
                         updateDirection(panel.direction, {
@@ -1548,10 +1589,10 @@ export default function BattleWorkspace({
                       }}
                       presentation={panel.presentation}
                       resultsHidden={resultOpen}
-                      rows={panel.calculation.rows}
+                      rows={panel.edit ? [] : panel.calculation.rows}
                       selectedIndex={panel.directionState.selectedSkillIndex}
                       showSkillIcons={showSkillIcons}
-                      values={panel.configuration.skills.four}
+                      values={panel.slots}
                     />
                   ) : (
                     <SingleSkillResultRow
@@ -1591,8 +1632,8 @@ export default function BattleWorkspace({
                 </View>
               ))}
             </View>
-            <BattleExtras state={state} snapshot={snapshot} direction={direction} petImages={petImages}
-              onReplace={(value) => dispatchWithUndo({ type: "state/replace", value })} />
+            {!editingSkills && <BattleExtras state={state} snapshot={snapshot} direction={direction} petImages={petImages}
+              onReplace={(value) => dispatchWithUndo({ type: "state/replace", value })} />}
             {state.mode === "single" ? (
               <View className="active-skill-conditions">
                 {!compactDemo ? <View className="active-skill-conditions__heading">

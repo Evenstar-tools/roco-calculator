@@ -99,6 +99,7 @@ export default function SkillPicker({
   onChange,
   onOpen,
   otherSlots,
+  renderTrigger,
   slot,
   showSkillIcons = true,
   vacant,
@@ -224,7 +225,7 @@ export default function SkillPicker({
   const layout = vacant ? " slot-add" : !slot ? "" : compact ? " slot-pair" : " single-pair";
   return (
     <View className={"skill-picker" + layout + (crowded ? " slot-crowded" : "")}>
-      {slot && fixed ? <Text className="slot-lock">固定</Text> : (
+      {renderTrigger ? renderTrigger(toggle, displayed, icon) : slot && fixed ? <Text className="slot-lock">固定</Text> : (
         <Button
           aria-expanded={open}
           aria-label={fixed ? `查看${label}固定技能` : `选择${label}`}

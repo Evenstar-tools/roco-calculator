@@ -10,6 +10,7 @@ const palette = new Map([
   ["--border-neutral", "--rb"], ["--text-secondary", "--rs"],
   ["--text-primary", "--rt"], ["--surface-card", "--rc"],
   ["--surface-muted", "--rm"], ["--text-muted", "--ru"],
+  ["--touch-target", "--rh"], ["--radius-control", "--rr"],
 ]);
 const aliases = new Set(palette.values());
 export function compactWxPalette(css) {
@@ -38,6 +39,25 @@ export function nativeButtonTiming(wxml) {
     throw new Error("请核对微信原生 button 按压时序");
   }
   return wxml.replace(buttons[0], () => tag);
+}
+
+// Taro rewrites the homepage's button::after reset to a class that native
+// <button> nodes never get. Leave authored borders and button states alone.
+export function nativeButtonBorder(wxss) {
+  const sheet = postcss.parse(wxss);
+  let found = false;
+  sheet.walkRules(rule => {
+    if (!rule.selector.includes("button:") || rule.parent !== sheet) return;
+    if (!rule.nodes.some(node => node.prop === "border" && node.value === "0")) return;
+    const selectors = rule.selectors.map(selector => {
+      if (!/^(?:\.h5-)?button::?after$/.test(selector)) return selector;
+      found = true;
+      return selector.replace(/^\.h5-/, "");
+    });
+    if (selectors.some((name, index) => name !== rule.selectors[index])) rule.selectors = selectors;
+  });
+  if (!found) throw new Error("请核对微信首页 button::after 默认边框");
+  return sheet.toString();
 }
 
 // Run before WXSS compression. Qiandao also compiles through Taro weapp, so

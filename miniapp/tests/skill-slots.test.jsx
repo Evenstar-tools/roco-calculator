@@ -1076,6 +1076,34 @@ describe("mini program skill workflow", () => {
   });
 });
 
+test("四格可连续换招，取消不写回，完成可整组撤回", () => {
+  const snapshot = createSnapshot();
+  const store = createCalculatorStore(snapshot);
+  store.dispatch({ type: "mode/set", value: "four" });
+  const before = store.getState();
+  render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
+  const tap = name => fireEvent.click(screen.getByRole("button", { name }));
+  const change = (index, name) => {
+    tap(new RegExp(`^更换第${index}格`));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+  };
+  tap("编辑技能");
+  change(4, /试飞/);
+  tap("取消");
+  expect(store.getState()).toBe(before);
+  tap("编辑技能");
+  change(1, /闪燃/);
+  change(2, /试飞/);
+  change(3, /烈焰冲击/);
+  change(4, /闪燃/);
+  expect(store.getState()).toBe(before);
+  tap("完成");
+  expect(store.getState().sides.attacker.skills.four).toEqual(["skill-b", "skill-c", "skill-a", "skill-b"]);
+  expect(store.getState().directions.forward.selectedSkillIndex).toBe(3);
+  tap("撤回上一步");
+  expect(store.getState()).toEqual(before);
+});
+
 test("四招换位保留技能的专属条件、选中位置与单次撤回", () => {
   const snapshot = createSnapshot();
   const store = createCalculatorStore(snapshot);
@@ -1083,12 +1111,21 @@ test("四招换位保留技能的专属条件、选中位置与单次撤回", ()
   const slot = { skillId: "skill-a", hitCount: 3, overrides: { powerOverride: { mode: "static", value: 81 } } };
   store.dispatch({ type: "side/set-four-skill", side: "attacker", index: 0, value: slot });
   store.dispatch({ type: "side/set-four-skill", side: "attacker", index: 2, value: "skill-b" });
+  store.dispatch({ type: "direction/update", direction: "forward", value: { context: {
+    negativeStatusUseCountsBySlot: { 1: 2, 3: 1, single: 4 },
+    negativeStatusRepeatSkillsBySlot: { 1: "skill-a" },
+  } } });
   const before = store.getState();
   render(<BattleWorkspace snapshot={snapshot} store={store} quickUndoEnabled />);
-  fireEvent.click(screen.getByRole("button", { name: "技能排序" }));
-  fireEvent.click(screen.getByRole("button", { name: /与第3格/u }));
+  fireEvent.click(screen.getByRole("button", { name: "编辑技能" }));
+  fireEvent.click(screen.getByRole("button", { name: /^换位第1格/u }));
+  fireEvent.click(screen.getByRole("button", { name: /^换位第3格/u }));
+  expect(store.getState()).toBe(before);
+  fireEvent.click(screen.getByRole("button", { name: "完成" }));
   const after = store.getState();
   expect(after.directions.forward.selectedSkillIndex).toBe(2);
+  expect(after.directions.forward.context.negativeStatusUseCountsBySlot).toEqual({ 1: 1, 3: 2, single: 4 });
+  expect(after.directions.forward.context.negativeStatusRepeatSkillsBySlot).toEqual({ 3: "skill-a" });
   expect(after.sides.attacker.skills.four[2]).toEqual(slot);
   expect(after.sides.attacker.skills.four[0]).toBe("skill-b");
   expect(after.sides.defender).toEqual(before.sides.defender);
