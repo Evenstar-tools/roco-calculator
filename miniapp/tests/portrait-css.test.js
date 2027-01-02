@@ -22,6 +22,7 @@ const styleFiles = [
   "damage-comparison.css",
   "match.css",
   "blind.css",
+  "skill-editor.css",
 ];
 const styles = Object.fromEntries(
   [...styleFiles, "rankings.css"].map((file) => [

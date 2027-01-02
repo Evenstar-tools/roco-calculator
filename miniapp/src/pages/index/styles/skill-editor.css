@@ -1,0 +1,63 @@
+/*postcss-pxtransform disable*/
+/* Keep taps on the previous result or turn controls from discarding the draft. */
+.se-mask { position: fixed; inset: 0; z-index: 72; background: rgba(16, 23, 37, .32); }
+.se-active { position: relative; z-index: 73; }
+.skills-toolbar.se-actions { justify-content: space-between; color: var(--text-secondary); font-size: 13px; }
+.skills-toolbar.se-actions .slot-exchange { min-width: 60px; }
+.skills-toolbar.se-actions .se-done { background: var(--result-soft); color: var(--result); }
+.skill-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(5px + var(--air, 0px) * .6) 5px;
+}
+.skill-edit-cell {
+  display: flex;
+  min-height: 52px;
+  height: 100%;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  touch-action: none;
+}
+.skill-editor .se-pick, .skill-editor .se-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 650;
+  white-space: normal;
+}
+.skill-editor .se-pick {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--text-primary);
+  gap: 6px;
+  padding: 4px 2px 4px 8px;
+}
+.skill-editor .skill-picker__trigger-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 5px;
+}
+.skill-editor .se-grip {
+  flex: 0 0 44px;
+  color: var(--result);
+}
+@media (min-width: 360px) and (min-height: 663px) {
+  .skill-edit-cell { min-height: 68px; }
+  .skill-editor .se-pick { font-size: 16px; line-height: 21px; gap: 8px; }
+  .skill-editor .skill-picker__trigger-icon { width: 30px; height: 30px; }
+}
+.se-src {
+  background: var(--result-soft);
+  box-shadow: inset 3px 0 var(--result);
+}
+.se-to {
+  background: var(--success-soft);
+  box-shadow: inset 0 0 0 2px var(--success);
+}

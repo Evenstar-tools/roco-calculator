@@ -170,7 +170,6 @@
 .team-analysis .team-apply { display: flex; align-items: center; justify-content: center; margin: 0; flex: none; min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 650; color: var(--result); background: var(--result-soft); }
 
 .skill-picker__sheet .skill-picker__close, .picker-search-clear { font-size: 21px; min-width: 44px; min-height: 44px; }
-.page--compact-demo .skill-slots--matrix.slot-order { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .team-analysis .team-analysis__title { overflow-wrap: anywhere; }
 @media (max-height: 610px) {
   .team-analysis .team-analysis__slots { grid-template-columns: repeat(3,minmax(0,1fr)); }

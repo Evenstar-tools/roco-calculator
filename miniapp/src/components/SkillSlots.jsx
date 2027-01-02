@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import Taro from "@tarojs/taro";
 import { skillNoteGap } from "../platform/result-interaction.js";
 import SkillUsageSummary from "./SkillUsageSummary.jsx";
-import { Button, Text, View } from "@tarojs/components";
+import { Text, View } from "@tarojs/components";
 import SingleSkillResultRow from "./SingleSkillResultRow.jsx";
+import SkillEditor from "./SkillEditor.jsx";
 
 export default function SkillSlots({
   avoidFooter,
@@ -24,7 +25,7 @@ export default function SkillSlots({
   const [gap, setGap] = useState(0);
   const hasNote = presentation?.description || presentation?.effectHint || presentation?.usageSummary;
   useEffect(() => {
-    if (!avoidFooter || !hasNote) return;
+    if (onSwap || !avoidFooter || !hasNote) return;
     let active = true;
     const measure = () => Taro.nextTick?.(() => {
       if (!active) return;
@@ -47,29 +48,27 @@ export default function SkillSlots({
   }, [avoidFooter, hasNote, presentation, onSwap]);
 
   const slotCount = Math.max(4, values?.length ?? 0, rows?.length ?? 0);
+  if (onSwap) return (
+    <SkillEditor
+      choices={choices}
+      fallbackSkills={fallbackSkills}
+      label={label}
+      onChange={onChange}
+      onSwap={onSwap}
+      rows={rows}
+      showSkillIcons={showSkillIcons}
+      slotCount={slotCount}
+      values={values}
+    />
+  );
   return (
     <View
       aria-label={`${label}四技能`}
-      className={onSwap ? "skill-slots skill-slots--matrix slot-order" : "skill-slots skill-slots--matrix"}
+      className="skill-slots skill-slots--matrix"
     >
-      {onSwap ? (
-        <Text className="exchange-tip" role="status">
-          第{selectedIndex + 1}格「{rows[selectedIndex]?.skillName ?? fallbackSkills[selectedIndex]?.name}」与哪一格交换？
-        </Text>
-      ) : null}
       {Array.from({ length: slotCount }, (_, index) => {
         const row = rows[index];
         const fixed = Boolean(values[index]?.fixedSlotSource);
-        if (onSwap) {
-          const name = row?.skillName ?? fallbackSkills[index]?.name ?? "空位";
-          return (
-            <Button key={index} aria-label={`与第${index + 1}格${name}换位`}
-              className={fixed || index === selectedIndex ? "exchange-target exchange-target--locked" : "exchange-target"} disabled={fixed || index === selectedIndex}
-              hoverClass="button-hover" onClick={() => onSwap(index)}>
-              <Text className="exchange-target__number">{index + 1}</Text>{name}{fixed ? " · 固定" : ""}
-            </Button>
-          );
-        }
 
         return (
           <SingleSkillResultRow

@@ -238,8 +238,13 @@ test("两个广播默认都自动计算，手调不串格，换目标恢复自�
   expect(screen.getByLabelText("显示威力")).toHaveValue(149);
   tap("关闭伤害结果");
   expect(slotPower("选择攻击方技能 1")).toHaveTextContent("149");
-  fireEvent.click(screen.getByRole("button", { name: "技能排序" }));
-  tap("与第2格广播换位");
+  fireEvent.click(screen.getByRole("button", { name: "编辑技能" }));
+  expect(document.querySelector(".bx-btn")).toBeNull();
+  expect(document.querySelector(".se-mask")).not.toBeNull();
+  tap("换位第1格广播");
+  tap("换位第2格广播");
+  fireEvent.click(screen.getByRole("button", { name: "完成" }));
+  expect(document.querySelector(".se-mask")).toBeNull();
   expect(rows().slice(0, 2)).toMatchObject([auto, locked]);
   tap("撤回上一步");
   expect(rows().slice(0, 2)).toMatchObject([locked, auto]);

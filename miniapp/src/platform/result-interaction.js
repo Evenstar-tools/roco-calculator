@@ -18,7 +18,7 @@ export function revealAboveResultBar(platform, stageScroll) {
     if (stageScroll) {
       if (!query.selectAll) return;
       query.selectAll(".workspace--four .skill-panel--active .skill-result-row").boundingClientRect();
-      query.selectAll(".workspace--four .skill-panel--active .exchange-target").boundingClientRect();
+      query.selectAll(".workspace--four .skill-panel--active .skill-edit-cell").boundingClientRect();
     } else {
       query.select(".workspace--one .condition-editor__manual").boundingClientRect();
     }
